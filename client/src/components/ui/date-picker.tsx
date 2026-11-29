@@ -1,25 +1,25 @@
 import * as React from "react"
-import { format } from "date-fns"
 import { fr } from "date-fns/locale"
 import { Calendar as CalendarIcon } from "lucide-react"
 import type { Matcher } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
+import { formatOrgDay, orgDayOf, orgDayPickerDate, orgToday, type OrgDay } from "@/lib/orgTime"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 export interface DatePickerProps {
-  /** Date sélectionnée (`null` = aucune). */
-  value: Date | null
-  onChange: (date: Date | null) => void
+  /** Jour civil de l'organisation sélectionné (`null` = aucun). */
+  value: OrgDay | null
+  onChange: (day: OrgDay | null) => void
   placeholder?: string
   disabled?: boolean
   id?: string
   className?: string
-  /** Bornes de sélection (jours hors plage désactivés dans la grille). */
-  minDate?: Date
-  maxDate?: Date
+  /** Bornes de sélection, incluses (jours hors plage désactivés dans la grille). */
+  minDate?: OrgDay
+  maxDate?: OrgDay
   /** `label` (chevrons, défaut) ou `dropdown` (sélecteurs mois/année). */
   captionLayout?: "label" | "dropdown"
   "aria-label"?: string
@@ -28,16 +28,19 @@ export interface DatePickerProps {
   "data-testid"?: string
 }
 
-function buildDisabledMatcher(minDate?: Date, maxDate?: Date): Matcher | undefined {
-  if (minDate && maxDate) return { before: minDate, after: maxDate }
-  if (minDate) return { before: minDate }
-  if (maxDate) return { after: maxDate }
+function buildDisabledMatcher(minDate?: OrgDay, maxDate?: OrgDay): Matcher | undefined {
+  const before = minDate ? orgDayPickerDate(minDate) : undefined
+  const after = maxDate ? orgDayPickerDate(maxDate) : undefined
+  if (before && after) return { before, after }
+  if (before) return { before }
+  if (after) return { after }
   return undefined
 }
 
 /**
  * DatePicker — sélecteur de date DS (modèle shadcn-admin) : `Button` outline +
- * `Popover` + `Calendar`. Contrôlé via `value: Date | null` + `onChange`.
+ * `Popover` + `Calendar`. Contrôlé via `value: OrgDay | null` + `onChange` :
+ * un jour civil de l'organisation, jamais un `Date` du navigateur (AD-6).
  * Remplace les `<input type="date">` natifs.
  */
 export function DatePicker({
@@ -56,13 +59,15 @@ export function DatePicker({
   "data-testid": dataTestid,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false)
-  const dropdownBounds =
-    captionLayout === "dropdown"
-      ? {
-          startMonth: new Date(new Date().getFullYear() - 5, 0),
-          endMonth: new Date(new Date().getFullYear() + 5, 11),
-        }
-      : {}
+  const selected = value ? orgDayPickerDate(value) : undefined
+  let dropdownBounds = {}
+  if (captionLayout === "dropdown") {
+    const year = Number(orgToday().slice(0, 4))
+    dropdownBounds = {
+      startMonth: orgDayPickerDate(`${year - 5}-01-01` as OrgDay),
+      endMonth: orgDayPickerDate(`${year + 5}-12-01` as OrgDay),
+    }
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -83,18 +88,18 @@ export function DatePicker({
           )}
         >
           <CalendarIcon className="h-4 w-4 shrink-0 opacity-70" />
-          {value ? format(value, "d MMMM yyyy", { locale: fr }) : placeholder}
+          {value ? formatOrgDay(value, "d MMMM yyyy", { locale: fr }) : placeholder}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
-          selected={value ?? undefined}
+          selected={selected}
           onSelect={(date) => {
-            onChange(date ?? null)
+            onChange(date ? orgDayOf(date) : null)
             setOpen(false)
           }}
-          defaultMonth={value ?? undefined}
+          defaultMonth={selected}
           disabled={buildDisabledMatcher(minDate, maxDate)}
           captionLayout={captionLayout}
           autoFocus

@@ -20,6 +20,8 @@ export interface OrganizationSettings {
   description: string
   /** `false` ⇒ la racine `/` reste un simple renvoi vers `/login`. */
   homepageFacade: boolean
+  /** Identifiant IANA du fuseau de l'organisation (défaut `Europe/Paris`). */
+  timezone: string
 }
 
 /**

@@ -72,9 +72,9 @@ export default function () {
   check(slotsRes, {
     'GET /me/slots — statut 200': (r) => r.status === 200,
     'GET /me/slots — réponse JSON valide': (r) => { try { JSON.parse(r.body); return true; } catch { return false; } },
-    'GET /me/slots — totalRealizedHours présent': (r) => {
+    'GET /me/slots — totalRealized présent': (r) => {
       const body = JSON.parse(r.body);
-      return typeof (body.data?.totalRealizedHours ?? body.totalRealizedHours) !== 'undefined';
+      return typeof body.data?.totalRealized?.minutes === 'number';
     },
   });
 

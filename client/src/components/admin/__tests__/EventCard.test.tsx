@@ -4,6 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { EventCard } from '../EventCard'
 import type { Event } from '../../../hooks/useEvents'
 import * as useEventsHook from '../../../hooks/useEvents'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // Mock du hook useEvents
 vi.mock('../../../hooks/useEvents')
@@ -12,7 +16,7 @@ vi.mock('../../../hooks/useEvents')
 vi.mock('../OpeningDateInput', () => ({
   OpeningDateInput: ({ event }: { event: Event }) => (
     <div data-testid="opening-date-input" data-opens-at={event.opensAt}>
-      {event.opensAt ? `Ouvre le ${new Date(event.opensAt).toLocaleDateString('fr-FR')}` : '+ Ajouter une date d\'ouverture'}
+      {event.opensAt ? `Ouvre le ${event.opensAt}` : '+ Ajouter une date d\'ouverture'}
     </div>
   ),
 }))

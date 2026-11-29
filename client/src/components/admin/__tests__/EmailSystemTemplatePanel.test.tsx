@@ -30,6 +30,8 @@ const SYSTEM_KEYS: readonly SystemTemplateKey[] = [
   'role_promoted',
   'role_demoted',
   'unregistration_confirmation',
+  'attendance_absent',
+  'attendance_restored',
 ] as const
 
 function makeDto(key: SystemTemplateKey, intro?: string, sig?: string): SystemTemplate {
@@ -66,6 +68,16 @@ function makeDto(key: SystemTemplateKey, intro?: string, sig?: string): SystemTe
     unregistration_confirmation: {
       intro:
         'nous vous confirmons votre désinscription du créneau de participation suivant :',
+      sig: "Cordialement, L'équipe d'organisation",
+    },
+    attendance_absent: {
+      intro:
+        'une absence a été enregistrée à votre nom pour le créneau de participation ci-dessous.',
+      sig: "Cordialement, L'équipe d'organisation",
+    },
+    attendance_restored: {
+      intro:
+        "l'absence enregistrée à votre nom pour le créneau de participation ci-dessous a été annulée.",
       sig: "Cordialement, L'équipe d'organisation",
     },
   }

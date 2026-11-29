@@ -1,9 +1,14 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Mock } from 'vitest'
 import { ExportButton } from '../ExportButton'
 import api from '@/services/api'
 import { toast } from '../../../services/toast.service'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 vi.mock('@/services/api', () => ({
   default: { get: vi.fn() }
@@ -114,23 +119,31 @@ describe('ExportButton', () => {
       fireEvent.click(screen.getByText(/Export CSV/))
 
       await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith("Erreur lors de l'export")
+        expect(toast.error).toHaveBeenCalledWith("L'export a échoué. Aucune donnée n'a été modifiée : réessayez.")
       })
     })
 
-    it("remonte le message d'erreur JSON renvoyé par le serveur", async () => {
-      const payload = JSON.stringify({ error: 'Quota dépassé' })
-      const blob = new Blob([payload], { type: 'application/json' })
-      // happy-dom n'implémente pas Blob.text() de façon fiable : on le fournit
-      // explicitement pour exercer le parsing JSON de la branche d'erreur axios.
-      Object.defineProperty(blob, 'text', { value: () => Promise.resolve(payload), configurable: true })
-      ;(api.get as unknown as Mock).mockRejectedValue({ isAxiosError: true, response: { data: blob } })
+    it("affiche le message du serveur, relu dans le corps Blob, si son code est montrable", async () => {
+      ;(api.get as unknown as Mock).mockRejectedValue(
+        blobError({ error: { code: 'RATE_LIMITED', message: 'Trop de requêtes, patientez 30 secondes.' } }),
+      )
 
       render(<ExportButton exportType="users" />)
       fireEvent.click(screen.getByText(/Export CSV/))
 
       await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith('Quota dépassé')
+        expect(toast.error).toHaveBeenCalledWith('Trop de requêtes, patientez 30 secondes.')
+      })
+    })
+
+    it("n'affiche jamais un message serveur sans code montrable (R14 ter)", async () => {
+      ;(api.get as unknown as Mock).mockRejectedValue(blobError({ error: 'Erreur lors de la génération du CSV' }))
+
+      render(<ExportButton exportType="users" />)
+      fireEvent.click(screen.getByText(/Export CSV/))
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledWith("L'export a échoué. Aucune donnée n'a été modifiée : réessayez.")
       })
     })
 
@@ -206,4 +219,65 @@ describe('ExportButton', () => {
       })
     })
   })
+
+  describe('Export des heures', () => {
+    const openMenu = async () => {
+      const user = userEvent.setup()
+      render(<ExportButton exportType="hours" exerciseId="x-2526" size="sm" />)
+      await user.click(screen.getByRole('button', { name: 'Exporter' }))
+      return user
+    }
+
+    it.each([
+      ['Synthèse par membre', 'summary'],
+      ['Détail par créneau', 'detail'],
+    ])("« %s » demande l'export %s de l'exercice reçu", async (label, format) => {
+      mockApiSuccess()
+      const user = await openMenu()
+
+      await user.click(screen.getByRole('menuitem', { name: label }))
+
+      await waitFor(() => {
+        expect(api.get).toHaveBeenCalledWith('/admin/hours/export', {
+          params: { exerciseId: 'x-2526', format },
+          responseType: 'blob',
+        })
+      })
+      expect(toast.success).toHaveBeenCalled()
+    })
+
+    it('propose exactement les deux formats', async () => {
+      await openMenu()
+
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'Synthèse par membre',
+        'Détail par créneau',
+      ])
+    })
+
+    it("affiche le message du serveur pour un exercice supprimé entre-temps", async () => {
+      ;(api.get as unknown as Mock).mockRejectedValue(
+        blobError({ error: { code: 'EXERCISE_NOT_FOUND', message: "Cet exercice n'existe plus." } }),
+      )
+      const user = await openMenu()
+
+      await user.click(screen.getByRole('menuitem', { name: 'Détail par créneau' }))
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledWith("Cet exercice n'existe plus.")
+      })
+    })
+  })
 })
+
+/**
+ * Rejet axios d'une requête `responseType: 'blob'` : le corps JSON de
+ * l'erreur arrive en Blob. `text()` est fourni explicitement, l'environnement
+ * de test ne l'implémentant pas de façon fiable.
+ */
+function blobError(body: unknown) {
+  const payload = JSON.stringify(body)
+  const blob = new Blob([payload], { type: 'application/json' })
+  Object.defineProperty(blob, 'text', { value: () => Promise.resolve(payload), configurable: true })
+  return { isAxiosError: true, response: { status: 404, data: blob } }
+}

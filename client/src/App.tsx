@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryProvider } from './providers';
+import { OrgTimezoneProvider, QueryProvider } from './providers';
 import { AuthProvider } from './hooks/useAuth';
 import { NavigationBlockerProvider } from './contexts/NavigationBlockerContext';
 import { Toaster } from 'sonner';
@@ -9,6 +9,7 @@ import { RootRedirect } from './components/RootRedirect';
 import Admin from './pages/Admin';
 import EventsListPage from './pages/admin/EventsListPage';
 import { EventEditPage } from './pages/admin/EventEditPage';
+import HoursPage from './pages/admin/HoursPage';
 import Users from './pages/Users';
 import Settings from './pages/Settings';
 import Profile from './pages/Profile';
@@ -36,6 +37,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 function App() {
   return (
     <QueryProvider>
+      {/* Fuseau de l'organisation : aucune route rendue avant qu'il soit posé. */}
+      <OrgTimezoneProvider>
       <NavigationBlockerProvider>
         <BrowserRouter>
           <ErrorBoundary>
@@ -62,6 +65,7 @@ function App() {
                 <Route path="/admin/events" element={<EventsListPage />} />
                 <Route path="/admin/events/:id/edit" element={<EventEditPage />} />
                 <Route path="/admin/users" element={<Users />} />
+                <Route path="/admin/heures" element={<HoursPage />} />
                 <Route path="/admin/settings" element={<Settings />} />
                 <Route path="/admin/profile" element={<Profile />} />
               </Route>
@@ -100,6 +104,7 @@ function App() {
         </BrowserRouter>
         <Toaster position="bottom-right" richColors theme="light" closeButton />
       </NavigationBlockerProvider>
+      </OrgTimezoneProvider>
     </QueryProvider>
   );
 }

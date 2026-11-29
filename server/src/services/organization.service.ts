@@ -1,4 +1,5 @@
 import { query } from '../db'
+import { getOrgTimezone } from '../utils/orgTimezone'
 
 /**
  * Organization identity service — chantier A1 (façade d'instance).
@@ -13,6 +14,10 @@ import { query } from '../db'
  * `homepageFacade` is derived, never stored as a boolean: `homepage_mode !==
  * 'login'` — so a missing/unexpected value defaults to the façade being
  * active (fail-open toward the new default, not the legacy behaviour).
+ *
+ * `timezone` is the organization timezone (AD-3), read from the in-memory
+ * cache of `utils/orgTimezone` — never from `app_config` here. It is written
+ * only by `timezone-settings.service`, never by `saveOrganizationSettings`.
  */
 
 const ORGANIZATION_KEYS = [
@@ -27,6 +32,8 @@ export interface OrganizationSettings {
   logo: string
   description: string
   homepageFacade: boolean
+  /** Identifiant IANA du fuseau de l'organisation (défaut `Europe/Paris`). */
+  timezone: string
 }
 
 /** Payload for `saveOrganizationSettings` — mirrors the PUT body contract. */
@@ -54,6 +61,7 @@ export async function getOrganizationSettings(): Promise<OrganizationSettings> {
     logo: map.get('organization_logo') || '',
     description: map.get('organization_description') || '',
     homepageFacade: map.get('homepage_mode') !== 'login',
+    timezone: getOrgTimezone(),
   }
 }
 

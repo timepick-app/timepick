@@ -1,4 +1,4 @@
-import { format } from 'date-fns'
+import { formatOrgInstant } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import type { Event } from '../../hooks/useEvents'
 import { Pencil, Mail, Users } from 'lucide-react'
@@ -70,7 +70,7 @@ export function EventCard({ event, onEdit }: EventCardProps) {
             {/* Date d'ouverture des inscriptions - composant interactif */}
             <OpeningDateInput event={event} />
             <p className="text-xs text-gray-400">
-              Mis à jour le {format(new Date(event.updatedAt), 'PPP', { locale: fr })}
+              Mis à jour le {formatOrgInstant(event.updatedAt, 'PPP', { locale: fr })}
             </p>
           </div>
         </div>

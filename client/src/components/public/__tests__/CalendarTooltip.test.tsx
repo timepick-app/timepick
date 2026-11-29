@@ -2,29 +2,15 @@ import { render, fireEvent, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CalendarTooltip, type CalendarTooltipData } from '../CalendarTooltip'
 import type { Slot } from '@/types/slot'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // Mock react-dom to render portal in place
 vi.mock('react-dom', () => ({
   createPortal: (children: React.ReactNode) => children,
 }))
-
-// Mock date-fns format
-vi.mock('date-fns', async () => {
-  const actual = await vi.importActual('date-fns')
-  return {
-    ...actual,
-    format: vi.fn((date: Date | string, formatStr: string) => {
-      const d = typeof date === 'string' ? new Date(date) : date
-      if (formatStr === 'HH:mm') {
-        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-      }
-      if (formatStr === 'EEEE d MMMM yyyy') {
-        return 'Samedi 15 mars 2026'
-      }
-      return String(d)
-    }),
-  }
-})
 
 describe('CalendarTooltip', () => {
   // Daté dans le futur : ces tests vérifient les statuts disponible/complet/réservé,

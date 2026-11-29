@@ -42,6 +42,8 @@ const EXPECTED_TEMPLATE_KEYS = [
   'role_promoted',
   'role_demoted',
   'unregistration_confirmation',
+  'attendance_absent',
+  'attendance_restored',
 ] as const
 
 // Migration 022 — couverture forward : la colonne background_color est absente
@@ -212,9 +214,9 @@ describe('Migration 006 — Email Refactoring (E1.S1)', () => {
       })
     })
 
-    it('seeds exactly nine rows in email_templates with body_mjml = default_body_mjml', async () => {
+    it('seeds exactly eleven rows in email_templates with body_mjml = default_body_mjml', async () => {
       const count = await query(`SELECT COUNT(*)::int AS c FROM email_templates`)
-      expect(count.rows[0].c).toBe(9)
+      expect(count.rows[0].c).toBe(11)
 
       const { rows } = await query(
         `SELECT template_key, body_mjml, default_body_mjml
@@ -234,16 +236,17 @@ describe('Migration 006 — Email Refactoring (E1.S1)', () => {
   describe('Idempotency', () => {
     it('re-running 006 SQL post-027 raises (magic_link_recovery violates the shrunk CHECK) and preserves row count', async () => {
       // 027 a retiré 'magic_link_recovery' de la CHECK et supprimé sa row ; 028 a
-      // ajouté 'unregistration_confirmation' → email_templates compte 9 rows.
+      // ajouté 'unregistration_confirmation', 048 'attendance_absent' et
+      // 'attendance_restored' → email_templates compte 11 rows.
       // Re-run du SQL 006 (qui seed magic_link_recovery via ON CONFLICT DO NOTHING) :
       // la row ayant été supprimée, il n'y a pas de conflit → INSERT tenté → rejeté
-      // par la CHECK (sans magic_link_recovery). L'INSERT atomique échoue ; 9 rows préservées.
+      // par la CHECK (sans magic_link_recovery). L'INSERT atomique échoue ; 11 rows préservées.
       await expect(query(MIGRATION_SQL)).rejects.toThrow()
 
       const brand = await query(`SELECT COUNT(*)::int AS c FROM email_brand_settings`)
       const tmpl = await query(`SELECT COUNT(*)::int AS c FROM email_templates`)
       expect(brand.rows[0].c).toBe(1)
-      expect(tmpl.rows[0].c).toBe(9)
+      expect(tmpl.rows[0].c).toBe(11)
     })
   })
 

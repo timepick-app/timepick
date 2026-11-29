@@ -236,16 +236,12 @@ function main() {
     // detached: true → nouveau groupe de process : on peut réaper vitest ET son
     // pool de workers tinypool en bloc sur signal/exit (évite les forks
     // orphelins qui s'accumulent et saturent la RAM entre sessions).
-    // Pin TZ=Europe/Paris par défaut : les suites DST-sensibles (NFR1, story
-    // multi-jours) tournent de façon déterministe et leur couverture « piège
-    // UTC » reste active même en `npm test` / CI nu. Un `TZ=...` explicite
-    // (ex. vérif cross-zone America/New_York) l'emporte toujours. Node lit TZ
-    // au démarrage du process → on l'épingle sur l'env du spawn.
+    // Aucun TZ imposé ici : client/vitest.config.ts fixe lui-même le fuseau du
+    // process de test, quel que soit celui reçu.
     vitestProcess = spawn(vitestCommand, [], {
       stdio: 'inherit',
       shell: true,
-      detached: true,
-      env: { ...process.env, TZ: process.env.TZ || 'Europe/Paris' }
+      detached: true
     });
 
     // Record the child's process-group id (detached → pgid === pid) so a later

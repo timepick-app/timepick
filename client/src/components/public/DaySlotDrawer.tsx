@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { format } from 'date-fns'
+import { formatOrgDay, type OrgDay } from '../../lib/orgTime'
 import { fr } from 'date-fns/locale'
 import {
   Sheet,
@@ -12,6 +12,7 @@ import { SlotCard } from './SlotCard'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import type { Slot } from '../../types/slot'
 import { getAvailabilityStatus } from '../../types/slot'
+import { OrgHoursNote } from '@/components/OrgHoursNote'
 
 /**
  * Props pour le composant DaySlotDrawer
@@ -21,8 +22,8 @@ export interface DaySlotDrawerProps {
   open: boolean
   /** Callback appelé lors du changement d'état d'ouverture */
   onOpenChange: (open: boolean) => void
-  /** Date du jour sélectionné */
-  date: Date | null
+  /** Jour sélectionné, jour civil de l'organisation */
+  day: OrgDay | null
   /** Liste des créneaux du jour */
   slots: Slot[]
   /** IDs des créneaux réservés par l'utilisateur */
@@ -45,7 +46,7 @@ export interface DaySlotDrawerProps {
 export function DaySlotDrawer({
   open,
   onOpenChange,
-  date,
+  day,
   slots,
   bookedSlotIds = new Set(),
   onSelectSlot,
@@ -65,9 +66,9 @@ export function DaySlotDrawer({
 
   // Formate la date pour l'en-tête
   const formattedDate = useMemo(() => {
-    if (!date) return ''
-    return format(date, 'EEEE d MMMM yyyy', { locale: fr })
-  }, [date])
+    if (!day) return ''
+    return formatOrgDay(day, 'EEEE d MMMM yyyy', { locale: fr })
+  }, [day])
 
   // Description pour l'accessibilité
   const description = useMemo(() => {
@@ -87,9 +88,13 @@ export function DaySlotDrawer({
         data-testid="day-slot-drawer"
       >
         <SheetHeader>
-          <SheetTitle className="capitalize">
-            {formattedDate}
-          </SheetTitle>
+          {/* Mention FR86 à côté du titre du tiroir. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pr-8">
+            <SheetTitle className="capitalize">
+              {formattedDate}
+            </SheetTitle>
+            <OrgHoursNote />
+          </div>
           <SheetDescription>
             {description}
           </SheetDescription>

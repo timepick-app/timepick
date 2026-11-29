@@ -3,6 +3,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import type { MyProfile } from '@/hooks/useMyProfile'
 import { ProfileContent } from '../ProfileContent'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // sonner est mocké globalement (src/test/setup.ts) — NE PAS ré-mocker ici.
 

@@ -40,7 +40,7 @@ admin_email: jensen.siu@example.com
 user_email: user@example.com
 admin_link: https://timepick.example.com/auth/verify?token=abc123def456
 user_link: https://timepick.example.com/auth/verify?token=user789xyz
-expirationDate: 2026-12-31T18:00:00Z (formatted "31 décembre 2026 a 18h00" via date-fns/fr)
+expirationDate: 2026-12-31T18:00:00Z (formatted "31 décembre 2026 a 18h00" via date-fns/fr at capture time, process TZ UTC; the server now renders this instant as "31 décembre 2026 à 19h00", organisation timezone)
 fullName: "Jean Dupont"
 recoveryCodes:
   - A1B2-C3D4

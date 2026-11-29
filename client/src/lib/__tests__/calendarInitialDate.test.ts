@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { getInitialCalendarDate } from '../calendarInitialDate'
+import { setOrgTimezone } from '../orgTime'
 import type { Slot } from '@/types/slot'
 
 // « Maintenant » figé au 15/06/2026 12:00 UTC pour rendre « passé/futur »
@@ -33,6 +34,7 @@ describe('getInitialCalendarDate', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(NOW))
+    setOrgTimezone('Europe/Paris')
   })
 
   afterEach(() => {
@@ -45,7 +47,7 @@ describe('getInitialCalendarDate', () => {
       makeSlot({ start: '2026-07-05T09:00:00.000Z' }),
       makeSlot({ start: '2026-09-01T09:00:00.000Z' }),
     ]
-    expect(getInitialCalendarDate(slots)?.toISOString()).toBe('2026-07-05T09:00:00.000Z')
+    expect(getInitialCalendarDate(slots)).toBe('2026-07-05')
   })
 
   it('prend le minimum par startTime, pas slots[0] (créneaux dans le désordre)', () => {
@@ -54,14 +56,14 @@ describe('getInitialCalendarDate', () => {
       makeSlot({ start: '2026-07-20T09:00:00.000Z' }), // le plus tôt en queue
       makeSlot({ start: '2026-10-15T09:00:00.000Z' }),
     ]
-    expect(getInitialCalendarDate(slots)?.toISOString()).toBe('2026-07-20T09:00:00.000Z')
+    expect(getInitialCalendarDate(slots)).toBe('2026-07-20')
   })
 
   it('inclut un créneau futur complet (currentBookings = capacity) comme candidat', () => {
     const slots = [
       makeSlot({ start: '2026-07-01T09:00:00.000Z', capacity: 3, currentBookings: 3 }),
     ]
-    expect(getInitialCalendarDate(slots)?.toISOString()).toBe('2026-07-01T09:00:00.000Z')
+    expect(getInitialCalendarDate(slots)).toBe('2026-07-01')
   })
 
   it('ignore les créneaux passés et renvoie le 1er futur (mix passé + futur)', () => {
@@ -70,7 +72,7 @@ describe('getInitialCalendarDate', () => {
       makeSlot({ start: '2026-06-01T09:00:00.000Z' }), // passé
       makeSlot({ start: '2026-07-20T09:00:00.000Z' }), // futur
     ]
-    expect(getInitialCalendarDate(slots)?.toISOString()).toBe('2026-07-20T09:00:00.000Z')
+    expect(getInitialCalendarDate(slots)).toBe('2026-07-20')
   })
 
   it('exclut un créneau futur annulé même s’il est le plus ancien', () => {
@@ -78,7 +80,15 @@ describe('getInitialCalendarDate', () => {
       makeSlot({ start: '2026-07-01T09:00:00.000Z', cancelledAt: '2026-06-10T00:00:00.000Z' }), // futur mais annulé
       makeSlot({ start: '2026-08-15T09:00:00.000Z' }), // futur non annulé
     ]
-    expect(getInitialCalendarDate(slots)?.toISOString()).toBe('2026-08-15T09:00:00.000Z')
+    expect(getInitialCalendarDate(slots)).toBe('2026-08-15')
+  })
+
+  it('renvoie le jour de l’organisation, qui peut différer du jour UTC et du navigateur', () => {
+    // 5 juillet 23:30Z = 6 juillet 01h30 à Paris, 5 juillet 19h30 à Toronto.
+    const slots = [makeSlot({ start: '2026-07-05T23:30:00.000Z' })]
+    expect(getInitialCalendarDate(slots)).toBe('2026-07-06')
+    setOrgTimezone('America/Toronto')
+    expect(getInitialCalendarDate(slots)).toBe('2026-07-05')
   })
 
   it('renvoie undefined si tous les créneaux sont passés', () => {

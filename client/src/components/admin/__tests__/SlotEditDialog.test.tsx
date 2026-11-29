@@ -1,11 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SlotEditDialog } from '../SlotEditDialog'
+import type { AdminRosterEntry } from '@timepick/shared'
 import type { Slot } from '@/types/slot'
 import * as useAdminSlotsModule from '../../../hooks/useAdminSlots'
 import * as useInvitationStatusModule from '../../../hooks/useInvitationStatus'
+import { orgDayOf, setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée
+// explicitement. Le formulaire lit et saisit dans le fuseau de l'organisation :
+// les fixtures sont des instants à décalage, les attendus des heures de Paris.
+setOrgTimezone('Europe/Paris')
 
 // Mock du hook useAdminSlots avec factory inline
 vi.mock('../../../hooks/useAdminSlots', () => ({
@@ -17,18 +24,28 @@ vi.mock('../../../hooks/useInvitationStatus', () => ({
   useInvitationStatus: vi.fn(),
 }))
 
+// Avertissement d'heures du dialogue de suppression : aucune heure en jeu ici
+// (cas chiffrés dans SlotDeleteDialog.test).
+vi.mock('@/services/api', () => ({
+  default: { get: vi.fn(async () => ({ data: { data: { realized: { minutes: 0, hours: 0 }, bookings: 0 } } })) },
+}))
+
 // Mock SheetShell : évite la chaîne d'import @/components/ui/sheet non résolue en test
 vi.mock('../../SheetShell', () => ({
-  SheetShell: ({ children, footer, open, title }: {
+  SheetShell: ({ children, footer, open, title, headerAside }: {
     children: React.ReactNode
     footer?: React.ReactNode
     open: boolean
     title: React.ReactNode
+    headerAside?: React.ReactNode
     onInteractOutside?: (e: Event) => void
     onEscapeKeyDown?: (e: KeyboardEvent) => void
   }) => open ? (
     <div role="dialog" aria-label={typeof title === 'string' ? title : 'dialog'}>
-      <div>{title}</div>
+      <div>
+        <h2>{title}</h2>
+        {headerAside}
+      </div>
       {children}
       {footer}
     </div>
@@ -43,6 +60,7 @@ const createTestQueryClient = () =>
     },
   })
 
+// 15 mars 2026, 10h00 → 12h00 à Paris (UTC+1).
 const mockSlot: Slot = {
   id: 'slot-123',
   eventId: 'event-456',
@@ -139,8 +157,8 @@ describe('SlotEditDialog', () => {
   })
 
   it('recale la fin en conservant la durée quand le début passe après la fin', async () => {
-    // Slot en heure LOCALE naïve (sans Z) → assertions d'heures déterministes (indép. du fuseau).
-    const slot: Slot = { ...mockSlot, startTime: '2026-03-15T09:00:00', endTime: '2026-03-15T11:00:00' } // durée 2h
+    // 09h00 → 11h00 à Paris : durée 2h.
+    const slot: Slot = { ...mockSlot, startTime: '2026-03-15T08:00:00Z', endTime: '2026-03-15T10:00:00Z' }
     render(<SlotEditDialog slot={slot} open={true} onOpenChange={vi.fn()} />, { wrapper })
 
     const user = userEvent.setup({ pointerEventsCheck: 0 })
@@ -155,14 +173,20 @@ describe('SlotEditDialog', () => {
     expect(
       screen.getByText(/Fin ajustée automatiquement à 16:00 \(durée conservée\)/)
     ).toBeInTheDocument()
+    // Le champ de fin décrit par la note de recalage puis par la mention FR86
+    // (organisation à Paris, process à New York).
+    expect(screen.getByLabelText(/Date et heure de fin/)).toHaveAttribute(
+      'aria-describedby',
+      'edit-end-autoadjust edit-hours-note',
+    )
     // L'erreur de plage a disparu et le submit est réactivé.
     expect(screen.queryByText(/doit être après le début/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enregistrer' })).not.toBeDisabled()
   })
 
   it("note l'ajustement avec la date quand la fin bascule au lendemain", async () => {
-    // Slot local naïf, durée 1h30, tard le soir → le recalage franchit minuit.
-    const slot: Slot = { ...mockSlot, startTime: '2026-03-15T09:15:00', endTime: '2026-03-15T10:45:00' }
+    // 09h15 → 10h45 à Paris, durée 1h30 : avancé tard le soir, le recalage franchit minuit.
+    const slot: Slot = { ...mockSlot, startTime: '2026-03-15T08:15:00Z', endTime: '2026-03-15T09:45:00Z' }
     render(<SlotEditDialog slot={slot} open={true} onOpenChange={vi.fn()} />, { wrapper })
 
     const user = userEvent.setup({ pointerEventsCheck: 0 })
@@ -263,21 +287,55 @@ describe('SlotEditDialog', () => {
     expect(submitButton).not.toBeDisabled()
   })
 
-  describe('Aperçu inscrits (lecture seule)', () => {
+  describe('Inscrits et présence', () => {
+    const aliceEntry: AdminRosterEntry = {
+      bookingId: 'b1',
+      userId: 'u1',
+      name: 'Alice Bernard',
+      isAbsent: false,
+      isAccountable: true,
+      attendanceChangedAt: null,
+      attendanceChangedBy: null,
+    }
+
     it('affiche le roster des inscrits en mode édition', () => {
-      const slotWithVolunteers: Slot = {
-        ...mockSlot,
-        currentBookings: 1,
-        volunteers: [{ id: 'u1', name: 'Alice Bernard' }],
-      }
+      const slotWithRoster: Slot = { ...mockSlot, currentBookings: 1, roster: [aliceEntry] }
 
       render(
-        <SlotEditDialog slot={slotWithVolunteers} open onOpenChange={vi.fn()} />,
+        <SlotEditDialog slot={slotWithRoster} open onOpenChange={vi.fn()} />,
         { wrapper }
       )
 
       expect(screen.getByRole('heading', { name: /Inscrits/ })).toBeInTheDocument()
       expect(screen.getByText('Alice Bernard')).toBeInTheDocument()
+    })
+
+    it("lit la présence dans la liste vivante, pas dans l'instantané pris à l'ouverture", () => {
+      const snapshot: Slot = { ...mockSlot, currentBookings: 1, roster: [aliceEntry] }
+      vi.mocked(useAdminSlotsModule.useAdminSlots).mockReturnValue({
+        ...vi.mocked(useAdminSlotsModule.useAdminSlots)(mockSlot.eventId),
+        slots: [{ ...snapshot, roster: [{ ...aliceEntry, isAbsent: true }] }],
+      })
+
+      render(<SlotEditDialog slot={snapshot} open onOpenChange={vi.fn()} />, { wrapper })
+
+      expect(screen.getByText('Absent')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Rétablir la présence : Alice Bernard' })).toBeInTheDocument()
+    })
+
+    it("marque absent sans soumettre le formulaire du créneau", async () => {
+      const setAttendance = vi.fn()
+      vi.mocked(useAdminSlotsModule.useAdminSlots).mockReturnValue({
+        ...vi.mocked(useAdminSlotsModule.useAdminSlots)(mockSlot.eventId),
+        setAttendance,
+      })
+      const slotWithRoster: Slot = { ...mockSlot, currentBookings: 1, roster: [aliceEntry] }
+
+      render(<SlotEditDialog slot={slotWithRoster} open onOpenChange={vi.fn()} />, { wrapper })
+      await userEvent.click(screen.getByRole('button', { name: 'Marquer absent : Alice Bernard' }))
+
+      expect(setAttendance).toHaveBeenCalledWith('b1', true, 'Alice Bernard')
+      expect(updateSlotMock).not.toHaveBeenCalled()
     })
 
     it('masque le roster en mode création', () => {
@@ -628,6 +686,35 @@ describe('SlotEditDialog', () => {
 
       window.confirm = originalConfirm
     })
+
+    it('le dialogue de suppression suit le créneau vivant, pas l’instantané pris à l’ouverture', async () => {
+      const deleteSlotAsync = vi.fn().mockResolvedValue(undefined)
+      vi.mocked(useAdminSlotsModule.useAdminSlots).mockReturnValue({
+        updateSlot: updateSlotMock,
+        isUpdating: false,
+        // Deux inscrits arrivés pendant que le panneau était ouvert.
+        slots: [{ ...mockSlot, currentBookings: 2 }],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+        createSlot: vi.fn(),
+        isCreating: false,
+        deleteSlot: vi.fn(),
+        deleteSlotAsync,
+        isDeleting: false,
+      } as unknown as ReturnType<typeof useAdminSlotsModule.useAdminSlots>)
+
+      render(<SlotEditDialog slot={{ ...mockSlot, currentBookings: 0 }} open onOpenChange={vi.fn()} />, { wrapper })
+
+      await userEvent.click(screen.getByRole('button', { name: /Supprimer/i }))
+      const dialog = await screen.findByRole('alertdialog')
+      expect(within(dialog).getByText('Annuler ce créneau ?')).toBeInTheDocument()
+      const confirm = within(dialog).getByRole('button', { name: 'Annuler le créneau' })
+      await waitFor(() => expect(confirm).toBeEnabled())
+      await userEvent.click(confirm)
+
+      expect(deleteSlotAsync).toHaveBeenCalledWith('slot-123', undefined, true)
+    })
   })
 
   describe('Créneau annulé (lecture seule)', () => {
@@ -701,11 +788,10 @@ describe('SlotEditDialog', () => {
 
       expect(createSlotAsyncMock).toHaveBeenCalledTimes(1)
       const payload = createSlotAsyncMock.mock.calls[0][0] as { startTime: string; endTime: string }
-      const start = new Date(payload.startTime)
-      const end = new Date(payload.endTime)
-      expect(end.getTime()).toBeGreaterThan(start.getTime())
-      // Jours calendaires locaux distincts (le payload combine bien endDate≠startDate).
-      expect(end.getDate()).not.toBe(start.getDate())
+      expect(Date.parse(payload.endTime)).toBeGreaterThan(Date.parse(payload.startTime))
+      // Jours de l'organisation distincts : 15 et 17 mars à Paris.
+      expect(orgDayOf(payload.startTime)).toBe('2026-03-15')
+      expect(orgDayOf(payload.endTime)).toBe('2026-03-17')
     })
 
     it('bloque l\'enregistrement et marque le champ de fin en erreur si fin < début', async () => {
@@ -724,8 +810,9 @@ describe('SlotEditDialog', () => {
       const submitButton = screen.getByRole('button', { name: 'Enregistrer' })
       expect(submitButton).toBeDisabled()
       expect(endDateInput).toHaveAttribute('aria-invalid', 'true')
-      // a11y (review #3) : le message est relié au champ et exposé comme alerte.
-      expect(endDateInput).toHaveAttribute('aria-describedby', 'edit-end-error')
+      // a11y (review #3) : le message est relié au champ et exposé comme alerte,
+      // avant la mention FR86 (organisation à Paris, process à New York).
+      expect(endDateInput).toHaveAttribute('aria-describedby', 'edit-end-error edit-hours-note')
       expect(screen.getByRole('alert')).toHaveTextContent(/après le début/)
       expect(
         screen.getByText(/La date\/heure de fin doit être après le début/)
@@ -809,6 +896,20 @@ describe('SlotEditDialog', () => {
 
       expect(screen.getByText(/Ce créneau dure 8 jours/)).toBeInTheDocument()
     })
+
+    // AD-7 (story 28.5) : une fin à 00h00 pile (Paris) n'occupe pas le lendemain.
+    it('20h → 00h (Paris) : aucun badge multi-jours', () => {
+      const evening: Slot = { ...mockSlot, startTime: '2026-03-15T19:00:00Z', endTime: '2026-03-15T23:00:00Z' }
+      render(<SlotEditDialog slot={evening} open={true} onOpenChange={vi.fn()} />, { wrapper })
+      expect(screen.queryByText(/Multi-jours/)).not.toBeInTheDocument()
+    })
+
+    it('15 mars 20h → 22 mars 00h (Paris) : 7 jours occupés, pas d’avertissement', () => {
+      const week: Slot = { ...mockSlot, startTime: '2026-03-15T19:00:00Z', endTime: '2026-03-21T23:00:00Z' }
+      render(<SlotEditDialog slot={week} open={true} onOpenChange={vi.fn()} />, { wrapper })
+      expect(screen.getByText(/Multi-jours.*7 jours/)).toBeInTheDocument()
+      expect(screen.queryByText(/Vérifiez la plage avant d'enregistrer/)).not.toBeInTheDocument()
+    })
   })
 
   describe('Switch de notification', () => {
@@ -888,6 +989,155 @@ describe('SlotEditDialog', () => {
         'slot-123',
         expect.objectContaining({ notifyBookings: false })
       )
+    })
+  })
+
+  // AD-6 (story 28.6) : jour + heure saisis dans le fuseau de l'organisation,
+  // convertis par la seule `orgInstantOf`. Process en America/New_York.
+  describe('Saisie dans le fuseau de l’organisation (AD-6)', () => {
+    async function pickStartHour(hour: string) {
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      await user.click(screen.getByLabelText(/Date et heure de début/))
+      await user.click(
+        within(screen.getByRole('listbox', { name: 'Heures' })).getByRole('option', { name: hour })
+      )
+      await user.keyboard('{Escape}')
+      return user
+    }
+
+    it('saisie de 14h sous un navigateur à six heures d’écart : instant de 14h à l’organisation', async () => {
+      // 1er février : Paris UTC+1, New York UTC−5. 10h00 → 12h00 à Paris.
+      const slot: Slot = { ...mockSlot, startTime: '2026-02-01T09:00:00Z', endTime: '2026-02-01T11:00:00Z' }
+      render(<SlotEditDialog slot={slot} open onOpenChange={vi.fn()} />, { wrapper })
+
+      const user = await pickStartHour('14')
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+      // 14h00 à Paris = 13h00Z (14h00 à New York serait 19h00Z). Fin recalée à 16h00, durée conservée.
+      expect(updateSlotMock).toHaveBeenCalledWith(
+        'slot-123',
+        expect.objectContaining({ startTime: '2026-02-01T13:00:00.000Z', endTime: '2026-02-01T15:00:00.000Z' })
+      )
+    })
+
+    it('heure inexistante (Paris, 29/03/2026 02h30) : message sous le champ, rien n’est envoyé', async () => {
+      // 10h30 → 11h30 à Paris (UTC+2 ce jour-là après 02h00).
+      const slot: Slot = { ...mockSlot, startTime: '2026-03-29T08:30:00Z', endTime: '2026-03-29T09:30:00Z' }
+      render(<SlotEditDialog slot={slot} open onOpenChange={vi.fn()} />, { wrapper })
+
+      await pickStartHour('02')
+
+      const startField = screen.getByLabelText(/Date et heure de début/)
+      expect(startField).toHaveTextContent('29 mars 2026 à 02:30')
+      expect(startField).toHaveAttribute('aria-invalid', 'true')
+      expect(startField).toHaveAttribute('aria-describedby', 'edit-start-error edit-hours-note')
+      expect(screen.getByRole('alert')).toHaveTextContent("02h30 n'existe pas le 29/03/2026 (changement d'heure)")
+      // Aucun badge ni recalage deviné sur une heure qui n'existe pas.
+      expect(screen.queryByText(/Fin ajustée automatiquement/)).not.toBeInTheDocument()
+
+      const submit = screen.getByRole('button', { name: 'Enregistrer' })
+      expect(submit).toBeDisabled()
+      expect(submit).toHaveAttribute('aria-describedby', 'edit-start-error')
+      // Même une soumission forcée (Entrée dans le formulaire) n'envoie rien.
+      fireEvent.submit(document.getElementById('slot-form')!)
+      expect(updateSlotMock).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      // 09h30 → 10h30 à Paris (UTC+1 après le retour à l'heure d'hiver).
+      ['Europe/Paris', '2026-10-25T08:30:00Z', '2026-10-25T09:30:00Z', '2026-10-25T00:30:00.000Z'],
+      // 09h30 → 10h30 à Sydney (UTC+10 après le retour à l'heure normale).
+      ['Australia/Sydney', '2026-04-04T23:30:00Z', '2026-04-05T00:30:00Z', '2026-04-04T15:30:00.000Z'],
+    ])('heure double (%s, 02h30) : l’instant le plus tôt est enregistré', async (zone, start, end, earliest) => {
+      setOrgTimezone(zone)
+      try {
+        render(<SlotEditDialog slot={{ ...mockSlot, startTime: start, endTime: end }} open onOpenChange={vi.fn()} />, { wrapper })
+
+        const user = await pickStartHour('02')
+        await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+        // La fin, non touchée, repart telle quelle.
+        expect(updateSlotMock).toHaveBeenCalledWith(
+          'slot-123',
+          expect.objectContaining({ startTime: earliest, endTime: end })
+        )
+      } finally {
+        setOrgTimezone('Europe/Paris')
+      }
+    })
+
+    it('formulaire rouvert, seule la description modifiée : instants d’origine renvoyés tels quels', async () => {
+      // Début = SECONDE occurrence de 02h30 le 25/10/2026 (UTC+1) : reconvertie,
+      // elle deviendrait la première (00h30Z). Fin sous une autre graphie (+01:00).
+      const slot: Slot = { ...mockSlot, startTime: '2026-10-25T01:30:00Z', endTime: '2026-10-25T03:00:00+01:00' }
+      const { rerender } = render(<SlotEditDialog slot={slot} open onOpenChange={vi.fn()} />, { wrapper })
+      rerender(<SlotEditDialog slot={slot} open={false} onOpenChange={vi.fn()} />)
+      rerender(<SlotEditDialog slot={slot} open onOpenChange={vi.fn()} />)
+
+      fireEvent.change(screen.getByLabelText(/Description/i), { target: { value: 'Nouvelle description' } })
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+      expect(updateSlotMock).toHaveBeenCalledWith(
+        'slot-123',
+        expect.objectContaining({
+          startTime: '2026-10-25T01:30:00Z',
+          endTime: '2026-10-25T03:00:00+01:00',
+          description: 'Nouvelle description',
+        })
+      )
+    })
+
+    it('pas de recalage « durée conservée » vers la seconde occurrence d’une heure double', async () => {
+      // 01h30 → 02h30 (UTC+2) le 25/10/2026, durée 1 h. Début avancé à 02h30
+      // (première occurrence, 00h30Z) : fin recalée = 01h30Z = 02h30 UTC+1, que la
+      // saisie relirait comme 00h30Z. Aucun recalage ; l'erreur de plage reste.
+      const slot: Slot = { ...mockSlot, startTime: '2026-10-24T23:30:00Z', endTime: '2026-10-25T00:30:00Z' }
+      render(<SlotEditDialog slot={slot} open onOpenChange={vi.fn()} />, { wrapper })
+
+      await pickStartHour('02')
+
+      expect(screen.queryByText(/Fin ajustée automatiquement/)).not.toBeInTheDocument()
+      expect(screen.getByText(/La date\/heure de fin doit être après le début/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled()
+    })
+
+    it('début désélectionné puis re-choisi : la fin synchronisée suit le nouveau jour', async () => {
+      render(<SlotEditDialog slot={mockSlot} open onOpenChange={vi.fn()} />, { wrapper })
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      await user.click(screen.getByLabelText(/Date et heure de début/))
+      // Clic sur le jour déjà choisi : désélection (début vidé), puis nouveau jour.
+      await user.click(within(screen.getByRole('grid')).getByText('15'))
+      await user.click(within(screen.getByRole('grid')).getByText('20'))
+      await user.keyboard('{Escape}')
+
+      expect(screen.getByLabelText(/Date et heure de fin/)).toHaveTextContent('20 mars 2026 à 12:00')
+    })
+  })
+
+  describe('mention « Heures de … » (FR86)', () => {
+    it('dans l’en-tête du panneau, rattachée aux deux champs, quand le navigateur a un autre décalage', () => {
+      render(<SlotEditDialog slot={mockSlot} open onOpenChange={vi.fn()} />, { wrapper })
+      // En-tête du panneau, à côté du titre, hors du nom accessible du dialog.
+      const note = screen.getByText('Heures de Paris')
+      // Le lecteur d'écran entend aussi pourquoi (complément sr-only).
+      expect(note).toHaveTextContent("Heures de Paris, fuseau de l'association")
+      expect(note).toHaveAttribute('id', 'edit-hours-note')
+      expect(screen.getByRole('heading', { name: 'Modifier le créneau' }).parentElement).toContainElement(note)
+      expect(screen.getByRole('dialog', { name: 'Modifier le créneau' })).toBeInTheDocument()
+      expect(screen.getByLabelText(/Date et heure de début/)).toHaveAttribute('aria-describedby', 'edit-hours-note')
+      expect(screen.getByLabelText(/Date et heure de fin/)).toHaveAttribute('aria-describedby', 'edit-hours-note')
+    })
+
+    it('absente, et non référencée, quand les décalages coïncident (Toronto, process à New York)', () => {
+      setOrgTimezone('America/Toronto')
+      try {
+        render(<SlotEditDialog slot={mockSlot} open onOpenChange={vi.fn()} />, { wrapper })
+        expect(screen.queryByText(/^Heures de/)).not.toBeInTheDocument()
+        expect(screen.getByLabelText(/Date et heure de début/)).not.toHaveAttribute('aria-describedby')
+        expect(screen.getByLabelText(/Date et heure de fin/)).not.toHaveAttribute('aria-describedby')
+      } finally {
+        setOrgTimezone('Europe/Paris')
+      }
     })
   })
 })

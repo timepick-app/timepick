@@ -3,6 +3,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemberReservationsPopover } from '../MemberReservationsPopover'
 import type { Booking } from '@/types/booking'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // ---------------------------------------------------------------------------
 // Mock useMediaQuery — contrôle desktop (Popover) vs mobile (Sheet).

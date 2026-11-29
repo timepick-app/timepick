@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { LayoutDashboard, CalendarDays, Users, Settings, ChevronDown } from 'lucide-react'
+import { LayoutDashboard, CalendarDays, Users, Clock, Settings, ChevronDown } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
@@ -71,6 +71,7 @@ const adminSettingsSubItems: NavSubItem[] = [
   { id: 'nav-settings-email', label: "Serveur d'email", href: '/admin/settings?tab=email' },
   { id: 'nav-settings-template', label: "Modèle d'email", href: '/admin/settings?tab=email-template' },
   { id: 'nav-settings-calendar', label: 'Calendrier', href: '/admin/settings?tab=calendar' },
+  { id: 'nav-settings-exercises', label: 'Exercices', href: '/admin/settings?tab=exercises' },
   { id: 'nav-settings-auth', label: 'Authentification', href: '/admin/settings?tab=auth' },
 ]
 
@@ -78,6 +79,7 @@ const adminItems: NavItem[] = [
   { id: 'nav-dashboard', icon: LayoutDashboard, label: 'Tableau de bord', href: '/admin', exact: true },
   { id: 'nav-events', icon: CalendarDays, label: 'Événements', href: '/admin/events' },
   { id: 'nav-users', icon: Users, label: 'Membres', href: '/admin/users' },
+  { id: 'nav-hours', icon: Clock, label: 'Heures', href: '/admin/heures' },
   {
     id: 'nav-settings',
     icon: Settings,

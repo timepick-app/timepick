@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
+import { setOrgTimezone } from '../orgTime'
 import {
   GRANULARITY_LABELS,
   pickAutoGranularity,
@@ -23,6 +24,12 @@ import {
 } from '../peaks'
 
 const DAY = 86_400_000
+
+// Process en America/New_York (vitest.config.ts) ; organisation posée en
+// Europe/Paris, America/Toronto quand le test le dit.
+beforeEach(() => {
+  setOrgTimezone('Europe/Paris')
+})
 
 // Instants de référence (UTC) — l'été, Paris est en CEST (+2).
 const JUN12_1430_PARIS = Date.UTC(2026, 5, 12, 12, 30, 0) // 2026-06-12T12:30:00Z → 14:30 Paris
@@ -112,6 +119,13 @@ describe('bucketize', () => {
     expect(buckets[0].key).toBe(Date.UTC(2026, 5, 8))
     expect(buckets[0].label).toMatch(/8\s+juin/)
     expect(buckets[0].fullLabel).toMatch(/semaine du 8\s+juin/)
+  })
+
+  it('jour : libellé court « ven. 12 » et complet « vendredi 12 juin » (jour de l’organisation)', () => {
+    // 2026-06-12T22:30Z = samedi 13 juin 00h30 à Paris : le jour est celui de l'organisation.
+    const buckets = bucketize([Date.UTC(2026, 5, 12, 10), Date.UTC(2026, 5, 12, 22, 30)], 'day')
+    expect(buckets.map(b => b.label)).toEqual(['ven. 12', 'sam. 13'])
+    expect(buckets[0].fullLabel).toBe('vendredi 12 juin')
   })
 
   it('mois : gap-fill à travers un changement de mois', () => {
@@ -245,6 +259,17 @@ describe('eventExtent', () => {
     expect(ext.to).toBe(Date.UTC(2026, 8, 1))
   })
 
+  it('endDate à minuit pile (Paris) : to = minuit du lendemain du dernier jour occupé (AD-7)', () => {
+    const ext = eventExtent({
+      opensAt: '2026-06-01T08:00:00Z',
+      createdAt: '2026-05-01T00:00:00Z',
+      // 14 juin 22:00Z = 15 juin 00h00 à Paris : dernier jour occupé le 14.
+      endDate: '2026-06-14T22:00:00Z',
+      localTimestamps: [],
+    })
+    expect(ext.to).toBe(Date.UTC(2026, 5, 15))
+  })
+
   it('repli to = minuit du lendemain du dernier timestamp si endDate null', () => {
     const early = toNaiveLocal(Date.UTC(2026, 5, 10, 0, 0))
     const last = toNaiveLocal(Date.UTC(2026, 5, 15, 12, 0)) // 12:00Z → 14:00 Paris le 15 juin
@@ -278,6 +303,15 @@ describe('toNaiveLocal', () => {
     expect(d.getUTCHours()).toBe(14)
     expect(d.getUTCMinutes()).toBe(2)
     expect(d.getUTCDate()).toBe(22)
+  })
+
+  it('suit le fuseau de l’organisation : le même instant change de jour à Toronto', () => {
+    // 2026-06-22T02:30:00Z = 22 juin 04:30 à Paris, 21 juin 22:30 à Toronto (EDT).
+    const instant = Date.UTC(2026, 5, 22, 2, 30)
+    expect(toNaiveLocal(instant)).toBe(Date.UTC(2026, 5, 22, 4, 30))
+    setOrgTimezone('America/Toronto')
+    expect(toNaiveLocal(instant)).toBe(Date.UTC(2026, 5, 21, 22, 30))
+    expect(bucketize([instant], 'day')[0].key).toBe(Date.UTC(2026, 5, 21))
   })
 })
 

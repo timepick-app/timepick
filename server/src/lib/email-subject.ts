@@ -93,6 +93,8 @@ export const SUBJECT_VARIABLES_BY_TEMPLATE: Record<
   reservation_confirmation: SLOT_VARIABLES,
   cancellation_confirmation: SLOT_VARIABLES,
   unregistration_confirmation: SLOT_VARIABLES,
+  attendance_absent: SLOT_VARIABLES,
+  attendance_restored: SLOT_VARIABLES,
   account_created: NAME_VARIABLES,
   role_promoted: NAME_VARIABLES,
   role_demoted: NAME_VARIABLES,

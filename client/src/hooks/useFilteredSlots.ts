@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { Slot } from '../types/slot'
+import { formatOrgInstant } from '../lib/orgTime'
 
 /**
  * Time of day periods for filtering
@@ -39,10 +40,10 @@ export const DEFAULT_FILTERS: SlotFilters = {
 }
 
 /**
- * Get the time of day for a given date
+ * Get the time of day of an instant, in the organization's timezone (FR85)
  */
-function getTimeOfDay(date: Date): TimeOfDay | null {
-  const hour = date.getHours()
+function getTimeOfDay(instant: string): TimeOfDay | null {
+  const hour = Number(formatOrgInstant(instant, 'H'))
   if (hour >= 6 && hour < 12) return 'morning'
   if (hour >= 12 && hour < 18) return 'afternoon'
   if (hour >= 18 && hour < 24) return 'evening'
@@ -70,8 +71,7 @@ export function useFilteredSlots(slots: Slot[], filters: SlotFilters): Slot[] {
     return slots.filter((slot) => {
       // AC2: Time of day filter
       if (filters.timeOfDay.length > 0) {
-        const startTime = new Date(slot.startTime)
-        const slotTimeOfDay = getTimeOfDay(startTime)
+        const slotTimeOfDay = getTimeOfDay(slot.startTime)
 
         // Skip slot if its time of day is not in the selected filters
         if (!slotTimeOfDay || !filters.timeOfDay.includes(slotTimeOfDay)) {

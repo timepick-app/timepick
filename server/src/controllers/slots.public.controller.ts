@@ -1,6 +1,8 @@
 import { Request, Response } from 'express'
 import { slotService } from '../services/slot.service'
 import { NotFoundError } from '../errors/NotFoundError'
+import { ConflictError } from '../errors/ConflictError'
+import { reservationService } from '../services/reservation.service'
 import { eventUsersService } from '../services/eventUsers.service'
 import { query, getClient } from '../db'
 import { VOLUNTEERS_AGG_FRAGMENT } from '../utils/slotSql'
@@ -288,16 +290,15 @@ export const cancelBooking = async (req: Request, res: Response): Promise<void> 
   }
 
   try {
-    // Check if the slot has already ended
-    const slotResult = await query('SELECT end_time FROM slots WHERE id = $1', [slotId])
-    if (slotResult.rows.length > 0 && new Date(slotResult.rows[0].end_time) < new Date()) {
-      res.status(400).json({ error: 'Ce créneau est passé. Les annulations ne sont plus possibles.' })
-      return
-    }
-
-    await query('DELETE FROM bookings WHERE slot_id = $1 AND user_id = $2', [slotId, userId])
+    // Même garde que les deux autres chemins de désinscription : créneau
+    // terminé → 409 SLOT_PAST, la réservation est conservée.
+    await reservationService.removeOwnBooking({ slotId }, userId)
     res.json({ message: 'Booking cancelled' })
   } catch (err) {
+    if (err instanceof ConflictError) {
+      res.status(409).json({ error: err.message, code: err.code })
+      return
+    }
     console.error(err)
     res.status(500).json({ error: 'Cancellation failed' })
   }

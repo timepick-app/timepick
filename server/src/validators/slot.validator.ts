@@ -1,11 +1,15 @@
 import { z } from 'zod'
+import { offsetInstant } from './zod-utils'
+
+// Début et fin : instants à décalage explicite, jamais d'heure murale (AD-6) —
+// le serveur ne devine pas dans quel fuseau une heure naïve a été saisie.
 
 // Schéma de création de créneau
 export const createSlotSchema = z.object({
   eventId: z.string().uuid('Event ID invalide'),
-  startTime: z.coerce.date({ error: () => 'Date de début invalide' })
+  startTime: offsetInstant('Date de début invalide')
     .refine((date) => date > new Date(), 'La date de début doit être dans le futur'),
-  endTime: z.coerce.date({ error: () => 'Date de fin invalide' }),
+  endTime: offsetInstant('Date de fin invalide'),
   capacity: z.number().int('La capacité doit être un entier')
     .positive('La capacité doit être supérieure à 0')
     .max(100, 'La capacité ne peut pas dépasser 100'),
@@ -19,8 +23,8 @@ export const createSlotSchema = z.object({
 
 // Schéma de mise à jour de créneau
 export const updateSlotSchema = z.object({
-  startTime: z.coerce.date().optional(),
-  endTime: z.coerce.date().optional(),
+  startTime: offsetInstant('Date de début invalide').optional(),
+  endTime: offsetInstant('Date de fin invalide').optional(),
   capacity: z.number().int().positive().max(100).optional(),
   description: z.string()
     .max(500, 'La description ne peut pas dépasser 500 caractères')

@@ -244,6 +244,42 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
   </mj-column>
 </mj-section>`,
   },
+  attendance_absent: {
+    before: `<mj-section padding="20px">
+  <mj-column>
+    <!-- INTRO:START -->
+    <mj-text padding-bottom="8px">`,
+    afterIntroBeforeSig: `</mj-text>
+    <!-- INTRO:END -->
+    <mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
+    <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
+    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
+    <!-- SIG:START -->
+    <mj-text color="#999999" font-size="13px" padding-top="0">`,
+    after: `</mj-text>
+    <!-- SIG:END -->
+  </mj-column>
+</mj-section>`,
+  },
+  attendance_restored: {
+    before: `<mj-section padding="20px">
+  <mj-column>
+    <!-- INTRO:START -->
+    <mj-text padding-bottom="8px">`,
+    afterIntroBeforeSig: `</mj-text>
+    <!-- INTRO:END -->
+    <mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
+    <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
+    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
+    <!-- SIG:START -->
+    <mj-text color="#999999" font-size="13px" padding-top="0">`,
+    after: `</mj-text>
+    <!-- SIG:END -->
+  </mj-column>
+</mj-section>`,
+  },
 }
 
 // --- Pure helpers: parser & composer ---
@@ -486,11 +522,12 @@ export async function applyEmailTemplatePatch(
   )
 }
 
-// Clés UI réinitialisables par le reset global. Toutes les clés système
+// Clés UI réinitialisables par le reset global : toutes les clés système
 // (magic_link_login, reservation_confirmation, account_created,
 // cancellation_confirmation, role_promoted, role_demoted,
-// unregistration_confirmation) sont incluses —
-// seul 'invitation' reste géré séparément via PUT brut. Voir design R2.
+// unregistration_confirmation, attendance_absent, attendance_restored) et
+// 'invitation'. Seul 'slot_modification' (corps dynamique) en est exclu.
+// Voir design R2.
 const UI_RESETTABLE_TEMPLATE_KEYS = [
   'invitation',
   'magic_link_login',
@@ -500,10 +537,12 @@ const UI_RESETTABLE_TEMPLATE_KEYS = [
   'role_promoted',
   'role_demoted',
   'unregistration_confirmation',
+  'attendance_absent',
+  'attendance_restored',
 ] as const satisfies readonly TemplateKey[]
 
 /**
- * Reset transactionnel global : restaure les 8 corps UI en valeur factory ET
+ * Reset transactionnel global : restaure les 10 corps UI en valeur factory ET
  * restaure le design partagé (shell_parts owner_kind='template') en valeur
  * factory — la carte shell commune @ template[invitation] est remise à sa
  * valeur migration-018 (PAS supprimée, sinon la cascade retombe sur le header

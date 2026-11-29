@@ -18,13 +18,14 @@ vi.mock('@/hooks/useAdminSlots', () => ({
 }))
 
 import { useAdminSlots } from '@/hooks/useAdminSlots'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts), organisation posée en
+// Europe/Paris : chaque heure murale ou jour attendu diffère de ce que donnerait
+// une lecture dans le fuseau du process.
+setOrgTimezone('Europe/Paris')
 
 const mockUseAdminSlots = useAdminSlots as unknown as ReturnType<typeof vi.fn> & { mockReturnValue: (v: MockUseAdminSlotsReturn) => void }
-
-// Zone prescrite pour les assertions « piège UTC » (story 1.1, NFR1 — DST).
-// Déterministes uniquement sous Europe/Paris → exécutées via `TZ=Europe/Paris`,
-// skippées ailleurs (cf. lib/__tests__/utils.test.ts).
-const isParisTZ = Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Paris'
 
 describe('useEventSlots', () => {
   const mockSlots: Slot[] = [
@@ -164,8 +165,9 @@ describe('useEventSlots', () => {
 
       const firstEvent = result.current.events[0]
       expect(firstEvent.id).toBe('slot-1')
-      expect(firstEvent.start).toBe('2026-01-26T09:00:00.000Z')
-      expect(firstEvent.end).toBe('2026-01-26T10:00:00.000Z')
+      // Heures murales de l'organisation sans décalage (AD-5) : 09:00Z = 10h00 à Paris.
+      expect(firstEvent.start).toBe('2026-01-26T10:00:00')
+      expect(firstEvent.end).toBe('2026-01-26T11:00:00')
       expect(firstEvent.extendedProps).toBeDefined()
       expect(firstEvent.extendedProps.capacity).toBe(5)
       expect(firstEvent.extendedProps.currentBookings).toBe(0)
@@ -340,9 +342,10 @@ describe('useEventSlots', () => {
       const event = result.current.events[0]
       expect(event.allDay).toBe(true)
       expect(event.classNames).toContain('fc-event--multiday')
-      // M1 — fin EXCLUSIVE en date locale (yyyy-MM-dd), pas l'ISO brut : FC
+      // M1 — fin EXCLUSIVE en jour de l'organisation, pas l'ISO brut : FC
       // couvrirait sinon un jour de moins (le dernier). cf. getAllDayExclusiveEnd.
-      expect(event.end).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(event.start).toBe('2026-03-15T10:00:00')
+      expect(event.end).toBe('2026-03-18')
       // M3 — libellé COMPACT (« d MMM HHhmm → d MMM HHhmm ») + occupation. La
       // flèche prouve l'usage de formatSlotRangeCompact (forme longue « du … au … »
       // réservée au tooltip, non contraint en largeur).
@@ -366,17 +369,17 @@ describe('useEventSlots', () => {
       const event = result.current.events[0]
       expect(event.allDay).toBe(false)
       expect(event.classNames).not.toContain('fc-event--multiday')
-      // M1 — mono-jour : fin = ISO brut inchangé (event timed, pas all-day).
-      expect(event.end).toBe(mockSlots[0].endTime)
+      // M1 — mono-jour : fin = heure murale de l'organisation (event timed, pas all-day).
+      expect(event.end).toBe('2026-01-26T11:00:00')
       // M3 — pas de libellé multi-jours : la barre mono-jour utilise `title`.
       expect(event.extendedProps.multiDayLabel).toBeUndefined()
     })
 
-    it.runIf(isParisTZ)(
-      'allDay suit le jour calendaire LOCAL (piège UTC hiver) : 23h30→00h30 local → true',
+    it(
+      "allDay suit le jour de l'organisation (piège UTC hiver) : 23h30→00h30 à Paris → true",
       () => {
-        // Paris CET : 22:30Z = 15 mars 23h30 local ; 23:30Z = 16 mars 00h30 local.
-        // Même jour UTC (15) mais jours locaux différents → multi-jours en local.
+        // Paris CET : 22:30Z = 15 mars 23h30 ; 23:30Z = 16 mars 00h30. Même jour
+        // UTC et à New York (process, le 15) mais jours de l'organisation différents.
         const utcTrap: Slot = {
           id: 'slot-utc-trap',
           eventId: 'event-1',
@@ -401,12 +404,16 @@ describe('useEventSlots', () => {
           wrapper: createWrapper()
         })
 
-        expect(result.current.events[0].allDay).toBe(true)
+        const event = result.current.events[0]
+        expect(event.allDay).toBe(true)
+        expect(event.start).toBe('2026-03-15T23:30:00')
+        // Dernier jour occupé le 16 → fin exclusive le 17 : barre sur le 15 et le 16.
+        expect(event.end).toBe('2026-03-17')
       }
     )
 
-    it.runIf(isParisTZ)(
-      'barre multi-jours : fin exclusive = dernier jour occupé + 1 (date locale, AC1)',
+    it(
+      "barre multi-jours : fin exclusive = dernier jour occupé + 1 (jour de l'organisation, AC1)",
       () => {
         // 15 mars 09h00Z → 17 mars 17h00Z = 18h00 Paris le 17 (dernier jour
         // occupé) → fin exclusive FC = 18 mars (sinon le 17 serait tronqué).
@@ -437,6 +444,55 @@ describe('useEventSlots', () => {
         expect(result.current.events[0].end).toBe('2026-03-18')
       }
     )
+
+    it("barre multi-jours finissant à minuit pile (organisation) : fin exclusive = jour de fin, hiver et été", () => {
+      // Hiver : 17 mars 00h00 Paris = 16 mars 23:00Z ; été : 17 juin 00h00 Paris = 16 juin 22:00Z.
+      // Dernier jour occupé = la veille → fin exclusive = le 17 (sans le − 1 ms : le 18).
+      const base = { ...mockSlots[0], id: 'slot-midnight' }
+      for (const [startTime, endTime, expected] of [
+        ['2026-03-15T09:00:00.000Z', '2026-03-16T23:00:00.000Z', '2026-03-17'],
+        ['2026-06-15T08:00:00.000Z', '2026-06-16T22:00:00.000Z', '2026-06-17'],
+      ]) {
+        mockUseAdminSlots.mockReturnValue({ slots: [{ ...base, startTime, endTime }], isLoading: false, error: null, refetch: vi.fn() })
+        const { result } = renderHook(() => useEventSlots('event-1'), { wrapper: createWrapper() })
+        expect(result.current.events[0].allDay).toBe(true)
+        expect(result.current.events[0].end).toBe(expected)
+      }
+    })
+
+    it('20h → 00h (Paris) : bloc horaire sur son jour, pas une barre all-day (AD-7)', () => {
+      // 11 juin 18:00Z → 22:00Z = 20h00 → 00h00 à Paris.
+      const evening = { ...mockSlots[0], id: 'slot-evening', startTime: '2026-06-11T18:00:00.000Z', endTime: '2026-06-11T22:00:00.000Z' }
+      mockUseAdminSlots.mockReturnValue({ slots: [evening], isLoading: false, error: null, refetch: vi.fn() })
+      const event = renderHook(() => useEventSlots('event-1'), { wrapper: createWrapper() }).result.current.events[0]
+      expect(event.allDay).toBe(false)
+      expect(event.classNames).not.toContain('fc-event--multiday')
+      expect(event.start).toBe('2026-06-11T20:00:00')
+      expect(event.end).toBe('2026-06-12T00:00:00')
+    })
+
+    it('Toronto : un instant qui change de jour entre Paris et Toronto', () => {
+      // 12 juin 02:30Z = 04h30 le 12 à Paris, 22h30 le 11 à Toronto.
+      const late: Slot = {
+        ...mockSlots[0],
+        id: 'slot-late',
+        startTime: '2026-06-12T02:30:00.000Z',
+        endTime: '2026-06-12T03:30:00.000Z',
+      }
+      mockUseAdminSlots.mockReturnValue({ slots: [late], isLoading: false, error: null, refetch: vi.fn() })
+      const render = () => renderHook(() => useEventSlots('event-1'), { wrapper: createWrapper() }).result.current.events[0]
+
+      expect(render().start).toBe('2026-06-12T04:30:00')
+      setOrgTimezone('America/Toronto')
+      try {
+        const event = render()
+        expect(event.start).toBe('2026-06-11T22:30:00')
+        expect(event.end).toBe('2026-06-11T23:30:00')
+        expect(event.allDay).toBe(false)
+      } finally {
+        setOrgTimezone('Europe/Paris')
+      }
+    })
   })
 
   describe('Edge cases', () => {

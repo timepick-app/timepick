@@ -15,6 +15,7 @@ type QueryResult = { rows: Record<string, unknown>[]; rowCount?: number }
 const mockQuery = jest.fn() as jest.MockedFunction<(query: string, params?: unknown[]) => Promise<QueryResult>>
 const mockSendReservationEmail = jest.fn() as jest.MockedFunction<(data: { slotDate: string; slotTime: string }) => Promise<boolean>>
 const mockSendSlotCancellationEmail = jest.fn() as jest.MockedFunction<(data: { slotDate: string; slotTime: string }) => Promise<boolean>>
+const mockSendUnregistrationEmail = jest.fn() as jest.MockedFunction<(data: { slotDate: string; slotTime: string }) => Promise<boolean>>
 
 jest.mock('../../db', () => ({
   query: mockQuery,
@@ -30,6 +31,7 @@ jest.mock('../../db', () => ({
 jest.mock('../../services/email.service', () => ({
   sendReservationEmail: mockSendReservationEmail,
   sendSlotCancellationEmail: mockSendSlotCancellationEmail,
+  sendUnregistrationEmail: mockSendUnregistrationEmail,
 }))
 
 // Importer après les mocks
@@ -53,9 +55,9 @@ describe('reservationService.sendConfirmationEmailAsync — pré-format e-mail',
   })
 
   it('multi-jours : slotDate contient la plage « du … au … » (FR11)', async () => {
-    // Composantes locales → indépendant de la TZ du runner.
-    const start = new Date(2026, 5, 11, 9, 0)
-    const end = new Date(2026, 5, 13, 17, 0)
+    // Instants UTC : 09h00 et 17h00 heure de Paris (été), quel que soit le fuseau du runner.
+    const start = new Date('2026-06-11T07:00:00Z')
+    const end = new Date('2026-06-13T15:00:00Z')
     await reservationService.sendConfirmationEmailAsync(
       booking.id,
       slotFixture(start.toISOString(), end.toISOString()),
@@ -69,8 +71,8 @@ describe('reservationService.sendConfirmationEmailAsync — pré-format e-mail',
   })
 
   it('mono-jour : slotDate `dd/MM/yyyy` strictement inchangé (FR12)', async () => {
-    const start = new Date(2026, 5, 11, 9, 0)
-    const end = new Date(2026, 5, 11, 17, 0)
+    const start = new Date('2026-06-11T07:00:00Z')
+    const end = new Date('2026-06-11T15:00:00Z')
     await reservationService.sendConfirmationEmailAsync(
       booking.id,
       slotFixture(start.toISOString(), end.toISOString()),
@@ -81,6 +83,25 @@ describe('reservationService.sendConfirmationEmailAsync — pré-format e-mail',
     const arg = mockSendReservationEmail.mock.calls[0][0]
     expect(arg.slotDate).toBe('11/06/2026')
     expect(arg.slotTime).toBe('09h00 → 17h00')
+  })
+})
+
+describe('reservationService.sendUnregistrationEmailAsync — pré-format e-mail', () => {
+  it('créneau 23h → 01h heure de Paris : plage sur deux jours, heures de Paris', async () => {
+    jest.clearAllMocks()
+    mockQuery.mockResolvedValueOnce({
+      rows: [{
+        first_name: 'Jean', last_name: null, email: 'jean@example.com', event_name: 'Atelier', event_id: 'event-1',
+        start_time: new Date('2026-06-11T21:00:00Z'), end_time: new Date('2026-06-11T23:00:00Z'),
+      }],
+    })
+    mockSendUnregistrationEmail.mockResolvedValue(true)
+
+    await reservationService.sendUnregistrationEmailAsync('slot-1', 'user-1')
+
+    expect(mockSendUnregistrationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ slotDate: 'du 11/06/2026 au 12/06/2026', slotTime: '23h00 → 01h00' }),
+    )
   })
 })
 
@@ -113,8 +134,8 @@ describe('slotService.cancelSlot — pré-format e-mail d’annulation admin (AC
   })
 
   it('multi-jours : slotDate = plage « du … au … » pour l’inscrit notifié (FR11/AC3)', async () => {
-    const start = new Date(2026, 5, 11, 9, 0)
-    const end = new Date(2026, 5, 13, 17, 0)
+    const start = new Date('2026-06-11T07:00:00Z')
+    const end = new Date('2026-06-13T15:00:00Z')
     arrangeCancelSlot(start, end)
 
     await slotService.cancelSlot('slot-1', 'Salle indisponible')
@@ -126,8 +147,8 @@ describe('slotService.cancelSlot — pré-format e-mail d’annulation admin (AC
   })
 
   it('mono-jour : slotDate `dd/MM/yyyy` strictement inchangé (FR12)', async () => {
-    const start = new Date(2026, 5, 11, 9, 0)
-    const end = new Date(2026, 5, 11, 17, 0)
+    const start = new Date('2026-06-11T07:00:00Z')
+    const end = new Date('2026-06-11T15:00:00Z')
     arrangeCancelSlot(start, end)
 
     await slotService.cancelSlot('slot-1')

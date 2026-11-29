@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { format } from 'date-fns'
+import { formatOrgInstant } from '../../lib/orgTime'
 import { fr } from 'date-fns/locale'
 import type { LucideIcon } from 'lucide-react'
 import { CalendarClock, CheckCircle2, AlertCircle } from 'lucide-react'
@@ -70,21 +70,16 @@ const FADE_OUT_DELAY = 2500
  * @returns Message formaté en français
  */
 function formatOpeningDateTime(slotStartTime: string): string {
-  const openingDate = new Date(slotStartTime)
-
   // Formatage de la date en français avec gestion du "1er" du mois
-  const day = openingDate.getDate()
-  const formattedDate = format(openingDate, 'd MMMM yyyy', { locale: fr })
-  const datePart = day === 1
+  const formattedDate = formatOrgInstant(slotStartTime, 'd MMMM yyyy', { locale: fr })
+  const datePart = formatOrgInstant(slotStartTime, 'd') === '1'
     ? formattedDate.replace(/^1\s/, '1er ')
     : formattedDate
 
-  // Formatage de l'heure uniquement si pas à minuit
-  const hours = openingDate.getHours()
-  const minutes = openingDate.getMinutes()
-  const timePart = (hours === 0 && minutes === 0)
+  // Formatage de l'heure uniquement si pas à minuit (heure de l'organisation)
+  const timePart = formatOrgInstant(slotStartTime, 'HH:mm') === '00:00'
     ? ''
-    : format(openingDate, ' à HH\'h\'mm', { locale: fr })
+    : formatOrgInstant(slotStartTime, ' à HH\'h\'mm', { locale: fr })
 
   return `Les inscriptions ouvrent le ${datePart}${timePart}`
 }

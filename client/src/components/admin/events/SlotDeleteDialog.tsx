@@ -14,6 +14,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { AlertTriangle } from 'lucide-react'
 import type { Slot } from '@/types/slot'
 import { buttonVariants } from '@/components/ui/button'
+import { HoursImpactWarning } from '@/components/admin/HoursImpactWarning'
+import { useHoursImpact } from '@/hooks/useHours'
 
 const CANCELLATION_REASON_MAX = 500
 
@@ -35,6 +37,9 @@ interface SlotDeleteDialogProps {
  * - ≥1 inscrit → « Annuler ce créneau ? » : les inscrits seront informés et
  *   leurs réservations conservées, avec champ motif (soft-delete).
  * - preventDefault sur AlertDialogAction pour éviter la fermeture prématurée.
+ * - Annuler un créneau terminé retire les heures de ses inscrits présents :
+ *   avertissement chiffré lu sur le serveur (FR78), action désactivée pendant
+ *   la lecture.
  * - Bouton de confirmation désactivé pendant l'opération (isDeleting).
  */
 export function SlotDeleteDialog({
@@ -47,6 +52,7 @@ export function SlotDeleteDialog({
   const bookingCount = slot?.currentBookings ?? 0
   const hasReservations = bookingCount > 0
   const isPlural = bookingCount > 1
+  const hoursImpact = useHoursImpact('slotIds', slot ? [slot.id] : [], open)
   const [cancellationReason, setCancellationReason] = useState('')
 
   // Reset le motif quand la dialog se ferme (évite la fuite entre suppressions
@@ -103,6 +109,7 @@ export function SlotDeleteDialog({
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <HoursImpactWarning {...hoursImpact} />
 
         {hasReservations && (
           <div className="space-y-2">
@@ -134,7 +141,7 @@ export function SlotDeleteDialog({
           <AlertDialogAction
             onClick={handleConfirm}
             className={buttonVariants({ variant: 'outline-destructive' })}
-            disabled={isDeleting}
+            disabled={isDeleting || hoursImpact.isChecking}
           >
             {isDeleting
               ? hasReservations ? 'Annulation...' : 'Suppression...'

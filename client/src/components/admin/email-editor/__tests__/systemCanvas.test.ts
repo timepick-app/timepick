@@ -19,8 +19,14 @@ const BUTTON_KEYS = [
 ] as const
 type ButtonKey = (typeof BUTTON_KEYS)[number]
 
-// Toutes les clés système (incluant cancellation_confirmation).
-const KEYS: SystemTemplateKey[] = [...BUTTON_KEYS, 'cancellation_confirmation', 'unregistration_confirmation']
+// Toutes les clés système (incluant les modèles de créneau à bloc détails).
+const KEYS: SystemTemplateKey[] = [
+  ...BUTTON_KEYS,
+  'cancellation_confirmation',
+  'unregistration_confirmation',
+  'attendance_absent',
+  'attendance_restored',
+]
 
 const EXPECTED_CTA_HREF: Record<ButtonKey, string> = {
   magic_link_login: '{{magic_link}}',
@@ -78,6 +84,18 @@ describe('systemCanvas — composeSystemCanvasBody', () => {
     expect(body).toContain('<mj-button')
     expect(body).toContain('href="{{calendar_url}}"')
   })
+
+  it.each(['attendance_absent', 'attendance_restored'] as const)(
+    '%s — milieu figé = bloc détails du créneau + CTA vers l’espace membre',
+    (key) => {
+      const body = composeSystemCanvasBody(key, 'Bonjour', 'À bientôt')
+      expect(body).toContain('{{event_name}}')
+      expect(body).toContain('{{slot_date}}')
+      expect(body).toContain('{{slot_time}}')
+      expect(body).not.toContain('{{cancellation_reason}}')
+      expect(body).toContain('href="{{login_url}}"')
+    },
+  )
 
   it('insère les variables littéralement (non encodées)', () => {
     const body = composeSystemCanvasBody(

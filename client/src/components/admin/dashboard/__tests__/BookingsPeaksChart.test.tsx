@@ -4,6 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { BookingsPeaksChart } from '../BookingsPeaksChart'
 import { SAMPLE_BOOKINGS } from './sampleBookings'
 import type { BookingTimestamps } from '@/types/analytics'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // Radix ToggleGroup s'appuie sur releasePointerCapture (absent de jsdom).
 // hasPointerCapture / setPointerCapture sont déjà mockés dans test/setup.ts.

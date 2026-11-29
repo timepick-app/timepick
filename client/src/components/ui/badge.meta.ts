@@ -72,6 +72,13 @@ export const badgeMeta: ComponentMeta = {
       correct: '<Badge icon={<Icon />}>Avec icône</Badge>',
       wrong: '<Badge><Icon /> Avec icône</Badge>',
     },
+    {
+      rule: "Métadonnée de contexte d'une surface (ex. « Heures de Paris », FR86) : `info` + `soft` + icône, placée dans l'en-tête de la surface à côté de son titre, hors du titre lui-même (élément frère : le nom accessible du titre ou du dialog reste inchangé). Jamais sous un champ : un texte attaché à un champ relève de R5, et un badge sous le premier champ d'une grille semble ne décrire que lui. Un champ qui dépend de la métadonnée la référence par `aria-describedby`",
+      correct:
+        '<div className="flex flex-wrap items-center gap-x-3 gap-y-1">\n  <SheetTitle>Nouveau créneau</SheetTitle>\n  <Badge id="hours-note" variant="info" appearance="soft" icon={<Globe className="size-3" aria-hidden="true" />}>Heures de Paris</Badge>\n</div>\n<DateTimePicker aria-describedby="hours-note" … />',
+      wrong:
+        '<DateTimePicker … />\n<p className="text-xs text-muted-foreground">Heures de Paris</p> // texte d\'aide sous un champ pour une information qui vaut pour tout l\'écran',
+    },
   ],
   antiPatterns: [
     {
@@ -86,5 +93,6 @@ export const badgeMeta: ComponentMeta = {
     { label: 'Avec icône', code: '<Badge variant="success" icon={<CheckIcon />}>Disponible</Badge>' },
     { label: 'Taille md', code: '<Badge variant="info" size="md">Grande étiquette</Badge>' },
     { label: 'Chip de statut (soft + point)', code: '<Badge appearance="soft" variant="success" icon={<span className="size-1.5 rounded-full bg-current" />}>Publié</Badge>' },
+    { label: 'Métadonnée de contexte à côté d\'un titre (soft + icône)', code: '<Badge variant="info" appearance="soft" icon={<Globe className="size-3" aria-hidden="true" />}>Heures de Paris</Badge>' },
   ],
 }

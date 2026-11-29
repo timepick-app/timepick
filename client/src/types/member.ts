@@ -1,3 +1,5 @@
+import type { Exercise, HoursTotal } from '@timepick/shared'
+
 /**
  * MemberEvent — événement exposé au membre via `GET /api/me/events`.
  *
@@ -23,17 +25,19 @@ export interface MemberEvent {
  * MySlotBooking — créneau réservé par le membre, exposé via `GET /api/me/slots`.
  *
  * Miroir camelCase du type serveur (`server/src/services/me.service.ts`,
- * `MySlotBooking`). `status:'cancelled'` signifie que la réservation a été
- * annulée ; le créneau reste visible dans la liste `upcoming` pour information.
- * Aucun `any`.
+ * `MySlotBooking`). Statut calculé par le serveur, précédence
+ * `cancelled` > `absent` > `active` : `cancelled`, le créneau a été annulé (il
+ * reste visible pour information) ; `absent`, un administrateur a marqué le
+ * membre absent (le créneau ne compte pas dans ses heures réalisées ; l'auteur
+ * du marquage n'est jamais transmis). Aucun `any`.
  */
-interface MySlotBooking {
+export interface MySlotBooking {
   slotUuid: string
   eventUuid: string
   eventName: string
   startTime: string
   endTime: string
-  status: 'active' | 'cancelled'
+  status: 'active' | 'cancelled' | 'absent'
 }
 
 /**
@@ -52,16 +56,22 @@ export interface MyAvailableSlot {
 }
 
 /**
- * MySlotsResponse — enveloppe de réponse `GET /api/me/slots` (après unwrap
- * `data.data`). `upcoming` : tous les créneaux futurs (annulés inclus), triés
- * ASC. `past` : 20 derniers créneaux passés, triés DESC. `nextCursor` : ISO du
- * dernier créneau passé renvoyé si la page est pleine (20), sinon `null`.
- * `totalRealizedHours` : somme des durées des créneaux passés ACTIFS uniquement,
- * arrondie à 1 décimale.
+ * MySlotsResponse — enveloppe de réponse `GET /api/me/slots?exerciseId=`
+ * (après unwrap `data.data`). `upcoming` : tous les créneaux futurs (annulés
+ * inclus), triés ASC. `past` : 20 derniers créneaux passés, tous exercices
+ * confondus, triés DESC. `nextCursor` : ISO du dernier créneau passé renvoyé si
+ * la page est pleine (20), sinon `null`.
+ *
+ * `exercise` : exercice résolu par le serveur — celui demandé, sinon la
+ * référence ; `null` quand aucune référence n'est désignée, le total court
+ * alors depuis le début. `totalRealized` : réservations comptables du membre
+ * (créneau terminé, non annulé, événement publié) qui commencent dans cet
+ * exercice, absences exclues ; à afficher via `formatMinutes(minutes)`.
  */
 export interface MySlotsResponse {
   upcoming: MySlotBooking[]
   past: MySlotBooking[]
   nextCursor: string | null
-  totalRealizedHours: number
+  exercise: Exercise | null
+  totalRealized: HoursTotal
 }

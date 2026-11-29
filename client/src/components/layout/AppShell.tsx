@@ -21,6 +21,8 @@ export interface AppShellProps {
   footer?: ReactNode
   /** Titre de page rendu dans `<main>` (desktop + mobile h1, exclusifs par breakpoint). */
   pageTitle?: ReactNode
+  /** Élément placé à côté du titre de page, hors du `<h1>` (ex. mention « Heures de … »). */
+  pageTitleAside?: ReactNode
   /** Contenu rendu en tête de `<main>`, au-dessus du titre (ex. bannière
    *  contextuelle de l'appelant). Reste dans la colonne de contenu paddée. */
   contentTop?: ReactNode
@@ -46,7 +48,7 @@ export interface AppShellProps {
  * est rendu deux fois : dans le tiroir mobile (avec fermeture sur navigation) et
  * dans l'aside desktop (sans rappel).
  */
-export function AppShell({ items, header, footer, pageTitle, contentTop, children, onMobileNavigate, profilePath, shell }: AppShellProps) {
+export function AppShell({ items, header, footer, pageTitle, pageTitleAside, contentTop, children, onMobileNavigate, profilePath, shell }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const handleMobileNavigate = () => {
@@ -91,14 +93,28 @@ export function AppShell({ items, header, footer, pageTitle, contentTop, childre
           {/* Desktop Header */}
           {pageTitle && (
             <header className="hidden lg:flex items-center justify-between mb-6">
-              <Typography variant="h1">{pageTitle}</Typography>
+              {pageTitleAside ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <Typography variant="h1">{pageTitle}</Typography>
+                  {pageTitleAside}
+                </div>
+              ) : (
+                <Typography variant="h1">{pageTitle}</Typography>
+              )}
             </header>
           )}
 
           {/* Titre mobile : <h1> réel, exclusif du <h1> desktop par breakpoint
               (lg:hidden vs hidden lg:flex) — un seul h1 visible par viewport (a11y). */}
           {pageTitle && (
-            <Typography variant="h1" className="lg:hidden mb-4">{pageTitle}</Typography>
+            pageTitleAside ? (
+              <div className="lg:hidden mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Typography variant="h1">{pageTitle}</Typography>
+                {pageTitleAside}
+              </div>
+            ) : (
+              <Typography variant="h1" className="lg:hidden mb-4">{pageTitle}</Typography>
+            )
           )}
 
           {children}

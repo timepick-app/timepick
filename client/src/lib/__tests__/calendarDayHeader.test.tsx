@@ -17,8 +17,10 @@ function makeArg(viewType: string, date: Date) {
 }
 
 describe('renderWeekDayHeader', () => {
-  // Mardi 23/06/2026 12:00 (heure locale).
-  const tuesday = new Date(2026, 5, 23, 12)
+  // Marqueur FullCalendar (AD-5) du mardi 23/06/2026 : minuit en composantes
+  // UTC. Lu dans le fuseau du process (America/New_York), il donnerait le
+  // lundi 22.
+  const tuesday = new Date(Date.UTC(2026, 5, 23))
 
   it('vue Semaine (timeGridWeek) : sépare le libellé (« mar. ») du numéro (« 23 ») et supprime le mois', () => {
     const out = renderWeekDayHeader(makeArg('timeGridWeek', tuesday))

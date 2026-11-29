@@ -6,6 +6,10 @@ import type { ReactNode } from 'react'
 import { EventRow } from '../EventRow'
 import type { Event } from '@/hooks/useEvents'
 import type { EventStats } from '@/types/stats'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 const NOW = new Date('2026-06-01T12:00:00Z')
 
@@ -34,8 +38,19 @@ describe('EventRow', () => {
   })
 
   it('dérive le badge « À venir » / « En cours » / « Terminé »', () => {
-    wrap(<EventRow event={ev({ id: 'a', name: 'Futur', periodStart: '2026-07-01', periodEnd: '2026-07-02' })} now={NOW} />)
+    wrap(<EventRow event={ev({ id: 'a', name: 'Futur', periodStart: '2026-07-01T08:00:00Z', periodEnd: '2026-07-02T16:00:00Z' })} now={NOW} />)
     expect(screen.getByText('À venir')).toBeInTheDocument()
+  })
+
+  it('affiche la période en jours de l’organisation (1er juillet 01h00 à Paris = 30 juin au soir à New York)', () => {
+    wrap(<EventRow event={ev({ id: 'b', name: 'Nuit', periodStart: '2026-06-30T23:00:00Z', periodEnd: '2026-07-02T16:00:00Z' })} now={NOW} />)
+    expect(screen.getByText(/1 juil\. – 2 juil\./)).toBeInTheDocument()
+  })
+
+  it('période qui finit à minuit pile : le dernier jour affiché est la veille (AD-7)', () => {
+    // 2 juillet 22:00Z = 3 juillet 00h00 à Paris.
+    wrap(<EventRow event={ev({ id: 'c', name: 'Soirée', periodStart: '2026-07-01T08:00:00Z', periodEnd: '2026-07-02T22:00:00Z' })} now={NOW} />)
+    expect(screen.getByText(/1 juil\. – 2 juil\./)).toBeInTheDocument()
   })
 
   it('affiche « X remplis · Y vacants »', () => {

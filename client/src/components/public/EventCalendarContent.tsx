@@ -14,6 +14,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { EventNotFound } from '@/components/EventNotFound'
 import { UnauthorizedAccess } from '@/components/UnauthorizedAccess'
 import { EventSkeleton } from '@/components/EventSkeleton'
+import { OrgHoursNote } from '@/components/OrgHoursNote'
 import { CalendarView } from './CalendarView'
 import { SlotDetailDialog } from './SlotDetailDialog'
 import { ConfirmCancelDialog } from './ConfirmCancelDialog'
@@ -335,10 +336,14 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
         <>
           {/* Toggle Vue Calendrier/Liste + Filtres (Story 19.7) */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-            <ViewToggle
-              viewMode={viewMode}
-              onChange={setViewMode}
-            />
+            {/* Mention FR86 à côté de la bascule de vue : commune au calendrier et à la liste. */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <ViewToggle
+                viewMode={viewMode}
+                onChange={setViewMode}
+              />
+              <OrgHoursNote />
+            </div>
             <SlotFiltersPanel
               filters={filters}
               onFiltersChange={setFilters}

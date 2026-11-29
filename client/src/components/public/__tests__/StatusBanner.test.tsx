@@ -2,6 +2,10 @@ import { render, screen, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { StatusBanner } from '../StatusBanner'
 import type { Slot } from '@/types/slot'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 /**
  * Helper pour créer un créneau de test
@@ -299,6 +303,26 @@ describe('StatusBanner', () => {
       expect(screen.queryByText(/1er avril/)).not.toBeInTheDocument()
     })
 
+    it('lit jour, « 1er », minuit et heure dans le fuseau de l’organisation', () => {
+      // 31 mars 22:00Z = 1er avril 00h00 à Paris (CEST) = 31 mars 18h00 à Toronto (EDT).
+      const opensAt = '2026-03-31T22:00:00Z'
+      const slots: Slot[] = [
+        createMockSlot({ startTime: '2026-04-02T08:00:00Z', endTime: '2026-04-02T09:00:00Z' }),
+      ]
+
+      const { unmount } = render(<StatusBanner slots={slots} opensAt={opensAt} />)
+      expect(screen.getByText(/Les inscriptions ouvrent le 1er avril 2026$/)).toBeInTheDocument()
+      unmount()
+
+      setOrgTimezone('America/Toronto')
+      try {
+        render(<StatusBanner slots={slots} opensAt={opensAt} />)
+        expect(screen.getByText(/Les inscriptions ouvrent le 31 mars 2026 à 18h00$/)).toBeInTheDocument()
+      } finally {
+        setOrgTimezone('Europe/Paris')
+      }
+    })
+
     it('does not show banner when opensAt is null and slots are in future', () => {
       const slotsDate = new Date('2026-04-01T10:00:00Z')
 
@@ -375,8 +399,6 @@ describe('StatusBanner', () => {
     it('displays formatted date without time when at midnight', () => {
       const now = new Date()
       const twoDaysFromNow = new Date(now.getTime() + 48 * 60 * 60 * 1000)
-      const midnightDate = new Date(twoDaysFromNow)
-      midnightDate.setHours(0, 0, 0, 0)
       const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
 
       const slots: Slot[] = [
@@ -393,7 +415,8 @@ describe('StatusBanner', () => {
 
     it('handles first day of month with "1er" formatting', () => {
       const now = new Date()
-      const firstOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1, 9, 30, 0)
+      // 1er du mois suivant, 08h30Z (09h30 ou 10h30 à Paris).
+      const firstOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 8, 30))
       const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
 
       const slots: Slot[] = [

@@ -138,6 +138,16 @@ const FACTORY_BODIES: Record<TemplateKey, string> = {
     <mj-text>Bonjour {{user_first_name}},</mj-text>
     <mj-text>Désinscription : {{event_name}} le {{slot_date}} {{slot_time}}</mj-text>
   </mj-column></mj-section>`,
+  attendance_absent: `<mj-section><mj-column>
+    <mj-text>Bonjour {{user_first_name}},</mj-text>
+    <mj-text>Absence : {{event_name}} le {{slot_date}} {{slot_time}}</mj-text>
+    <mj-button href="{{login_url}}">Accéder à mon espace</mj-button>
+  </mj-column></mj-section>`,
+  attendance_restored: `<mj-section><mj-column>
+    <mj-text>Bonjour {{user_first_name}},</mj-text>
+    <mj-text>Présence rétablie : {{event_name}} le {{slot_date}} {{slot_time}}</mj-text>
+    <mj-button href="{{login_url}}">Accéder à mon espace</mj-button>
+  </mj-column></mj-section>`,
 }
 
 const STUB_VARIABLES = {

@@ -30,11 +30,13 @@ export const USER_FACING_ERROR_CODES = {
   // Conflits métier — les meilleurs messages du produit, écrits pour le membre
   // qui réserve.
   [ERROR_CODES.SLOT_FULL]: 'Créneau complet — phrase de repli explicite, propose une action',
-  [ERROR_CODES.SLOT_PAST]: "Créneau passé — explique pourquoi l'inscription est refusée",
+  [ERROR_CODES.SLOT_PAST]: "Créneau terminé — explique pourquoi l'inscription ou la désinscription est refusée",
+  [ERROR_CODES.SLOT_ENDED]: "Horaires d'un créneau terminé — dit pourquoi le refus et quoi remettre pour enregistrer le reste",
   [ERROR_CODES.SLOT_CANCELLED]: 'Créneau annulé — explique pourquoi la modification est refusée',
   [ERROR_CODES.SLOT_ALREADY_CANCELLED]: 'Créneau déjà annulé — état, pas jargon',
   [ERROR_CODES.ALREADY_BOOKED]: 'Réservation déjà posée — état, pas jargon',
   [ERROR_CODES.BOOKING_NOT_OPEN]: "Inscriptions pas encore ouvertes — dit pourquoi le refus, le serveur porte la date d'ouverture",
+  [ERROR_CODES.BOOKING_NOT_ACCOUNTABLE]: "Présence d'une réservation non comptable — dit pourquoi le refus et de recharger pour voir l'état actuel",
 
   // Conflits d'administration — la cause exacte du refus n'est connue que du
   // serveur, et c'est elle qui dit à l'admin quoi faire. Sans ces codes, quatre
@@ -88,6 +90,7 @@ export const USER_FACING_ERROR_CODES = {
   [ERROR_CODES.SLOT_NOT_FOUND]: "Créneau absent — nomme l'objet, pas le champ",
   [ERROR_CODES.BOOKING_NOT_FOUND]: "Réservation absente — nomme l'objet, pas le champ",
   [ERROR_CODES.USER_NOT_FOUND]: "Utilisateur absent — nomme l'objet, pas le champ",
+  [ERROR_CODES.EXERCISE_NOT_FOUND]: "Exercice supprimé entre-temps — nomme l'objet et dit de recharger",
   [ERROR_CODES.USER_NOT_INVITED]: "Membre non sélectionné pour l'événement — nomme la cause",
   // `TEMPLATE_NOT_FOUND` et `INVITATION_TEMPLATE_NOT_FOUND` sont **délibérément
   // absents** : leurs messages disent « template » (le client dit « modèle »)
@@ -113,4 +116,8 @@ export const USER_FACING_ERROR_CODES = {
   // cause, et c'est elle qui dit à l'admin quoi retirer de son corps. Sans ce
   // code, le refus se confondrait avec toute autre erreur d'enregistrement.
   [ERROR_CODES.EMAIL_BODY_UNSAFE_CONTENT]: "Construction refusée dans le corps — nomme ce qu'il faut retirer",
+  // Fuseau refusé : seule la liste du serveur fait foi (elle dépend de son ICU
+  // et de PostgreSQL), le client ne peut pas savoir lui-même qu'un choix sort
+  // de cette liste.
+  [ERROR_CODES.TIMEZONE_NOT_ALLOWED]: 'Fuseau hors de la liste admise — dit de choisir dans la liste',
 } satisfies Partial<Record<ErrorCode, string>>

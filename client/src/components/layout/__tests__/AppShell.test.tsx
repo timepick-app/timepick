@@ -162,4 +162,16 @@ describe('AppShell', () => {
     )
     expect(screen.getAllByTestId('sidebar')[0]).toHaveAttribute('data-item-count', '1')
   })
+
+  it('pageTitleAside : rendu à côté du titre, hors du <h1>', () => {
+    render(
+      <AppShell pageTitle="Mon agenda" pageTitleAside={<span>Heures de Paris</span>}>
+        <p>contenu</p>
+      </AppShell>,
+    )
+    // Desktop et mobile rendent chacun le titre (exclusifs par breakpoint).
+    for (const heading of screen.getAllByRole('heading', { level: 1, name: 'Mon agenda' })) {
+      expect(heading.parentElement).toHaveTextContent('Heures de Paris')
+    }
+  })
 })

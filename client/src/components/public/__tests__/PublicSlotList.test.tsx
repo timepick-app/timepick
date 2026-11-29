@@ -2,6 +2,10 @@ import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { PublicSlotList } from '../PublicSlotList'
 import type { Slot } from '../../../types/slot'
+import { setOrgTimezone } from '../../../lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 /**
  * Fabrique un créneau. Les dates sont volontairement en mars 2026 ; l'horloge

@@ -8,6 +8,10 @@ import { useInvitationEligibility } from '@/hooks/useInvitationEligibility'
 import { useAdminSlots } from '@/hooks/useAdminSlots'
 import { useRemoveEventUser, useSetEventUsers } from '@/hooks/useEvents'
 import type { InvitationStatusUser } from '@/types/invitation'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 vi.mock('@/hooks/useInvitationStatus', () => ({ useInvitationStatus: vi.fn() }))
 vi.mock('@/hooks/useInvitations', () => ({ useInvitations: vi.fn() }))

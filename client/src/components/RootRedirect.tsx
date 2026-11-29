@@ -31,9 +31,10 @@ import { OrganizationHome } from '@/pages/OrganizationHome'
  */
 export function RootRedirect() {
   const { isAuthenticated, isLoading, user } = useAuth()
-  // Hook appelé inconditionnellement (règles des hooks) ; `enabled` évite la
-  // requête pour un visiteur connecté — y compris pendant la réhydratation du
-  // token, où l'on ne sait pas encore s'il l'est.
+  // Hook appelé inconditionnellement (règles des hooks). La ressource est déjà
+  // en cache, chargée par `OrgTimezoneProvider` avant toute route : `enabled`
+  // empêche seulement cet observateur de la rafraîchir pour un visiteur
+  // connecté — y compris pendant la réhydratation du token.
   const organizationQuery = usePublicOrganization({ enabled: !isLoading && !isAuthenticated })
 
   if (isLoading) return null

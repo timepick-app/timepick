@@ -1,7 +1,38 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { HoursImpact } from '@timepick/shared'
 import { DeleteConfirmModal } from '../DeleteConfirmModal'
 import type { User } from '../../types/user'
+
+// Le vrai `useHoursImpact` tourne : seule la couche HTTP est simulée.
+vi.mock('@/services/api', () => ({ default: { get: vi.fn() } }))
+
+import api from '@/services/api'
+
+const apiGet = vi.mocked(api.get)
+
+interface ImpactResponse {
+  data: { data: HoursImpact }
+}
+
+/** Réponse de `GET /admin/hours/impact`. */
+const impactResponse = (minutes: number, bookings: number): ImpactResponse => ({
+  data: { data: { realized: { minutes, hours: Math.round((minutes / 60) * 100) / 100 }, bookings } },
+})
+
+function render(ui: ReactElement) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return rtlRender(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
+}
+
+/** Bouton de confirmation, une fois les heures concernées lues. */
+async function readyConfirmButton() {
+  const button = screen.getByRole('button', { name: 'Supprimer' })
+  await waitFor(() => expect(button).toBeEnabled())
+  return button
+}
 
 const mockUser: User = {
   id: '123',
@@ -25,6 +56,7 @@ describe('DeleteConfirmModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    apiGet.mockResolvedValue(impactResponse(0, 0))
   })
 
   it('renders confirmation title', () => {
@@ -75,7 +107,7 @@ describe('DeleteConfirmModal', () => {
     render(
       <DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />
     )
-    fireEvent.click(screen.getByText('Supprimer'))
+    fireEvent.click(await readyConfirmButton())
 
     await waitFor(() => {
       expect(mockOnConfirm).toHaveBeenCalled()
@@ -88,7 +120,7 @@ describe('DeleteConfirmModal', () => {
       <DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />
     )
 
-    fireEvent.click(screen.getByText('Supprimer'))
+    fireEvent.click(await readyConfirmButton())
     expect(await screen.findByText('Suppression...')).toBeInTheDocument()
   })
 
@@ -98,7 +130,7 @@ describe('DeleteConfirmModal', () => {
       <DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />
     )
 
-    fireEvent.click(screen.getByText('Supprimer'))
+    fireEvent.click(await readyConfirmButton())
 
     await waitFor(() => {
       expect(screen.getByText('Fermer')).toBeDisabled()
@@ -111,7 +143,7 @@ describe('DeleteConfirmModal', () => {
       <DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />
     )
 
-    fireEvent.click(screen.getByText('Supprimer'))
+    fireEvent.click(await readyConfirmButton())
 
     await waitFor(() => {
       // Loading label disappears once finally block runs
@@ -149,6 +181,58 @@ describe('DeleteConfirmModal', () => {
 
     // Should still display email
     expect(screen.getByText('test@example.com')).toBeInTheDocument()
+  })
+
+  describe('avertissement d’heures réalisées (FR78)', () => {
+    it('demande l’impact du membre et affiche les heures qui disparaîtront', async () => {
+      apiGet.mockResolvedValue(impactResponse(750, 5))
+      render(<DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />)
+
+      expect(await screen.findByText('12 h 30 réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+      expect(
+        screen.getByText('5 participations passées ne compteront plus dans le tableau des heures, les exports et Mon agenda.'),
+      ).toBeInTheDocument()
+      expect(apiGet).toHaveBeenCalledWith('/admin/hours/impact', { params: { userIds: '123' } })
+    })
+
+    it('n’affiche aucun avertissement d’heures sans heures réalisées', async () => {
+      render(<DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />)
+
+      await readyConfirmButton()
+      expect(screen.queryByText(/disparaîtr/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Vérification des heures/)).not.toBeInTheDocument()
+    })
+
+    it('exige la confirmation : rien n’est supprimé avant le chiffre, puis avant le clic', async () => {
+      const pending = Promise.withResolvers<ImpactResponse>()
+      apiGet.mockReturnValue(pending.promise)
+      mockOnConfirm.mockResolvedValue(undefined)
+      render(<DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />)
+
+      const button = screen.getByRole('button', { name: 'Supprimer' })
+      expect(button).toBeDisabled()
+      expect(screen.getByText('Vérification des heures réalisées concernées…')).toBeInTheDocument()
+      fireEvent.click(button)
+      expect(mockOnConfirm).not.toHaveBeenCalled()
+
+      pending.resolve(impactResponse(60, 1))
+      expect(await screen.findByText('1 h réalisée disparaîtra des exercices concernés')).toBeInTheDocument()
+      expect(
+        screen.getByText('1 participation passée ne comptera plus dans le tableau des heures, les exports et Mon agenda.'),
+      ).toBeInTheDocument()
+      expect(mockOnConfirm).not.toHaveBeenCalled()
+
+      fireEvent.click(await readyConfirmButton())
+      await waitFor(() => expect(mockOnConfirm).toHaveBeenCalledTimes(1))
+    })
+
+    it('signale un échec de lecture sans bloquer la suppression', async () => {
+      apiGet.mockRejectedValue(new Error('Network Error'))
+      render(<DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />)
+
+      expect(await screen.findByText(/n'ont pas pu être vérifiées/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Supprimer' })).toBeEnabled()
+    })
   })
 })
 

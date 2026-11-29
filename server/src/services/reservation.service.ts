@@ -16,6 +16,47 @@ import type { Booking, BookingCreated } from '@timepick/shared'
 export type { Booking }
 
 /**
+ * Refus d'une désinscription sur un créneau terminé (409 `SLOT_PAST`) : dit ce
+ * qui est refusé, que la réservation est conservée, et vers qui se tourner.
+ */
+const UNREGISTER_ENDED_MESSAGE =
+  "Ce créneau est terminé : vous ne pouvez plus vous en désinscrire. Votre réservation est conservée ; si vous n'avez pas pu venir, prévenez un administrateur."
+
+/**
+ * Désinscription par le membre lui-même, refusée sur un créneau terminé
+ * (heures & présences, AD-5).
+ *
+ * Le refus vit dans la MÊME instruction que le `DELETE` : la réservation n'est
+ * supprimée que si son créneau n'est pas terminé (`end_time >= NOW()`, l'exact
+ * contraire du critère « terminé » de la vue `accountable_bookings`), et la
+ * même lecture dit pourquoi elle ne l'a pas été. Un contrôle préalable suivi
+ * d'un `DELETE` séparé laisserait filer une réservation dont le créneau se
+ * termine entre les deux — or cette garde est ce qui empêche un membre
+ * d'effacer des heures réalisées, ou une absence marquée.
+ *
+ * La colonne-clé vient d'une union fermée, jamais d'une entrée.
+ */
+function removeOwnBookingSql(key: 'id' | 'slot_id'): string {
+  return `
+WITH target AS (
+  SELECT b.id, b.slot_id, s.end_time >= NOW() AS cancellable
+  FROM bookings b
+  JOIN slots s ON s.id = b.slot_id
+  WHERE b.${key} = $1 AND b.user_id = $2
+), removed AS (
+  DELETE FROM bookings b
+  USING target t
+  WHERE b.id = t.id AND t.cancellable
+  RETURNING b.id
+)
+SELECT t.slot_id, t.cancellable, EXISTS (SELECT 1 FROM removed) AS removed
+FROM target t`
+}
+
+const REMOVE_OWN_BOOKING_BY_ID_SQL = removeOwnBookingSql('id')
+const REMOVE_OWN_BOOKING_BY_SLOT_SQL = removeOwnBookingSql('slot_id')
+
+/**
  * Service de gestion des réservations
  * Gère les opérations CRUD pour les réservations de créneaux
  *
@@ -226,6 +267,32 @@ export const reservationService = {
   },
 
   /**
+   * Supprime la réservation du membre, sauf si son créneau est terminé.
+   *
+   * Point de passage unique des trois chemins de désinscription membre
+   * (`cancelReservation`, `cancelReservationBySlot`, et `DELETE /api/slots/book/:slotId`) :
+   * aucun n'écrit son propre `DELETE`.
+   *
+   * @param target - réservation visée, par son id ou par son créneau
+   * @param userId - UUID du membre (seules ses propres réservations sont visées)
+   * @returns le `slot_id` de la réservation supprimée ; `null` si le membre n'en
+   *   avait aucune (ou si une désinscription concurrente l'a déjà supprimée)
+   * @throws ConflictError `SLOT_PAST` si le créneau est terminé — la réservation est conservée
+   */
+  async removeOwnBooking(target: { bookingId: string } | { slotId: string }, userId: string): Promise<string | null> {
+    const [sql, key] = 'bookingId' in target
+      ? [REMOVE_OWN_BOOKING_BY_ID_SQL, target.bookingId]
+      : [REMOVE_OWN_BOOKING_BY_SLOT_SQL, target.slotId]
+    const result = await query<{ slot_id: string; cancellable: boolean; removed: boolean }>(sql, [key, userId])
+    const row = result.rows[0]
+    if (!row) return null
+    if (!row.cancellable) {
+      throw new ConflictError(UNREGISTER_ENDED_MESSAGE, ERROR_CODES.SLOT_PAST)
+    }
+    return row.removed ? row.slot_id : null
+  },
+
+  /**
    * Désinscription volontaire d'une réservation
    *
    * Envoie un email de confirmation de désinscription de manière asynchrone.
@@ -234,27 +301,21 @@ export const reservationService = {
    * @param userId - UUID de l'utilisateur (pour vérification)
    * @returns true si désinscription effectuée
    * @throws NotFoundError si la réservation n'existe pas ou n'appartient pas à l'utilisateur
+   * @throws ConflictError `SLOT_PAST` si le créneau est terminé
    */
   async cancelReservation(bookingId: string, userId: string): Promise<boolean> {
-    const result = await query(
-      `DELETE FROM bookings
-       WHERE id = $1 AND user_id = $2
-       RETURNING id, slot_id`,
-      [bookingId, userId]
-    )
+    const slotId = await this.removeOwnBooking({ bookingId }, userId)
 
-    if (result.rows.length === 0) {
+    if (slotId === null) {
       throw new NotFoundError('Réservation non trouvée', ERROR_CODES.BOOKING_NOT_FOUND)
     }
 
-    const deletedBooking = result.rows[0]
-
     // Envoyer l'email de confirmation de désinscription de manière asynchrone (ne bloque pas la réponse)
-    this.sendUnregistrationEmailAsync(deletedBooking.slot_id, userId).catch((error) => {
+    this.sendUnregistrationEmailAsync(slotId, userId).catch((error) => {
       console.error('[Reservation] Failed to send unregistration email:', {
         bookingId,
         userId,
-        slotId: deletedBooking.slot_id,
+        slotId,
         error: error instanceof Error ? error.message : error,
       })
     })
@@ -271,16 +332,10 @@ export const reservationService = {
    * @param slotId - UUID du créneau
    * @param userId - UUID de l'utilisateur
    * @returns true si désinscription effectuée
+   * @throws ConflictError `SLOT_PAST` si le créneau est terminé
    */
   async cancelReservationBySlot(slotId: string, userId: string): Promise<boolean> {
-    const result = await query(
-      `DELETE FROM bookings
-       WHERE slot_id = $1 AND user_id = $2
-       RETURNING id`,
-      [slotId, userId]
-    )
-
-    const wasDeleted = result.rows.length > 0
+    const wasDeleted = (await this.removeOwnBooking({ slotId }, userId)) !== null
 
     // Envoyer l'email de confirmation de désinscription de manière asynchrone si une réservation a été supprimée
     if (wasDeleted) {

@@ -265,6 +265,38 @@ describe('useReservations Hook', () => {
     })
   })
 
+  describe('annulation refusée sur un créneau terminé (409 SLOT_PAST)', () => {
+    // Forme plate réellement émise par les routes de désinscription.
+    const slotPastError = {
+      response: {
+        status: 409,
+        data: {
+          error: "Ce créneau est terminé : vous ne pouvez plus vous en désinscrire. Votre réservation est conservée ; si vous n'avez pas pu venir, prévenez un administrateur.",
+          code: 'SLOT_PAST',
+        },
+      },
+    }
+
+    it.each([
+      ['useCancelReservation', () => useCancelReservation(), 'booking-123'],
+      ['useCancelReservationBySlot', () => useCancelReservationBySlot(), 'slot-123'],
+    ] as const)('%s affiche le message serveur, pas le repli « Réessayez »', async (_name, hook, id) => {
+      const toastErrorSpy = vi.spyOn(mockToast, 'error')
+      mockApiDelete.mockRejectedValueOnce(slotPastError)
+
+      const { result } = renderHook(hook, { wrapper: createWrapper() })
+
+      await act(async () => {
+        result.current.mutate(id)
+      })
+
+      await waitFor(() => {
+        expect(result.current.isError).toBe(true)
+      })
+      expect(toastErrorSpy).toHaveBeenCalledWith(slotPastError.response.data.error)
+    })
+  })
+
   describe('useMyReservations', () => {
     it('[P1] devrait récupérer les réservations de l\'utilisateur', async () => {
       const mockReservations = [

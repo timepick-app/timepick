@@ -39,6 +39,7 @@ const sampleSettings: OrganizationSettings = {
   logo: 'https://test.example/uploads/organization/logo.webp',
   description: 'Une organisation de test',
   homepageFacade: true,
+  timezone: 'Europe/Paris',
 }
 
 describe('useOrganizationSettings hooks', () => {

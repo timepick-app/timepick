@@ -62,15 +62,15 @@ async function createBookings(slotId: string, userIds: string[]): Promise<void> 
 }
 
 // ---------------------------------------------------------------------------
-// Dates de référence (futur garanti pour le slot createSlot schema, mais
-// updateSlotSchema n'impose pas de date future — cohérence uniquement).
+// Dates de référence, lointaines : un créneau terminé refuse tout changement
+// d'horaire (409 SLOT_ENDED), et une date fixe proche finit par passer.
 // ---------------------------------------------------------------------------
 
-/** Créneau de base : 2026-09-01 08:00–10:00 UTC */
-const BASE_START = new Date('2026-09-01T08:00:00.000Z')
-const BASE_END   = new Date('2026-09-01T10:00:00.000Z')
+/** Créneau de base : 2099-09-01 08:00–10:00 UTC */
+const BASE_START = new Date('2099-09-01T08:00:00.000Z')
+const BASE_END   = new Date('2099-09-01T10:00:00.000Z')
 /** Heure de début décalée d'1h pour provoquer un diff start_time. */
-const LATER_START = new Date('2026-09-01T09:00:00.000Z')
+const LATER_START = new Date('2099-09-01T09:00:00.000Z')
 
 // ---------------------------------------------------------------------------
 // Type local — évite ReturnType<typeof fn> sur la spy

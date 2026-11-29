@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { format } from 'date-fns'
+import { formatOrgInstant } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { Pencil, Trash2, CalendarDays, Eye } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -137,7 +137,7 @@ export function SlotList({ eventId }: SlotListProps) {
           )}
           {slot.cancelledAt && (
             <Typography variant="body-sm" color="muted">
-              Annulé le {format(new Date(slot.cancelledAt), 'dd/MM/yyyy', { locale: fr })}
+              Annulé le {formatOrgInstant(slot.cancelledAt, 'dd/MM/yyyy', { locale: fr })}
             </Typography>
           )}
         </div>

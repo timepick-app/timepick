@@ -4,12 +4,13 @@ import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import frLocale from '@fullcalendar/core/locales/fr'
 import type { EventContentArg, EventMountArg, MoreLinkArg, DatesSetArg } from '@fullcalendar/core'
-import { format, startOfWeek, endOfWeek, addDays, startOfMonth, addMonths } from 'date-fns'
 import type { Slot } from '../../types/slot'
 import { getAvailabilityStatus } from '../../types/slot'
 import { getSlotClassNames } from '../../lib/slotClassNames'
 import { renderWeekDayHeader } from '../../lib/calendarDayHeader'
 import { isMultiDaySlot, formatSlotRange, formatSlotRangeCompact, formatTimeRangeFrench, getAllDayExclusiveEnd, buildSlotsByDate } from '../../lib/utils'
+import { addOrgDays, formatOrgDay, formatOrgInstant, getOrgTimezone, orgDayOf, orgDayOfMarker, orgWallNow, orgWallOf, type OrgDay, type OrgWall } from '../../lib/orgTime'
+import { fr } from 'date-fns/locale'
 import { CHECK_CIRCLE_SOLID_PATH } from '../ui/CheckCircleSolid'
 import { DaySlotDrawer } from './DaySlotDrawer'
 import { CalendarTooltip, type CalendarTooltipData } from './CalendarTooltip'
@@ -56,14 +57,27 @@ const FC_PLUGINS = [dayGridPlugin, timeGridPlugin]
 const FC_LOCALES = [frLocale]
 const FC_BUTTON_TEXT = { today: "Aujourd'hui" }
 
+/** Premier jour du mois d'un jour de l'organisation. */
+function startOfOrgMonth(day: OrgDay): OrgDay {
+  return `${day.slice(0, 8)}01` as OrgDay
+}
+
+/** Lundi de la semaine d'un jour de l'organisation (jeton ISO `i` : 1 = lundi … 7 = dimanche). */
+function startOfOrgWeek(day: OrgDay): OrgDay {
+  return addOrgDays(day, 1 - Number(formatOrgDay(day, 'i')))
+}
+
 function buildSlotAriaLabel(slot: Slot, isBooked: boolean): string {
   const isMulti = isMultiDaySlot(slot.startTime, slot.endTime)
   // Plage via le formateur canonique : mono-jour « 09h00 → 10h00 », multi-jours
-  // « du … au … ». `nature` explicite le multi-jours pour les lecteurs d'écran.
+  // « du … au … ». La plage mono-jour n'a pas de jour : il est dit en tête
+  // (« samedi 13 juin 2026, 10h00 → 12h00 »), le lecteur d'écran ne lisant pas
+  // la colonne. `nature` explicite le multi-jours.
   const range = formatSlotRange(slot.startTime, slot.endTime)
+  const when = isMulti ? range : `${formatOrgInstant(slot.startTime, 'EEEE d MMMM yyyy', { locale: fr })}, ${range}`
   const nature = isMulti ? ', créneau multi-jours' : ''
   const suffix = slot.cancelledAt != null ? ' — Annulé' : isBooked ? ' — Réservé' : ''
-  return `${range}${nature}${suffix}`
+  return `${when}${nature}${suffix}`
 }
 /**
  * Rendu custom des événements (vues Mois ET Semaine) : un libellé unique
@@ -137,7 +151,7 @@ function CalendarViewInner({
   slotRangeSource,
 }: CalendarViewProps) {
   // Story 19.3: State pour le drawer
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null)
+  const [selectedDay, setSelectedDay] = useState<OrgDay | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   // Story 19.6: State pour le tooltip
@@ -164,7 +178,7 @@ function CalendarViewInner({
     return map
   }, [slots])
 
-  // Grouper les slots par jour calendaire LOCAL. Un créneau multi-jours est
+  // Grouper les slots par jour de l'organisation. Un créneau multi-jours est
   // rangé dans CHAQUE jour qu'il couvre (y compris ceux du milieu) → un clic
   // sur n'importe quelle cellule jour ouvre le drawer avec ce créneau
   // (FR8/FR10). Mono-jour : un seul bucket (FR12). Fan-out en jours RÉELS
@@ -173,38 +187,36 @@ function CalendarViewInner({
   const slotsByDate = useMemo(() => buildSlotsByDate(slots), [slots])
 
   // Calculer le range de navigation depuis les slots non-filtrés
-  // Étendu aux semaines/mois complets pour éviter les jours grisés dans les semaines/mois visibles
+  // Étendu aux semaines/mois complets pour éviter les jours grisés dans les semaines/mois visibles.
+  // Jours de l'organisation (AD-5) : FullCalendar lit validRange et initialDate dans
+  // le fuseau nommé, jamais dans celui du navigateur.
   const slotRange = useMemo(() => {
     const source = slotRangeSource ?? slots
     if (source.length === 0) return null
 
     const timestamps = source.map(s => new Date(s.startTime).getTime())
-    const earliest = new Date(Math.min(...timestamps))
-    const latest = new Date(Math.max(...timestamps))
+    const earliest = orgDayOf(Math.min(...timestamps))
+    const latest = orgDayOf(Math.max(...timestamps))
 
     // Vue mois : couvrir les mois entiers (du 1er au dernier jour)
     // Vue semaine : couvrir les semaines entières (du lundi au dimanche)
     const rangeStart = calendarViewMode === 'month'
-      ? startOfMonth(earliest)
-      : startOfWeek(earliest, { weekStartsOn: 1 })
+      ? startOfOrgMonth(earliest)
+      : startOfOrgWeek(earliest)
     const rangeEnd = calendarViewMode === 'month'
-      ? addMonths(startOfMonth(latest), 1) // 1er du mois suivant (exclusif)
-      : addDays(endOfWeek(latest, { weekStartsOn: 1 }), 1) // lundi suivant (exclusif)
+      // 1er du mois suivant (exclusif) : 31 jours après un 1er tombent toujours le mois suivant
+      ? startOfOrgMonth(addOrgDays(startOfOrgMonth(latest), 31))
+      : addOrgDays(startOfOrgWeek(latest), 7) // lundi suivant (exclusif)
 
-    const now = new Date()
-    now.setHours(0, 0, 0, 0)
-    const showToday = now >= rangeStart && now < rangeEnd
-
-    // Construire les dates en local (pas de toISOString qui shift UTC)
-    const pad = (n: number) => String(n).padStart(2, '0')
-    const localDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+    const today = orgDayOf(new Date())
+    const showToday = today >= rangeStart && today < rangeEnd
 
     return {
       validRange: {
-        start: localDateStr(rangeStart),
-        end: localDateStr(rangeEnd),
+        start: rangeStart,
+        end: rangeEnd,
       },
-      initialDate: localDateStr(earliest),
+      initialDate: earliest,
       showToday,
     }
   }, [slotRangeSource, slots, calendarViewMode])
@@ -221,24 +233,21 @@ function CalendarViewInner({
       const status = getAvailabilityStatus(slot)
       const isBooked = bookedSlotIds?.has(slot.id)
       const isCancelled = slot.cancelledAt != null
-      // Multi-jours (jour calendaire LOCAL, DST-safe) → événement all-day :
+      // Multi-jours (jour de l'organisation, DST-safe) → événement all-day :
       // barre continue (Mois) / bandeau « Journée » (Semaine).
       const isMultiDay = isMultiDaySlot(slot.startTime, slot.endTime)
 
       // Week view: slots shorter than 30 min snap start to previous half-hour
       // for readability (Apple Calendar convention). Text shows exact times.
-      let start: string | Date = slot.startTime
+      // Heure murale de l'organisation (AD-5), jamais un instant à décalage.
+      let start = orgWallOf(slot.startTime)
       // Un event all-day n'a pas d'heure de grille à caler : on saute le snap.
       if (calendarViewMode === 'week' && !isMultiDay) {
-        const startDate = new Date(slot.startTime)
-        const endDate = new Date(slot.endTime)
-        const durationMin = (endDate.getTime() - startDate.getTime()) / 60000
+        const durationMin = (new Date(slot.endTime).getTime() - new Date(slot.startTime).getTime()) / 60000
         if (durationMin < 30) {
-          const minutes = startDate.getMinutes()
-          startDate.setMinutes(minutes < 30 ? 0 : 30, 0, 0)
-          // Format as local ISO string (no Z suffix) so FC treats it as local time
-          const pad = (n: number) => String(n).padStart(2, '0')
-          start = `${startDate.getFullYear()}-${pad(startDate.getMonth() + 1)}-${pad(startDate.getDate())}T${pad(startDate.getHours())}:${pad(startDate.getMinutes())}:00`
+          // `YYYY-MM-DDTHH:mm:ss` : minutes aux positions 14-15.
+          const minutes = Number(start.slice(14, 16))
+          start = `${start.slice(0, 14)}${minutes < 30 ? '00' : '30'}:00` as OrgWall
         }
       }
 
@@ -251,10 +260,10 @@ function CalendarViewInner({
         id: slot.id,
         title: '',
         start,
-        // Multi-jours : fin EXCLUSIVE en date locale pour que la barre all-day
-        // couvre le bon nombre de jours (FC ignore l'heure de fin — cf.
-        // getAllDayExclusiveEnd). Mono-jour : ISO brut inchangé.
-        end: isMultiDay ? getAllDayExclusiveEnd(slot.endTime) : slot.endTime,
+        // Multi-jours : jour de fin EXCLUSIF de l'organisation pour que la barre
+        // all-day couvre le bon nombre de jours (FC ignore l'heure de fin — cf.
+        // getAllDayExclusiveEnd). Mono-jour : heure murale de fin.
+        end: isMultiDay ? getAllDayExclusiveEnd(slot.startTime, slot.endTime) : orgWallOf(slot.endTime),
         allDay: isMultiDay,
         classNames: isMultiDay
           ? [...getSlotClassNames(status, { isCancelled, isPast }), 'fc-event--multiday']
@@ -277,35 +286,35 @@ function CalendarViewInner({
     [disabled, onSelectSlot]
   )
 
-  // Story 19.3: Handler pour le clic sur une cellule jour
+  // Story 19.3: Handler pour le clic sur une cellule jour. Le jour est lu par
+  // `dateStr` (marqueur AD-5), jamais dans le fuseau du navigateur.
   const handleDateClick = useCallback(
-    (clickInfo: { date: Date }) => {
+    (clickInfo: { dateStr: string }) => {
       if (!enableDrawer) return
 
-      const dateStr = format(clickInfo.date, 'yyyy-MM-dd')
-      const daySlots = slotsByDate.get(dateStr) || []
+      const day = orgDayOfMarker(clickInfo.dateStr)
+      const daySlots = slotsByDate.get(day) || []
 
       // AC8: Ne pas ouvrir le drawer si le jour n'a pas de créneaux
       if (daySlots.length === 0) return
 
-      setSelectedDate(clickInfo.date)
+      setSelectedDay(day)
       setIsDrawerOpen(true)
     },
     [enableDrawer, slotsByDate]
   )
 
-  // Story 19.3: Slots du jour sélectionné pour le drawer
-  const selectedDaySlots = useMemo(() => {
-    if (!selectedDate) return []
-    const dateStr = format(selectedDate, 'yyyy-MM-dd')
-    return slotsByDate.get(dateStr) || []
-  }, [selectedDate, slotsByDate])
+  // Story 19.3: créneaux du jour sélectionné pour le drawer
+  const selectedDaySlots = useMemo(
+    () => (selectedDay ? slotsByDate.get(selectedDay) || [] : []),
+    [selectedDay, slotsByDate]
+  )
 
   // moreLinkClick: ouvre le drawer ou affiche le popover natif
   const handleMoreLinkClick = useCallback(
     (arg: MoreLinkArg) => {
       if (!enableDrawer) return 'popover' as const
-      setSelectedDate(arg.date)
+      setSelectedDay(orgDayOfMarker(arg.date))
       setIsDrawerOpen(true)
       // Return void to suppress FullCalendar's default popover
     },
@@ -562,6 +571,10 @@ function CalendarViewInner({
             locale="fr"
             locales={FC_LOCALES}
             events={calendarEvents}
+            /* AD-5 : fuseau nommé SANS plugin (coercition UTC). Dates passées en
+               heures murales / jours de l'organisation ; `now` fixe « aujourd'hui ». */
+            timeZone={getOrgTimezone()}
+            now={orgWallNow}
             validRange={slotRange?.validRange}
             initialDate={slotRange?.initialDate}
             headerToolbar={headerToolbar}
@@ -597,7 +610,7 @@ function CalendarViewInner({
         <DaySlotDrawer
           open={isDrawerOpen}
           onOpenChange={setIsDrawerOpen}
-          date={selectedDate}
+          day={selectedDay}
           slots={selectedDaySlots}
           bookedSlotIds={bookedSlotIds}
           onSelectSlot={handleDrawerSelectSlot}

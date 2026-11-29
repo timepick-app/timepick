@@ -106,9 +106,14 @@ describe('SetupRedirect — intégration : race de redirection setup', () => {
     // GET routé par URL : organisation vide (prefill étape organisation),
     // SMTP vide (prefill étape SMTP).
     vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url.includes('/setup/timezones')) {
+        return Promise.resolve({
+          data: { data: [{ id: 'Europe/Paris', utcOffset: '+01:00' }] },
+        } as unknown as AxiosResponse);
+      }
       if (url.includes('/setup/organization')) {
         return Promise.resolve({
-          data: { data: { name: '', logo: '', description: '', homepageFacade: true } },
+          data: { data: { name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris' } },
         } as unknown as AxiosResponse);
       }
       return Promise.resolve({
@@ -155,9 +160,14 @@ describe('SetupRedirect — intégration : race de redirection setup', () => {
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(['setup-status'], { needsSetup: true });
     vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url.includes('/setup/timezones')) {
+        return Promise.resolve({
+          data: { data: [{ id: 'Europe/Paris', utcOffset: '+01:00' }] },
+        } as unknown as AxiosResponse);
+      }
       if (url.includes('/setup/organization')) {
         return Promise.resolve({
-          data: { data: { name: '', logo: '', description: '', homepageFacade: true } },
+          data: { data: { name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris' } },
         } as unknown as AxiosResponse);
       }
       return Promise.resolve({

@@ -1,25 +1,32 @@
 import * as React from "react"
-import { format, setHours, setMilliseconds, setMinutes, setSeconds } from "date-fns"
 import { fr } from "date-fns/locale"
 import { Calendar as CalendarIcon } from "lucide-react"
 import type { Matcher } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
+import {
+  formatOrgDay,
+  orgDayOf,
+  orgDayPickerDate,
+  orgToday,
+  type OrgDay,
+  type OrgDayTime,
+} from "@/lib/orgTime"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { TimeColumns } from "@/components/ui/time-picker"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 export interface DateTimePickerProps {
-  /** Date + heure sélectionnée (`null` = aucune). */
-  value: Date | null
-  onChange: (date: Date | null) => void
+  /** Jour + heure murale `HH:mm` de l'organisation (`null` = aucune). */
+  value: OrgDayTime | null
+  onChange: (value: OrgDayTime | null) => void
   placeholder?: string
   disabled?: boolean
   id?: string
   className?: string
-  /** Jours antérieurs désactivés dans la grille. */
-  minDate?: Date
+  /** Jours antérieurs à ce jour de l'organisation désactivés dans la grille. */
+  minDate?: OrgDay
   "aria-label"?: string
   "aria-invalid"?: boolean
   "aria-describedby"?: string
@@ -28,19 +35,13 @@ export interface DateTimePickerProps {
   compact?: boolean
 }
 
-const pad = (n: number): string => String(n).padStart(2, "0")
-const toTimeString = (date: Date): string => `${pad(date.getHours())}:${pad(date.getMinutes())}`
-
-function withTime(base: Date, time: string): Date {
-  const [hours, minutes] = time.split(":").map(Number)
-  return setMilliseconds(setSeconds(setMinutes(setHours(base, hours || 0), minutes || 0), 0), 0)
-}
-
 /**
  * DateTimePicker — variante combinée date + heure dans un SEUL popover
  * (`Calendar` + `TimePicker` séparés par une bordure). Modèle shadcn officiel
  * (`date-picker-time` : Calendar + `<input type="time">`). Contrôlé via
- * `value: Date | null` + `onChange`. Remplace les `<input type="datetime-local">`.
+ * `value: OrgDayTime | null` (jour + `HH:mm` de l'organisation, AD-6) +
+ * `onChange` ; la conversion en instant revient au formulaire
+ * (`orgInstantOf`). Remplace les `<input type="datetime-local">`.
  */
 export function DateTimePicker({
   value,
@@ -61,19 +62,20 @@ export function DateTimePicker({
   // Dans un Dialog (scroll-lock react-remove-scroll), porter le popover DANS le
   // dialog pour que les colonnes d'heure restent défilables (molette + tactile).
   const [container, setContainer] = React.useState<HTMLElement | null>(null)
-  const timeValue = value ? toTimeString(value) : "00:00"
-  const disabledMatcher: Matcher | undefined = minDate ? { before: minDate } : undefined
+  const timeValue = value?.time ?? "00:00"
+  const selected = value ? orgDayPickerDate(value.day) : undefined
+  const disabledMatcher: Matcher | undefined = minDate ? { before: orgDayPickerDate(minDate) } : undefined
 
   const handleDateSelect = (date: Date | undefined) => {
     if (!date) {
       onChange(null)
       return
     }
-    onChange(withTime(date, timeValue))
+    onChange({ day: orgDayOf(date), time: timeValue })
   }
 
   const handleTimeChange = (time: string) => {
-    onChange(withTime(value ?? new Date(), time))
+    onChange({ day: value?.day ?? orgToday(), time })
   }
 
   return (
@@ -104,7 +106,7 @@ export function DateTimePicker({
           <CalendarIcon className="h-4 w-4 shrink-0 opacity-70" />
           <span className="truncate">
             {value
-              ? format(value, compact ? "d MMM yyyy 'à' HH:mm" : "d MMMM yyyy 'à' HH:mm", { locale: fr })
+              ? `${formatOrgDay(value.day, compact ? "d MMM yyyy" : "d MMMM yyyy", { locale: fr })} à ${value.time}`
               : placeholder}
           </span>
         </Button>
@@ -113,9 +115,9 @@ export function DateTimePicker({
         <div className="flex divide-x">
           <Calendar
             mode="single"
-            selected={value ?? undefined}
+            selected={selected}
             onSelect={handleDateSelect}
-            defaultMonth={value ?? undefined}
+            defaultMonth={selected}
             disabled={disabledMatcher}
             autoFocus
           />

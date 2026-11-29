@@ -56,6 +56,9 @@ describe('GET /api/me/slots', () => {
 
   beforeEach(async () => {
     await startTestTransaction()
+    // Sans exercice, le total court depuis le début (AD-9) : les attentes de
+    // ce fichier ne dépendent d'aucune référence. Rollback en fin de test.
+    await query('DELETE FROM exercises')
   })
 
   afterEach(async () => {
@@ -147,7 +150,7 @@ describe('GET /api/me/slots', () => {
   })
 
   describe('contenu — AC2/AC3/AC6/AC7', () => {
-    it('AC2 — shape { upcoming, past, nextCursor, totalRealizedHours } avec 2 futurs + 1 passé', async () => {
+    it('AC2 — shape { upcoming, past, nextCursor, exercise, totalRealized } avec 2 futurs + 1 passé', async () => {
       const eventId = await createTestEvent('Event Slots AC2')
       await attachUser(eventId, memberUserId)
 
@@ -169,16 +172,18 @@ describe('GET /api/me/slots', () => {
       expect(res.body.data).toHaveProperty('upcoming')
       expect(res.body.data).toHaveProperty('past')
       expect(res.body.data).toHaveProperty('nextCursor')
-      expect(res.body.data).toHaveProperty('totalRealizedHours')
+      expect(res.body.data).toHaveProperty('totalRealized')
+      expect(res.body.data).not.toHaveProperty('totalRealizedHours')
       expect(Array.isArray(res.body.data.upcoming)).toBe(true)
       expect(Array.isArray(res.body.data.past)).toBe(true)
       expect(res.body.data.upcoming).toHaveLength(2)
       expect(res.body.data.past).toHaveLength(1)
-      expect(typeof res.body.data.totalRealizedHours).toBe('number')
-      expect(res.body.data.totalRealizedHours).toBe(1) // 1 booking passé × 1h
+      // Aucun exercice dans ce fichier : total depuis le début, exercice null.
+      expect(res.body.data.exercise).toBeNull()
+      expect(res.body.data.totalRealized).toEqual({ minutes: 60, hours: 1 }) // 1 booking passé × 1h
     })
 
-    it('AC3 — créneau futur EXCLU de totalRealizedHours (futur + passé chacun 1h → total 1)', async () => {
+    it('AC3 — créneau futur EXCLU du total réalisé (futur + passé chacun 1h → 60 min)', async () => {
       const eventId = await createTestEvent('Event AC3 Futur')
       await attachUser(eventId, memberUserId)
       const futureSlot = await createSlot(eventId, FUTURE())
@@ -193,7 +198,7 @@ describe('GET /api/me/slots', () => {
       expect(res.status).toBe(200)
       // Le futur est dans upcoming, pas dans le total.
       expect(res.body.data.upcoming).toHaveLength(1)
-      expect(res.body.data.totalRealizedHours).toBe(1) // pas 2
+      expect(res.body.data.totalRealized.minutes).toBe(60) // pas 120
     })
 
     it('AC3 — créneau en cours (start < now < end) EXCLU du total (end_time > NOW())', async () => {
@@ -215,11 +220,11 @@ describe('GET /api/me/slots', () => {
       expect(res.status).toBe(200)
       // start_time < now → le slot est dans past (pas upcoming).
       expect(res.body.data.past).toHaveLength(1)
-      // MAIS end_time > now → non compté dans total_realized_hours.
-      expect(res.body.data.totalRealizedHours).toBe(0)
+      // MAIS end_time > now → non compté dans le total réalisé.
+      expect(res.body.data.totalRealized.minutes).toBe(0)
     })
 
-    it('AC3 — créneau annulé EXCLU de totalRealizedHours (passé mais annulé)', async () => {
+    it('AC3 — créneau annulé EXCLU du total réalisé (passé mais annulé)', async () => {
       const eventId = await createTestEvent('Event AC3 Annulé')
       await attachUser(eventId, memberUserId)
       const cancelledPastSlot = await createSlot(eventId, PAST())
@@ -235,10 +240,10 @@ describe('GET /api/me/slots', () => {
       expect(res.body.data.past).toHaveLength(1)
       expect(res.body.data.past[0].status).toBe('cancelled')
       // ...mais EXCLU du total (l'heure n'a pas été effectuée).
-      expect(res.body.data.totalRealizedHours).toBe(0)
+      expect(res.body.data.totalRealized.minutes).toBe(0)
     })
 
-    it('AC2/AC3 — membre sans booking : totalRealizedHours = 0, tableaux vides', async () => {
+    it('AC2/AC3 — membre sans booking : total à 0, tableaux vides', async () => {
       const eventId = await createTestEvent('Event Vide AC2')
       await attachUser(eventId, memberUserId)
       await createSlot(eventId, FUTURE())
@@ -251,7 +256,7 @@ describe('GET /api/me/slots', () => {
       expect(res.body.data.upcoming).toEqual([])
       expect(res.body.data.past).toEqual([])
       expect(res.body.data.nextCursor).toBeNull()
-      expect(res.body.data.totalRealizedHours).toBe(0)
+      expect(res.body.data.totalRealized).toEqual({ minutes: 0, hours: 0 })
     })
 
     it('AC2 — cancelled booking reste visible dans upcoming/past avec status=cancelled', async () => {
@@ -418,11 +423,11 @@ describe('GET /api/me/slots', () => {
       expect(res.body.data.nextCursor).toBeNull() // rowCount < LIMIT
     })
 
-    it('AC2 — totalRealizedHours numérique 1 décimale (1h30 → 1.5)', async () => {
+    it('AC2 — totalRealized en minutes entières et en heures à deux décimales (100 min → 1.67)', async () => {
       const eventId = await createTestEvent('Event Decimale AC2')
       await attachUser(eventId, memberUserId)
-      // Slot passé de 90 minutes (1h30).
-      const slot = await createSlot(eventId, PAST(), 5, 90)
+      // Slot passé de 100 minutes : ne tombe pas sur un dixième d'heure.
+      const slot = await createSlot(eventId, PAST(), 5, 100)
       await createBooking(slot, memberUserId)
 
       const res = await request(testServer())
@@ -430,10 +435,10 @@ describe('GET /api/me/slots', () => {
         .set('Authorization', `Bearer ${memberToken}`)
 
       expect(res.status).toBe(200)
-      expect(res.body.data.totalRealizedHours).toBe(1.5)
+      expect(res.body.data.totalRealized).toEqual({ minutes: 100, hours: 1.67 })
     })
 
-    it('is_published — booking sur event dépublié EXCLU de upcoming/past et de totalRealizedHours', async () => {
+    it('is_published — booking sur event dépublié EXCLU de upcoming/past et du total réalisé', async () => {
       const eventId = await createTestEvent('Event Non Publié', { published: false })
       await attachUser(eventId, memberUserId)
       const futureSlot = await createSlot(eventId, FUTURE())
@@ -448,7 +453,7 @@ describe('GET /api/me/slots', () => {
       expect(res.status).toBe(200)
       expect(res.body.data.upcoming).toEqual([])
       expect(res.body.data.past).toEqual([])
-      expect(res.body.data.totalRealizedHours).toBe(0)
+      expect(res.body.data.totalRealized.minutes).toBe(0)
     })
 
     it("AC7 — curseur valide au-delà de l'historique → past vide", async () => {

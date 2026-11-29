@@ -84,7 +84,7 @@ timepick/
 │   │   ├── middleware/     # Auth, rate limiting…
 │   │   ├── validators/     # Schémas Zod
 │   │   ├── db/             # Accès DB, advisory locks
-│   │   ├── migrations/     # Migrations SQL (001→045)
+│   │   ├── migrations/     # Migrations SQL (001→047)
 │   │   ├── config/         # Constantes (identité email…)
 │   │   ├── migrate.ts      # Runner de migrations
 │   │   └── index.ts
@@ -262,7 +262,8 @@ Accessible tant qu'aucun admin n'existe. Renvoie 404 ensuite.
 | `POST /public/reservations` | `user` | Réserver un créneau (`{ slotId }`) |
 | `DELETE /public/reservations/by-slot/:slotId` | `user` | Annuler une réservation |
 | `GET /me/events` | `user` | Événements de l'utilisateur connecté |
-| `GET /me/slots` | `user` | Créneaux réservés |
+| `GET /me/slots?exerciseId=` | `user` | Créneaux réservés (statut annulé / absent) et heures réalisées sur un exercice (référence par défaut, depuis le début sans référence) |
+| `GET /me/exercises` | `user` | Exercices (sélecteur des heures réalisées) |
 | `GET /me/available-slots` | `user` | Créneaux disponibles |
 | `GET /me/profile` | `user` | Consulter son profil |
 | `PATCH /me/profile` | `user` | Modifier son profil |
@@ -317,7 +318,7 @@ Toutes les réponses de succès utilisent l'enveloppe `{ "data": … }`. Exemple
 
 ### Système de migrations
 
-Les migrations SQL sont numérotées de `001` à `045` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
+Les migrations SQL sont numérotées de `001` à `047` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
 
 ```bash
 cd server

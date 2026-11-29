@@ -1,4 +1,4 @@
-import { format } from 'date-fns'
+import { formatOrgInstant } from './orgTime'
 import { fr } from 'date-fns/locale'
 import type { RecoveryCodesStatus } from '@/services/recovery.service'
 
@@ -37,13 +37,12 @@ export function computeRecoveryBanner(
     }
   }
   if (status.expiresAt) {
-    const expires = new Date(status.expiresAt)
-    const daysLeft = Math.ceil((expires.getTime() - now.getTime()) / 86_400_000)
+    const daysLeft = Math.ceil((new Date(status.expiresAt).getTime() - now.getTime()) / 86_400_000)
     if (daysLeft <= EXPIRY_WARN_DAYS) {
       return {
         kind: 'expiring',
         tone: 'amber',
-        message: `Vos codes expirent le ${format(expires, 'd MMMM yyyy', { locale: fr })}.`,
+        message: `Vos codes expirent le ${formatOrgInstant(status.expiresAt, 'd MMMM yyyy', { locale: fr })}.`,
         dismissable: false,
       }
     }

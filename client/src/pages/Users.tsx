@@ -198,6 +198,7 @@ export default function Users() {
           onEdit={openEditModal}
           onViewDetails={setViewingUserId}
           onDelete={setDeletingUser}
+          currentUserId={currentUser?.id}
         />
 
         {/* Modals */}

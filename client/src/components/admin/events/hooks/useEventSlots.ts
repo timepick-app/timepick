@@ -4,6 +4,7 @@ import type { Slot } from '@/types/slot'
 import { isSlotCancelled } from '@/types/slot'
 import { getSlotClassNames } from '@/lib/slotClassNames'
 import { formatTimeRangeFrench, formatSlotRangeCompact, isSlotPast, isMultiDaySlot, getAllDayExclusiveEnd } from '@/lib/utils'
+import { orgWallOf, type OrgDay, type OrgWall } from '@/lib/orgTime'
 
 /**
  * FullCalendar Event format for displaying slots
@@ -12,8 +13,10 @@ import { formatTimeRangeFrench, formatSlotRangeCompact, isSlotPast, isMultiDaySl
 export interface CalendarEvent {
   id: string
   title: string
-  start: string
-  end: string
+  /** Heure murale de l'organisation (AD-5) : FullCalendar est en fuseau nommé sans plugin. */
+  start: OrgWall
+  /** Heure murale (mono-jour) ou jour de fin exclusif (multi-jours, all-day). */
+  end: OrgWall | OrgDay
   extendedProps: {
     capacity: number
     currentBookings: number
@@ -38,7 +41,7 @@ export interface CalendarEvent {
   /**
    * Événement « toute la journée » FullCalendar. `true` pour un créneau
    * multi-jours (rendu en barre continue / bandeau all-day), `false` sinon.
-   * Source : `isMultiDaySlot` (comparaison jour calendaire LOCAL, DST-safe).
+   * Source : `isMultiDaySlot` (comparaison en jours de l'organisation, DST-safe).
    */
   allDay?: boolean
 }
@@ -82,7 +85,7 @@ export const useEventSlots = (eventId: string) => {
       const isCancelled = isSlotCancelled(slot)
       // Créneau multi-jours → barre continue (vue Mois) / bandeau all-day (vue
       // Semaine). Le flag `allDay` et le modificateur `fc-event--multiday`
-      // dérivent du même calcul DST-safe (isMultiDaySlot, jour calendaire LOCAL).
+      // dérivent du même calcul DST-safe (isMultiDaySlot, jour de l'organisation).
       const isMultiDay = isMultiDaySlot(slot.startTime, slot.endTime)
       const classNames = getSlotClassNames(status, { isCancelled, isPast })
       if (isMultiDay) {
@@ -93,11 +96,11 @@ export const useEventSlots = (eventId: string) => {
         id: slot.id,
         title: formatTimeRangeFrench(slot.startTime, slot.endTime, slot.currentBookings ?? 0, slot.capacity),
         allDay: isMultiDay,
-        start: slot.startTime,
-        // Multi-jours : fin EXCLUSIVE en date locale pour que la barre all-day
-        // couvre le bon nombre de jours (FC ignore l'heure de fin — cf.
-        // getAllDayExclusiveEnd). Mono-jour : ISO brut inchangé.
-        end: isMultiDay ? getAllDayExclusiveEnd(slot.endTime) : slot.endTime,
+        start: orgWallOf(slot.startTime),
+        // Multi-jours : jour de fin EXCLUSIF de l'organisation pour que la barre
+        // all-day couvre le bon nombre de jours (FC ignore l'heure de fin — cf.
+        // getAllDayExclusiveEnd). Mono-jour : heure murale de fin.
+        end: isMultiDay ? getAllDayExclusiveEnd(slot.startTime, slot.endTime) : orgWallOf(slot.endTime),
         extendedProps: {
           capacity: slot.capacity,
           currentBookings: slot.currentBookings ?? 0,

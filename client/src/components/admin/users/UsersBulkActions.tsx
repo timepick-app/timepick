@@ -13,23 +13,35 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { DataTableBulkActions } from '@/components/ui/data-table'
+import { HoursImpactWarning } from '@/components/admin/HoursImpactWarning'
+import { useHoursImpact } from '@/hooks/useHours'
 import { useBulkDeleteUsers } from '@/hooks/useUsers'
 import type { User } from '@/types/user'
 
 interface UsersBulkActionsProps {
   table: Table<User>
+  /** Administrateur connecté : le serveur l'ignore dans une suppression groupée. */
+  currentUserId?: string
 }
 
 /**
  * Barre flottante d'actions groupées du tableau Membres : suppression multiple
  * avec confirmation. La portée de sélection est la page courante.
  */
-export function UsersBulkActions({ table }: UsersBulkActionsProps) {
+export function UsersBulkActions({ table, currentUserId }: UsersBulkActionsProps) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const { mutate: bulkDelete, isPending } = useBulkDeleteUsers()
 
   const selectedRows = table.getFilteredSelectedRowModel().rows
   const count = selectedRows.length
+  // Les heures avertissent sur les comptes réellement supprimés : le compte
+  // connecté est ignoré par le serveur. Lui écarté, il reste un administrateur,
+  // donc la garde « dernier administrateur » n'en écarte aucun autre.
+  const hoursImpact = useHoursImpact(
+    'userIds',
+    selectedRows.map((row) => row.original.id).filter((id) => id !== currentUserId),
+    confirmOpen,
+  )
 
   const handleConfirm = () => {
     const ids = selectedRows.map((row) => row.original.id)
@@ -68,11 +80,12 @@ export function UsersBulkActions({ table }: UsersBulkActionsProps) {
               ne peuvent pas être supprimés et seront ignorés.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <HoursImpactWarning {...hoursImpact} />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>Annuler</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              disabled={isPending}
+              disabled={isPending || hoursImpact.isChecking}
               onClick={(event) => {
                 event.preventDefault()
                 handleConfirm()

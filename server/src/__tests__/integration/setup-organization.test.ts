@@ -55,7 +55,7 @@ describe('Setup Organization API', () => {
       const res = await request(testServer()).get('/api/setup/organization')
 
       expect(res.status).toBe(200)
-      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true })
+      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris' })
     })
   })
 

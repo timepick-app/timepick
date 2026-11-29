@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'react'
 import { Link } from 'react-router-dom'
-import { format } from 'date-fns'
+import { formatOrgDay, orgSlotDays } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { ExternalLink, Settings, Send } from 'lucide-react'
 import type { Event } from '@/hooks/useEvents'
@@ -36,10 +36,11 @@ export function EventRow({ event, stats, now = new Date(), className, ...rest }:
   const filled = stats?.filledSlots ?? 0
   const vacant = stats?.vacantSlots ?? 0
 
-  const period =
-    event.periodStart && event.periodEnd
-      ? `${format(new Date(event.periodStart), 'd MMM', { locale: fr })} – ${format(new Date(event.periodEnd), 'd MMM', { locale: fr })}`
-      : null
+  // Jours occupés (AD-7) : une fin à minuit pile n'affiche pas le lendemain.
+  const days = event.periodStart && event.periodEnd ? orgSlotDays(event.periodStart, event.periodEnd) : null
+  const period = days
+    ? `${formatOrgDay(days.first, 'd MMM', { locale: fr })} – ${formatOrgDay(days.last, 'd MMM', { locale: fr })}`
+    : null
 
   return (
     <div

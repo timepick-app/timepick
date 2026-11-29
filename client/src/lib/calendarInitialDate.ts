@@ -1,6 +1,7 @@
 import type { Slot } from '@/types/slot'
 import { isSlotCancelled } from '@/types/slot'
 import { isSlotPast } from '@/lib/utils'
+import { orgDayOf, type OrgDay } from '@/lib/orgTime'
 
 /**
  * Retourne la date d'ouverture du calendrier des créneaux : le créneau le plus
@@ -13,10 +14,11 @@ import { isSlotPast } from '@/lib/utils'
  * `isSlotPast` (début vs fin) et le choix volontaire de la version « début ».
  *
  * @param slots - Liste brute des créneaux (non garantie triée).
- * @returns la date du créneau cible, ou `undefined` si aucun candidat
- *          (FullCalendar retombe alors sur « aujourd'hui »).
+ * @returns le jour de l'organisation du créneau cible (`YYYY-MM-DD`, lu par
+ *          FullCalendar comme une date sans heure), ou `undefined` si aucun
+ *          candidat (FullCalendar retombe alors sur « aujourd'hui »).
  */
-export function getInitialCalendarDate(slots: Slot[]): Date | undefined {
+export function getInitialCalendarDate(slots: Slot[]): OrgDay | undefined {
   const upcoming = slots.filter(
     (slot) => !isSlotCancelled(slot) && !isSlotPast(slot)
   )
@@ -27,5 +29,5 @@ export function getInitialCalendarDate(slots: Slot[]): Date | undefined {
   const earliest = upcoming.reduce((min, slot) =>
     new Date(slot.startTime).getTime() < new Date(min.startTime).getTime() ? slot : min
   )
-  return new Date(earliest.startTime)
+  return orgDayOf(earliest.startTime)
 }

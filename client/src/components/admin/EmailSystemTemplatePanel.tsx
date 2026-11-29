@@ -13,15 +13,14 @@ import {
 import { canDeviceDisplayEmailEditor } from '@/lib/email-editor-capability'
 
 /**
- * E2.S5 / L3a — carte « muette » d'un template d'email système
- * (`magic_link_login`, `reservation_confirmation`, `account_created`,
- * `cancellation_confirmation`, `role_promoted`, `role_demoted`).
+ * E2.S5 / L3a — carte « muette » d'un template d'email système (toutes les
+ * clés de `SystemTemplateKey`).
  *
  * Conductor (2026-06-22) — ce panneau ne porte plus l'éditeur GrapesJS : il
  * est devenu une carte d'aperçu (titre/description, variables disponibles,
  * skeleton, bannière d'erreur). Le bouton « Personnaliser avec l'éditeur »
  * demande au conductor (EmailSettingsSubtabs) d'ouvrir l'unique
- * <MjmlEditorOverlay>, qui édite désormais les 8 modèles sans fermeture. Le
+ * <MjmlEditorOverlay>, qui édite désormais tous les modèles sans fermeture. Le
  * PATCH, le contexte éditeur et le gate FR55 vivent dans le conductor ; ce
  * panneau ne garde que `useEmailTemplate(templateKey)` pour l'affichage
  * (loading/erreur). PRD reference: prd.md:861-885 / D-ext1..D-ext6.
@@ -70,6 +69,16 @@ export const SYSTEM_TEMPLATE_LABELS: Record<
   unregistration_confirmation: {
     displayName: 'Désinscription de créneau',
     description: "Email envoyé au membre lorsqu'il se désinscrit lui-même d'un créneau.",
+  },
+  attendance_absent: {
+    displayName: 'Absence sur un créneau',
+    description:
+      "Email envoyé au membre quand un administrateur le marque absent sur un créneau terminé.",
+  },
+  attendance_restored: {
+    displayName: 'Rétablissement de présence',
+    description:
+      "Email envoyé au membre quand un administrateur annule l'absence enregistrée à son nom.",
   },
 }
 

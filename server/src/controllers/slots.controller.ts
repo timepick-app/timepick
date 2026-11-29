@@ -33,7 +33,7 @@ export const slotsController = {
   async getEventSlots(req: Request, res: Response): Promise<void> {
     try {
       // Surface admin (arbitrage #1) : tous les créneaux, annulés inclus.
-      const slots = await slotService.getSlotsByEvent(req.params.eventId, { includeCancelled: true })
+      const slots = await slotService.getSlotsByEvent(req.params.eventId)
       res.json({ data: slots })
     } catch (error: any) {
       console.error('Error fetching slots:', error)

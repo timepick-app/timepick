@@ -25,8 +25,27 @@ export const ERROR_CODES = {
   // --- Conflits métier sur les créneaux ------------------------------------
   /** Capacité atteinte pendant que l'utilisateur hésitait. */
   SLOT_FULL: 'SLOT_FULL',
-  /** Créneau déjà commencé : inscription et annulation refusées. */
+  /**
+   * Créneau terminé : inscription refusée, désinscription aussi — une
+   * réservation comptable (heures & présences) ne disparaît pas par la main du
+   * membre. Le refus de désinscription dit que la réservation est conservée et
+   * renvoie vers un administrateur.
+   */
   SLOT_PAST: 'SLOT_PAST',
+  /**
+   * Début ou fin d'un créneau terminé : ses réservations comptent dans les
+   * heures réalisées, le déplacer réécrirait des heures déjà faites. Les autres
+   * champs restent modifiables, et le message le dit.
+   */
+  SLOT_ENDED: 'SLOT_ENDED',
+  /**
+   * Marquage de présence sur une réservation non comptable (créneau à venir,
+   * en cours ou annulé, événement non publié). Message à porter : « Cette
+   * réservation ne compte pas dans les heures : son créneau n'est pas terminé,
+   * a été annulé, ou son événement n'est pas publié. Rechargez la page pour
+   * voir son état actuel. »
+   */
+  BOOKING_NOT_ACCOUNTABLE: 'BOOKING_NOT_ACCOUNTABLE',
   /** Créneau annulé par un admin : plus modifiable. */
   SLOT_CANCELLED: 'SLOT_CANCELLED',
   /** Annulation demandée sur un créneau déjà annulé. */
@@ -53,6 +72,8 @@ export const ERROR_CODES = {
   SLOT_NOT_FOUND: 'SLOT_NOT_FOUND',
   BOOKING_NOT_FOUND: 'BOOKING_NOT_FOUND',
   USER_NOT_FOUND: 'USER_NOT_FOUND',
+  /** Exercice (heures & présences) supprimé entre-temps ou identifiant inconnu. */
+  EXERCISE_NOT_FOUND: 'EXERCISE_NOT_FOUND',
   /** Utilisateur non rattaché à l'événement visé (`event_users`). */
   USER_NOT_INVITED: 'USER_NOT_INVITED',
   TEMPLATE_NOT_FOUND: 'TEMPLATE_NOT_FOUND',
@@ -129,6 +150,12 @@ export const ERROR_CODES = {
   EMAIL_BODY_UNSAFE_CONTENT: 'EMAIL_BODY_UNSAFE_CONTENT',
   /** Paramètre `email` absent de la requête de validation d'adresse. */
   MISSING_EMAIL: 'MISSING_EMAIL',
+  /**
+   * Fuseau horaire hors de la liste admise par le serveur (identifiant IANA
+   * exact, sensible à la casse). Message : « Ce fuseau horaire n'est pas
+   * proposé par TimePick. Choisissez-en un dans la liste. »
+   */
+  TIMEZONE_NOT_ALLOWED: 'TIMEZONE_NOT_ALLOWED',
 
   // --- Débit ----------------------------------------------------------------
   /** Message dynamique (« patienter N secondes »), non reproductible côté client. */

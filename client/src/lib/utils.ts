@@ -1,7 +1,8 @@
 import { clsx, type ClassValue } from 'clsx'
 import { extendTailwindMerge } from 'tailwind-merge'
-import { addDays, differenceInCalendarDays, differenceInMinutes, eachDayOfInterval, format, isEqual, isSameDay, isSameMonth, parseISO, startOfDay, subDays } from 'date-fns'
+import { differenceInMinutes } from 'date-fns'
 import { fr } from 'date-fns/locale'
+import { addOrgDays, eachOrgDay, formatOrgDay, formatOrgInstant, orgDaysBetween, orgSlotDays, type OrgDay } from './orgTime'
 
 /**
  * Custom tailwind-merge with extended class groups
@@ -99,10 +100,7 @@ export function formatTimeRangeFrench(
   currentBookings?: number,
   capacity?: number
 ): string {
-  const start = new Date(startTime)
-  const end = new Date(endTime)
-
-  const timeRange = `${format(start, 'HH\'h\'mm', { locale: fr })} → ${format(end, 'HH\'h\'mm', { locale: fr })}`
+  const timeRange = `${formatOrgInstant(startTime, 'HH\'h\'mm', { locale: fr })} → ${formatOrgInstant(endTime, 'HH\'h\'mm', { locale: fr })}`
 
   if (currentBookings !== undefined && capacity !== undefined) {
     return `${timeRange} | ${currentBookings}/${capacity}`
@@ -163,10 +161,11 @@ export interface PeriodRange {
  * Calcule la plage de dates à partir d'un tableau de créneaux
  * Retourne null si le tableau est vide
  *
- * Formate la période selon les cas:
+ * Formate la période (jours de l'organisation) selon les cas:
  * - Même jour: "15 mars 2026"
- * - Même mois: "Du 15 mars au 31 mars 2026"
- * - Mois différents: "Du 25 mars au 5 avril 2026"
+ * - Sinon: "Du 15 mars au 31 mars 2026", "Du 25 mars au 5 avril 2026"
+ * Le dernier jour est le dernier jour occupé (AD-7) : une fin à minuit pile
+ * n'ajoute pas le lendemain.
  *
  * @param slots - Tableau de créneaux avec startTime ET endTime ; la date de fin dérive de max(endTime) (reflète les créneaux multi-jours, AR10/FR13)
  * @returns PeriodRange ou null si pas de créneaux
@@ -178,21 +177,12 @@ export function calculatePeriodRange(slots: { startTime: string; endTime: string
   const startDate = new Date(Math.min(...slots.map(s => new Date(s.startTime).getTime())))
   const endDate = new Date(Math.max(...slots.map(s => new Date(s.endTime).getTime())))
 
-  // Formatage selon la relation entre les dates
-  let formatted: string
   const dayFormat = 'd MMMM yyyy'
   const monthFormat = 'd MMMM'
-
-  if (isSameDay(startDate, endDate)) {
-    // Même jour: "15 mars 2026"
-    formatted = format(startDate, dayFormat, { locale: fr })
-  } else if (isSameMonth(startDate, endDate)) {
-    // Même mois: "Du 15 mars au 31 mars 2026"
-    formatted = `Du ${format(startDate, monthFormat, { locale: fr })} au ${format(endDate, dayFormat, { locale: fr })}`
-  } else {
-    // Mois différents: "Du 25 mars au 5 avril 2026"
-    formatted = `Du ${format(startDate, monthFormat, { locale: fr })} au ${format(endDate, dayFormat, { locale: fr })}`
-  }
+  const { first, last } = orgSlotDays(startDate, endDate)
+  const formatted = first === last
+    ? formatOrgDay(first, dayFormat, { locale: fr })
+    : `Du ${formatOrgDay(first, monthFormat, { locale: fr })} au ${formatOrgDay(last, dayFormat, { locale: fr })}`
 
   return { startDate, endDate, formatted }
 }
@@ -203,39 +193,38 @@ export function calculatePeriodRange(slots: { startTime: string; endTime: string
  * - Même année: "08/03 – 21/03/26"
  * - Années différentes: "28/12/25 – 03/01/26"
  * - Pas de dates: "—"
+ * Fin = dernier jour occupé (AD-7).
  */
 export function formatPeriodCompact(periodStart: string | null, periodEnd: string | null): string {
   if (!periodStart || !periodEnd) return '—'
 
-  const start = new Date(periodStart)
-  const end = new Date(periodEnd)
+  const { first, last } = orgSlotDays(periodStart, periodEnd)
+  const fmt = (day: OrgDay) => formatOrgDay(day, 'dd/MM', { locale: fr })
+  const fmtY = (day: OrgDay) => formatOrgDay(day, 'dd/MM/yy', { locale: fr })
 
-  const fmt = (d: Date) => format(d, 'dd/MM', { locale: fr })
-  const fmtY = (d: Date) => format(d, 'dd/MM/yy', { locale: fr })
-
-  if (isSameDay(start, end)) {
-    return fmtY(start)
+  if (first === last) {
+    return fmtY(first)
   }
-  if (start.getFullYear() === end.getFullYear()) {
-    return `${fmt(start)} – ${fmtY(end)}`
+  if (first.slice(0, 4) === last.slice(0, 4)) {
+    return `${fmt(first)} – ${fmtY(last)}`
   }
-  return `${fmtY(start)} – ${fmtY(end)}`
+  return `${fmtY(first)} – ${fmtY(last)}`
 }
 
 /**
- * Indique si un créneau s'étend sur plusieurs jours calendaires.
+ * Indique si un créneau s'étend sur plusieurs jours civils de l'organisation.
  *
- * Compare les jours calendaires **LOCAUX** via `isSameDay(parseISO(...))`
- * (NFR1, DST-safe). Ne JAMAIS comparer des timestamps UTC bruts
- * (`.toISOString().slice(0,10)`) : un span 23h→01h peut traverser minuit UTC
- * sans être multi-jours en local, et inversement à l'heure d'été.
+ * Compare le premier et le dernier jour occupés (`orgSlotDays`, AD-7) : une fin
+ * à 00h00 pile n'occupe pas le lendemain (20h → 00h reste d'un seul jour).
+ * Ne JAMAIS comparer des jours UTC bruts (`.toISOString().slice(0,10)`).
  *
- * @param startISO - Date/heure de début (ISO 8601)
- * @param endISO - Date/heure de fin (ISO 8601)
- * @returns true si début et fin ne tombent pas le même jour calendaire local
+ * @param startISO - Instant de début (ISO 8601 à décalage)
+ * @param endISO - Instant de fin (ISO 8601 à décalage)
+ * @returns true si le créneau occupe plusieurs jours de l'organisation
  */
 export function isMultiDaySlot(startISO: string, endISO: string): boolean {
-  return !isSameDay(parseISO(startISO), parseISO(endISO))
+  const { first, last } = orgSlotDays(startISO, endISO)
+  return first !== last
 }
 
 /**
@@ -246,19 +235,16 @@ export function isMultiDaySlot(startISO: string, endISO: string): boolean {
  *   `formatTimeRangeFrench`, locale fr).
  * - Multi-jours → format long « du <jour d MMM HHhmm> au <jour d MMM HHhmm> ».
  *
- * @param startISO - Date/heure de début (ISO 8601)
- * @param endISO - Date/heure de fin (ISO 8601)
+ * @param startISO - Instant de début (ISO 8601 à décalage)
+ * @param endISO - Instant de fin (ISO 8601 à décalage)
  */
 export function formatSlotRange(startISO: string, endISO: string): string {
-  const start = parseISO(startISO)
-  const end = parseISO(endISO)
-
-  if (isSameDay(start, end)) {
-    return `${format(start, 'HH\'h\'mm', { locale: fr })} → ${format(end, 'HH\'h\'mm', { locale: fr })}`
+  if (!isMultiDaySlot(startISO, endISO)) {
+    return `${formatOrgInstant(startISO, 'HH\'h\'mm', { locale: fr })} → ${formatOrgInstant(endISO, 'HH\'h\'mm', { locale: fr })}`
   }
 
   const longFormat = 'eee d MMM HH\'h\'mm'
-  return `du ${format(start, longFormat, { locale: fr })} au ${format(end, longFormat, { locale: fr })}`
+  return `du ${formatOrgInstant(startISO, longFormat, { locale: fr })} au ${formatOrgInstant(endISO, longFormat, { locale: fr })}`
 }
 
 /**
@@ -274,85 +260,56 @@ export function formatSlotRange(startISO: string, endISO: string): string {
  * - Même jour → identique à `formatSlotRange` (« 09h00 → 11h00 »).
  * - Multi-jours → « d MMM HHhmm → d MMM HHhmm » (sans jour de semaine).
  *
- * @param startISO - Date/heure de début (ISO 8601)
- * @param endISO - Date/heure de fin (ISO 8601)
+ * @param startISO - Instant de début (ISO 8601 à décalage)
+ * @param endISO - Instant de fin (ISO 8601 à décalage)
  */
 export function formatSlotRangeCompact(startISO: string, endISO: string): string {
-  const start = parseISO(startISO)
-  const end = parseISO(endISO)
-
-  if (isSameDay(start, end)) {
-    return `${format(start, 'HH\'h\'mm', { locale: fr })} → ${format(end, 'HH\'h\'mm', { locale: fr })}`
+  if (!isMultiDaySlot(startISO, endISO)) {
+    return `${formatOrgInstant(startISO, 'HH\'h\'mm', { locale: fr })} → ${formatOrgInstant(endISO, 'HH\'h\'mm', { locale: fr })}`
   }
 
   const compactFormat = 'd MMM HH\'h\'mm'
-  return `${format(start, compactFormat, { locale: fr })} → ${format(end, compactFormat, { locale: fr })}`
+  return `${formatOrgInstant(startISO, compactFormat, { locale: fr })} → ${formatOrgInstant(endISO, compactFormat, { locale: fr })}`
 }
 
 /**
- * Fin **exclusive** (date locale `yyyy-MM-dd`) à passer à FullCalendar pour un
- * événement « toute la journée » couvrant `[startISO, endISO]`.
+ * Fin **exclusive** (`OrgDay`) à passer à FullCalendar pour un événement
+ * « toute la journée » couvrant `[startISO, endISO]` : lendemain du dernier
+ * jour occupé (`orgSlotDays`, AD-7). FullCalendar rend un event all-day jusqu'à
+ * la veille de sa fin en ignorant l'heure ; sans ce calage, le dernier jour
+ * serait tronqué (Story 1.2).
  *
- * FullCalendar rend un event all-day jusqu'à la **veille** de sa fin (fin
- * exclusive au jour) en IGNORANT l'heure : un créneau finissant le 18 à 17h
- * serait tronqué au 17 (dernier jour manquant — viole AC1, Story 1.2). On cale
- * donc la fin sur le **minuit LOCAL** suivant le dernier jour réellement occupé,
- * pour que la barre couvre le bon nombre de jours calendaires.
- *
- * - fin à une heure ≠ minuit local → dernier jour occupé = jour de fin
- *   → fin exclusive = jour de fin + 1
- * - fin à minuit local pile → dernier jour occupé = veille
- *   → fin exclusive = jour de fin (inchangé)
- *
- * Comparaison en TZ **locale** (DST-safe, `startOfDay`/`addDays` date-fns),
- * cohérente avec `isMultiDaySlot`. Le format date-only est interprété par
- * FullCalendar comme une date locale exclusive (cf. docs FC v6 « end »).
- *
- * @param endISO - Date/heure de fin du créneau (ISO 8601)
+ * @param startISO - Instant de début du créneau (ISO 8601 à décalage)
+ * @param endISO - Instant de fin du créneau (ISO 8601 à décalage)
  */
-export function getAllDayExclusiveEnd(endISO: string): string {
-  const end = parseISO(endISO)
-  const endMidnight = startOfDay(end)
-  const exclusive = isEqual(end, endMidnight) ? endMidnight : addDays(endMidnight, 1)
-  return format(exclusive, 'yyyy-MM-dd')
+export function getAllDayExclusiveEnd(startISO: string, endISO: string): OrgDay {
+  return addOrgDays(orgSlotDays(startISO, endISO).last, 1)
 }
 
 /**
- * Range chaque créneau dans le bucket `yyyy-MM-dd` de CHAQUE jour calendaire
- * LOCAL qu'il OCCUPE réellement. Un créneau multi-jours apparaît donc sur chacun
- * de ses jours, y compris ceux du milieu (FR8/FR10) ; un mono-jour reste dans
- * **exactement un** bucket (FR12). DST-safe : énumération en jours calendaires
- * locaux (`startOfDay`/`eachDayOfInterval` date-fns), cohérente avec
- * `isMultiDaySlot` (NFR1).
+ * Range chaque créneau dans le bucket `OrgDay` (`yyyy-MM-dd`) de CHAQUE jour
+ * civil de l'organisation qu'il OCCUPE réellement. Un créneau multi-jours
+ * apparaît donc sur chacun de ses jours, y compris ceux du milieu (FR8/FR10) ;
+ * un mono-jour reste dans **exactement un** bucket (FR12). DST-safe :
+ * énumération en jours civils (`eachOrgDay`), cohérente avec `isMultiDaySlot`
+ * (NFR1).
  *
- * Borne de fin = **dernier jour réellement occupé**, calculée exactement comme
- * `getAllDayExclusiveEnd` (Story 1.2) pour que le drawer couvre les MÊMES jours
- * que la barre : si `endTime` tombe pile à **minuit local**, le créneau n'occupe
- * pas ce jour (0 s) → dernier jour = la veille ; sinon → le jour de `endTime`.
- * (Sans cet alignement, un créneau de nuit finissant à 00:00 serait listé au
- * drawer d'un jour dépourvu de barre.) Borne clampée à `startOfDay(startTime)`
- * (créneau plein-jour / durée nulle).
+ * Bornes = jours occupés (`orgSlotDays`, AD-7), les mêmes que la barre
+ * (`getAllDayExclusiveEnd`) : un créneau finissant à minuit pile n'occupe pas
+ * ce jour, et une durée nulle reste sur le jour de début.
  *
  * Le même objet `slot` est partagé (par référence) entre les buckets ; l'ordre
  * intra-jour suit l'ordre d'entrée de `slots` (ajout en fin de tableau).
  *
- * @param slots - Créneaux à regrouper (ISO 8601 sur `startTime`/`endTime`)
+ * @param slots - Créneaux à regrouper (instants ISO 8601 à décalage)
  */
 export function buildSlotsByDate<T extends { startTime: string; endTime: string }>(
   slots: readonly T[],
 ): Map<string, T[]> {
   const grouped = new Map<string, T[]>()
   for (const slot of slots) {
-    const start = startOfDay(parseISO(slot.startTime))
-    const end = parseISO(slot.endTime)
-    const endMidnight = startOfDay(end)
-    // Dernier jour OCCUPÉ, aligné sur getAllDayExclusiveEnd (Story 1.2) : à
-    // minuit local pile, endTime n'occupe pas ce jour → veille. Clampé à `start`.
-    let lastDay = isEqual(end, endMidnight) ? subDays(endMidnight, 1) : endMidnight
-    if (lastDay.getTime() < start.getTime()) lastDay = start
-    const days = eachDayOfInterval({ start, end: lastDay })
-    for (const day of days) {
-      const dateKey = format(day, 'yyyy-MM-dd')
+    const { first, last } = orgSlotDays(slot.startTime, slot.endTime)
+    for (const dateKey of eachOrgDay(first, last)) {
       const bucket = grouped.get(dateKey)
       if (bucket) {
         bucket.push(slot)
@@ -369,16 +326,16 @@ export function buildSlotsByDate<T extends { startTime: string; endTime: string 
  *
  * - Même jour → durée horaire compacte (réutilise `formatDurationFrench`,
  *   ex. « 2h30 »).
- * - Multi-jours → nombre de jours calendaires **inclusifs** « N jours »
- *   (ex. 15→17 mars = « 3 jours »), via `differenceInCalendarDays` en TZ locale.
+ * - Multi-jours → nombre de jours occupés de l'organisation **inclusifs**
+ *   « N jours » (ex. 15→17 mars = « 3 jours » ; AD-7, fin à minuit exclue).
  *
- * @param startISO - Date/heure de début (ISO 8601)
- * @param endISO - Date/heure de fin (ISO 8601)
+ * @param startISO - Instant de début (ISO 8601 à décalage)
+ * @param endISO - Instant de fin (ISO 8601 à décalage)
  */
 export function formatSlotDuration(startISO: string, endISO: string): string {
-  if (!isMultiDaySlot(startISO, endISO)) {
+  const { first, last } = orgSlotDays(startISO, endISO)
+  if (first === last) {
     return formatDurationFrench(startISO, endISO)
   }
-  const days = differenceInCalendarDays(parseISO(endISO), parseISO(startISO)) + 1
-  return `${days} jours`
+  return `${orgDaysBetween(first, last) + 1} jours`
 }

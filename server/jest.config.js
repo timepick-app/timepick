@@ -1,5 +1,13 @@
 /** @type {import('ts-jest').JestConfigWithTsJest} */
 
+// Fuseau du process volontairement différent de celui de l'organisation
+// (Europe/Paris) : tout formatage serveur qui retomberait sur le fuseau du
+// process (date-fns `format`, `getHours`…) décale les heures de 6 h et fait
+// échouer les tests, quel que soit le fuseau du poste ou de la CI (cette
+// affectation écrase toute variable TZ reçue). Node relit `process.env.TZ` à
+// chaque affectation ; les workers en héritent.
+process.env.TZ = 'America/New_York'
+
 // Config commune aux deux projets Jest.
 const baseProject = {
   preset: 'ts-jest',

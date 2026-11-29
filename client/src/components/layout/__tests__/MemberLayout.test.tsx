@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ReactNode } from 'react'
 import type { MemberEvent } from '@/types/member'
 import { MemberLayout } from '../MemberLayout'
+import { OrgHoursNote } from '@/components/OrgHoursNote'
 
 // --- Mocks contrôlables (hoisted pour préserver l'ordre de vi.mock) -----------
 
@@ -164,6 +165,17 @@ describe('MemberLayout', () => {
     mockLocation.pathname = '/me/events/evt-1'
     render(<MemberLayout />)
     expect(captured.props?.pageTitle).toBeNull()
+  })
+
+  it('FR86 : mention « Heures de … » à côté du titre de Mon agenda seulement', () => {
+    mockLocation.pathname = '/me'
+    const { unmount } = render(<MemberLayout />)
+    expect((captured.props?.pageTitleAside as { type?: unknown } | undefined)?.type).toBe(OrgHoursNote)
+    unmount()
+
+    mockLocation.pathname = '/me/profile'
+    render(<MemberLayout />)
+    expect(captured.props?.pageTitleAside).toBeUndefined()
   })
 
   it('D11 guard : !isAuthenticated → Navigate vers /login?next=<encoded pathname> (shell non rendu)', () => {

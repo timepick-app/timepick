@@ -3,6 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SecurityPanel } from '../SecurityPanel'
 import type { RecoveryCodesStatus, RegenerateCodesResponse } from '@/services/recovery.service'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // Mock the recovery service module so we don't hit the axios-URL issue in
 // jsdom. Follows the same pattern as EmergencyLogin.test.tsx.
@@ -85,6 +89,8 @@ describe('SecurityPanel — first-time admin CTA', () => {
 
     // Wait for the normal panel to render (badge is a reliable marker).
     expect(await screen.findByText('Aucun code')).toBeInTheDocument()
+    // 1er avril 00:00Z = 1er avril 02h00 à Paris (31 mars au soir à New York).
+    expect(screen.getByText('1 avril 2027')).toBeInTheDocument()
 
     // And the first-time onboarding block MUST be absent.
     expect(screen.queryByTestId('recovery-first-time-notice')).not.toBeInTheDocument()

@@ -56,6 +56,7 @@ import {
   sendEventInvitation,
   sendReservationEmail,
   sendUnregistrationEmail,
+  sendAttendanceEmail,
   sendTemplateTestEmail,
   sendRoleChangedEmail,
   withAdminCtx,
@@ -266,6 +267,57 @@ describe('sendUnregistrationEmail', () => {
 })
 
 // ---------------------------------------------------------------------------
+// sendAttendanceEmail — absence enregistrée / présence rétablie (story 27.6)
+// ---------------------------------------------------------------------------
+
+describe('sendAttendanceEmail', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    invalidateTransportCache()
+    mockSendMail.mockResolvedValue({ messageId: 'test-123' } as never)
+    mockVerify.mockResolvedValue(undefined as never)
+    mockRenderEmail.mockResolvedValue({ html: '<html>rendered</html>', text: 'rendered text' })
+  })
+
+  const data = {
+    userEmail: 'membre@example.com',
+    userFirstName: 'Jean',
+    userLastName: 'Dupont',
+    eventName: 'Kermesse',
+    slotDate: '04/10/2025',
+    slotTime: '10h00 → 12h30',
+  }
+
+  it.each<[boolean, string, string]>([
+    [true, 'attendance_absent', 'Absence enregistrée - Kermesse'],
+    [false, 'attendance_restored', 'Présence rétablie - Kermesse'],
+  ])('absent=%s : modèle %s, objet « %s », variables du créneau telles quelles', async (absent, templateKey, subject) => {
+    const sent = await sendAttendanceEmail({ absent, ...data })
+
+    expect(sent).toBe(true)
+    expect(mockRenderEmail).toHaveBeenCalledWith({
+      templateKey,
+      variables: expect.objectContaining({
+        user_first_name: 'Jean',
+        user_full_name: 'Jean Dupont',
+        event_name: 'Kermesse',
+        slot_date: '04/10/2025',
+        slot_time: '10h00 → 12h30',
+        login_url: expect.stringMatching(/\/login$/),
+      }),
+    })
+    expect(mockSendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'membre@example.com', subject }))
+  })
+
+  it('renvoie false sans envoi quand le rendu échoue', async () => {
+    mockRenderEmail.mockRejectedValueOnce(new Error('mjml compile fail'))
+
+    expect(await sendAttendanceEmail({ absent: true, ...data })).toBe(false)
+    expect(mockSendMail).not.toHaveBeenCalled()
+  })
+})
+
+// ---------------------------------------------------------------------------
 // sendWelcomeInvitation — wired via renderEmail (account_created)
 // ---------------------------------------------------------------------------
 
@@ -463,6 +515,21 @@ describe('wired functions — renderEmail contracts', () => {
     expect(call.variables.magic_link).toContain('ctx=admin')
   })
 
+  // Expiration des liens en heure de l'organisation (Jest tourne en America/New_York).
+  it('expiration_date des e-mails de connexion admin et membre : heure de Paris', async () => {
+    const expirationDate = new Date('2026-12-31T23:59:59Z')
+    await sendAdminMagicLinkEmail('admin@test.com', 'http://link', 1440, expirationDate, true)
+    await sendUserMagicLinkEmail('user@test.com', 'http://link', 30, expirationDate)
+    for (const call of [1, 2]) {
+      expect(mockRenderEmail).toHaveBeenNthCalledWith(
+        call,
+        expect.objectContaining({
+          variables: expect.objectContaining({ expiration_date: '1 janvier 2027 à 00h59' }),
+        }),
+      )
+    }
+  })
+
   it('sendAdminMagicLinkEmail uses subject "Connexion à l\'administration TimePick"', async () => {
     await sendAdminMagicLinkEmail('a@b.com', 'http://link', 1440, undefined, true)
     expect(mockSendMail).toHaveBeenCalledWith(
@@ -476,7 +543,7 @@ describe('wired functions — renderEmail contracts', () => {
     const sent = await sendSetupAdminEmail(
       'first-admin@test.com',
       'http://app/login?token=bootstrap',
-      new Date('2026-07-28T14:30:00'),
+      new Date('2026-07-28T12:30:00Z'),
       'Camille',
       'Martin'
     )
@@ -485,7 +552,7 @@ describe('wired functions — renderEmail contracts', () => {
     expect(mockRenderSetupAdminEmail).toHaveBeenCalledTimes(1)
     const vars = mockRenderSetupAdminEmail.mock.calls[0][0]
     expect(vars.magic_link).toContain('ctx=admin')
-    expect(vars.expiration_date).toBe('28 juillet 2026 a 14h30')
+    expect(vars.expiration_date).toBe('28 juillet 2026 à 14h30')
     expect(vars.user_first_name).toBe('Camille')
     expect(vars.user_full_name).toBe('Camille Martin')
     expect(mockSendMail).toHaveBeenCalledWith(
@@ -542,6 +609,7 @@ describe('wired functions — renderEmail contracts', () => {
           event_name: 'Fête',
           event_description: 'Une belle fête',
           magic_link: 'http://magic',
+          expiration_date: '1 janvier 2027 à 00h59',
         }),
       })
     )
@@ -828,6 +896,17 @@ describe('buildPreviewVariables', () => {
     const vars = buildPreviewVariables()
     expect(typeof vars.expiration_date).toBe('string')
     expect((vars.expiration_date ?? '').length).toBeGreaterThan(0)
+  })
+
+  it('créneau de démo : en journée, sur un seul jour, même ouvert à 23h30 heure de Paris', () => {
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(new Date('2026-06-11T21:30:00Z').getTime())
+    try {
+      const vars = buildPreviewVariables()
+      expect(vars.slot_date).toBe('18/06/2026')
+      expect(vars.slot_time).toBe('14h00 → 16h00')
+    } finally {
+      nowSpy.mockRestore()
+    }
   })
 
   it('avec isAdmin: true — is_admin vaut "true" et les liens portent ctx=admin', () => {

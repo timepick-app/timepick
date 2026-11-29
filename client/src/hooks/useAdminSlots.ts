@@ -3,6 +3,7 @@ import api from '../services/api'
 import { usePollingConfig } from './usePollingConfig'
 import { toast } from 'sonner'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import type { AttendanceResult, AttendanceUpdate } from '@timepick/shared'
 import type { Slot } from '@/types/slot'
 
 // Ré-exporter le type Slot pour compatibilité avec les composants existants
@@ -40,6 +41,9 @@ export interface UpdateSlotInput {
   notifyBookings?: boolean
   onSuccess?: () => void
 }
+
+/** Position des toasts de présence (voir la mutation de présence ci-dessous). */
+const ATTENDANCE_TOAST = { position: 'bottom-left' } as const
 
 /**
  * useAdminSlots Hook
@@ -173,6 +177,54 @@ export const useAdminSlots = (eventId: string) => {
     }
   })
 
+  // Mutation de présence (marquer absent / rétablir). Relecture en `onSettled`,
+  // succès OU échec : un 409 BOOKING_NOT_ACCOUNTABLE ou un 404 signifie que la
+  // liste affichée est périmée. Le tableau des heures et l'agenda membre
+  // changent avec la présence : leurs requêtes sont invalidées aussi.
+  //
+  // Toasts en bas à GAUCHE : le marquage se fait panneau ouvert, et ce panneau
+  // est ancré à droite ; à la position globale (bas droite), le toast couvrait
+  // ~93 % des boutons Supprimer / Fermer / Enregistrer pendant sa durée de vie,
+  // à chaque marquage d'une série.
+  const attendanceMutation = useMutation({
+    mutationFn: async ({ bookingId, absent }: AttendanceUpdate & { bookingId: string; name: string }) => {
+      const body: AttendanceUpdate = { absent }
+      const { data } = await api.put(`/admin/bookings/${bookingId}/attendance`, body)
+      return data.data as AttendanceResult
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['slots', eventId] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'hours'] })
+      queryClient.invalidateQueries({ queryKey: ['me', 'slots'] })
+    },
+    onSuccess: (result, { name }) => {
+      if (!result.changed) {
+        toast.info(
+          result.isAbsent
+            ? `Aucun changement : l'absence de ${name} était déjà enregistrée.`
+            : `Aucun changement : ${name} était déjà noté présent.`,
+          ATTENDANCE_TOAST
+        )
+        return
+      }
+      toast.success(
+        result.isAbsent ? `Absence enregistrée pour ${name}` : `Présence rétablie pour ${name}`,
+        ATTENDANCE_TOAST
+      )
+    },
+    onError: (err, { absent, name }) => {
+      toast.error(
+        userFacingErrorMessage(
+          err,
+          absent
+            ? `Le marquage de l'absence a échoué. ${name} reste noté présent, réessayez.`
+            : `Le rétablissement de la présence a échoué. L'absence de ${name} est toujours enregistrée, réessayez.`
+        ),
+        ATTENDANCE_TOAST
+      )
+    },
+  })
+
   return {
     slots,
     isLoading,
@@ -188,6 +240,10 @@ export const useAdminSlots = (eventId: string) => {
       deleteSlotMutation.mutate({ slotId, cancellationReason, hadReservations }),
     deleteSlotAsync: (slotId: string, cancellationReason?: string, hadReservations?: boolean) =>
       deleteSlotMutation.mutateAsync({ slotId, cancellationReason, hadReservations }),
-    isDeleting: deleteSlotMutation.isPending
+    isDeleting: deleteSlotMutation.isPending,
+    setAttendance: (bookingId: string, absent: boolean, name: string) =>
+      attendanceMutation.mutate({ bookingId, absent, name }),
+    /** Réservation dont la présence est en cours d'enregistrement, sinon `null`. */
+    attendancePendingBookingId: attendanceMutation.isPending ? (attendanceMutation.variables?.bookingId ?? null) : null,
   }
 }

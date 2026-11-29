@@ -14,6 +14,7 @@ import { useCreateEvent } from '@/hooks/useEvents'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import type { ApiErrorEnvelope } from '@/types/apiError'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { OrgHoursNote } from '@/components/OrgHoursNote'
 
 interface CreateEventSheetProps {
   open: boolean
@@ -44,6 +45,7 @@ export function CreateEventSheet({ open, onOpenChange }: CreateEventSheetProps) 
       created = await createEvent({
         name: data.name,
         description: data.description,
+        // Instant ISO produit par EventForm (`orgInstantOf`, fuseau de l'organisation).
         opensAt: data.opensAt,
       })
     } catch (err) {
@@ -77,7 +79,12 @@ export function CreateEventSheet({ open, onOpenChange }: CreateEventSheetProps) 
         className={isMobile ? 'h-[85vh] rounded-t-lg' : undefined}
       >
         <SheetHeader>
-          <SheetTitle>Nouvel événement</SheetTitle>
+          {/* Mention FR86 dans l'en-tête du panneau, comme le panneau de créneau ;
+              le champ date d'ouverture d'EventForm la référence par son id. */}
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 pr-8">
+            <SheetTitle>Nouvel événement</SheetTitle>
+            <OrgHoursNote id="opensAt-hours-note" />
+          </div>
         </SheetHeader>
         <EventForm
           ref={formRef}

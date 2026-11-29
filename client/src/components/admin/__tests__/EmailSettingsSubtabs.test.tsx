@@ -69,6 +69,8 @@ vi.mock('../EmailSystemTemplatePanel', () => ({
     role_promoted: { displayName: 'Promotion administrateur', description: '' },
     role_demoted: { displayName: 'Retour au rang de membre', description: '' },
     unregistration_confirmation: { displayName: 'Désinscription de créneau', description: '' },
+    attendance_absent: { displayName: 'Absence sur un créneau', description: '' },
+    attendance_restored: { displayName: 'Rétablissement de présence', description: '' },
   },
 }))
 
@@ -271,6 +273,14 @@ const SYSTEM_DEFAULTS: Record<SystemTemplateKey, { intro: string; sig: string }>
     intro: 'nous confirmons votre désinscription du créneau :',
     sig: "Cordialement, L'équipe d'organisation",
   },
+  attendance_absent: {
+    intro: 'une absence a été enregistrée à votre nom :',
+    sig: "Cordialement, L'équipe d'organisation",
+  },
+  attendance_restored: {
+    intro: "l'absence enregistrée à votre nom a été annulée :",
+    sig: "Cordialement, L'équipe d'organisation",
+  },
 }
 
 function makeSystemDto(key: SystemTemplateKey): SystemTemplate {
@@ -323,10 +333,10 @@ describe('EmailSettingsSubtabs', () => {
       Promise.resolve(makeDto(key as 'invitation' | SystemTemplateKey)) as never,
     )
     mockPatch.mockResolvedValue({} as never)
-    mockResetAll.mockResolvedValue({ templatesReset: 8, shellPartsDeleted: 0 })
+    mockResetAll.mockResolvedValue({ templatesReset: 10, shellPartsDeleted: 0 })
   })
 
-  it('exposes the eight template options in the selector', async () => {
+  it('exposes the ten template options in the selector', async () => {
     const user = userEvent.setup()
     renderWith('template-invitation')
     await user.click(screen.getByRole('combobox'))
@@ -341,11 +351,13 @@ describe('EmailSettingsSubtabs', () => {
         expect.stringContaining('Désinscription'),
         expect.stringContaining('Promotion admin'),
         expect.stringContaining('Retour membre'),
+        expect.stringContaining('Absence'),
+        expect.stringContaining('Présence rétablie'),
       ]),
     )
   })
 
-  it('exports a VALID_EMAIL_SUBTABS list of exactly the eight canonical ids', () => {
+  it('exports a VALID_EMAIL_SUBTABS list of exactly the ten canonical ids', () => {
     expect(VALID_EMAIL_SUBTABS).toEqual([
       'template-invitation',
       'emails-systeme-magic-link-login',
@@ -355,6 +367,8 @@ describe('EmailSettingsSubtabs', () => {
       'emails-systeme-desinscription',
       'emails-systeme-role-promu',
       'emails-systeme-role-retrograde',
+      'emails-systeme-absence',
+      'emails-systeme-presence-retablie',
     ])
   })
 
@@ -416,6 +430,15 @@ describe('EmailSettingsSubtabs', () => {
     expect(panel.closest('[role="tabpanel"]')).not.toHaveClass('hidden')
   })
 
+  it.each([
+    ['emails-systeme-absence', 'attendance_absent'],
+    ['emails-systeme-presence-retablie', 'attendance_restored'],
+  ] as const)('renders the %s sub-tab as the %s system panel', (subtab, templateKey) => {
+    renderWith(subtab)
+    const panel = screen.getByTestId(`email-system-template-panel-stub-${templateKey}`)
+    expect(panel.closest('[role="tabpanel"]')).not.toHaveClass('hidden')
+  })
+
   it('switches the active sub-tab when an option is selected', async () => {
     const user = userEvent.setup()
     renderWith('template-invitation')
@@ -445,6 +468,12 @@ describe('EmailSettingsSubtabs', () => {
     expect(
       screen.getByTestId('email-system-template-panel-stub-unregistration_confirmation'),
     ).toBeInTheDocument()
+    expect(
+      screen.getByTestId('email-system-template-panel-stub-attendance_absent'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByTestId('email-system-template-panel-stub-attendance_restored'),
+    ).toBeInTheDocument()
   })
 
   // D7 invariant — forceMount monte tous les panneaux, mais EXACTEMENT un seul
@@ -465,6 +494,8 @@ describe('EmailSettingsSubtabs', () => {
     expect(
       panelOf('email-system-template-panel-stub-unregistration_confirmation'),
     ).toHaveClass('hidden')
+    expect(panelOf('email-system-template-panel-stub-attendance_absent')).toHaveClass('hidden')
+    expect(panelOf('email-system-template-panel-stub-attendance_restored')).toHaveClass('hidden')
   })
 
   it('does NOT expose an identite-visuelle option (Plan 2 — dissolved into the email editor menu)', async () => {
@@ -548,13 +579,13 @@ describe('EmailSettingsSubtabs', () => {
       ).toBeInTheDocument()
     })
 
-    it('passes the template switcher with all 8 options and the current value', async () => {
+    it('passes the template switcher with all 10 options and the current value', async () => {
       const user = userEvent.setup()
       renderWith('template-invitation')
       await user.click(screen.getByTestId('invitation-open-editor-btn'))
       const overlay = await screen.findByTestId('mjml-editor-overlay-stub')
       expect(overlay).toHaveAttribute('data-switcher-value', 'template-invitation')
-      expect(overlay).toHaveAttribute('data-switcher-options-count', '8')
+      expect(overlay).toHaveAttribute('data-switcher-options-count', '10')
     })
 
     it('does NOT render the overlay until a panel opens it', () => {

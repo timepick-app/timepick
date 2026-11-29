@@ -22,6 +22,10 @@ import { AuthProvider } from '@/hooks/useAuth'
 import { useBookingTimestamps, useDashboardEngagement } from '@/hooks/useDashboardAnalytics'
 import { useAllEventsStats } from '@/hooks/useStats'
 import { SAMPLE_BOOKINGS } from '@/components/admin/dashboard/__tests__/sampleBookings'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // Mock react-i18next pour les traductions françaises
 vi.mock('react-i18next', () => ({

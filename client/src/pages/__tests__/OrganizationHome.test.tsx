@@ -9,6 +9,7 @@ const FULL_IDENTITY: OrganizationSettings = {
   logo: 'https://cdn.exemple.org/uploads/organization/logo.webp',
   description: 'Répétitions hebdomadaires, ouvertes à tous',
   homepageFacade: true,
+  timezone: 'Europe/Paris',
 }
 
 function renderFacade(overrides: Partial<OrganizationSettings> = {}) {

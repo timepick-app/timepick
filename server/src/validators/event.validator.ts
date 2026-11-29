@@ -1,12 +1,16 @@
 import { z } from 'zod'
 import { sanitizeRichText } from '../utils/sanitize-rich-text'
+import { offsetInstant } from './zod-utils'
 export { formatZodError } from './zod-utils'
+
+/** Instant de date d'ouverture : ISO 8601 avec fuseau explicite, jamais naïf. */
+const opensAtInstant = offsetInstant("Date d'ouverture invalide : instant avec fuseau attendu")
 
 /**
  * Schéma de validation pour la création d'un événement
  * Le nom est requis, non-vide (trim appliqué), min 1 car. après trim, max 200
  * La description est optionnelle
- * opensAt est optionnel : null → NULL persisté ; accepte ISO 8601 et datetime-local naïf (YYYY-MM-DDTHH:mm)
+ * opensAt est optionnel : null → NULL persisté ; sinon instant ISO 8601 avec fuseau
  */
 export const createEventSchema = z.object({
   name: z.string()
@@ -14,7 +18,7 @@ export const createEventSchema = z.object({
     .min(1, 'Le nom est requis')
     .max(200, 'Le nom ne peut pas dépasser 200 caractères'),
   description: z.string().max(20000, 'Description trop longue').transform(sanitizeRichText).optional(),
-  opensAt: z.coerce.date().nullable().optional()
+  opensAt: opensAtInstant.nullable().optional()
 })
 
 /**
@@ -30,19 +34,15 @@ export const updateEventSchema = z.object({
     .optional(),
   description: z.string().max(20000, 'Description trop longue').transform(sanitizeRichText).nullable().optional(),
   isPublished: z.boolean().optional(),
-  opensAt: z.union([
-    z.string().datetime(),
-    z.coerce.date(),
-    z.null()
-  ]).optional()
+  opensAt: opensAtInstant.nullable().optional()
 })
 
 /**
  * Schéma de validation pour la mise à jour de la date d'ouverture
- * Accepte une date ISO 8601 ou null pour supprimer la date
+ * Accepte un instant ISO 8601 avec fuseau ou null pour supprimer la date
  */
 export const updateOpeningDateSchema = z.object({
-  opensAt: z.coerce.date().nullable()
+  opensAt: opensAtInstant.nullable()
 })
 
 // Types générés depuis les schémas Zod

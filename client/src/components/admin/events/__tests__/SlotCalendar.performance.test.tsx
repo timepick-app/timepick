@@ -58,12 +58,22 @@ vi.mock('@/hooks/useAdminSlots', () => ({
   })),
 }))
 
+// Avertissement d'heures du dialogue de suppression : testé dans SlotDeleteDialog.test.
+vi.mock('@/hooks/useHours', () => ({
+  useHoursImpact: () => ({ impact: undefined, isChecking: false, isError: false }),
+}))
+
 // Mock SlotEditDialog
 vi.mock('@/components/admin/SlotEditDialog', () => ({
   SlotEditDialog: () => null
 }))
 
 import { useEventSlots } from '@/components/admin/events/hooks/useEventSlots'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// SlotCalendar passe `timeZone={getOrgTimezone()}` à FullCalendar (AD-5) :
+// organisation posée explicitement, process en America/New_York.
+setOrgTimezone('Europe/Paris')
 
 const mockUseEventSlots = useEventSlots as unknown as ReturnType<typeof vi.fn> & { mockReturnValue: (v: MockUseEventSlotsReturn) => void }
 
@@ -73,21 +83,19 @@ const mockUseEventSlots = useEventSlots as unknown as ReturnType<typeof vi.fn> &
  */
 function generate500MockEvents(): MockUseEventSlotsReturn['events'] {
   const events: MockUseEventSlotsReturn['events'] = []
-  const startDate = new Date('2026-01-01T09:00:00')
+  // Heures murales de l'organisation sans décalage (contrat CalendarEvent, AD-5),
+  // calculées en UTC pour ne pas dépendre du fuseau du process.
+  const firstDay = Date.UTC(2026, 0, 1)
+  const wall = (ms: number) => new Date(ms).toISOString().slice(0, 19)
 
   for (let i = 0; i < 500; i++) {
     // Calculer la date du créneau (~5 créneaux par jour = 100 jours)
     const dayOffset = Math.floor(i / 5)
-    const slotDate = new Date(startDate)
-    slotDate.setDate(slotDate.getDate() + dayOffset)
 
     // Calculer l'heure (9h, 10h, 11h, 12h, 13h)
     const hourOffset = i % 5
-    const startTime = new Date(slotDate)
-    startTime.setHours(9 + hourOffset, 0, 0, 0)
-
-    const endTime = new Date(startTime)
-    endTime.setHours(startTime.getHours() + 1)
+    const startMs = firstDay + dayOffset * 86_400_000 + (9 + hourOffset) * 3_600_000
+    const endMs = startMs + 3_600_000
 
     // Statut varié: 70% disponibles, 20% partiels, 10% pleins
     const statusPercent = Math.random()
@@ -100,8 +108,8 @@ function generate500MockEvents(): MockUseEventSlotsReturn['events'] {
     events.push({
       id: `slot-${i}`,
       title: `${9 + hourOffset}:00 - ${10 + hourOffset}:00 (${capacity} places)`,
-      start: startTime.toISOString(),
-      end: endTime.toISOString(),
+      start: wall(startMs),
+      end: wall(endMs),
       extendedProps: {
         capacity,
         currentBookings,

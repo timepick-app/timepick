@@ -81,7 +81,7 @@ function PeaksTooltipContent({
  *  - DEUX déplacements : (a) glisser la fenêtre/molettes dans le bandeau ; (b)
  *    glisser directement dans le graphe (clic maintenu → décale la fenêtre).
  *  - AUTO au chargement : plus petit preset contenant l'amplitude d'activité.
- *  - Graduation adaptative alignée sur bornes naturelles (Europe/Paris).
+ *  - Graduation adaptative alignée sur bornes naturelles (fuseau de l'organisation).
  * Hiérarchie : le nom de l'événement est le titre dominant ; « Réservations
  * dans le temps » est un surtitre discret. Toutes les barres sont --primary
  * plein (le pic ressort par sa hauteur).
@@ -104,7 +104,7 @@ export function BookingsPeaksChart({ data, isLoading, eventSelector }: BookingsP
   // pas « une seule fois par montage » — robuste au keepPreviousData (cf. effet AUTO).
   const framedKeyRef = useRef<string | null>(null)
 
-  // Conversion unique des timestamps réels -> ms « naïf-local » (parts Paris).
+  // Conversion unique des timestamps réels -> ms « naïf-local » (heure murale de l'organisation).
   const localTs = useMemo(
     () => (data?.timestamps ?? []).map(toNaiveLocal),
     [data],

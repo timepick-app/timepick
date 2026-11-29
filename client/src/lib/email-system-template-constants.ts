@@ -1,7 +1,6 @@
 /**
- * Variables et helpers liés aux templates d'emails système
- * (`magic_link_login`, `reservation_confirmation`,
- * `account_created`, `cancellation_confirmation`, `role_promoted`, `role_demoted`).
+ * Variables et helpers liés aux templates d'emails système (toutes les clés
+ * de `TemplateKey` sauf `invitation`).
  *
  * Source canonique des noms : `server/src/migrations/006_email_refactoring.sql:180-217`
  * (textes seedés) + `server/src/services/render-email.service.ts:343-349`
@@ -43,6 +42,8 @@ export const SYSTEM_TEMPLATE_VARIABLES: Record<
   role_promoted: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url'],
   role_demoted: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url'],
   unregistration_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'calendar_url'],
+  attendance_absent: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'login_url'],
+  attendance_restored: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'login_url'],
 } as const
 
 export const SYSTEM_TEMPLATE_CRITICAL_VARIABLES: Record<
@@ -55,7 +56,12 @@ export const SYSTEM_TEMPLATE_CRITICAL_VARIABLES: Record<
   cancellation_confirmation: [],
   role_promoted: [],
   role_demoted: [],
-  unregistration_confirmation: ['event_name', 'slot_date', 'slot_time'],
+  // Modèles de créneau à bloc détails figé (Événement, Date, Horaires) : le
+  // squelette porte déjà ces jetons. Les exiger dans l'accroche ou la signature
+  // rendrait le modèle inenregistrable tant que l'admin ne les y recopie pas.
+  unregistration_confirmation: [],
+  attendance_absent: [],
+  attendance_restored: [],
 } as const
 
 export function findMissingSystemCriticalVariables(
@@ -89,4 +95,6 @@ export const SYSTEM_TEMPLATE_VARIABLE_HELP: Record<
   role_promoted: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.role_promoted),
   role_demoted: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.role_demoted),
   unregistration_confirmation: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.unregistration_confirmation),
+  attendance_absent: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.attendance_absent),
+  attendance_restored: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.attendance_restored),
 }

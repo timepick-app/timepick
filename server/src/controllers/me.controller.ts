@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
-import { ZodError } from 'zod'
+import { z, ZodError } from 'zod'
 import { meService } from '../services/me.service'
+import { exerciseNotFound } from '../services/exercises.service'
 import { NotFoundError } from '../errors/NotFoundError'
 import { ValidationError } from '../errors/ValidationError'
 import { ERROR_CODES } from '@timepick/shared'
@@ -94,12 +95,14 @@ export const updateMyProfile = async (
 
 /**
  * Lister les créneaux réservés du membre courant (à venir + passés paginés) et
- * le total d'heures réalisées.
- * GET /api/me/slots?cursor=<ISO>|<uuid>
+ * ses heures réalisées sur un exercice.
+ * GET /api/me/slots?cursor=<ISO>|<uuid>&exerciseId=<uuid>
  *
  * Curseur composite optionnel : STRING OPAQUE `"<ISO 8601 UTC>|<slot-uuid>"` du dernier
  * élément `past` de la page précédente. Absent = page 1. Format invalide → 400
- * « Curseur invalide » (AC7). 401 délégué à `requireAuth`.
+ * « Curseur invalide » (AC7). `exerciseId` absent = exercice de référence, ou
+ * total depuis le début sans référence ; inconnu ou mal formé → 404
+ * `EXERCISE_NOT_FOUND`. 401 délégué à `requireAuth`.
  */
 export const getMySlots = async (
   req: Request,
@@ -108,7 +111,7 @@ export const getMySlots = async (
   try {
     const userId = req.user!.userId
     const cursor = parseCursor(req.query.cursor)
-    const result = await meService.getMySlots(userId, cursor)
+    const result = await meService.getMySlots(userId, cursor, parseExerciseId(req.query.exerciseId))
     res.json({ data: result })
   } catch (err) {
     // ValidationError = curseur invalide (AC7) → 400 explicite.
@@ -116,11 +119,29 @@ export const getMySlots = async (
       res.status(400).json({ error: err.message, code: err.code })
       return
     }
+    if (err instanceof NotFoundError) {
+      res.status(404).json({ error: err.message, code: err.code })
+      return
+    }
     console.error('[MeSlots] Error fetching member slots:', err)
     res
       .status(500)
       .json({ error: 'Erreur lors de la récupération des créneaux' })
   }
+}
+
+const exerciseIdSchema = z.uuid()
+
+/**
+ * `exerciseId` de la requête, `undefined` s'il est absent. Un identifiant mal
+ * formé est traité comme inconnu (404), comme dans `GET /api/admin/hours`,
+ * plutôt que de laisser PostgreSQL rejeter le cast UUID en 500.
+ */
+function parseExerciseId(raw: unknown): string | undefined {
+  if (raw === undefined) return undefined
+  const parsed = exerciseIdSchema.safeParse(raw)
+  if (!parsed.success) throw exerciseNotFound()
+  return parsed.data
 }
 
 /**

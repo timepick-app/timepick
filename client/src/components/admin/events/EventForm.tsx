@@ -1,7 +1,7 @@
 import { useState, useCallback, useImperativeHandle, forwardRef } from 'react'
 import { Input } from '@/components/ui/input'
 import { DateTimePicker } from '@/components/ui/date-time-picker'
-import { parseLocalDateTime, formatLocalDateTime } from '@/lib/datetime'
+import { orgDayTimeOf, orgHoursMention, orgInstantOf, orgToday, type OrgDayTime } from '@/lib/orgTime'
 import { RichTextEditor } from '@/components/ui/rich-text-editor'
 import { Label } from '@/components/ui/label'
 import { ToggleSwitch } from '@/components/admin/ToggleSwitch'
@@ -39,7 +39,15 @@ export interface EventFormProps {
 export interface EventFormData {
   name: string
   description: string
-  opensAt: string | null    // Story 18.2: Date d'ouverture (défaut: null)
+  /** Date d'ouverture saisie, jour + heure de l'organisation (AD-6) ; `null` = ouverture immédiate. */
+  opensAt: OrgDayTime | null
+}
+
+/** Données soumises : la date d'ouverture devient un instant ISO (`orgInstantOf`). */
+interface EventFormSubmission {
+  name: string
+  description: string
+  opensAt: string | null
 }
 
 /**
@@ -50,22 +58,9 @@ export interface EventFormRef {
   /** Retourne true si le formulaire est valide */
   validate: () => boolean
   /** Soumet le formulaire si valide, retourne les données ou null si invalide */
-  submit: () => EventFormData | null
+  submit: () => EventFormSubmission | null
   /** Retourne les données actuelles du formulaire */
   getData: () => EventFormData
-}
-
-/**
- * Retourne la date/heure actuelle au format datetime-local (YYYY-MM-DDTHH:mm)
- */
-function getCurrentDateTimeLocal(): string {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  const hours = String(now.getHours()).padStart(2, '0')
-  const minutes = String(now.getMinutes()).padStart(2, '0')
-  return `${year}-${month}-${day}T${hours}:${minutes}`
 }
 
 /**
@@ -100,6 +95,12 @@ export const EventForm = forwardRef<EventFormRef, EventFormProps>(
 
     // Derived state: toggle Date d'ouverture is ON when opensAt has a value
     const isScheduled = !!formData.opensAt
+    // Seule conversion de la saisie (AD-6) ; heure inexistante = erreur sous le champ.
+    const opensAtResult = formData.opensAt ? orgInstantOf(formData.opensAt.day, formData.opensAt.time) : null
+    const opensAtError = opensAtResult && !opensAtResult.ok ? opensAtResult.message : null
+    // Mention FR86 rendue dans l'en-tête du panneau (CreateEventSheet) ; le champ
+    // la référence, après son message éventuel.
+    const hoursNoteId = orgHoursMention() === null ? null : 'opensAt-hours-note'
 
     /**
      * Notifie le parent des changements de données du formulaire
@@ -112,7 +113,7 @@ export const EventForm = forwardRef<EventFormRef, EventFormProps>(
      * Gère le changement des champs texte/textarea
      * Masque l'erreur de validation lorsque l'utilisateur modifie le champ nom
      */
-    const handleFieldChange = (field: keyof EventFormData, value: string) => {
+    const handleFieldChange = (field: 'name' | 'description', value: string) => {
       // Masquer l'erreur lorsque l'utilisateur modifie le champ nom
       if (field === 'name') {
         if (localNameError) {
@@ -136,7 +137,8 @@ export const EventForm = forwardRef<EventFormRef, EventFormProps>(
       setFormData(prev => {
         const newData = {
           ...prev,
-          opensAt: checked ? (prev.opensAt || getCurrentDateTimeLocal()) : null
+          // Défaut : maintenant, jour et heure de l'organisation.
+          opensAt: checked ? (prev.opensAt || orgDayTimeOf(Date.now())) : null
         }
         notifyFormChange(newData)
         return newData
@@ -153,23 +155,25 @@ export const EventForm = forwardRef<EventFormRef, EventFormProps>(
         setLocalNameError('Le nom de l\'événement est requis')
         return false
       }
-      return true
-    }, [formData.name])
+      // Heure d'ouverture inexistante : déjà affichée sous le champ, rien n'est envoyé.
+      return opensAtError === null
+    }, [formData.name, opensAtError])
 
     /**
      * Soumet le formulaire si valide
-     * @returns Les données du formulaire si valide, null sinon
+     * @returns Les données à envoyer si valide (date d'ouverture en instant ISO), null sinon
      */
-    const submit = useCallback((): EventFormData | null => {
+    const submit = useCallback((): EventFormSubmission | null => {
       if (!validate()) {
         return null
       }
       return {
-        ...formData,
+        name: formData.name,
         // Normaliser l'éditeur vide (ex: <p></p>) en chaîne vide avant soumission
         description: isRichTextEmpty(formData.description) ? '' : formData.description,
+        opensAt: opensAtResult?.ok ? opensAtResult.instant : null,
       }
-    }, [validate, formData])
+    }, [validate, formData, opensAtResult])
 
     /**
      * Retourne les données actuelles du formulaire
@@ -246,21 +250,28 @@ export const EventForm = forwardRef<EventFormRef, EventFormProps>(
           </div>
           <DateTimePicker
             id="opensAt"
-            value={parseLocalDateTime(formData.opensAt)}
-            onChange={(d) => {
-              const newOpensAt = formatLocalDateTime(d) || null
+            value={formData.opensAt}
+            onChange={(value) => {
               setFormData(prev => {
-                const newData = { ...prev, opensAt: newOpensAt }
+                const newData = { ...prev, opensAt: value }
                 notifyFormChange(newData)
                 return newData
               })
             }}
-            minDate={new Date()}
+            minDate={orgToday()}
             disabled={isSubmitting || !isScheduled}
-            className="w-full"
+            className={opensAtError ? 'w-full border-destructive focus-visible:ring-destructive' : 'w-full'}
             aria-label="Date et heure d'ouverture des inscriptions"
+            aria-invalid={!!opensAtError || undefined}
+            aria-describedby={[opensAtError && 'opensAt-error', hoursNoteId].filter(Boolean).join(' ') || undefined}
             data-testid="opensAt-input"
           />
+          {/* E1 — heure inexistante (passage à l'heure d'été) : rien n'est envoyé. */}
+          {opensAtError && (
+            <p id="opensAt-error" className="text-xs text-destructive" role="alert">
+              {opensAtError}
+            </p>
+          )}
         </div>
 
         {/* Story 18.6: Boutons supprimés - gérés par EventFormPage footer */}

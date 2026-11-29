@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { format } from 'date-fns'
+import { formatOrgInstant } from '../lib/orgTime'
 import { fr } from 'date-fns/locale'
 
 /**
@@ -40,25 +40,17 @@ export function useEventMode(opensAt: string | null): EventModeResult {
       }
     }
 
-    const openingDate = new Date(opensAt)
-    const now = new Date()
-
-    // Mode consultatif si la date d'ouverture est dans le futur
-    const isConsultative = openingDate > now
+    const isConsultative = new Date(opensAt) > new Date()
 
     // Formatage de la date en français avec gestion du "1er" du mois
-    const day = openingDate.getDate()
-    const formattedDate = format(openingDate, 'd MMMM yyyy', { locale: fr })
-    const opensAtDate = day === 1
+    const formattedDate = formatOrgInstant(opensAt, 'd MMMM yyyy', { locale: fr })
+    const opensAtDate = formatOrgInstant(opensAt, 'd') === '1'
       ? formattedDate.replace(/^1\s/, '1er ')
       : formattedDate
 
-    // Formatage de l'heure uniquement si pas à minuit
-    const hours = openingDate.getHours()
-    const minutes = openingDate.getMinutes()
-    const opensAtTime = (hours === 0 && minutes === 0)
-      ? null
-      : format(openingDate, 'HH:mm', { locale: fr })
+    // Formatage de l'heure uniquement si pas à minuit (heure de l'organisation)
+    const time = formatOrgInstant(opensAt, 'HH:mm', { locale: fr })
+    const opensAtTime = time === '00:00' ? null : time
 
     return {
       isConsultative,

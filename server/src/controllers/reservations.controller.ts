@@ -96,6 +96,7 @@ export const createReservation = async (req: Request, res: Response): Promise<vo
  * - 200: Réservation annulée
  * - 401: Non authentifié
  * - 404: Réservation non trouvée
+ * - 409: Créneau terminé (`SLOT_PAST`) — la réservation est conservée
  */
 export const cancelReservation = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -113,6 +114,10 @@ export const cancelReservation = async (req: Request, res: Response): Promise<vo
   } catch (error) {
     if (error instanceof NotFoundError) {
       res.status(404).json({ error: error.message, code: error.code })
+      return
+    }
+    if (error instanceof ConflictError) {
+      res.status(409).json({ error: error.message, code: error.code })
       return
     }
     console.error('[Reservation] Error canceling reservation:', error)
@@ -158,6 +163,7 @@ export const getMyReservations = async (req: Request, res: Response): Promise<vo
  * Réponses:
  * - 200: Réservation annulée (ou aucune réservation à annuler - idempotent)
  * - 401: Non authentifié
+ * - 409: Créneau terminé (`SLOT_PAST`) — la réservation est conservée
  * - 500: Erreur serveur
  */
 export const cancelReservationBySlot = async (req: Request, res: Response): Promise<void> => {
@@ -175,6 +181,10 @@ export const cancelReservationBySlot = async (req: Request, res: Response): Prom
     // Always return 200 - idempotent operation (desired end state: no reservation)
     res.json({ message: 'Réservation annulée' })
   } catch (error) {
+    if (error instanceof ConflictError) {
+      res.status(409).json({ error: error.message, code: error.code })
+      return
+    }
     console.error('[Reservation] Error canceling reservation by slot:', error)
     res.status(500).json({ error: 'Erreur lors de l\'annulation de la réservation' })
   }

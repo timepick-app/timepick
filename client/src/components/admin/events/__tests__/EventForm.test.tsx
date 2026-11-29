@@ -1,11 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, act } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { EventForm } from '../EventForm'
 import type { EventFormRef } from '../EventForm'
+import { setOrgTimezone } from '@/lib/orgTime'
 
 // Tiptap/ProseMirror est inutilisable sous jsdom — cf. @/test/mockRichTextEditor.
 vi.mock('@/components/ui/rich-text-editor', () => import('@/test/mockRichTextEditor'))
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 describe('EventForm', () => {
   const defaultProps = {
@@ -14,6 +18,10 @@ describe('EventForm', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   // ==========================================
@@ -261,23 +269,55 @@ describe('EventForm', () => {
   // opensAt date tests
   // ==========================================
 
-  it('should include opensAt in form data when set', async () => {
+  it('active la date d’ouverture sur maintenant, jour et heure de l’organisation', async () => {
+    // 03h30Z le 12 juin : 05h30 le 12 à Paris, 23h30 le 11 à New York (process).
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-12T03:30:00Z'))
     const user = userEvent.setup()
     const ref = { current: null as EventFormRef | null }
 
     render(<EventForm ref={ref} {...defaultProps} />)
+    await user.click(screen.getByRole('switch', { name: /Date d'ouverture/i }))
 
-    // Type name
+    expect(ref.current?.getData().opensAt).toEqual({ day: '2026-06-12', time: '05:30' })
+  })
+
+  it('soumet la date d’ouverture saisie en instant de l’organisation (14h00 à Paris)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-02-01T09:00:00Z'))
+    const user = userEvent.setup()
+    const ref = { current: null as EventFormRef | null }
+
+    render(<EventForm ref={ref} {...defaultProps} />)
     await user.type(screen.getByLabelText(/Nom/i), 'Test Event')
+    await user.click(screen.getByRole('switch', { name: /Date d'ouverture/i }))
+    await user.click(screen.getByTestId('opensAt-input'))
+    await user.click(within(screen.getByRole('listbox', { name: 'Heures' })).getByRole('option', { name: '14' }))
 
-    // Enable date toggle
-    const toggleButton = screen.getByRole('switch', { name: /Date d'ouverture/i })
-    await user.click(toggleButton)
+    // 14h00 à Paris le 1er février = 13h00Z (14h00 à New York serait 19h00Z).
+    expect(ref.current?.submit()).toEqual({ name: 'Test Event', description: '', opensAt: '2026-02-01T13:00:00.000Z' })
+  })
 
-    const data = ref.current?.getData()
-    expect(data?.opensAt).not.toBeNull()
-    // Should be a datetime-local format string
-    expect(data?.opensAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+  it('refuse une heure d’ouverture inexistante : message sous le champ, rien à soumettre', async () => {
+    // 00h30Z le 29 mars = 01h30 à Paris, juste avant le passage à l'heure d'été.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-29T00:30:00Z'))
+    const user = userEvent.setup()
+    const ref = { current: null as EventFormRef | null }
+
+    render(<EventForm ref={ref} {...defaultProps} />)
+    await user.type(screen.getByLabelText(/Nom/i), 'Test Event')
+    await user.click(screen.getByRole('switch', { name: /Date d'ouverture/i }))
+    await user.click(screen.getByTestId('opensAt-input'))
+    await user.click(within(screen.getByRole('listbox', { name: 'Heures' })).getByRole('option', { name: '02' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent("02h30 n'existe pas le 29/03/2026 (changement d'heure)")
+    expect(screen.getByTestId('opensAt-input')).toHaveAttribute('aria-describedby', 'opensAt-error opensAt-hours-note')
+    let submitted: unknown
+    act(() => {
+      submitted = ref.current?.submit()
+    })
+    expect(submitted).toBeNull()
   })
 
   // ==========================================

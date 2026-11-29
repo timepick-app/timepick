@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Mail } from 'lucide-react'
-import { format } from 'date-fns'
+import { formatOrgInstant } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { Button } from '@/components/ui/button'
 import { Typography } from '@/components/ui/typography'
@@ -10,7 +10,7 @@ import { AuthShell, AuthBrand } from './AuthShell'
 
 function formatExpirationDate(dateString: string): string {
   try {
-    return format(new Date(dateString), "d MMMM yyyy 'à' HH'h'mm", { locale: fr })
+    return formatOrgInstant(dateString, "d MMMM yyyy 'à' HH'h'mm", { locale: fr })
   } catch {
     return dateString
   }

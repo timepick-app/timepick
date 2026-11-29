@@ -3,7 +3,11 @@ import type { z } from 'zod'
 import type { patchMeProfileSchema } from '../validators/user.validator'
 import { NotFoundError } from '../errors/NotFoundError'
 import { ValidationError } from '../errors/ValidationError'
-import { ERROR_CODES } from '@timepick/shared'
+import { ERROR_CODES, type HoursTotal } from '@timepick/shared'
+import { startsInExerciseSql } from '../utils/orgTimezone'
+import * as exercisesService from './exercises.service'
+import type { ExerciseRow } from './exercises.service'
+import { hoursTotalSql } from './hours.service'
 
 /**
  * Forme d'une row DB brute (snake_case) retournée par la requête /me/events.
@@ -21,14 +25,20 @@ interface MemberEventRow {
 }
 
 /**
+ * Statut d'une réservation du membre dans `GET /api/me/slots`, calculé par
+ * `MY_SLOT_STATUS_SQL` : `cancelled` > `absent` > `active`.
+ */
+type MySlotStatus = 'active' | 'cancelled' | 'absent'
+
+/**
  * Row DB brute (snake_case) retournée par les requêtes /me/slots (upcoming +
  * past). Privée : seul le service connaît la forme colonne. Les contrôleurs et
  * clients consomment la forme camelCase {@link MySlotBooking}.
  *
- * `status` est DÉRIVÉ de `slots.cancelled_at` (la table `bookings` n'a pas de
- * colonne status — clé #1) : 'cancelled' si annulé, sinon 'active'. Les slots
- * annulés sont volontairement conservés dans upcoming/past pour signaler
- * l'annulation au membre (clé #2), mais exclus du total_realized_hours.
+ * `status` est DÉRIVÉ (la table `bookings` n'a pas de colonne status — clé #1),
+ * par `MY_SLOT_STATUS_SQL`. Les slots annulés sont volontairement conservés
+ * dans upcoming/past pour signaler l'annulation au membre (clé #2) ; créneaux
+ * annulés et absences sont exclus du total réalisé.
  */
 interface MySlotBookingRow {
   slot_uuid: string
@@ -36,7 +46,7 @@ interface MySlotBookingRow {
   event_name: string
   start_time: Date
   end_time: Date
-  status: 'active' | 'cancelled'
+  status: MySlotStatus
 }
 
 /**
@@ -101,9 +111,10 @@ export interface MemberEvent {
  *
  * Miroir camelCase de la row DB {@link MySlotBookingRow}. `startTime`/`endTime`
  * sont des chaînes ISO 8601 (conversion explicite côté service, comme
- * `MemberEvent`). `status` est dérivé de `slots.cancelled_at` (clé #1) :
- * 'cancelled' pour un slot annulé (le booking est conservé pour signaler
- * l'annulation au membre, clé #2), sinon 'active'.
+ * `MemberEvent`). `status` : 'cancelled' pour un slot annulé (le booking est
+ * conservé pour signaler l'annulation au membre, clé #2), sinon 'absent' si un
+ * administrateur l'a marqué absent, sinon 'active'. Ni l'auteur ni la date du
+ * marquage ne sortent (AD-8).
  */
 export interface MySlotBooking {
   slotUuid: string
@@ -111,7 +122,7 @@ export interface MySlotBooking {
   eventName: string
   startTime: string
   endTime: string
-  status: 'active' | 'cancelled'
+  status: MySlotStatus
 }
 
 /**
@@ -130,15 +141,22 @@ export interface MyAvailableSlot {
 /**
  * Réponse de `GET /api/me/slots` (AC2). `upcoming` = créneaux à venir (tous
  * chargés, borne naturelle ~15/an) ; `past` = page courante (LIMIT 20, curseur
- * vers les plus anciens) ; `nextCursor` = start_time ISO du dernier `past` ou
- * `null` si page finale ; `totalRealizedHours` = somme des durées des créneaux
- * PASSÉS ACTIFS uniquement (clé #2/#3 — exclut futur et annulés), arrondi 1 déc.
+ * vers les plus anciens), tous exercices confondus ; `nextCursor` =
+ * start_time ISO du dernier `past` ou `null` si page finale.
+ *
+ * `exercise` = exercice résolu par le serveur (AD-9) : celui demandé, sinon la
+ * référence ; `null` quand aucune référence n'est désignée, et le total court
+ * alors depuis le début. `totalRealized` = réservations comptables NON
+ * ABSENTES du membre commençant dans cet exercice (vue `accountable_bookings`),
+ * en minutes et en heures (AD-3). `exercise` sort en snake_case et le
+ * middleware global le convertit, comme pour `GET /api/admin/hours`.
  */
 export interface MySlotsResult {
   upcoming: MySlotBooking[]
   past: MySlotBooking[]
   nextCursor: string | null
-  totalRealizedHours: number
+  exercise: ExerciseRow | null
+  totalRealized: HoursTotal
 }
 
 /**
@@ -178,6 +196,26 @@ ORDER BY period.period_start DESC NULLS LAST, e.name
 `
 
 /**
+ * Statut d'une réservation du membre, seul calcul du statut de `/me/slots` :
+ * créneau annulé, sinon absence marquée par un administrateur, sinon actif.
+ * L'absence se lit dans `bookings.is_absent`, jamais avec son auteur (AD-8).
+ */
+const MY_SLOT_STATUS_SQL = `CASE
+    WHEN s.cancelled_at IS NOT NULL THEN 'cancelled'
+    WHEN b.is_absent THEN 'absent'
+    ELSE 'active'
+  END`
+
+/** Colonnes communes de `upcoming` et `past` ({@link MySlotBookingRow}). */
+const MY_SLOT_COLUMNS = `
+  s.id AS slot_uuid,
+  e.id AS event_uuid,
+  e.name AS event_name,
+  s.start_time,
+  s.end_time,
+  ${MY_SLOT_STATUS_SQL} AS status`
+
+/**
  * Requêtes /me/slots (Story 1.8, AC2/AC3/AC4) :
  *  - `upcoming` : bookings du membre sur slots dont `start_time > NOW()`, tous
  *    chargés (borne naturelle ~15/an). Les slots annulés SONT inclus (clé #2 —
@@ -185,23 +223,20 @@ ORDER BY period.period_start DESC NULLS LAST, e.name
  *  - `past` : même SELECT borné `start_time < NOW()`, curseur optionnel vers les
  *    plus anciens (`start_time < $2::timestamptz`), `ORDER BY start_time DESC
  *    LIMIT 20`. Le curseur cast explicite `timestamptz` (conventions §Dates).
- *  - `total_realized_hours` : SUM durées sur bookings dont `end_time < NOW()`
- *    ET slot actif (clé #2/#3). `numeric(10,1)` arrondit à 1 décimale ;
- *    `COALESCE(...,0)` retourne 0 si aucun booking.
+ *  - total réalisé : lu dans la vue `accountable_bookings` (créneau terminé,
+ *    non annulé, événement publié), absences exclues, restreint à l'exercice
+ *    résolu par `startsInExerciseSql` (sargable sur `start_time`). La vue est
+ *    la seule source des calculs d'heures : ne pas réécrire ses filtres ici.
  *
- * Index consommés (gate perf AC9) : `idx_bookings_user_id` borne la lecture des
- * bookings du membre, `idx_slots_event_id_start_time` (partiel, migration 035)
- * couvre le tri et le JOIN sur slots actifs, `idx_slots_end_time` (partiel)
- * couvre le filtre `end_time < NOW()` du total. Aucun Seq Scan attendu.
+ * Index consommés (gate perf AC9) par `upcoming`/`past` : `idx_bookings_user_id`
+ * borne la lecture des bookings du membre, `idx_slots_event_id_start_time`
+ * (partiel, migration 035) couvre le tri et le JOIN sur slots actifs.
+ * Total réalisé, plan mesuré (1 200 réservations, 400 créneaux) identique à
+ * l'ancienne requête : bookings par `idx_bookings_user_id`, events par clé
+ * primaire, `slots` parcourue en entier tant qu'elle reste petite.
  */
 const GET_MY_UPCOMING_SLOTS_SQL = `
-SELECT
-  s.id AS slot_uuid,
-  e.id AS event_uuid,
-  e.name AS event_name,
-  s.start_time,
-  s.end_time,
-  CASE WHEN s.cancelled_at IS NOT NULL THEN 'cancelled' ELSE 'active' END AS status
+SELECT ${MY_SLOT_COLUMNS}
 FROM bookings b
 JOIN slots s ON s.id = b.slot_id
 JOIN events e ON e.id = s.event_id
@@ -210,13 +245,7 @@ ORDER BY s.start_time ASC
 `
 
 const GET_MY_PAST_SLOTS_SQL = `
-SELECT
-  s.id AS slot_uuid,
-  e.id AS event_uuid,
-  e.name AS event_name,
-  s.start_time,
-  s.end_time,
-  CASE WHEN s.cancelled_at IS NOT NULL THEN 'cancelled' ELSE 'active' END AS status
+SELECT ${MY_SLOT_COLUMNS}
 FROM bookings b
 JOIN slots s ON s.id = b.slot_id
 JOIN events e ON e.id = s.event_id
@@ -226,13 +255,39 @@ ORDER BY s.start_time DESC, s.id DESC
 LIMIT 20
 `
 
-const GET_TOTAL_REALIZED_HOURS_SQL = `
-SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (s.end_time - s.start_time)) / 3600), 0)::numeric(10,1) AS total
-FROM bookings b
-JOIN slots s ON s.id = b.slot_id
-JOIN events e ON e.id = s.event_id
-WHERE b.user_id = $1 AND s.end_time < NOW() AND s.cancelled_at IS NULL AND e.is_published = true
-`
+/** Total réalisé du membre depuis le début : aucune référence désignée (AD-9). */
+const GET_REALIZED_TOTAL_ALL_TIME_SQL = `
+SELECT ${hoursTotalSql('SUM(ab.duration_minutes)')} AS total
+FROM accountable_bookings ab
+WHERE ab.user_id = $1 AND NOT ab.is_absent`
+
+/**
+ * Total réalisé du membre dans l'exercice `[$2, $3]` (bornes `DATE`) ;
+ * construit à l'appel, les bornes dépendent du fuseau courant.
+ */
+const realizedTotalInExerciseSql = (): string => `${GET_REALIZED_TOTAL_ALL_TIME_SQL}
+  AND ${startsInExerciseSql('ab.start_time', '$2::date', '$3::date')}`
+
+/**
+ * Exercice du total de Mon agenda (AD-9) : celui demandé, sinon la référence ;
+ * `null` (aucune référence) signifie « depuis le début », pas « aucune
+ * donnée » comme dans le tableau admin. Identifiant inconnu ⇒
+ * `EXERCISE_NOT_FOUND`.
+ */
+function resolveMemberExercise(exerciseId: string | undefined): Promise<ExerciseRow | null> {
+  return exerciseId ? exercisesService.getById(exerciseId) : exercisesService.findReference()
+}
+
+async function getRealizedTotal(userId: string, exercise: ExerciseRow | null): Promise<HoursTotal> {
+  const result = exercise
+    ? await query<{ total: HoursTotal }>(realizedTotalInExerciseSql(), [
+        userId,
+        exercise.starts_on,
+        exercise.ends_on,
+      ])
+    : await query<{ total: HoursTotal }>(GET_REALIZED_TOTAL_ALL_TIME_SQL, [userId])
+  return result.rows[0].total
+}
 
 /**
  * Requête /me/available-slots (Story 1.8, AC4) : créneaux futurs LIBRES dans
@@ -320,32 +375,38 @@ export const meService = {
     }))
   },
   /**
-   * Récupère les créneaux réservés du membre (à venir + passés paginés) et le
-   * total d'heures réalisées (Story 1.8, AC2/AC3/AC6/AC7).
+   * Récupère les créneaux réservés du membre (à venir + passés paginés) et ses
+   * heures réalisées sur un exercice (Story 1.8 AC2/AC3/AC6/AC7, story 27.7).
    *
-   * Trois requêtes parallèles (lectures only → pas de `withTransaction`) :
-   * `upcoming`, `past` (page courante via curseur), `total_realized_hours`. Le
+   * L'exercice est résolu d'abord : un identifiant inconnu échoue avant toute
+   * autre lecture. Puis trois lectures parallèles (pas de `withTransaction`) :
+   * `upcoming`, `past` (page courante via curseur), total réalisé. Le
    * `query<T>` centralisé route automatiquement vers le `transactionClient` en
    * mode test (Pattern A rollback préservé).
    *
    * Décisions clés : les slots annulés SONT conservés dans upcoming/past (clé #2
-   * — signaler l'annulation) avec `status='cancelled'`, mais EXCLUS du
-   * `total_realized_hours` (clé #2/#3 — l'heure n'a pas été effectuée).
+   * — signaler l'annulation) avec `status='cancelled'`, et les absences avec
+   * `status='absent'` ; les deux sont EXCLUS du total réalisé (l'heure n'a pas
+   * été effectuée).
    *
    * @param userId - UUID du membre courant (fourni par `requireAuth`).
    * @param cursor - Curseur composite optionnel : `{ start: Date; id: string }` issu du
    *                 dernier élément `past` de la page précédente. `null` = p1.
-   * @returns {@link MySlotsResult} (tableaux vides + 0 si aucun booking).
+   * @param exerciseId - UUID de l'exercice demandé ; absent = référence.
+   * @returns {@link MySlotsResult} (tableaux vides + total à 0 si aucun booking).
+   * @throws {NotFoundError} `EXERCISE_NOT_FOUND` si `exerciseId` est inconnu.
    */
-  async getMySlots(userId: string, cursor: { start: Date; id: string } | null): Promise<MySlotsResult> {
+  async getMySlots(
+    userId: string,
+    cursor: { start: Date; id: string } | null,
+    exerciseId?: string,
+  ): Promise<MySlotsResult> {
     const LIMIT = 20
-    // Promise.all : 3 lectures indépendantes, lancées concurremment. Aucune
-    // écriture → pas besoin de withTransaction ; le query centralisé reste
-    // isolé en mode test (transactionClient injecté).
-    const [upcomingRes, pastRes, totalRes] = await Promise.all([
+    const exercise = await resolveMemberExercise(exerciseId)
+    const [upcomingRes, pastRes, totalRealized] = await Promise.all([
       query<MySlotBookingRow>(GET_MY_UPCOMING_SLOTS_SQL, [userId]),
       query<MySlotBookingRow>(GET_MY_PAST_SLOTS_SQL, [userId, cursor?.start ?? null, cursor?.id ?? null]),
-      query<{ total: string }>(GET_TOTAL_REALIZED_HOURS_SQL, [userId]),
+      getRealizedTotal(userId, exercise),
     ])
 
     const upcoming = upcomingRes.rows.map(rowToMySlotBooking)
@@ -358,10 +419,7 @@ export const meService = {
         ? `${past[past.length - 1].startTime}|${past[past.length - 1].slotUuid}`
         : null
 
-    // numeric(10,1) arrive comme string côté pg (type numeric) → Number() parse.
-    const totalRealizedHours = Number(totalRes.rows[0]?.total ?? 0)
-
-    return { upcoming, past, nextCursor, totalRealizedHours }
+    return { upcoming, past, nextCursor, exercise, totalRealized }
   },
   /**
    * Liste les créneaux futurs libres dans les événements publiés où le membre

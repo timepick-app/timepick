@@ -1,4 +1,4 @@
-import { format, parseISO } from 'date-fns'
+import { formatOrgDay, formatOrgInstant, orgDayOf, type OrgDay } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { cn, formatSlotRangeCompact, formatSlotDuration, isMultiDaySlot } from '@/lib/utils'
 import type { Slot } from '@/types/slot'
@@ -144,30 +144,30 @@ export function compactTime(slot: Slot): string {
 
 /** Date courte d'une ligne (direction B, mono-jour) : « 28 juin ». */
 export function lineDate(slot: Slot): string {
-  return format(parseISO(slot.startTime), 'd MMM', { locale: fr })
+  return formatOrgInstant(slot.startTime, 'd MMM', { locale: fr })
 }
 
 /** Libellé de jour pour un en-tête/gouttière/marqueur : « sam. 20 juin ». */
-export function dayLabel(dateKey: string): string {
-  return format(parseISO(dateKey), 'eee d MMM', { locale: fr })
+export function dayLabel(day: OrgDay): string {
+  return formatOrgDay(day, 'eee d MMM', { locale: fr })
 }
 
 /**
- * Regroupe les créneaux par JOUR DE DÉBUT (clé `yyyy-MM-dd`), trie les jours et
- * les créneaux intra-jour chronologiquement. Commun aux directions pour une
- * comparaison équitable (le débat « buildSlotsByDate » est la décision §11-F,
- * hors POC).
+ * Regroupe les créneaux par JOUR DE DÉBUT de l'organisation (`OrgDay`), trie
+ * les jours et les créneaux intra-jour chronologiquement. Commun aux directions
+ * pour une comparaison équitable (le débat « buildSlotsByDate » est la décision
+ * §11-F, hors POC).
  */
-export function groupSlotsByStartDay(slots: Slot[]): Array<[string, Slot[]]> {
-  const grouped = new Map<string, Slot[]>()
+export function groupSlotsByStartDay(slots: Slot[]): Array<[OrgDay, Slot[]]> {
+  const grouped = new Map<OrgDay, Slot[]>()
   for (const slot of slots) {
-    const key = format(parseISO(slot.startTime), 'yyyy-MM-dd')
+    const key = orgDayOf(slot.startTime)
     const bucket = grouped.get(key)
     if (bucket) bucket.push(slot)
     else grouped.set(key, [slot])
   }
   for (const bucket of grouped.values()) {
-    bucket.sort((a, b) => parseISO(a.startTime).getTime() - parseISO(b.startTime).getTime())
+    bucket.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
   }
   return Array.from(grouped.entries()).sort((a, b) => a[0].localeCompare(b[0]))
 }

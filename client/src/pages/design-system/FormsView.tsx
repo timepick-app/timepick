@@ -267,7 +267,7 @@ export function FormsView() {
         <CardHeader>
           <CardTitle>DatePicker / TimePicker / DateTimePicker — Exemple</CardTitle>
           <CardDescription>
-            Sélecteurs de date et d'heure DS (vraies primitives <code className="bg-muted px-1 rounded text-xs">ui/</code> basées sur <code className="bg-muted px-1 rounded text-xs">react-day-picker</code>). Remplacent les <code className="bg-muted px-1 rounded text-xs">{'<input type="date|time|datetime-local">'}</code> natifs. État local en valeurs natives (<code className="bg-muted px-1 rounded text-xs">Date | null</code>, <code className="bg-muted px-1 rounded text-xs">"HH:mm"</code>) ; conversion ISO à la frontière API via <code className="bg-muted px-1 rounded text-xs">@/lib/datetime</code>.
+            Sélecteurs de date et d'heure DS (vraies primitives <code className="bg-muted px-1 rounded text-xs">ui/</code> basées sur <code className="bg-muted px-1 rounded text-xs">react-day-picker</code>, grille dans le fuseau de l'organisation). Remplacent les <code className="bg-muted px-1 rounded text-xs">{'<input type="date|time|datetime-local">'}</code> natifs. État local = la saisie dans le fuseau de l'organisation (<code className="bg-muted px-1 rounded text-xs">OrgDay | null</code>, <code className="bg-muted px-1 rounded text-xs">"HH:mm"</code>, <code className="bg-muted px-1 rounded text-xs">OrgDayTime | null</code>) ; conversion en instant par <code className="bg-muted px-1 rounded text-xs">orgInstantOf</code> (<code className="bg-muted px-1 rounded text-xs">@/lib/orgTime</code>).
           </CardDescription>
         </CardHeader>
         <CardContent>

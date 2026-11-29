@@ -49,6 +49,10 @@ vi.mock('@/components/admin/PollingConfigPanel', () => ({
   PollingConfigPanel: () => <div data-testid="polling-config">PollingConfigPanel</div>,
 }));
 
+vi.mock('@/components/admin/TimezoneConfigPanel', () => ({
+  TimezoneConfigPanel: () => <div data-testid="timezone-config">TimezoneConfigPanel</div>,
+}));
+
 vi.mock('@/components/admin/MagicLinkTTLCard', () => ({
   MagicLinkTTLCard: () => <div data-testid="magic-link-ttl-card">MagicLinkTTLCard</div>,
 }));
@@ -104,6 +108,7 @@ describe('Settings Page - Protection Admin', () => {
 
     expect(screen.getByTestId('admin-layout')).toBeInTheDocument();
     expect(screen.getByTestId('polling-config')).toBeInTheDocument();
+    expect(screen.getByTestId('timezone-config')).toBeInTheDocument();
     expect(screen.getByTestId('magic-link-ttl-card')).toBeInTheDocument();
     expect(screen.getByTestId('session-ttl-card')).toBeInTheDocument();
     expect(screen.getByTestId('smtp-config')).toBeInTheDocument();

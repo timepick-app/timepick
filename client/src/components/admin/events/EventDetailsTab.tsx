@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef, forwardRef, useImperativeHandle } from 'react'
+import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from 'react'
 import { Copy, Check, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input'
 import { RichTextEditor } from '@/components/ui/rich-text-editor'
 import { Label } from '@/components/ui/label'
 import { DateTimePicker } from '@/components/ui/date-time-picker'
-import { parseLocalDateTime, formatLocalDateTime } from '@/lib/datetime'
+import { orgDayTimeOf, orgHoursMention, orgInstantOf, orgToday, type OrgDayTime } from '@/lib/orgTime'
+import { OrgHoursNote } from '@/components/OrgHoursNote'
 import { ToggleSwitch } from '@/components/admin/ToggleSwitch'
 import { useUpdateEvent, type Event, getEventPublicUrl } from '@/hooks/useEvents'
 import type { UseUpdateEventOptions } from '@/hooks/useEvents'
@@ -57,34 +58,14 @@ function initializeFormData(event: Event): EventFormData {
   return {
     name: event.name.trim(),
     description: normalizeStoredDescription(event.description),
-    opensAt: event.opensAt ? getDateTimeLocalValue(event.opensAt) : null
+    // Jour + heure de l'organisation (AD-6) ; non touché, il n'est pas renvoyé.
+    opensAt: event.opensAt ? orgDayTimeOf(event.opensAt) : null
   }
 }
 
-/**
- * Convertit une date ISO en valeur datetime-local (YYYY-MM-DDTHH:mm)
- */
-function getDateTimeLocalValue(isoString: string): string {
-  const date = new Date(isoString)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  return `${year}-${month}-${day}T${hours}:${minutes}`
-}
-
-/**
- * Retourne la date/heure actuelle au format datetime-local
- */
-function getCurrentDateTimeLocal(): string {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  const hours = String(now.getHours()).padStart(2, '0')
-  const minutes = String(now.getMinutes()).padStart(2, '0')
-  return `${year}-${month}-${day}T${hours}:${minutes}`
+/** Même date d'ouverture saisie (ou toutes deux absentes). */
+function sameOpensAt(a: OrgDayTime | null, b: OrgDayTime | null): boolean {
+  return a === null || b === null ? a === b : a.day === b.day && a.time === b.time
 }
 
 /**
@@ -94,7 +75,7 @@ function getCurrentDateTimeLocal(): string {
 interface EventFormData {
   name: string
   description: string
-  opensAt: string | null  // Single source of truth - null means OFF, value means ON
+  opensAt: OrgDayTime | null  // Single source of truth - null means OFF, value means ON
 }
 
 /**
@@ -131,16 +112,21 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
 
     // Derived state: toggle is ON when opensAt has a value
     const isScheduled = !!formData.opensAt
+    const opensAtChanged = !sameOpensAt(formData.opensAt, originalData.opensAt)
+    // Seule conversion de la saisie (AD-6), et seulement si le champ a été touché :
+    // non touché, l'instant d'origine n'est ni reconverti ni renvoyé.
+    const opensAtResult =
+      opensAtChanged && formData.opensAt ? orgInstantOf(formData.opensAt.day, formData.opensAt.time) : null
+    const opensAtError = opensAtResult && !opensAtResult.ok ? opensAtResult.message : null
+    // Mention FR86 rattachée au champ, après son message éventuel.
+    const hoursNoteId = orgHoursMention() === null ? null : 'opensAt-hours-note'
 
     // Détecte si le formulaire a des modifications non sauvegardées.
     // Note: isPublished n'est pas inclus car géré hors de ce formulaire (EventEditActions en édition / EventCreateBanner en création).
-    const isDirtyState = useMemo(
-      () =>
-        formData.name !== originalData.name ||
-        formData.description !== originalData.description ||
-        formData.opensAt !== (originalData.opensAt || null),
-      [formData, originalData]
-    )
+    const isDirtyState =
+      formData.name !== originalData.name ||
+      formData.description !== originalData.description ||
+      opensAtChanged
 
     // Clé serveur (`id-updatedAt`) attendue de NOTRE sauvegarde, posée par handleSave
     // une fois la mutation résolue. Un échec n'en pose aucune, un refetch tiers en
@@ -197,20 +183,14 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
     /**
      * Mise à jour d'un champ du formulaire
      */
-    const handleChange = useCallback((field: keyof EventFormData, value: string | boolean | null) => {
+    const handleChange = useCallback((field: 'name' | 'description', value: string) => {
       // Masquer l'erreur de validation locale dès que l'utilisateur retouche le nom (E1).
       if (field === 'name' && nameError) {
         setNameError(null)
       }
-      setFormData(prev => {
-        if (field === 'opensAt') {
-          // When opensAt changes directly, update it
-          return { ...prev, [field]: value as string | null }
-        }
-        return { ...prev, [field]: value }
-      })
+      setFormData(prev => ({ ...prev, [field]: value }))
       // Notifier le parent quand le nom change (pour validation temps réel du bouton Créer)
-      if (field === 'name' && typeof value === 'string') {
+      if (field === 'name') {
         onNameChange?.(value)
       }
     }, [onNameChange, nameError])
@@ -221,7 +201,8 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
     const handleScheduledToggle = useCallback((checked: boolean) => {
       setFormData(prev => ({
         ...prev,
-        opensAt: checked ? (prev.opensAt || getCurrentDateTimeLocal()) : null
+        // Défaut : maintenant, jour et heure de l'organisation.
+        opensAt: checked ? (prev.opensAt || orgDayTimeOf(Date.now())) : null
       }))
     }, [])
 
@@ -269,11 +250,10 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
         return false
       }
 
-      // Calculer opensAt pour l'API
-      const opensAtChanged = formData.opensAt !== (originalData.opensAt || null)
-      const opensAtToSend = formData.opensAt
-        ? new Date(formData.opensAt).toISOString()
-        : null
+      // Heure d'ouverture inexistante : déjà affichée sous le champ, rien n'est envoyé.
+      if (opensAtResult && !opensAtResult.ok) {
+        return false
+      }
 
       // Construire l'objet de données - n'inclure opensAt que s'il a changé
       const updateData: { name: string; description: string | null; opensAt?: string | null } = {
@@ -281,9 +261,10 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
         description: isRichTextEmpty(formData.description) ? null : formData.description,
       }
 
-      // N'envoyer opensAt que s'il a changé (pour éviter les erreurs de validation)
+      // N'envoyer opensAt que s'il a changé : un champ non touché garde son
+      // instant d'origine côté serveur, sans reconversion.
       if (opensAtChanged) {
-        updateData.opensAt = opensAtToSend
+        updateData.opensAt = opensAtResult?.ok ? opensAtResult.instant : null
       }
 
       try {
@@ -301,7 +282,7 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
         console.error('[EventDetailsTab] Save failed:', error)
         return false
       }
-    }, [event.id, formData, originalData, updateEvent])
+    }, [event.id, formData, opensAtChanged, opensAtResult, updateEvent])
 
     /**
      * Handler Annuler : réinitialiser le formulaire aux valeurs originales
@@ -367,10 +348,14 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
 
         {/* Champ Date ouverture des inscriptions */}
         <div className="space-y-3 mb-4">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="opensAt" className="cursor-pointer">
-              Date d&apos;ouverture des inscriptions
-            </Label>
+          <div className="flex items-center justify-between gap-3">
+            {/* Mention FR86 à côté du libellé, hors du <Label> (R6). */}
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <Label htmlFor="opensAt" className="cursor-pointer">
+                Date d&apos;ouverture des inscriptions
+              </Label>
+              <OrgHoursNote id="opensAt-hours-note" />
+            </div>
             <ToggleSwitch
               id="isScheduled"
               checked={isScheduled}
@@ -382,14 +367,22 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
           <div className="space-y-1">
             <DateTimePicker
               id="opensAt"
-              value={parseLocalDateTime(formData.opensAt)}
-              onChange={(d) => handleChange('opensAt', formatLocalDateTime(d) || null)}
-              minDate={new Date()}
+              value={formData.opensAt}
+              onChange={(value) => setFormData(prev => ({ ...prev, opensAt: value }))}
+              minDate={orgToday()}
               disabled={isUpdating || !isScheduled}
-              className="w-full"
+              className={opensAtError ? 'w-full border-destructive focus-visible:ring-destructive' : 'w-full'}
               aria-label="Date et heure d'ouverture des inscriptions"
+              aria-invalid={!!opensAtError || undefined}
+              aria-describedby={[opensAtError && 'opensAt-error', hoursNoteId].filter(Boolean).join(' ') || undefined}
               data-testid="opensAt-input"
             />
+            {/* E1 — heure inexistante (passage à l'heure d'été) : rien n'est envoyé. */}
+            {opensAtError && (
+              <p id="opensAt-error" className="text-xs text-destructive" role="alert">
+                {opensAtError}
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">
               {isScheduled
                 ? 'Les inscriptions ouvriront à cette date et heure'

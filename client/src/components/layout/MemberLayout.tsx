@@ -6,6 +6,7 @@ import { getStaticTitle, isMemberEventRoute } from '@/config/pageTitle'
 import { EventSkeleton } from '@/components/EventSkeleton'
 import type { MemberEvent } from '@/types/member'
 import { AppShell } from './AppShell'
+import { OrgHoursNote } from '@/components/OrgHoursNote'
 import type { NavEntry, NavLinkItem, NavSection } from './SidebarContent'
 
 /**
@@ -127,6 +128,8 @@ export function MemberLayout() {
       items={items}
       header={header}
       pageTitle={pageTitle}
+      // Mon agenda (FR86) : mention « Heures de … » à côté du titre, comme sur les autres surfaces.
+      pageTitleAside={pathname === '/me' ? <OrgHoursNote /> : undefined}
       profilePath="/me/profile"
       shell="member"
     >

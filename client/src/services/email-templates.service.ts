@@ -10,6 +10,8 @@ export type TemplateKey =
   | 'role_promoted'
   | 'role_demoted'
   | 'unregistration_confirmation'
+  | 'attendance_absent'
+  | 'attendance_restored'
 
 /**
  * Part « objet » commune aux deux formes de DTO. Le serveur est propriétaire de

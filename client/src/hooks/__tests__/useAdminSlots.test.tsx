@@ -205,4 +205,58 @@ describe('useAdminSlots Hook', () => {
       expect(mockToast.warning).not.toHaveBeenCalled()
     })
   })
+
+  describe('setAttendance', () => {
+    const invalidatedKeys = (spy: { mock: { calls: ReadonlyArray<ReadonlyArray<unknown>> } }) =>
+      spy.mock.calls.map((call) => (call[0] as { queryKey?: unknown[] } | undefined)?.queryKey).filter(Boolean)
+
+    it('[P0] enregistre la présence puis invalide créneaux, tableau des heures et agenda membre', async () => {
+      const put = Promise.withResolvers<unknown>()
+      mockApiPut.mockReturnValueOnce(put.promise)
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useAdminSlots(testEventId), { wrapper: createWrapper() })
+      expect(result.current.attendancePendingBookingId).toBeNull()
+
+      act(() => result.current.setAttendance('b1', true, 'Alice Bernard'))
+
+      // Requête en vol : la réservation concernée est exposée au roster.
+      await waitFor(() => expect(result.current.attendancePendingBookingId).toBe('b1'))
+      act(() => put.resolve({ data: { data: { bookingId: 'b1', isAbsent: true, changed: true } } }))
+
+      await waitFor(() =>
+        expect(mockToast.success).toHaveBeenCalledWith('Absence enregistrée pour Alice Bernard', expect.anything()),
+      )
+      await waitFor(() => expect(result.current.attendancePendingBookingId).toBeNull())
+      expect(mockApiPut).toHaveBeenCalledWith('/admin/bookings/b1/attendance', { absent: true })
+      expect(invalidatedKeys(invalidateSpy)).toEqual(
+        expect.arrayContaining([['slots', testEventId], ['admin', 'hours'], ['me', 'slots']]),
+      )
+    })
+
+    it('[P1] annonce l’absence de changement quand l’état était déjà celui demandé', async () => {
+      mockApiPut.mockResolvedValueOnce({ data: { data: { bookingId: 'b1', isAbsent: false, changed: false } } })
+      const { result } = renderHook(() => useAdminSlots(testEventId), { wrapper: createWrapper() })
+
+      act(() => result.current.setAttendance('b1', false, 'Alice Bernard'))
+
+      await waitFor(() =>
+        expect(mockToast.info).toHaveBeenCalledWith('Aucun changement : Alice Bernard était déjà noté présent.', expect.anything()),
+      )
+      expect(mockToast.success).not.toHaveBeenCalled()
+    })
+
+    it('[P0] 409 BOOKING_NOT_ACCOUNTABLE : message serveur affiché, liste relue', async () => {
+      const message = "Cette réservation ne compte pas dans les heures : son créneau n'est pas terminé, a été annulé, ou son événement n'est pas publié. Rechargez la page pour voir son état actuel."
+      mockApiPut.mockRejectedValueOnce({
+        response: { status: 409, data: { error: { code: 'BOOKING_NOT_ACCOUNTABLE', message } } },
+      })
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useAdminSlots(testEventId), { wrapper: createWrapper() })
+
+      act(() => result.current.setAttendance('b1', true, 'Alice Bernard'))
+
+      await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith(message, expect.anything()))
+      expect(invalidatedKeys(invalidateSpy)).toEqual(expect.arrayContaining([['slots', testEventId]]))
+    })
+  })
 })

@@ -2,25 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { DaySlotDrawer } from '../DaySlotDrawer'
 import type { Slot } from '../../../types/slot'
+import { setOrgTimezone, type OrgDay } from '../../../lib/orgTime'
 
-// Mock format from date-fns
-vi.mock('date-fns', async () => {
-  const actual = await vi.importActual<typeof import('date-fns')>('date-fns')
-  return {
-    ...actual,
-    format: vi.fn((date: Date | string, formatStr: string) => {
-      // Simple mock for French date formatting
-      const d = new Date(date)
-      if (formatStr === 'EEEE d MMMM yyyy') {
-        return `Samedi 15 Février 2025`
-      }
-      if (formatStr === 'yyyy-MM-dd') {
-        return d.toISOString().split('T')[0]
-      }
-      return actual.format(d, formatStr)
-    }),
-  }
-})
+// Process en America/New_York (vitest.config.ts) : organisation posée à Paris.
+setOrgTimezone('Europe/Paris')
 
 // Mock useMediaQuery
 vi.mock('../../../hooks/useMediaQuery', () => ({
@@ -83,7 +68,7 @@ describe('DaySlotDrawer', () => {
   const defaultProps = {
     open: true,
     onOpenChange: vi.fn(),
-    date: new Date('2025-02-15'),
+    day: '2025-02-15' as OrgDay,
     slots: mockSlots,
     bookedSlotIds: new Set<string>(),
     onSelectSlot: vi.fn(),
@@ -112,10 +97,28 @@ describe('DaySlotDrawer', () => {
   // AC2: Le drawer affiche l'en-tête avec la date du jour
   describe('AC2: En-tête avec date', () => {
     it('should display formatted date in header', () => {
+      // Jour civil formaté tel quel, sans conversion de fuseau.
       render(<DaySlotDrawer {...defaultProps} />)
 
-      // The mocked format returns "Samedi 15 Février 2025"
       expect(screen.getByText(/samedi 15 février 2025/i)).toBeInTheDocument()
+    })
+  })
+
+  // FR86 : mention « Heures de … » dans l'en-tête du tiroir
+  describe('Mention « Heures de … » (FR86)', () => {
+    it('dans l’en-tête quand le navigateur a un autre décalage que l’organisation', () => {
+      render(<DaySlotDrawer {...defaultProps} />)
+      expect(screen.getByRole('dialog')).toContainElement(screen.getByText('Heures de Paris'))
+    })
+
+    it('absente quand les décalages coïncident (Toronto, process à New York)', () => {
+      setOrgTimezone('America/Toronto')
+      try {
+        render(<DaySlotDrawer {...defaultProps} />)
+        expect(screen.queryByText(/^Heures de/)).not.toBeInTheDocument()
+      } finally {
+        setOrgTimezone('Europe/Paris')
+      }
     })
   })
 

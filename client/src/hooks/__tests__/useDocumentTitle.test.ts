@@ -77,6 +77,14 @@ describe('useDocumentTitle Hook', () => {
       expect(document.title).toBe('Membres - TimePick');
     });
 
+    it('sets title automatically from /admin/heures route', () => {
+      mockLocation.pathname = '/admin/heures';
+
+      renderHook(() => useDocumentTitle());
+
+      expect(document.title).toBe('Heures réalisées - TimePick');
+    });
+
     it('sets title for /verify route', () => {
       mockLocation.pathname = '/verify';
 

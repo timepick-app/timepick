@@ -1,6 +1,8 @@
 import './bootstrap-env';
 import app from './app';
 import { runRenderEmailHealthcheck, TEMPLATE_KEYS } from './services/render-email.service';
+import { loadOrganizationTimezone } from './services/timezone-settings.service';
+import { getOrgTimezone } from './utils/orgTimezone';
 
 const PORT = process.env.PORT || 3000;
 
@@ -13,6 +15,10 @@ const PORT = process.env.PORT || 3000;
 async function bootServer(): Promise<void> {
   await runRenderEmailHealthcheck();
   console.log(`[renderEmail] healthcheck ok (${TEMPLATE_KEYS.size}/${TEMPLATE_KEYS.size} templates)`);
+  // Fuseau de l'organisation en mémoire avant la première requête : aucun
+  // helper de date ne répond avec le défaut sur une instance réglée.
+  await loadOrganizationTimezone();
+  console.log(`[orgTimezone] ${getOrgTimezone()}`);
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });

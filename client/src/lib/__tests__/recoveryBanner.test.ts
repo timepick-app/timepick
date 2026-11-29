@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { computeRecoveryBanner } from '../recoveryBanner'
 import type { RecoveryCodesStatus } from '@/services/recovery.service'
+import { setOrgTimezone } from '../orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 const NOW = new Date('2026-06-01T12:00:00Z')
 const status = (o: Partial<RecoveryCodesStatus>): RecoveryCodesStatus => ({

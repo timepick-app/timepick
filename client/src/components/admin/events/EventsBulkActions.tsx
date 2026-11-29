@@ -13,7 +13,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { DataTableBulkActions } from '@/components/ui/data-table'
+import { HoursImpactWarning } from '@/components/admin/HoursImpactWarning'
 import { useBulkDeleteEvents } from '@/hooks/useEvents'
+import { useHoursImpact } from '@/hooks/useHours'
 import type { EventTableRow } from './eventsColumns'
 
 interface EventsBulkActionsProps {
@@ -30,6 +32,11 @@ export function EventsBulkActions({ table }: EventsBulkActionsProps) {
 
   const selectedRows = table.getFilteredSelectedRowModel().rows
   const count = selectedRows.length
+  const hoursImpact = useHoursImpact(
+    'eventIds',
+    selectedRows.map((row) => row.original.id),
+    confirmOpen,
+  )
 
   const handleConfirm = () => {
     const ids = selectedRows.map((row) => row.original.id)
@@ -66,11 +73,12 @@ export function EventsBulkActions({ table }: EventsBulkActionsProps) {
               seront aussi supprimés.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <HoursImpactWarning {...hoursImpact} />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>Annuler</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              disabled={isPending}
+              disabled={isPending || hoursImpact.isChecking}
               onClick={(event) => {
                 event.preventDefault()
                 handleConfirm()

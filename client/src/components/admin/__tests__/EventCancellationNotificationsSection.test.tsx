@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EventCancellationNotificationsSection } from '../EventCancellationNotificationsSection'
 import type { PendingNotifications } from '@/hooks/useCancellationNotifications'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 const mockMutate = vi.fn()
 let mockQueryData: PendingNotifications | undefined
@@ -55,6 +59,8 @@ describe('EventCancellationNotificationsSection (Surface B)', () => {
     expect(screen.getByText('Alice')).toBeInTheDocument()
     expect(screen.getByText('Bob')).toBeInTheDocument()
     expect(screen.getByText(/alice@example\.com/)).toBeInTheDocument()
+    // 09:00Z → 11h00 à Paris (CEST), jamais l'heure du process (05h00 à New York).
+    expect(screen.getByText(/15\/06\/2026 · 11h00 → 13h00/)).toBeInTheDocument()
   })
 
   it('« Renvoyer » est scoppé à l\'événement (mutate(eventId))', async () => {

@@ -6,6 +6,10 @@ import type { ReactNode } from 'react'
 import { EventCalendarContent } from '../EventCalendarContent'
 import type { EventCalendarHeaderContext } from '../EventCalendarContent'
 import { MemberEventStickyHeader } from '@/components/member/MemberEventStickyHeader'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée à Paris.
+setOrgTimezone('Europe/Paris')
 
 // ---------------------------------------------------------------------------
 // Mocks — on stubbe les enfants lourds (FullCalendar etc.) et les hooks de
@@ -303,5 +307,31 @@ describe('EventCalendarContent — accès réservé non-connecté (cas B, masqua
     expect(screen.queryByText('Accès réservé')).toBeNull()
     // Calendrier visible → polling actif (intervalle de config).
     expect(mockUsePublicSlots).toHaveBeenLastCalledWith('evt-1', true, 30000)
+  })
+
+  it('mention « Heures de … » (FR86) au-dessus du calendrier quand les créneaux sont affichés', async () => {
+    mockApiGet.mockResolvedValue(mockEventEnvelope)
+    renderContent({})
+    const note = await screen.findByText('Heures de Paris')
+    // Avant le calendrier dans l'ordre du document : lue avant les heures.
+    expect(note.compareDocumentPosition(screen.getByTestId('calendar-view')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('aucune mention sur la carte verrouillée, ni quand les décalages coïncident', async () => {
+    mockApiGet.mockResolvedValue(lockedEnvelope)
+    const { unmount } = renderContent({})
+    await screen.findByText('Accès réservé')
+    expect(screen.queryByText(/^Heures de/)).toBeNull()
+    unmount()
+
+    setOrgTimezone('America/Toronto')
+    try {
+      mockApiGet.mockResolvedValue(mockEventEnvelope)
+      renderContent({})
+      await screen.findByTestId('calendar-view')
+      expect(screen.queryByText(/^Heures de/)).toBeNull()
+    } finally {
+      setOrgTimezone('Europe/Paris')
+    }
   })
 })

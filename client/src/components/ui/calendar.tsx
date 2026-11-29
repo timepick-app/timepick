@@ -8,15 +8,24 @@ import {
 import { fr } from "date-fns/locale"
 
 import { cn } from "@/lib/utils"
+import { getOrgTimezone } from "@/lib/orgTime"
 import { buttonVariants } from "@/components/ui/button"
 
-export type CalendarProps = React.ComponentProps<typeof DayPicker>
+/**
+ * Props de `DayPicker`, sans `timeZone` : la grille est toujours dans le
+ * fuseau de l'organisation (AD-6), jamais dans celui du navigateur. Omission
+ * distributive : les props de `DayPicker` sont une union par `mode`.
+ */
+type WithoutTimeZone<T> = T extends unknown ? Omit<T, "timeZone"> : never
+export type CalendarProps = WithoutTimeZone<React.ComponentProps<typeof DayPicker>>
 
 /**
  * Calendar — wrapper TimePick autour de `react-day-picker` v9, porté en
  * Tailwind 3 depuis le `calendar.tsx` shadcn/shadcn-admin (qui cible TW4).
  *
  * - locale `fr` + semaine lundi-first par défaut (hérité du locale).
+ * - grille, « aujourd'hui » et jours remis par `onSelect` dans le fuseau de
+ *   l'organisation (`timeZone={getOrgTimezone()}`, non surchargeable).
  * - jetons shadcn (`accent`, `primary`, `muted`, `ring`) + focus shadcn.
  * - nav v9 : composant unique `Chevron` (orientation) remplaçant
  *   `IconLeft`/`IconRight` de la v8.
@@ -108,6 +117,7 @@ function Calendar({
         ...components,
       }}
       {...props}
+      timeZone={getOrgTimezone()}
     />
   )
 }

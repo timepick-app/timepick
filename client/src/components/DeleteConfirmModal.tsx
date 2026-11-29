@@ -10,6 +10,8 @@ import {
   AlertDialogFooter,
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog'
+import { HoursImpactWarning } from '@/components/admin/HoursImpactWarning'
+import { useHoursImpact } from '@/hooks/useHours'
 import type { User } from '../types/user'
 
 export interface DeleteConfirmModalProps {
@@ -21,6 +23,8 @@ export interface DeleteConfirmModalProps {
 
 export const DeleteConfirmModal = ({ user, onConfirm, onCancel, isLoading = false }: DeleteConfirmModalProps) => {
   const [loading, setLoading] = useState(false)
+  // Monté seulement quand un membre est à supprimer : le dialogue est ouvert.
+  const hoursImpact = useHoursImpact('userIds', [user.id], true)
 
   const handleConfirm = async () => {
     setLoading(true)
@@ -72,14 +76,14 @@ export const DeleteConfirmModal = ({ user, onConfirm, onCancel, isLoading = fals
             </div>
           </AlertDialogDescription>
         </div>
-
+        <HoursImpactWarning {...hoursImpact} />
 
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isCurrentlyLoading}>Fermer</AlertDialogCancel>
           <Button
             variant="outline-destructive"
             onClick={handleConfirm}
-            disabled={isCurrentlyLoading}
+            disabled={isCurrentlyLoading || hoursImpact.isChecking}
           >
             {isCurrentlyLoading ? 'Suppression...' : 'Supprimer'}
           </Button>

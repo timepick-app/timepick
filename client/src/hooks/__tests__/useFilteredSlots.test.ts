@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useFilteredSlots, type SlotFilters, DEFAULT_FILTERS } from '../useFilteredSlots'
+import { setOrgTimezone } from '../../lib/orgTime'
 import type { Slot } from '../../types/slot'
 
-// Fixtures pour les tests
+// Process en America/New_York (vitest.config.ts) ; organisation posée en
+// Europe/Paris. `startHour` = heure de Paris le 23 février 2026 (CET, UTC+1).
 const createMockSlot = (
   id: string,
   startHour: number,
@@ -11,11 +13,8 @@ const createMockSlot = (
   currentBookings: number,
   durationMinutes: number = 60
 ): Slot => {
-  const baseDate = new Date('2026-02-23T00:00:00Z')
-  const startTime = new Date(baseDate)
-  startTime.setHours(startHour, 0, 0, 0)
-  const endTime = new Date(startTime)
-  endTime.setMinutes(endTime.getMinutes() + durationMinutes)
+  const startTime = new Date(Date.UTC(2026, 1, 23, startHour - 1))
+  const endTime = new Date(startTime.getTime() + durationMinutes * 60_000)
 
   return {
     id,
@@ -32,6 +31,25 @@ const createMockSlot = (
 }
 
 describe('useFilteredSlots', () => {
+  beforeEach(() => {
+    setOrgTimezone('Europe/Paris')
+  })
+
+  it('classe matin / après-midi / soir à l’heure de l’organisation, pas du navigateur', () => {
+    // 11h00 à Paris = 05h00 à Toronto (non classé) ; 19h00 à Paris = 13h00 à Toronto.
+    const late = createMockSlot('paris-morning', 11, 10, 0)
+    const evening = createMockSlot('paris-evening', 19, 10, 0)
+    const morning: SlotFilters = { ...DEFAULT_FILTERS, timeOfDay: ['morning'] }
+    const afternoon: SlotFilters = { ...DEFAULT_FILTERS, timeOfDay: ['afternoon'] }
+    expect(renderHook(() => useFilteredSlots([late, evening], morning)).result.current.map(s => s.id))
+      .toEqual(['paris-morning'])
+
+    setOrgTimezone('America/Toronto')
+    expect(renderHook(() => useFilteredSlots([late, evening], morning)).result.current).toEqual([])
+    expect(renderHook(() => useFilteredSlots([late, evening], afternoon)).result.current.map(s => s.id))
+      .toEqual(['paris-evening'])
+  })
+
   // Créneaux de test: matin (9h), après-midi (14h), soir (19h)
   const slots: Slot[] = [
     createMockSlot('slot-morning-avail', 9, 10, 0),      // Matin, disponible

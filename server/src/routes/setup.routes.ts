@@ -16,6 +16,7 @@ import {
   organizationLogoUpload,
   organizationLogoMulterErrorHandler,
 } from '../middleware/organizationLogoUpload';
+import { getTimezonesHandler, putTimezoneHandler } from '../controllers/timezone-settings.controller';
 
 const router = Router();
 
@@ -108,6 +109,11 @@ router.post(
   uploadOrganizationLogoHandler,
 );
 router.delete('/organization/logo', checkSetupNotDone, setupSmtpLimiter, deleteOrganizationLogoHandler);
+
+// Fuseau de l'organisation (AD-2/AD-3) — miroirs setup de
+// /api/admin/settings/timezones et /timezone, même gate et même budget wizard.
+router.get('/timezones', checkSetupNotDone, setupSmtpLimiter, getTimezonesHandler);
+router.put('/timezone', checkSetupNotDone, setupSmtpLimiter, putTimezoneHandler);
 
 // Multer errors (LIMIT_FILE_SIZE, etc.) on `/organization/logo` reach here via `next(err)`.
 router.use(organizationLogoMulterErrorHandler)

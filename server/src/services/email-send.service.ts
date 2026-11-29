@@ -1,5 +1,3 @@
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import {
   renderEmail,
   TemplateNotFoundError,
@@ -9,6 +7,7 @@ import {
 } from './render-email.service';
 import { type SlotDiff } from '../utils/slot-diff'
 import { formatSlotEmailDate, formatSlotEmailTime } from '../utils/slotEmailFormat'
+import { formatOrgLongDateTime } from '../utils/orgTimezone'
 import { emailNameVariables } from '../utils/nameUtils'
 import { frontendBaseUrl, memberEventUrl } from '../utils/frontendUrl'
 import {
@@ -93,6 +92,10 @@ export function factorySubjectTemplate(templateKey: TemplateKey, isAdmin: boolea
       return 'Créneau annulé - {{event_name}}'
     case 'unregistration_confirmation':
       return 'Désinscription confirmée - {{event_name}}'
+    case 'attendance_absent':
+      return 'Absence enregistrée - {{event_name}}'
+    case 'attendance_restored':
+      return 'Présence rétablie - {{event_name}}'
     case 'slot_modification':
       return 'Créneau modifié - {{event_name}}'
     case 'magic_link_login':
@@ -219,7 +222,7 @@ export const sendAdminMagicLinkEmail = async (
   lastName?: string | null,
 ): Promise<boolean> => {
   const exp = expirationDate || new Date(Date.now() + ttlMinutes * 60 * 1000)
-  const formattedExpiration = format(exp, "d MMMM yyyy 'a' HH'h'mm", { locale: fr })
+  const formattedExpiration = formatOrgLongDateTime(exp)
   const linkWithCtx = isAdmin ? withAdminCtx(link) : link
 
   // Une seule charge de variables pour le corps ET l'objet : un objet
@@ -273,7 +276,7 @@ export const sendSetupAdminEmail = async (
   firstName?: string,
   lastName?: string,
 ): Promise<boolean> => {
-  const formattedExpiration = format(expirationDate, "d MMMM yyyy 'a' HH'h'mm", { locale: fr })
+  const formattedExpiration = formatOrgLongDateTime(expirationDate)
   const linkWithCtx = withAdminCtx(link)
 
   let html: string
@@ -326,7 +329,7 @@ export const sendUserMagicLinkEmail = async (
   lastName?: string | null,
 ): Promise<boolean> => {
   const exp = expirationDate || new Date(Date.now() + ttlMinutes * 60 * 1000)
-  const formattedExpiration = format(exp, "d MMMM yyyy 'a' HH'h'mm", { locale: fr })
+  const formattedExpiration = formatOrgLongDateTime(exp)
 
   const vars: VariablesPayload = {
     ...emailNameVariables(firstName, lastName),
@@ -494,7 +497,7 @@ export const sendEventInvitation = async (
   subjectOverrides?: LoadedSubjectOverrides,
 ): Promise<boolean> => {
   const formattedExpiration = expirationDate
-    ? format(expirationDate, "d MMMM yyyy 'a' HH'h'mm", { locale: fr })
+    ? formatOrgLongDateTime(expirationDate)
     : ''
 
   const vars: VariablesPayload = {
@@ -771,6 +774,73 @@ export const sendUnregistrationEmail = async (
 }
 
 // ---------------------------------------------------------------------------
+// sendAttendanceEmail — absence marquée ou présence rétablie (heures & présences)
+// ---------------------------------------------------------------------------
+
+export interface AttendanceEmailData {
+  /** `true` : absence enregistrée (`attendance_absent`) ; `false` : présence rétablie (`attendance_restored`). */
+  absent: boolean
+  userEmail: string
+  userFirstName: string | null | undefined
+  userLastName?: string | null
+  eventName: string
+  /** Déjà formaté en heure de l'organisation, par PostgreSQL (`orgSlotEmailDateSql`). */
+  slotDate: string
+  /** Déjà formaté en heure de l'organisation, par PostgreSQL (`orgSlotEmailTimeSql`). */
+  slotTime: string
+}
+
+/**
+ * Informe le membre d'une absence enregistrée à son nom, ou de son annulation.
+ * Le bouton mène à son espace membre, où se lit son total d'heures : la
+ * connexion simple, jamais le contexte administrateur, même si l'inscrit est
+ * un administrateur (ce sont ses heures de membre qui changent).
+ *
+ * @returns true si envoyé, false sinon (échec journalisé, jamais levé pour un
+ *   rendu ou un transport en échec).
+ */
+export const sendAttendanceEmail = async (data: AttendanceEmailData): Promise<boolean> => {
+  const { absent, userEmail, userFirstName, userLastName, eventName, slotDate, slotTime } = data
+  const templateKey: TemplateKey = absent ? 'attendance_absent' : 'attendance_restored'
+
+  const vars: VariablesPayload = {
+    ...emailNameVariables(userFirstName, userLastName),
+    event_name: eventName,
+    slot_date: slotDate,
+    slot_time: slotTime,
+    login_url: `${frontendBaseUrl()}/login`,
+  }
+
+  let html: string
+  let text: string
+  try {
+    const rendered = await renderEmail({ templateKey, variables: vars })
+    html = rendered.html
+    text = rendered.text
+  } catch (err) {
+    logRenderEmailFailure({ templateKey, error: err, recipient: userEmail })
+    return false
+  }
+
+  const transporter = await getTransporter()
+  if (!transporter) {
+    console.error('[EmailService] No SMTP transport — attendance email not sent to', redactEmail(userEmail))
+    return false
+  }
+
+  const from = await getFromAddress()
+  const sent = await sendMailWithFallback(transporter, {
+    from,
+    to: userEmail,
+    subject: await resolveSubject({ templateKey, vars }),
+    text,
+    html,
+  })
+  if (sent && process.env.NODE_ENV !== 'production') console.log('[EmailService] %s email sent to %s', templateKey, userEmail)
+  return sent
+}
+
+// ---------------------------------------------------------------------------
 // buildPreviewVariables + sendTemplateTestEmail (admin preview / test-send)
 // — variables réalistes, jamais les stubs healthcheck.
 // ---------------------------------------------------------------------------
@@ -788,7 +858,12 @@ export function buildPreviewVariables(overrides?: {
   eventDescription?: string
   isAdmin?: boolean
 }): VariablesPayload {
-  const demoDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  // Créneau de démo dans 7 jours, de 12:00 à 14:00 UTC (13h/14h à Paris selon
+  // la saison) : toujours en journée, donc sur un seul jour, quelle que soit
+  // l'heure d'ouverture de l'aperçu.
+  const inSevenDays = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  const demoDate = new Date(Date.UTC(inSevenDays.getUTCFullYear(), inSevenDays.getUTCMonth(), inSevenDays.getUTCDate(), 12))
+  const demoEnd = new Date(demoDate.getTime() + 2 * 60 * 60 * 1000)
   const base = frontendBaseUrl()
   return {
     ...emailNameVariables('Camille', 'Martin'),
@@ -800,9 +875,9 @@ export function buildPreviewVariables(overrides?: {
     magic_link: overrides?.isAdmin ? withAdminCtx(`${base}/login`) : `${base}/login`,
     login_url: overrides?.isAdmin ? withAdminCtx(`${base}/login`) : `${base}/login`,
     calendar_url: `${base}/me`,
-    expiration_date: format(demoDate, "d MMMM yyyy 'à' HH'h'mm", { locale: fr }),
-    slot_date: format(demoDate, 'EEEE d MMMM yyyy', { locale: fr }),
-    slot_time: '14h00',
+    expiration_date: formatOrgLongDateTime(demoDate),
+    slot_date: formatSlotEmailDate(demoDate, demoEnd),
+    slot_time: formatSlotEmailTime(demoDate, demoEnd),
     cancellation_reason: 'Indisponibilité de dernière minute',
     // changes_blocks volontairement omis : seul slot_modification l'utilise, et
     // ce template est inatteignable via aperçu/test-send (rejeté en validation).

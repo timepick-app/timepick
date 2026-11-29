@@ -1,4 +1,4 @@
-import { format } from 'date-fns'
+import { formatOrgInstant } from '../../lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { differenceInMinutes } from 'date-fns'
 import { Loader2 } from 'lucide-react'
@@ -142,14 +142,14 @@ export function MyReservationsPanel({
                     {slot ? (
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-600">
                         <span>
-                          {format(new Date(slot.startTime), 'dd MMMM yyyy', {
+                          {formatOrgInstant(slot.startTime, 'dd MMMM yyyy', {
                             locale: fr,
                           })}
                         </span>
                         <span className="text-gray-400">•</span>
                         <span>
-                          {format(new Date(slot.startTime), 'HH:mm', { locale: fr })} -{' '}
-                          {format(new Date(slot.endTime), 'HH:mm', { locale: fr })}
+                          {formatOrgInstant(slot.startTime, 'HH:mm', { locale: fr })} -{' '}
+                          {formatOrgInstant(slot.endTime, 'HH:mm', { locale: fr })}
                         </span>
                       </div>
                     ) : (
@@ -264,7 +264,7 @@ export function MyReservationsPanel({
                         ) : (
                           <>
                             <span className="font-medium text-foreground">
-                              {format(new Date(slot.startTime), 'd MMM', { locale: fr })}
+                              {formatOrgInstant(slot.startTime, 'd MMM', { locale: fr })}
                             </span>
                             <span
                               className={cn(
@@ -289,7 +289,7 @@ export function MyReservationsPanel({
                     variant="outline"
                     size="sm"
                     className="h-11 shrink-0 hover:border-red-300 hover:bg-red-50 hover:text-red-700 md:h-8"
-                    aria-label={`Annuler la réservation du ${format(new Date(slot.startTime), 'd MMM', { locale: fr })}`}
+                    aria-label={`Annuler la réservation du ${formatOrgInstant(slot.startTime, 'd MMM', { locale: fr })}`}
                     onClick={() => onCancel(booking.slotId)}
                     disabled={cancelling}
                     data-testid={`reservation-cancel-${booking.slotId}`}

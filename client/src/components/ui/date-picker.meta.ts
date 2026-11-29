@@ -4,19 +4,19 @@ export const datePickerMeta: ComponentMeta = {
   name: 'DatePicker',
   importPath: '@/components/ui/date-picker',
   summary:
-    'Sélecteur de date (modèle shadcn-admin) : `Button` outline + `Popover` + `Calendar` (react-day-picker v9). Contrôlé via `value: Date | null` + `onChange(date)`. Le déclencheur affiche la date formatée en français (`d MMMM yyyy`, locale fr) ou le `placeholder`. Bornes via `minDate`/`maxDate` (jours hors plage désactivés dans la grille). `captionLayout="dropdown"` active les sélecteurs mois/année. Remplace les `<input type="date">` natifs (cohérence visuelle, focus shadcn, navigation mois/année, locale fr). Pour une date + heure, utiliser `DateTimePicker` ; pour une heure seule, `TimePicker`.',
+    'Sélecteur de date (modèle shadcn-admin) : `Button` outline + `Popover` + `Calendar` (react-day-picker v9, grille dans le fuseau de l\'organisation). Contrôlé via `value: OrgDay | null` + `onChange(day)` : un jour civil de l\'organisation (`YYYY-MM-DD`, `@/lib/orgTime`), jamais un `Date` du navigateur. Le déclencheur affiche le jour formaté en français (`d MMMM yyyy`, locale fr) ou le `placeholder`. Bornes incluses via `minDate`/`maxDate` (`OrgDay` ; jours hors plage désactivés dans la grille). `captionLayout="dropdown"` active les sélecteurs mois/année. Remplace les `<input type="date">` natifs (cohérence visuelle, focus shadcn, navigation mois/année, locale fr). Pour une date + heure, utiliser `DateTimePicker` ; pour une heure seule, `TimePicker`.',
   variants: [],
   sizes: [],
   guidelines: [
     {
-      rule: 'Composant CONTRÔLÉ : fournir `value` (`Date | null`) ET `onChange`. Convertir depuis/vers les chaînes de formulaire via les helpers `@/lib/datetime` (`parseLocalDate` / `formatLocalDate`)',
+      rule: 'Composant CONTRÔLÉ : fournir `value` (`OrgDay | null`) ET `onChange`. L\'état du formulaire est l\'`OrgDay` lui-même : aucune conversion par `Date`, `new Date(\'YYYY-MM-DD\')` ou méthode locale',
       correct:
-        '<DatePicker value={parseLocalDate(form.date)} onChange={(d) => setForm({ ...form, date: formatLocalDate(d) })} />',
+        '<DatePicker value={form.date} onChange={(day) => setForm({ ...form, date: day })} /> // form.date : OrgDay | null',
       wrong:
-        '<DatePicker value={form.date} onChange={...} /> // form.date est une string : type incorrect, pas de rendu',
+        '<DatePicker value={new Date(form.date)} onChange={(d) => setForm({ ...form, date: d.toISOString().slice(0, 10) })} /> // jour d\'UTC, pas de l\'organisation',
     },
     {
-      rule: 'Pour contraindre la plage (ex. date de fin >= date de début, ouverture future), passer `minDate`/`maxDate` plutôt que de valider après coup',
+      rule: 'Pour contraindre la plage (ex. date de fin >= date de début, ouverture future), passer `minDate`/`maxDate` (`OrgDay`, bornes incluses) plutôt que de valider après coup',
       correct: '<DatePicker value={endDate} onChange={setEndDate} minDate={startDate ?? undefined} />',
       wrong: '<DatePicker value={endDate} onChange={setEndDate} /> // l\'utilisateur peut choisir une fin avant le début',
     },
@@ -41,17 +41,18 @@ export const datePickerMeta: ComponentMeta = {
   examples: [
     {
       label: 'Import',
-      code: 'import { DatePicker } from "@/components/ui/date-picker"\nimport { parseLocalDate, formatLocalDate } from "@/lib/datetime"',
+      code: 'import { DatePicker } from "@/components/ui/date-picker"\nimport type { OrgDay } from "@/lib/orgTime"',
     },
     {
-      label: 'Date de début/fin avec borne (SlotEditDialog)',
+      label: 'Bornes d\'exercice, fin >= début (ExerciseFormDialog)',
       code: `<div className="space-y-2">
-  <Label htmlFor="edit-end-date">Date de fin *</Label>
+  <Label htmlFor="exercise-ends-on">Fin (incluse)</Label>
   <DatePicker
-    id="edit-end-date"
-    value={parseLocalDate(endDate)}
-    onChange={(d) => setEndDate(formatLocalDate(d))}
-    minDate={parseLocalDate(date) ?? undefined}
+    id="exercise-ends-on"
+    value={endsOn}
+    onChange={setEndsOn}
+    minDate={startsOn ?? undefined}
+    captionLayout="dropdown"
     aria-invalid={endBeforeStart || undefined}
   />
 </div>`,

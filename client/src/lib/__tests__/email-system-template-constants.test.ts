@@ -5,6 +5,7 @@ import {
   findMissingSystemCriticalVariables,
   type SystemTemplateKey,
 } from '../email-system-template-constants'
+import { composeSystemCanvasBody } from '@/components/admin/email-editor/systemCanvas'
 
 const SYSTEM_KEYS: readonly SystemTemplateKey[] = [
   'magic_link_login',
@@ -14,11 +15,13 @@ const SYSTEM_KEYS: readonly SystemTemplateKey[] = [
   'role_promoted',
   'role_demoted',
   'unregistration_confirmation',
+  'attendance_absent',
+  'attendance_restored',
 ] as const
 
 describe('email-system-template-constants', () => {
   describe('SYSTEM_TEMPLATE_VARIABLES', () => {
-    it('exposes the locked canonical map for all seven system keys', () => {
+    it('exposes the locked canonical map for all nine system keys', () => {
       expect(SYSTEM_TEMPLATE_VARIABLES).toEqual({
         magic_link_login: ['user_first_name', 'user_last_name', 'user_full_name', 'magic_link', 'expiration_date'],
         reservation_confirmation: [
@@ -44,6 +47,8 @@ describe('email-system-template-constants', () => {
         role_promoted: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url'],
         role_demoted: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url'],
         unregistration_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'calendar_url'],
+        attendance_absent: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'login_url'],
+        attendance_restored: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'login_url'],
       })
     })
 
@@ -61,7 +66,9 @@ describe('email-system-template-constants', () => {
         cancellation_confirmation: [],
         role_promoted: [],
         role_demoted: [],
-        unregistration_confirmation: ['event_name', 'slot_date', 'slot_time'],
+        unregistration_confirmation: [],
+        attendance_absent: [],
+        attendance_restored: [],
       })
     })
 
@@ -74,6 +81,16 @@ describe('email-system-template-constants', () => {
         }
       },
     )
+
+    // Un jeton exigé dans l'accroche ou la signature alors que le bloc figé le
+    // porte déjà bloque l'enregistrement de l'accroche d'usine (défaut constaté
+    // sur la Désinscription) : aucun jeton critique ne doit figurer hors zones.
+    it.each(SYSTEM_KEYS)('no critical token of %s is already carried by the fixed skeleton', (key) => {
+      const skeletonOnly = composeSystemCanvasBody(key, '', '')
+      for (const token of SYSTEM_TEMPLATE_CRITICAL_VARIABLES[key]) {
+        expect(skeletonOnly).not.toContain(`{{${token}}}`)
+      }
+    })
   })
 
   describe('findMissingSystemCriticalVariables', () => {

@@ -2,6 +2,10 @@ import { render, waitFor, act } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
 import { CalendarView } from '../CalendarView'
 import type { Slot } from '@/types/slot'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 /**
  * Régression anti-flash : la bascule mois↔semaine NE DOIT PAS remonter

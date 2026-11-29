@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { OpeningDateInput } from '../OpeningDateInput'
 import type { Event } from '../../../hooks/useEvents'
+import { setOrgTimezone } from '../../../lib/orgTime'
 
 // Mock du hook useUpdateOpeningDate
 const mockUpdateOpeningDate = vi.fn()
@@ -31,13 +32,16 @@ describe('OpeningDateInput', () => {
     updatedAt: '2026-01-19T10:00:00Z',
   }
 
+  // Affichage et saisie dans le fuseau de l'organisation (Paris, CET en
+  // février) ; process en America/New_York.
   const mockEventWithDate: Event = {
     ...mockEventWithoutDate,
-    opensAt: '2026-02-01T09:00:00Z',
+    opensAt: '2026-02-01T09:00:00Z', // 1er février 10h00 à Paris
   }
 
   beforeEach(() => {
     vi.clearAllMocks()
+    setOrgTimezone('Europe/Paris')
   })
 
   describe('Mode affichage (EventCard)', () => {
@@ -51,20 +55,30 @@ describe('OpeningDateInput', () => {
       render(<OpeningDateInput event={mockEventWithDate} />)
 
       expect(screen.getByText(/Ouvre le/)).toBeInTheDocument()
-      // Note: L'heure est convertie en heure locale (UTC+1), donc 09h00 UTC devient 10h00
       expect(screen.getByText(/1er février 2026 à 10h00/)).toBeInTheDocument()
     })
 
     it('affiche l\'heure formatée avec "h"', () => {
       const eventWithTime: Event = {
         ...mockEventWithoutDate,
-        opensAt: '2026-02-01T14:30:00Z',
+        opensAt: '2026-02-01T14:30:00Z', // 15h30 à Paris
       }
 
       render(<OpeningDateInput event={eventWithTime} />)
 
-      // Note: L'heure est convertie en heure locale (UTC+1), donc 14h30 UTC devient 15h30
       expect(screen.getByText(/15h30/)).toBeInTheDocument()
+    })
+
+    it('affiche le jour et l\'heure de l\'organisation, même quand ils diffèrent du navigateur', () => {
+      // 31 janvier 23:00Z = 1er février 00h00 à Paris = 31 janvier 18h00 à Toronto.
+      const nightEvent: Event = { ...mockEventWithoutDate, opensAt: '2026-01-31T23:00:00Z' }
+      const { unmount } = render(<OpeningDateInput event={nightEvent} />)
+      expect(screen.getByText(/1er février 2026 à 00h00/)).toBeInTheDocument()
+      unmount()
+
+      setOrgTimezone('America/Toronto')
+      render(<OpeningDateInput event={nightEvent} />)
+      expect(screen.getByText(/31 janvier 2026 à 18h00/)).toBeInTheDocument()
     })
 
     it('affiche le bouton Modifier quand une date est définie', () => {
@@ -104,11 +118,11 @@ describe('OpeningDateInput', () => {
       expect(screen.getByLabelText(/Date d'ouverture des inscriptions/)).toBeInTheDocument()
     })
 
-    it('appelle updateOpeningDate après sauvegarde avec une date', async () => {
+    it('appelle updateOpeningDate avec l’instant de l’organisation (15 février 09h00 à Paris)', async () => {
       // Fige Date pour que le calendrier ouvre sur février 2026 et que
       // « aujourd'hui » soit déterministe.
       vi.useFakeTimers({ toFake: ['Date'] })
-      vi.setSystemTime(new Date('2026-02-10T12:00:00'))
+      vi.setSystemTime(new Date('2026-02-10T12:00:00Z'))
       try {
         const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
         render(<OpeningDateInput event={mockEventWithoutDate} />)
@@ -135,7 +149,7 @@ describe('OpeningDateInput', () => {
         await user.click(enregistrerButton)
 
         await waitFor(() => {
-          // Note: L'heure locale 09h00 est convertie en UTC (08h00 pour UTC+1)
+          // 09h00 à Paris = 08h00Z (09h00 à New York serait 14h00Z).
           expect(mockUpdateOpeningDate).toHaveBeenCalledWith('123', '2026-02-15T08:00:00.000Z')
         })
       } finally {
@@ -157,6 +171,31 @@ describe('OpeningDateInput', () => {
 
       await waitFor(() => {
         expect(mockUpdateOpeningDate).toHaveBeenCalledWith('123', null)
+      })
+    })
+
+    it('refuse une heure inexistante (29/03/2026 02h30) : message, bouton désactivé, rien n’est envoyé', async () => {
+      const user = userEvent.setup()
+      // 08h30Z le 29 mars = 10h30 à Paris.
+      render(<OpeningDateInput event={{ ...mockEventWithoutDate, opensAt: '2026-03-29T08:30:00Z' }} />)
+      await user.click(screen.getByRole('button', { name: 'Modifier' }))
+      await user.click(screen.getByLabelText(/Date d'ouverture des inscriptions/))
+      await user.click(within(screen.getByRole('listbox', { name: 'Heures' })).getByRole('option', { name: '02' }))
+
+      expect(screen.getByRole('alert')).toHaveTextContent("02h30 n'existe pas le 29/03/2026 (changement d'heure)")
+      expect(screen.getByRole('button', { name: /Enregistrer/ })).toBeDisabled()
+      expect(mockUpdateOpeningDate).not.toHaveBeenCalled()
+    })
+
+    it('enregistrée sans modification : l’instant d’origine repart tel quel', async () => {
+      const user = userEvent.setup()
+      // SECONDE occurrence de 02h30 le 25/10/2026 (UTC+1) : reconvertie, elle deviendrait 00h30Z.
+      render(<OpeningDateInput event={{ ...mockEventWithoutDate, opensAt: '2026-10-25T01:30:00Z' }} />)
+      await user.click(screen.getByRole('button', { name: 'Modifier' }))
+      await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
+
+      await waitFor(() => {
+        expect(mockUpdateOpeningDate).toHaveBeenCalledWith('123', '2026-10-25T01:30:00Z')
       })
     })
   })

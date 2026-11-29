@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DatePicker } from "@/components/ui/date-picker"
 import { TimePicker } from "@/components/ui/time-picker"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
+import type { OrgDay, OrgDayTime } from "@/lib/orgTime"
 import { Slider } from "@/components/ui/slider"
 import { ChevronDown, Download, Plus, Search, Pencil, Eye, Trash2, Calendar, GripVertical, Info, Clock, List, Settings, User, Mail, BarChart3, ChevronsUpDown, Check, MoreHorizontal, HelpCircle, Circle, Timer, CheckCircle2, CircleOff, ArrowDown, ArrowRight, ArrowUp } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
@@ -232,12 +233,12 @@ export function SliderDemo({ defaultValue = 60 }: { defaultValue?: number }) {
 }
 
 // DatePicker / TimePicker / DateTimePicker — vraies primitives ui/ (react-day-picker).
-// L'état reste des valeurs natives (Date | null, "HH:mm") ; la conversion ISO se fait
-// à la frontière API via @/lib/datetime dans les vraies features.
+// L'état est la saisie elle-même, dans le fuseau de l'organisation (OrgDay, "HH:mm",
+// OrgDayTime) ; la conversion en instant se fait par orgInstantOf dans les vraies features.
 export function DatePickerDemo() {
-  const [date, setDate] = useState<Date | null>(null)
+  const [date, setDate] = useState<OrgDay | null>(null)
   const [time, setTime] = useState("")
-  const [dateTime, setDateTime] = useState<Date | null>(null)
+  const [dateTime, setDateTime] = useState<OrgDayTime | null>(null)
   return (
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
       <div className="space-y-2">

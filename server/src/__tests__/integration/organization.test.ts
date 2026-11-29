@@ -74,26 +74,27 @@ describe('Organization Settings API', () => {
   // GET /api/public/organization
   // ===================================================
   describe('GET /api/public/organization', () => {
-    it('retourne EXACTEMENT les 4 champs du contrat, rien d’autre', async () => {
+    it('retourne EXACTEMENT les 5 champs du contrat, rien d’autre', async () => {
       await query(`UPDATE app_config SET value = 'TimePick Test' WHERE key = 'organization_name'`)
 
       const res = await request(testServer()).get('/api/public/organization')
 
       expect(res.status).toBe(200)
-      expect(Object.keys(res.body.data).sort()).toEqual(['description', 'homepageFacade', 'logo', 'name'].sort())
+      expect(Object.keys(res.body.data).sort()).toEqual(['description', 'homepageFacade', 'logo', 'name', 'timezone'].sort())
       expect(res.body.data).toEqual({
         name: 'TimePick Test',
         logo: '',
         description: '',
         homepageFacade: true,
+        timezone: 'Europe/Paris',
       })
     })
 
-    it('retourne les valeurs par défaut post-migration : name vide et façade activée', async () => {
+    it('retourne les valeurs par défaut post-migration : name vide, façade activée, fuseau Europe/Paris', async () => {
       const res = await request(testServer()).get('/api/public/organization')
 
       expect(res.status).toBe(200)
-      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true })
+      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris' })
     })
 
     it('ne nécessite aucune authentification', async () => {
@@ -106,13 +107,13 @@ describe('Organization Settings API', () => {
   // GET /api/admin/settings/organization
   // ===================================================
   describe('GET /api/admin/settings/organization', () => {
-    it('retourne les mêmes 4 champs que la façade publique', async () => {
+    it('retourne les mêmes 5 champs que la façade publique', async () => {
       const res = await request(testServer())
         .get('/api/admin/settings/organization')
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
-      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true })
+      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris' })
     })
 
     it('retourne 401 sans token', async () => {
@@ -152,7 +153,20 @@ describe('Organization Settings API', () => {
         logo: '',
         description: 'Une description',
         homepageFacade: true,
+        timezone: 'Europe/Paris',
       })
+    })
+
+    it('ignore un champ timezone : le fuseau ne s’écrit que par sa route dédiée (AD-3)', async () => {
+      const res = await request(testServer())
+        .put('/api/admin/settings/organization')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Mon Club', timezone: 'Asia/Tokyo' })
+
+      expect(res.status).toBe(200)
+      expect(res.body.data.timezone).toBe('Europe/Paris')
+      const stored = await query(`SELECT 1 FROM app_config WHERE key = 'organization_timezone'`)
+      expect(stored.rowCount).toBe(0)
     })
 
     it('trim le nom', async () => {

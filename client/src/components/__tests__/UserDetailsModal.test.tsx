@@ -13,6 +13,10 @@ vi.mock('../../services/api', () => ({
 }))
 
 import api from '../../services/api'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // La fiche rend un <Link> (titre d'événement) → wrapper Router obligatoire.
 const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
@@ -34,18 +38,19 @@ const mockUser: UserWithBookings = {
       slotId: 's1',
       eventId: 'event-1',
       eventName: 'Fête de la musique',
-      startTime: '2026-01-15T09:00:00',
-      endTime: '2026-01-15T10:00:00',
-      createdAt: '2026-01-10T00:00:00'
+      // 15 janvier 09h00 → 10h00 à Paris (CET, UTC+1).
+      startTime: '2026-01-15T08:00:00Z',
+      endTime: '2026-01-15T09:00:00Z',
+      createdAt: '2026-01-10T00:00:00Z'
     },
     {
       id: 'b2',
       slotId: 's2',
       eventId: 'event-2',
       eventName: 'Vendanges nocturnes',
-      startTime: '2026-01-20T14:00:00',
-      endTime: '2026-01-20T15:00:00',
-      createdAt: '2026-01-10T00:00:00'
+      startTime: '2026-01-20T13:00:00Z',
+      endTime: '2026-01-20T14:00:00Z',
+      createdAt: '2026-01-10T00:00:00Z'
     }
   ]
 }
@@ -225,9 +230,10 @@ describe('UserDetailsModal', () => {
             slotId: 'smd',
             eventId: 'event-9',
             eventName: 'Nuit blanche',
-            startTime: '2026-06-17T22:00:00',
-            endTime: '2026-06-18T05:00:00',
-            createdAt: '2026-06-01T00:00:00'
+            // 17 juin 22h00 → 18 juin 05h00 à Paris (CEST, UTC+2).
+            startTime: '2026-06-17T20:00:00Z',
+            endTime: '2026-06-18T03:00:00Z',
+            createdAt: '2026-06-01T00:00:00Z'
           }
         ]
       }

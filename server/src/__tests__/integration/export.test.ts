@@ -2,6 +2,7 @@ import request from 'supertest'
 import jwt from 'jsonwebtoken'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
+import { DEFAULT_ORG_TIMEZONE, setOrgTimezone } from '../../utils/orgTimezone'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
 
@@ -217,6 +218,87 @@ describe('Export Réservations CSV', () => {
       const dataLine = lines[1]
       expect(dataLine).toContain(';') // Au moins un délimiteur
       expect(dataLine).toMatch(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/) // Format date française
+    })
+
+    it('dates du CSV et du nom de fichier en heure de Paris, déjà le lendemain alors que le process est encore la veille', async () => {
+      // Jest tourne en America/New_York. 22:30Z le 11/06 = 00:30 le 12/06 à Paris,
+      // 18:30 le 11/06 pour le process. Seule l'horloge `Date` est simulée.
+      jest.useFakeTimers({
+        now: new Date('2026-06-11T22:30:00Z'),
+        doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+      })
+      try {
+        const token = generateAdminToken(adminUserId)
+        const slot = await query<{ id: string }>(
+          `INSERT INTO slots (event_id, start_time, end_time, capacity)
+           VALUES ($1, '2026-06-11T22:00:00Z', '2026-06-12T00:30:00Z', 2) RETURNING id`,
+          [testEventId],
+        )
+        const user = await createTestUser({ firstName: 'Nuit' })
+        await query(
+          `INSERT INTO bookings (slot_id, user_id, created_at) VALUES ($1, $2, '2026-06-11T22:15:00Z')`,
+          [slot.rows[0].id, user.id],
+        )
+
+        const res = await request(testServer())
+          .get(`/api/admin/events/${testEventId}/export/reservations`)
+          .set('Authorization', `Bearer ${token}`)
+
+        expect(res.headers['content-disposition']).toMatch(/_2026-06-12\.csv"?$/)
+        const cells = res.text.replace(/^\uFEFF/, '').split('\n')[1].split(';')
+        expect(cells[4]).toBe('12/06/2026 00:15')
+        expect(cells[5]).toBe('12/06/2026 00:00 - 02:30')
+
+        const users = await request(testServer())
+          .get('/api/admin/users/export')
+          .set('Authorization', `Bearer ${token}`)
+        expect(users.headers['content-disposition']).toMatch(/2026-06-12-utilisateurs\.csv/)
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    it('fuseau réglé America/Toronto : CSV et nom de fichier suivent le fuseau, y compris aux changements d’heure', async () => {
+      // 03:30Z le 12/06 = 23:30 le 11/06 à Toronto, 05:30 le 12/06 à Paris.
+      jest.useFakeTimers({
+        now: new Date('2026-06-12T03:30:00Z'),
+        doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+      })
+      setOrgTimezone('America/Toronto')
+      try {
+        const token = generateAdminToken(adminUserId)
+        const user = await createTestUser({ firstName: 'Fuseau' })
+        // Passage à l'heure d'été (08/03, 01h30 EST → 03h30 EDT) puis retour (01/11, 01h30 EDT → 01h30 EST).
+        const slots = await query<{ id: string }>(
+          `INSERT INTO slots (event_id, start_time, end_time, capacity) VALUES
+             ($1, '2026-03-08T06:30:00Z', '2026-03-08T07:30:00Z', 2),
+             ($1, '2026-11-01T05:30:00Z', '2026-11-01T06:30:00Z', 2)
+           RETURNING id`,
+          [testEventId],
+        )
+        for (const slot of slots.rows) {
+          await query(
+            `INSERT INTO bookings (slot_id, user_id, created_at) VALUES ($1, $2, '2026-03-01T04:15:00Z')`,
+            [slot.id, user.id],
+          )
+        }
+
+        const res = await request(testServer())
+          .get(`/api/admin/events/${testEventId}/export/reservations`)
+          .set('Authorization', `Bearer ${token}`)
+
+        expect(res.headers['content-disposition']).toMatch(/_2026-06-11\.csv"?$/)
+        const rows = res.text.replace(/^\uFEFF/, '').split('\n').slice(1).filter((line: string) => line.trim())
+        expect(rows.map((line: string) => line.split(';').slice(4, 6))).toEqual([
+          ['28/02/2026 23:15', '08/03/2026 01:30 - 03:30'],
+          ['28/02/2026 23:15', '01/11/2026 01:30 - 01:30'],
+        ])
+        // Jamais la mention d'interface FR86 (« Heures de Toronto ») dans un export.
+        expect(res.text).not.toContain('Heures de Toronto')
+      } finally {
+        setOrgTimezone(DEFAULT_ORG_TIMEZONE)
+        jest.useRealTimers()
+      }
     })
 
     it('retourne uniquement les en-têtes si aucune réservation', async () => {

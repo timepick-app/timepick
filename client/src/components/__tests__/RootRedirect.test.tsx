@@ -32,6 +32,7 @@ const CONFIGURED_FACADE: OrganizationSettings = {
   logo: '',
   description: 'Répétitions hebdomadaires, ouvertes à tous',
   homepageFacade: true,
+  timezone: 'Europe/Paris',
 }
 
 function renderRoot() {

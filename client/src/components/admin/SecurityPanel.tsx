@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { AxiosError } from 'axios'
 import { toast } from 'sonner'
-import { format } from 'date-fns'
+import { formatOrgInstant } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { AlertTriangle, KeyRound, Shield, RefreshCw } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -235,7 +235,7 @@ export function SecurityPanel() {
   }
 
   const expiryLabel = status.expiresAt
-    ? format(new Date(status.expiresAt), "d MMMM yyyy", { locale: fr })
+    ? formatOrgInstant(status.expiresAt, "d MMMM yyyy", { locale: fr })
     : null
 
   // Admin has never generated codes (pre-existing admin, bootstrap admin, or

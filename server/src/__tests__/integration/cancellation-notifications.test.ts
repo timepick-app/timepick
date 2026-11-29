@@ -33,11 +33,12 @@ const token = (userId: string, role = 'user') =>
 async function insertCancelledBookedSlot(
   eventId: string,
   userId: string,
-  offsetHours: number,
+  startAt: number | Date,
   reason: string
 ): Promise<{ slotId: string; bookingId: string }> {
-  const start = new Date(Date.now() + offsetHours * 3600_000)
-  const end = new Date(Date.now() + (offsetHours + 2) * 3600_000)
+  // `number` = décalage en heures depuis maintenant ; `Date` = instant fixe.
+  const start = typeof startAt === 'number' ? new Date(Date.now() + startAt * 3600_000) : startAt
+  const end = new Date(start.getTime() + 2 * 3600_000)
   const slot = await query(
     `INSERT INTO slots (event_id, start_time, end_time, capacity, cancelled_at, cancellation_reason)
      VALUES ($1, $2, $3, 5, NOW(), $4) RETURNING id`,
@@ -103,7 +104,8 @@ describe('Notifications d\'annulation en attente — routes admin', () => {
     )
     eventBId = eventB.rows[0].id
 
-    const a = await insertCancelledBookedSlot(eventAId, aliceId, 24, 'Reporté <A>')
+    // Instant fixe : 22h30 → 00h30 heure de Paris (hiver), sur deux jours civils.
+    const a = await insertCancelledBookedSlot(eventAId, aliceId, new Date('2027-01-15T21:30:00Z'), 'Reporté <A>')
     aliceBookingId = a.bookingId
     const b = await insertCancelledBookedSlot(eventBId, bobId, 48, 'Annulé')
     bobBookingId = b.bookingId
@@ -179,7 +181,12 @@ describe('Notifications d\'annulation en attente — routes admin', () => {
     expect(res.body.data).toEqual({ sent: 1, failed: 0 })
     expect(mockSend).toHaveBeenCalledTimes(1)
     expect(mockSend).toHaveBeenCalledWith(
-      expect.objectContaining({ userFirstName: 'CN Alice', cancellationReason: 'Reporté <A>' })
+      expect.objectContaining({
+        userFirstName: 'CN Alice',
+        cancellationReason: 'Reporté <A>',
+        slotDate: 'du 15/01/2027 au 16/01/2027',
+        slotTime: '22h30 → 00h30',
+      })
     )
 
     // A marqué, B intact.

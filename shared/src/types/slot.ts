@@ -14,6 +14,9 @@
  *  • availablePlaces → OPTIONNEL (calculé sur certains GET publics uniquement).
  *  • volunteers → OPTIONNEL (agrégé via json_agg sur les GET avec
  *    VOLUNTEERS_AGG_FRAGMENT).
+ *  • roster → OPTIONNEL, ADMIN SEULEMENT : présent sur la seule liste admin
+ *    des créneaux d'un événement (ADMIN_ROSTER_AGG_FRAGMENT). Porte la
+ *    présence des inscrits, que les surfaces membre et publique ne voient pas.
  *
  * Helpers runtime (isSlotCancelled, getAvailabilityStatus, getAvailablePlaces,
  * isSlotPast), props UI (SlotCardProps, SlotDetailDialogProps) et le type UI
@@ -23,6 +26,31 @@
 export interface Volunteer {
   id: string
   name: string | null
+}
+
+/**
+ * Inscrit d'un créneau vu par un administrateur (détail du créneau), avec sa
+ * présence. Jamais servi hors `requireAdmin`.
+ */
+export interface AdminRosterEntry {
+  bookingId: string
+  userId: string
+  name: string | null
+  /** Absence marquée par un administrateur ; présent par défaut. */
+  isAbsent: boolean
+  /**
+   * La réservation compte dans les heures (créneau terminé, non annulé,
+   * événement publié), lu dans la vue `accountable_bookings` : seule une
+   * réservation comptable se marque absente ou se rétablit.
+   */
+  isAccountable: boolean
+  /** Dernière action de présence (marquage ou rétablissement) ; `null` = jamais. */
+  attendanceChangedAt: string | null
+  /**
+   * Auteur de cette dernière action. `null` alors que `attendanceChangedAt` est
+   * renseigné : le compte de l'auteur a été supprimé depuis.
+   */
+  attendanceChangedBy: { id: string; name: string } | null
 }
 
 export interface Slot {
@@ -35,6 +63,7 @@ export interface Slot {
   currentBookings?: number
   availablePlaces?: number
   volunteers?: Volunteer[] | null
+  roster?: AdminRosterEntry[] | null
   cancelledAt: string | null
   cancellationReason: string | null
   createdAt: string

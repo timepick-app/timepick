@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { format } from 'date-fns'
+import { formatOrgInstant } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { SheetShell } from './SheetShell'
 import api from '../services/api'
@@ -87,7 +87,7 @@ export const UserDetailsModal = ({ userId, onClose }: UserDetailsModalProps) => 
               <div>
                 <span className="text-muted-foreground">Inscrit le</span>
                 <p className="font-medium text-foreground">
-                  {format(new Date(user.createdAt), 'dd MMMM yyyy', { locale: fr })}
+                  {formatOrgInstant(user.createdAt, 'dd MMMM yyyy', { locale: fr })}
                 </p>
               </div>
               <div>
@@ -129,7 +129,7 @@ export const UserDetailsModal = ({ userId, onClose }: UserDetailsModalProps) => 
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {isMulti
                             ? formatSlotRangeCompact(booking.startTime, booking.endTime)
-                            : `${format(new Date(booking.startTime), 'EEE d MMM', { locale: fr })} · ${formatSlotRangeCompact(booking.startTime, booking.endTime)}`}
+                            : `${formatOrgInstant(booking.startTime, 'EEE d MMM', { locale: fr })} · ${formatSlotRangeCompact(booking.startTime, booking.endTime)}`}
                         </span>
                       </div>
                     )

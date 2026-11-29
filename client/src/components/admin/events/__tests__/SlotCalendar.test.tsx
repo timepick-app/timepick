@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { SlotCalendar } from '../SlotCalendar'
 import type { HookError } from '../hooks/useEventSlots'
 import type { Slot } from '@/types/slot'
+import type * as OrgTime from '@/lib/orgTime'
 
 // Type for useEventSlots mock
 type MockUseEventSlotsReturn = {
@@ -75,27 +76,21 @@ vi.mock('@/hooks/useAdminSlots', () => ({
   })),
 }))
 
-// Mock SlotEditDialog pour les tests
-vi.mock('@/components/admin/SlotEditDialog', () => ({
+// Avertissement d'heures du dialogue de suppression : testé dans SlotDeleteDialog.test.
+vi.mock('@/hooks/useHours', () => ({
+  useHoursImpact: () => ({ impact: undefined, isChecking: false, isError: false }),
+}))
+
+// Mock SlotEditDialog pour les tests : affiche le jour et les heures de
+// l'organisation des bornes reçues, comme le vrai formulaire (AD-6).
+vi.mock('@/components/admin/SlotEditDialog', async () => {
+  const { orgDayTimeOf } = await vi.importActual<typeof OrgTime>('@/lib/orgTime')
+  return {
   SlotEditDialog: ({ slot, open, onOpenChange }: { slot: Slot; open: boolean; onOpenChange: (open: boolean) => void }) => {
     if (!open) return null
 
-    // Helper pour convertir une date ISO en format datetime-local
-    const toDateTimeLocal = (isoString: string): string => {
-      const date = new Date(isoString)
-      const year = date.getFullYear()
-      const month = String(date.getMonth() + 1).padStart(2, '0')
-      const day = String(date.getDate()).padStart(2, '0')
-      const hours = String(date.getHours()).padStart(2, '0')
-      const minutes = String(date.getMinutes()).padStart(2, '0')
-      return `${year}-${month}-${day}T${hours}:${minutes}`
-    }
-
-    const startDateTime = toDateTimeLocal(slot.startTime)
-    const endDateTime = toDateTimeLocal(slot.endTime)
-
-    const [datePart, startPart] = startDateTime.split('T')
-    const [, endPart] = endDateTime.split('T')
+    const { day: datePart, time: startPart } = orgDayTimeOf(slot.startTime)
+    const { time: endPart } = orgDayTimeOf(slot.endTime)
 
     // Détecter le mode (création ou édition)
     const isEditMode = slot.id !== 'new'
@@ -147,10 +142,15 @@ vi.mock('@/components/admin/SlotEditDialog', () => ({
       </div>
     )
   }
-}))
+  }
+})
 
 import { useEventSlots } from '@/components/admin/events/hooks/useEventSlots'
 import { useAdminSlots as mockUseAdminSlots } from '@/hooks/useAdminSlots'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 const mockUseEventSlots = useEventSlots as unknown as ReturnType<typeof vi.fn> & { mockReturnValue: (v: MockUseEventSlotsReturn) => void }
 
@@ -173,8 +173,9 @@ describe('SlotCalendar', () => {
     {
       id: 'slot-1',
       title: '09:00 - 10:00 (5 places)',
-      start: '2026-01-26T09:00:00.000Z',
-      end: '2026-01-26T10:00:00.000Z',
+      // Heures murales de l'organisation (contrat CalendarEvent, AD-5).
+      start: '2026-01-26T10:00:00',
+      end: '2026-01-26T11:00:00',
       extendedProps: {
         capacity: 5,
         currentBookings: 0,
@@ -186,8 +187,8 @@ describe('SlotCalendar', () => {
     {
       id: 'slot-2',
       title: '10:00 - 11:00 (5 places)',
-      start: '2026-01-26T10:00:00.000Z',
-      end: '2026-01-26T11:00:00.000Z',
+      start: '2026-01-26T11:00:00',
+      end: '2026-01-26T12:00:00',
       extendedProps: {
         capacity: 5,
         currentBookings: 3,
@@ -266,6 +267,24 @@ describe('SlotCalendar', () => {
       render(<SlotCalendar eventId="event-1" />)
 
       expect(document.querySelector('span.bg-blue-100')?.textContent).toBe('2')
+    })
+
+    it('mention « Heures de … » (FR86) dans la ligne de titre, absente quand les décalages coïncident', () => {
+      mockUseEventSlots.mockReturnValue({ events: [], isLoading: false, error: null, refetch: vi.fn() })
+      const { unmount } = render(<SlotCalendar eventId="event-1" />)
+      // Même ligne que le titre : commune aux vues calendrier et Liste.
+      expect(screen.getByRole('heading', { name: 'Créneaux' }).parentElement).toContainElement(
+        screen.getByText('Heures de Paris'),
+      )
+      unmount()
+
+      setOrgTimezone('America/Toronto')
+      try {
+        render(<SlotCalendar eventId="event-1" />)
+        expect(screen.queryByText(/^Heures de/)).not.toBeInTheDocument()
+      } finally {
+        setOrgTimezone('Europe/Paris')
+      }
     })
   })
 
@@ -405,7 +424,9 @@ describe('SlotCalendar', () => {
       expect(screen.getByText('Nouveau créneau')).toBeInTheDocument()
     })
 
-    it('should use today\'s date as default', () => {
+    it('uses the organisation’s today as default day, not the browser’s', () => {
+      // 03h30Z le 12 juin : 05h30 le 12 à Paris, 23h30 le 11 à New York (process).
+      vi.setSystemTime(new Date('2026-06-12T03:30:00.000Z'))
       mockUseEventSlots.mockReturnValue({
         events: mockEvents,
         isLoading: false,
@@ -413,16 +434,13 @@ describe('SlotCalendar', () => {
         refetch: vi.fn()
       })
 
-      const today = new Date()
-      const formattedToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-
       render(<SlotCalendar eventId="event-1" />)
 
       const createButton = screen.getByRole('button', { name: /créer un créneau/i })
       fireEvent.click(createButton)
 
       const dateInput = screen.getByTestId('date-input') as HTMLInputElement
-      expect(dateInput.value).toBe(formattedToday)
+      expect(dateInput.value).toBe('2026-06-12')
     })
 
     it('should use 09:00-10:00 as default times', () => {
@@ -443,6 +461,31 @@ describe('SlotCalendar', () => {
 
       expect(startTimeInput.value).toBe('09:00')
       expect(endTimeInput.value).toBe('10:00')
+    })
+
+    // AD-6 (story 28.6) : la cellule désigne un jour de l'organisation, lu sur
+    // son marqueur `data-date`. Avant, `new Date(data-date)` puis `setHours(9)`
+    // local pré-remplissait la veille sous un navigateur à l'ouest d'UTC.
+    async function openCreateFromCell(dataDate: string, open: (cell: HTMLElement) => void) {
+      mockUseEventSlots.mockReturnValue({ events: mockEvents, isLoading: false, error: null, refetch: vi.fn() })
+      render(<SlotCalendar eventId="event-1" />)
+      await switchToMonthView()
+      const cell = document.querySelector<HTMLElement>(`[role="gridcell"][data-date="${dataDate}"]`)!
+      // Handlers et tabindex posés dans un requestAnimationFrame après datesSet.
+      await waitFor(() => expect(cell).toHaveAttribute('tabindex', '0'))
+      open(cell)
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Créer un nouveau créneau' }))
+    }
+
+    it.each([
+      ['clic droit', (cell: HTMLElement) => fireEvent.contextMenu(cell)],
+      ['clavier (Maj+F10)', (cell: HTMLElement) => fireEvent.keyDown(cell, { key: 'F10', shiftKey: true })],
+    ])('création rapide par %s : 09h00 → 10h00 du jour de la cellule, à l’organisation', async (_label, open) => {
+      await openCreateFromCell('2026-01-28', open)
+
+      expect((screen.getByTestId('date-input') as HTMLInputElement).value).toBe('2026-01-28')
+      expect((screen.getByTestId('start-time-input') as HTMLInputElement).value).toBe('09:00')
+      expect((screen.getByTestId('end-time-input') as HTMLInputElement).value).toBe('10:00')
     })
 
     it('should close dialog when onOpenChange is called with false', () => {
@@ -1364,6 +1407,63 @@ describe('SlotCalendar', () => {
       expect(container.querySelector('[data-date="2026-05-15"]')).toBeInTheDocument()
       // …et pas le mois du créneau passé (mars).
       expect(container.querySelector('[data-date="2026-03-10"]')).not.toBeInTheDocument()
+    })
+
+    // AD-5 (story 28.4) : vrai FullCalendar ET vrai useEventSlots, process en
+    // America/New_York, organisation en Europe/Paris (6 h d'écart).
+    describe("fuseau de l'organisation (AD-5)", () => {
+      const wireRealEventSlots = async () => {
+        // Un test plus haut remplace useAdminSlots par vi.doMock (slots undefined) :
+        // le vrai useEventSlots, importé ici, doit dépendre du mock partagé.
+        vi.doMock('@/hooks/useAdminSlots', () => ({ useAdminSlots: mockUseAdminSlots }))
+        const actual = await vi.importActual<{ useEventSlots: typeof useEventSlots }>(
+          '@/components/admin/events/hooks/useEventSlots'
+        )
+        mockUseEventSlots.mockImplementation(actual.useEventSlots)
+      }
+
+      it("ouvre sur le mois, le jour et la colonne de l'organisation, « aujourd'hui » compris", async () => {
+        // 30 juin 22:10Z = 1er juillet 00h10 à Paris, 30 juin 18h10 à New York.
+        vi.setSystemTime(new Date('2026-06-30T22:10:00.000Z'))
+        // 22:30Z → 23:00Z = 1er juillet 00h30 → 01h00 à Paris (30 juin au navigateur).
+        ;(mockUseAdminSlots as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+          adminSlotsReturn([makeSlot('2026-06-30T22:30:00.000Z', '2026-06-30T23:00:00.000Z')])
+        )
+        await wireRealEventSlots()
+
+        const { container } = render(<SlotCalendar eventId="event-1" />)
+
+        // Vue Semaine : en-tête « mer. 1 » et créneau dans la colonne du 1er juillet.
+        await waitFor(() => expect(container.querySelector('th[data-date="2026-07-01"]')).not.toBeNull())
+        const header = container.querySelector('th[data-date="2026-07-01"]')
+        expect(header?.querySelector('.tp-week-weekday')?.textContent).toBe('mer.')
+        expect(header?.querySelector('.tp-week-daynum')?.textContent).toBe('1')
+        expect(container.querySelector('td.fc-timegrid-col[data-date="2026-07-01"] .fc-event')).not.toBeNull()
+        expect(container.querySelector('td.fc-timegrid-col[data-date="2026-06-30"] .fc-event')).toBeNull()
+
+        // Vue Mois : juillet (le 1er n'est pas un jour hors mois), « aujourd'hui » =
+        // 1er juillet, libellé accessible lu depuis data-date.
+        await switchToMonthView()
+        const july1 = container.querySelector('td[data-date="2026-07-01"]')
+        expect(july1).not.toHaveClass('fc-day-other')
+        expect(july1).toHaveClass('fc-day-today')
+        expect(container.querySelector('td[data-date="2026-06-30"]')).not.toHaveClass('fc-day-today')
+        await waitFor(() => expect(july1).toHaveAttribute('aria-label', '1 juillet 2026'))
+      })
+
+      it("23h30 → 00h30 : bandeau « Journée » à partir du jour de l'organisation, pas dans la grille horaire", async () => {
+        vi.setSystemTime(new Date('2026-07-06T10:00:00.000Z'))
+        // Mardi 7 juillet 23h30 → mercredi 8 00h30 à Paris ; 17h30 → 18h30 le 7 à New York.
+        ;(mockUseAdminSlots as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+          adminSlotsReturn([makeSlot('2026-07-07T21:30:00.000Z', '2026-07-07T22:30:00.000Z')])
+        )
+        await wireRealEventSlots()
+
+        const { container } = render(<SlotCalendar eventId="event-1" />)
+
+        await waitFor(() => expect(container.querySelector('.fc-daygrid-body td[data-date="2026-07-07"] .fc-event')).not.toBeNull())
+        expect(container.querySelector('.fc-timegrid-col .fc-event')).toBeNull()
+      })
     })
   })
 })

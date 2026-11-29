@@ -10,23 +10,31 @@ const initDb = async () => {
     process.exit(1);
   }
 
-  // Connect to default 'postgres' database to create the new DB
-  // (replace 'timepick' with 'postgres' in DATABASE_URL to connect to system catalog)
-  const client = new Client({
-    connectionString: process.env.DATABASE_URL.replace('timepick', 'postgres'),
-  });
+  // Base cible = celle de DATABASE_URL (jamais un nom en dur : une base
+  // jetable ne doit pas faire créer ou toucher la base de dev). La création
+  // passe par la base système `postgres` du même serveur.
+  const targetUrl = new URL(process.env.DATABASE_URL);
+  const dbName = decodeURIComponent(targetUrl.pathname.slice(1));
+  if (!dbName) {
+    console.error('Error: DATABASE_URL does not name a database');
+    process.exit(1);
+  }
+  const adminUrl = new URL(targetUrl.toString());
+  adminUrl.pathname = '/postgres';
+  const client = new Client({ connectionString: adminUrl.toString() });
 
   try {
     await client.connect();
 
     // Check if db exists
-    const res = await client.query("SELECT 1 FROM pg_database WHERE datname = 'timepick'");
+    const res = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [dbName]);
     if (res.rowCount === 0) {
-        console.log('Creating database timepick...');
-        await client.query('CREATE DATABASE timepick');
-        console.log('Database timepick created.');
+        console.log(`Creating database ${dbName}...`);
+        // Identifiant cité : CREATE DATABASE n'accepte pas de paramètre lié.
+        await client.query(`CREATE DATABASE "${dbName.replace(/"/g, '""')}"`);
+        console.log(`Database ${dbName} created.`);
     } else {
-        console.log('Database timepick already exists.');
+        console.log(`Database ${dbName} already exists.`);
     }
     await client.end();
 

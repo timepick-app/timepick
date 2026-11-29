@@ -43,6 +43,8 @@ export interface UsersDataTableProps {
   onEdit: (user: User) => void
   onViewDetails: (userId: string) => void
   onDelete: (user: User) => void
+  /** Administrateur connecté, ignoré par la suppression groupée. */
+  currentUserId?: string
 }
 
 /**
@@ -66,6 +68,7 @@ export function UsersDataTable({
   onDelete,
   error,
   onRetry,
+  currentUserId,
 }: UsersDataTableProps) {
   const columns = useMemo(
     () => getUsersColumns({ onEdit, onViewDetails, onDelete }),
@@ -168,7 +171,7 @@ export function UsersDataTable({
         <DataTablePagination table={table} />
       </div>
 
-      <UsersBulkActions table={table} />
+      <UsersBulkActions table={table} currentUserId={currentUserId} />
     </div>
   )
 }

@@ -22,6 +22,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Typography } from '@/components/ui/typography'
+import { OrgHoursNote } from '@/components/OrgHoursNote'
 import { useCompactMode } from '@/hooks/useCompactMode'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { popoverStatusLabel, splitVolunteers } from '@/lib/slotPopover'
@@ -29,6 +30,16 @@ import type { Slot } from '@/types/slot'
 import { getInitialCalendarDate } from '@/lib/calendarInitialDate'
 import { renderWeekDayHeader } from '@/lib/calendarDayHeader'
 import { formatSlotRange, formatTimeRangeFrench, isMultiDaySlot } from '@/lib/utils'
+import {
+  formatOrgDay,
+  getOrgTimezone,
+  orgDayOfMarker,
+  orgInstantOf,
+  orgToday,
+  orgWallNow,
+  type OrgDay,
+} from '@/lib/orgTime'
+import { fr } from 'date-fns/locale'
 
 interface SlotCalendarProps {
   eventId: string
@@ -46,6 +57,26 @@ const VIEW_TABS = [
   { value: 'year', label: 'Année', icon: CalendarRange },
   { value: 'list', label: 'Liste', icon: List },
 ] as const
+
+/** Libellé accessible d'une cellule jour, lu depuis son attribut `data-date` (marqueur AD-5). */
+function dayCellAriaLabel(dataDate: string): string {
+  return formatOrgDay(orgDayOfMarker(dataDate), 'd MMMM yyyy', { locale: fr })
+}
+
+/**
+ * Bornes par défaut d'une création rapide : 09h00 → 10h00 du jour de
+ * l'organisation (AD-6). Aucun des 418 fuseaux IANA d'`Intl` ne change d'heure
+ * entre 05h00 et 11h59 (relevé 2025-2027 du 2026-11-25) : lever plutôt que
+ * deviner si cela arrivait.
+ */
+function quickCreateBounds(day: OrgDay): { startTime: string; endTime: string } {
+  const start = orgInstantOf(day, '09:00')
+  const end = orgInstantOf(day, '10:00')
+  if (!start.ok || !end.ok) {
+    throw new Error(`[SlotCalendar] 09h00 ou 10h00 n'existe pas le ${day}`)
+  }
+  return { startTime: start.instant, endTime: end.instant }
+}
 
 /**
  * Error Boundary pour attraper les crashes de FullCalendar
@@ -308,26 +339,20 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
    * Handler pour créer un créneau depuis une date spécifique
    * Utilisé par le menu contextuel (Story 13.2)
    *
-   * @param dateStr - Date au format YYYY-MM-DD (optionnel, défaut: aujourd'hui)
+   * @param dateStr - Marqueur `data-date` de la cellule (optionnel, défaut : aujourd'hui de l'organisation)
    * @see Story 13.2: Création rapide via menu contextuel (clic-droit)
    */
   const handleCreateSlotFromDate = useCallback((dateStr?: string) => {
-    const targetDate = dateStr ? new Date(dateStr) : new Date()
-
-    // Heures par défaut: 09:00-10:00
-    const defaultStart = new Date(targetDate)
-    defaultStart.setHours(9, 0, 0, 0)
-
-    const defaultEnd = new Date(targetDate)
-    defaultEnd.setHours(10, 0, 0, 0)
+    // Jour de l'organisation : lu sur le marqueur de la cellule (AD-5), jamais
+    // par `new Date(dateStr)` (minuit UTC, la veille à l'ouest d'UTC).
+    const day = dateStr ? orgDayOfMarker(dateStr) : orgToday()
 
     const newSlot: Slot = {
       // 'new' est l'ID spécial pour le mode création
       // SlotEditDialog détecte le mode création quand slot.id === 'new'
       id: 'new',
       eventId,
-      startTime: defaultStart.toISOString(),
-      endTime: defaultEnd.toISOString(),
+      ...quickCreateBounds(day),
       capacity: 1, // Valeur par défaut
       currentBookings: 0,
       cancelledAt: null,
@@ -513,13 +538,7 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
         // Ajouter un aria-label pour les lecteurs d'écran
         const dateStr = element.getAttribute('data-date')
         if (dateStr && !element.hasAttribute('aria-label')) {
-          const date = new Date(dateStr)
-          const formatter = new Intl.DateTimeFormat('fr-FR', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric'
-          })
-          element.setAttribute('aria-label', formatter.format(date))
+          element.setAttribute('aria-label', dayCellAriaLabel(dateStr))
         }
 
         // Retirer l'ancien listener si existant
@@ -618,6 +637,10 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
   const calendarOptions = useMemo(() => ({
     plugins: [dayGridPlugin, timeGridPlugin, multiMonthPlugin, interactionPlugin],
     initialView: view === 'list' ? 'timeGridWeek' : FC_VIEW[view], // Dérivé de la vue courante (remontage propre au retour depuis 'list')
+    // AD-5 : fuseau nommé SANS plugin (coercition UTC). Les dates passées sont des
+    // heures murales de l'organisation ; `now` (fonction) fixe « aujourd'hui ».
+    timeZone: getOrgTimezone(),
+    now: orgWallNow,
     initialDate: getInitialCalendarDate(slots), // Ouvre sur le 1er créneau à venir (sinon aujourd'hui)
     height: 'auto',
     // D2 (plan 2026-06-11) : une ligne par heure en vue Semaine. Purement visuel
@@ -723,13 +746,7 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
           // Ajouter aria-label
           const dateStr = element.getAttribute('data-date')
           if (dateStr && !element.hasAttribute('aria-label')) {
-            const date = new Date(dateStr)
-            const formatter = new Intl.DateTimeFormat('fr-FR', {
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric'
-            })
-            element.setAttribute('aria-label', formatter.format(date))
+            element.setAttribute('aria-label', dayCellAriaLabel(dateStr))
           }
 
           // Attacher le handler contextmenu
@@ -940,9 +957,11 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
       <div className="space-y-4">
         {/* Header : titre sur sa propre ligne, puis tablist + bouton créer en dessous */}
         <div className="space-y-3">
-          <div className="flex items-center gap-2">
+          {/* Mention FR86 à côté du titre ; passe à la ligne en écran étroit. */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Typography variant="h3" as="h2">Créneaux</Typography>
             {slots.length > 0 && <Badge variant="info" size="sm">{slots.length}</Badge>}
+            <OrgHoursNote />
           </div>
           <div className="flex items-center gap-3">
             {/* Wrapper mesuré : bascule TabsList → Select quand trop étroit (DS pattern useCompactMode). */}

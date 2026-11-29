@@ -1,8 +1,12 @@
 import { render, screen } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { SlotCard } from '../SlotCard'
+import { setOrgTimezone } from '../../../lib/orgTime'
 import type { Slot } from '../../../types/slot'
 
+// Process en America/New_York (vitest.config.ts) ; organisation posée en
+// Europe/Paris (CET, UTC+1 en février), America/Toronto quand le test le dit.
+// 15 février 2099, 15h00 → 17h00 à Paris.
 const mockSlot: Slot = {
   id: 'slot-1',
   eventId: 'event-1',
@@ -29,11 +33,14 @@ const mockSlotAvailable: Slot = {
 }
 
 describe('SlotCard', () => {
+  beforeEach(() => {
+    setOrgTimezone('Europe/Paris')
+  })
+
   it('affiche les informations du créneau', () => {
     const { container } = render(<SlotCard slot={mockSlot} />)
 
     // Vérifier l'heure (format canonique « HHhmm → HHhmm »)
-    // Note: date-fns convertit l'UTC en heure locale, donc on vérifie le contenu textuel
     expect(container.textContent).toContain('15h00')
     expect(container.textContent).toContain('17h00')
 
@@ -442,9 +449,7 @@ describe('SlotCard', () => {
   })
 
   describe('Créneaux multi-jours (Story 1.4)', () => {
-    // 3 jours calendaires inclusifs (15→17). date-fns N'est PAS mocké ici et le
-    // runner épingle TZ=Europe/Paris → durée exacte (« 3 jours », sans `format`)
-    // + structure de plage (« du … au … ») fiables.
+    // 3 jours civils inclusifs (15→17 à Paris). date-fns N'est PAS mocké ici.
     const multiDaySlot: Slot = {
       ...mockSlot,
       id: 'slot-md',
@@ -477,6 +482,28 @@ describe('SlotCard', () => {
       const { container } = render(<SlotCard slot={mockSlot} />)
       expect(container.textContent).toContain('2h00')
       expect(container.textContent).not.toContain('jours')
+    })
+  })
+
+  describe('Fuseau de l’organisation', () => {
+    // 16 février 00h30 → 01h30 à Paris = 15 février 18h30 → 19h30 à Toronto.
+    const nightSlot: Slot = {
+      ...mockSlot,
+      id: 'slot-night',
+      startTime: '2099-02-15T23:30:00Z',
+      endTime: '2099-02-16T00:30:00Z',
+    }
+
+    it('affiche date et heures dans le fuseau de l’organisation, qui fixe le jour', () => {
+      const { container, unmount } = render(<SlotCard slot={nightSlot} />)
+      expect(container.textContent).toContain('16 février 2099')
+      expect(container.textContent).toContain('00h30 → 01h30')
+      unmount()
+
+      setOrgTimezone('America/Toronto')
+      const toronto = render(<SlotCard slot={nightSlot} />)
+      expect(toronto.container.textContent).toContain('15 février 2099')
+      expect(toronto.container.textContent).toContain('18h30 → 19h30')
     })
   })
 })

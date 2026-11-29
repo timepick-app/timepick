@@ -1,4 +1,4 @@
-import { format } from 'date-fns'
+import { formatOrgInstant } from '../../lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { Info } from 'lucide-react'
 import { cn, isMultiDaySlot, formatSlotDuration, formatTimeRangeFrench } from '../../lib/utils'
@@ -46,10 +46,10 @@ export function SlotDetailDialog({
   const { status, bannerLabel, classes } = getSlotStatusDescriptor(slot, { hasBooked })
 
   // Plage multi-jours (FR12) : libellés enrichis si début et fin tombent des
-  // jours calendaires LOCAUX différents (cf. isMultiDaySlot, DST-safe).
+  // jours civils différents de l'organisation (cf. isMultiDaySlot, DST-safe).
   const isMulti = isMultiDaySlot(slot.startTime, slot.endTime)
   // En-tête = identité « quand » : jour(s) en titre, heures en sous-titre.
-  const day = (iso: string) => format(new Date(iso), 'eee d MMM', { locale: fr })
+  const day = (iso: string) => formatOrgInstant(iso, 'eee d MMM', { locale: fr })
   const dayLabel = isMulti ? `${day(slot.startTime)} → ${day(slot.endTime)}` : day(slot.startTime)
   const timeLabel = formatTimeRangeFrench(slot.startTime, slot.endTime)
 

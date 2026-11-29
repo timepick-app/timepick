@@ -11,13 +11,22 @@ import { useAdminSlots } from '../../hooks/useAdminSlots'
 import { useInvitationStatus } from '../../hooks/useInvitationStatus'
 import { isSlotCancelled, type Slot } from '@/types/slot'
 import { AlertTriangle } from 'lucide-react'
-import { format, differenceInCalendarDays } from 'date-fns'
+import {
+  formatOrgInstant,
+  orgDayTimeOf,
+  orgDaysBetween,
+  orgHoursMention,
+  orgInstantOf,
+  orgSlotDays,
+  type OrgDayTime,
+  type OrgInstantResult,
+} from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { Badge } from '../ui/badge'
 import { cn, isMultiDaySlot, formatSlotRange, formatSlotDuration } from '@/lib/utils'
-import { parseLocalDate, parseLocalDateTime, formatLocalDateTime } from '@/lib/datetime'
 import { SlotDeleteDialog } from './events/SlotDeleteDialog'
 import { SlotRoster } from './SlotRoster'
+import { OrgHoursNote } from '@/components/OrgHoursNote'
 
 type DialogMode = 'create' | 'edit'
 
@@ -27,18 +36,21 @@ interface SlotEditDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
+const HOUR_MS = 3_600_000
+
+function sameDayTime(a: OrgDayTime | null, b: OrgDayTime | null): boolean {
+  return a !== null && b !== null && a.day === b.day && a.time === b.time
+}
+
 /**
- * Helper pour convertir une date ISO en format datetime-local
- * Format attendu par input HTML: "YYYY-MM-DDTHH:mm"
+ * Instant d'une borne saisie (AD-6). Inchangée depuis l'ouverture : l'instant
+ * d'origine, tel quel, jamais reconverti (une heure double garde ainsi son
+ * occurrence). Sinon : `orgInstantOf`, seule conversion du client.
  */
-const toDateTimeLocal = (isoString: string): string => {
-  const date = new Date(isoString)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  return `${year}-${month}-${day}T${hours}:${minutes}`
+function boundInstant(value: OrgDayTime | null, initial: OrgDayTime | null, original: string): OrgInstantResult | null {
+  if (!value) return null
+  if (sameDayTime(value, initial)) return { ok: true, instant: original }
+  return orgInstantOf(value.day, value.time)
 }
 
 /**
@@ -62,24 +74,37 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
   // Soft-delete : un créneau annulé est en lecture seule (aucune mutation possible)
   const cancelled = isSlotCancelled(slot)
 
-  const { updateSlot, isUpdating, createSlotAsync, isCreating, deleteSlotAsync, isDeleting } = useAdminSlots(slot.eventId)
+  const {
+    slots,
+    updateSlot,
+    isUpdating,
+    createSlotAsync,
+    isCreating,
+    deleteSlotAsync,
+    isDeleting,
+    setAttendance,
+    attendancePendingBookingId,
+  } = useAdminSlots(slot.eventId)
+  // `slot` est l'instantané pris à l'ouverture ; les inscrits et leur présence
+  // changent pendant que le panneau reste ouvert (marquage, autre
+  // administrateur, polling) : le roster se lit dans la liste vivante,
+  // l'instantané ne sert que de repli (création, liste pas encore chargée).
+  const liveSlot = slots.find((s) => s.id === slot.id) ?? slot
   const isPending = mode === 'create' ? isCreating : isUpdating || isDeleting
   const { users: invitees } = useInvitationStatus(slot.eventId)
   // Plancher de capacité : jamais sous le nombre d'inscrits (édition) ; 1 sinon.
   const minCapacity = Math.max(1, slot.currentBookings ?? 0)
   // Date d'annulation : parse défensif. `cancelledAt` peut être une chaîne
   // invalide ; date-fns throw sur une date invalide → on éviterait un crash écran.
-  const cancelledAtDate = slot.cancelledAt ? new Date(slot.cancelledAt) : null
   const cancelledAtLabel =
-    cancelledAtDate && !Number.isNaN(cancelledAtDate.getTime())
-      ? format(cancelledAtDate, 'dd MMMM yyyy', { locale: fr })
+    slot.cancelledAt && !Number.isNaN(new Date(slot.cancelledAt).getTime())
+      ? formatOrgInstant(slot.cancelledAt, 'dd MMMM yyyy', { locale: fr })
       : 'date inconnue'
 
-  // `date` = date de DÉBUT ; `endDate` = date de FIN (multi-jours).
-  const [date, setDate] = useState('')
-  const [endDate, setEndDate] = useState('')
-  const [startTime, setStartTime] = useState('')
-  const [endTime, setEndTime] = useState('')
+  // Bornes saisies : jour + heure murale de l'organisation (AD-6), jamais un
+  // `Date` du navigateur. `null` = non renseignée.
+  const [start, setStart] = useState<OrgDayTime | null>(null)
+  const [end, setEnd] = useState<OrgDayTime | null>(null)
   const [capacity, setCapacity] = useState(slot.capacity)
   const [description, setDescription] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
@@ -87,32 +112,25 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [notifyBookings, setNotifyBookings] = useState(true)
 
-  // État original pour détecter les modifications (dirty state)
-  const [originalValues, setOriginalValues] = useState({
-    date: '',
-    endDate: '',
-    startTime: '',
-    endTime: '',
-    capacity: 1,
-    description: ''
-  })
+  // État original pour détecter les modifications (dirty state) et renvoyer
+  // tels quels les instants des bornes non touchées.
+  const [originalValues, setOriginalValues] = useState<{
+    start: OrgDayTime | null
+    end: OrgDayTime | null
+    capacity: number
+    description: string
+  }>({ start: null, end: null, capacity: 1, description: '' })
 
   // Initialiser les champs avec les valeurs du slot lors de l'ouverture
   useEffect(() => {
     if (slot && open) {
-      const startDateTime = toDateTimeLocal(slot.startTime)
-      const endDateTime = toDateTimeLocal(slot.endTime)
+      // Jour et heure de l'organisation de chaque borne : la VRAIE date de fin
+      // est conservée (créneau multi-jours, AC5).
+      const initialStart = orgDayTimeOf(slot.startTime)
+      const initialEnd = orgDayTimeOf(slot.endTime)
 
-      // Séparer date et heures — préserver la VRAIE date de fin (AC5 : avant,
-      // seul `datePart` du début était conservé → date de fin perdue en édition
-      // d'un créneau multi-jours).
-      const [datePart, startPart] = startDateTime.split('T')
-      const [endDatePart, endPart] = endDateTime.split('T')
-
-      setDate(datePart)
-      setEndDate(endDatePart)
-      setStartTime(startPart)
-      setEndTime(endPart)
+      setStart(initialStart)
+      setEnd(initialEnd)
       setCapacity(slot.capacity)
       setDescription(slot.description || '')
       setValidationError(null)
@@ -121,10 +139,8 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
 
       // Sauvegarder les valeurs originales pour le dirty state
       setOriginalValues({
-        date: datePart,
-        endDate: endDatePart,
-        startTime: startPart,
-        endTime: endPart,
+        start: initialStart,
+        end: initialEnd,
         capacity: slot.capacity,
         description: slot.description || ''
       })
@@ -134,25 +150,61 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
 
   // Détecter si des modifications ont été faites (dirty state)
   const hasChanges =
-    date !== originalValues.date ||
-    endDate !== originalValues.endDate ||
-    startTime !== originalValues.startTime ||
-    endTime !== originalValues.endTime ||
+    !sameDayTime(start, originalValues.start) ||
+    !sameDayTime(end, originalValues.end) ||
     capacity !== originalValues.capacity ||
     description !== originalValues.description
 
+  // Instants envoyés : d'origine pour une borne non touchée, convertis sinon.
+  const startResult = boundInstant(start, originalValues.start, slot.startTime)
+  const endResult = boundInstant(end, originalValues.end, slot.endTime)
+  const startInstant = startResult?.ok ? startResult.instant : ''
+  const endInstant = endResult?.ok ? endResult.instant : ''
+  // Heure inexistante (passage à l'heure d'été) : erreur sous le champ, aucun envoi.
+  const startError = startResult && !startResult.ok ? startResult.message : null
+  const endError = endResult && !endResult.ok ? endResult.message : null
+  const bothValid = !!(startInstant && endInstant)
+
+  // Incohérence de plage (fin <= début) → surligne le champ de fin en temps réel.
+  const endBeforeStart = bothValid && Date.parse(endInstant) <= Date.parse(startInstant)
+  // Multi-jours : badge + récap. Jamais affichés en mono-jour (FR12) ni sur une
+  // plage incohérente (on montre l'erreur, pas un badge trompeur). Calculés sur
+  // les instants qui seront envoyés, en jours de l'organisation.
+  const isMultiDay = bothValid && !endBeforeStart && isMultiDaySlot(startInstant, endInstant)
+  const rangeLabel = isMultiDay ? formatSlotRange(startInstant, endInstant) : ''
+  const durationLabel = isMultiDay ? formatSlotDuration(startInstant, endInstant) : ''
+  // Avertissement non bloquant : durée anormalement longue (> 7 jours), en
+  // jours de l'organisation comme le badge et la durée.
+  let spannedDays = 0
+  if (isMultiDay) {
+    const { first, last } = orgSlotDays(startInstant, endInstant)
+    spannedDays = orgDaysBetween(first, last) + 1
+  }
+  const showLongWarning = spannedDays > 7
+
+  const isFormValid = bothValid && capacity > 0 && !endBeforeStart
+  // Motifs du blocage de l'enregistrement, rattachés au bouton (R11).
+  const submitBlockerIds = [
+    startError && 'edit-start-error',
+    endError && 'edit-end-nonexistent',
+    endBeforeStart && 'edit-end-error',
+  ].filter(Boolean).join(' ') || undefined
+  // Mention FR86 rattachée aux deux champs, après leur message éventuel.
+  const hoursNoteId = orgHoursMention() === null ? null : 'edit-hours-note'
+
   const validateForm = (): boolean => {
-    if (!date || !endDate || !startTime || !endTime) {
+    if (!start || !end) {
       setValidationError('Tous les champs sont obligatoires')
       return false
     }
 
-    // Créer les objets Date complets pour une validation correcte
-    const startDateTime = new Date(`${date}T${startTime}`)
-    const endDateTime = new Date(`${endDate}T${endTime}`)
+    // Heure inexistante : déjà signalée sous le champ concerné.
+    if (!bothValid) {
+      return false
+    }
 
     // Valider que la date/heure de fin est après la date/heure de début
-    if (endDateTime <= startDateTime) {
+    if (endBeforeStart) {
       setValidationError('La date/heure de fin doit être après le début')
       return false
     }
@@ -193,16 +245,12 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
       return
     }
 
-    // Combiner date et heures pour créer des objets Date complets
-    const startDateTime = new Date(`${date}T${startTime}`)
-    const endDateTime = new Date(`${endDate}T${endTime}`)
-
     try {
       // Mode création: utiliser createSlotAsync et attendre le succès
       if (mode === 'create') {
         await createSlotAsync({
-          startTime: startDateTime.toISOString(),
-          endTime: endDateTime.toISOString(),
+          startTime: startInstant,
+          endTime: endInstant,
           capacity,
           description: description || undefined,
         })
@@ -211,8 +259,8 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
       } else {
         // Mode édition: utiliser updateSlot avec onSuccess callback
         updateSlot(slot.id, {
-          startTime: startDateTime.toISOString(),
-          endTime: endDateTime.toISOString(),
+          startTime: startInstant,
+          endTime: endInstant,
           capacity,
           description: description || undefined,
           notifyBookings,
@@ -224,85 +272,48 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
     }
   }
 
-  // Plage combinée (datetime local naïf : `YYYY-MM-DDTHH:mm`).
-  const startISO = date && startTime ? `${date}T${startTime}` : ''
-  const endISO = endDate && endTime ? `${endDate}T${endTime}` : ''
-  const bothComplete = !!(startISO && endISO)
-  const startValue = parseLocalDateTime(startISO)
-  const endValue = parseLocalDateTime(endISO)
+  const handleStartChange = (next: OrgDayTime | null) => {
+    // Fin synchronisée (même jour que le début, ou début vidé puis re-choisi) :
+    // elle suit le nouveau jour de début — défaut zéro-friction (AC1). Une date
+    // de fin distincte, déjà fixée par l'utilisateur, n'est jamais écrasée.
+    const syncedEnd =
+      next && end && (start === null || end.day === start.day) ? { day: next.day, time: end.time } : end
+    setStart(next)
+    setEnd(syncedEnd)
 
-  // Incohérence de plage (fin <= début) → surligne le champ de fin en temps réel.
-  const endBeforeStart = bothComplete && new Date(endISO) <= new Date(startISO)
-  // Multi-jours : badge + récap. Jamais affichés en mono-jour (FR12) ni sur une
-  // plage incohérente (on montre l'erreur, pas un badge trompeur).
-  const isMultiDay = bothComplete && !endBeforeStart && isMultiDaySlot(startISO, endISO)
-  const rangeLabel = isMultiDay ? formatSlotRange(startISO, endISO) : ''
-  const durationLabel = isMultiDay ? formatSlotDuration(startISO, endISO) : ''
-  // Avertissement non bloquant : durée anormalement longue (> 7 jours).
-  const spannedDays = isMultiDay
-    ? differenceInCalendarDays(new Date(endISO), new Date(startISO)) + 1
-    : 0
-  const showLongWarning = spannedDays > 7
-
-  const isFormValid =
-    !!(date && endDate && startTime && endTime) &&
-    capacity > 0 &&
-    new Date(endISO) > new Date(startISO)
-
-  // Saisie d'une date de début : pré-remplir la date de fin si elle était
-  // synchronisée (mono-jour) — défaut zéro-friction (AC1). Si l'utilisateur a
-  // déjà fixé une date de fin distincte, on ne l'écrase pas.
-  const handleStartDateChange = (value: string) => {
-    setEndDate((prev) => (prev === '' || prev === date ? value : prev))
-    setDate(value)
-  }
-
-  // Adaptateurs DateTimePicker (valeurs `Date`) ↔ état interne (chaînes locales).
-  const handleStartChange = (d: Date | null) => {
-    if (!d) {
-      handleStartDateChange('')
-      setStartTime('')
-      setAutoAdjustNote(null)
-      return
-    }
-    const [datePart, timePart] = formatLocalDateTime(d).split('T')
-    handleStartDateChange(datePart)
-    setStartTime(timePart)
-
-    // Zéro-friction : si la fin (après le sync de date ci-dessus) tombe <= début,
+    // Zéro-friction : si la fin (après le sync de jour ci-dessus) tombe <= début,
     // la recaler en CONSERVANT la durée précédente (repli 1 h) — évite de re-saisir
     // la fin. On n'agit JAMAIS sur une fin encore valide (préserve le contrôle).
-    const syncedEndDate = endDate === '' || endDate === date ? datePart : endDate
-    const currentEnd = syncedEndDate && endTime ? new Date(`${syncedEndDate}T${endTime}`) : null
-    if (currentEnd && currentEnd <= d) {
-      const prevStart = date && startTime ? new Date(`${date}T${startTime}`) : null
-      const durationMs =
-        prevStart && currentEnd.getTime() > prevStart.getTime()
-          ? currentEnd.getTime() - prevStart.getTime()
-          : 60 * 60 * 1000
-      const bumped = new Date(d.getTime() + durationMs)
-      const [bumpedDate, bumpedTime] = formatLocalDateTime(bumped).split('T')
-      setEndDate(bumpedDate)
-      setEndTime(bumpedTime)
-      const when =
-        bumpedDate !== datePart
-          ? `au ${format(bumped, "d MMMM yyyy 'à' HH:mm", { locale: fr })}`
-          : `à ${format(bumped, 'HH:mm', { locale: fr })}`
-      setAutoAdjustNote(`Fin ajustée automatiquement ${when} (durée conservée).`)
-    } else {
+    const nextStart = boundInstant(next, originalValues.start, slot.startTime)
+    const nextEnd = boundInstant(syncedEnd, originalValues.end, slot.endTime)
+    if (!next || !nextStart?.ok || !nextEnd?.ok || Date.parse(nextEnd.instant) > Date.parse(nextStart.instant)) {
       setAutoAdjustNote(null)
-    }
-  }
-  const handleEndChange = (d: Date | null) => {
-    setAutoAdjustNote(null)
-    if (!d) {
-      setEndDate('')
-      setEndTime('')
       return
     }
-    const [datePart, timePart] = formatLocalDateTime(d).split('T')
-    setEndDate(datePart)
-    setEndTime(timePart)
+    const durationMs =
+      bothValid && Date.parse(endInstant) > Date.parse(startInstant)
+        ? Date.parse(endInstant) - Date.parse(startInstant)
+        : HOUR_MS
+    const bumpedMs = Date.parse(nextStart.instant) + durationMs
+    const bumped = orgDayTimeOf(bumpedMs)
+    // Fin recalée sur la seconde occurrence d'une heure double : la saisie
+    // serait relue comme la première (AD-6), une heure plus tôt. Pas de
+    // recalage : l'erreur de plage reste affichée, l'utilisateur choisit.
+    const reread = orgInstantOf(bumped.day, bumped.time)
+    if (!reread.ok || Date.parse(reread.instant) !== bumpedMs) {
+      setAutoAdjustNote(null)
+      return
+    }
+    setEnd(bumped)
+    const when =
+      bumped.day !== next.day
+        ? `au ${formatOrgInstant(bumpedMs, "d MMMM yyyy 'à' HH:mm", { locale: fr })}`
+        : `à ${bumped.time}`
+    setAutoAdjustNote(`Fin ajustée automatiquement ${when} (durée conservée).`)
+  }
+  const handleEndChange = (next: OrgDayTime | null) => {
+    setAutoAdjustNote(null)
+    setEnd(next)
   }
 
   return (
@@ -325,6 +336,8 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
             'Modifier le créneau'
           )
         }
+        // Mention FR86 dans l'en-tête : elle vaut pour toute la plage, pas pour un champ.
+        headerAside={<OrgHoursNote id="edit-hours-note" />}
         onInteractOutside={(e) => { if (deleteDialogOpen) e.preventDefault() }}
         onEscapeKeyDown={(e) => { if (deleteDialogOpen) e.preventDefault() }}
         footer={
@@ -368,6 +381,7 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
                   type="submit"
                   form="slot-form"
                   disabled={!isFormValid || isPending || (mode === 'edit' && !hasChanges)}
+                  aria-describedby={submitBlockerIds}
                 >
                   {isPending
                     ? 'Enregistrement...'
@@ -411,28 +425,51 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
                 <Label htmlFor="edit-start">Date et heure de début *</Label>
                 <DateTimePicker
                   id="edit-start"
-                  value={startValue}
+                  value={start}
                   onChange={handleStartChange}
                   disabled={cancelled}
                   compact
                   aria-label="Date et heure de début"
+                  aria-invalid={!!startError || undefined}
+                  aria-describedby={[startError && 'edit-start-error', hoursNoteId].filter(Boolean).join(' ') || undefined}
+                  className={cn(startError && 'border-destructive focus-visible:ring-destructive')}
                 />
+                {/* Heure inexistante (passage à l'heure d'été) : E1, rien n'est envoyé. */}
+                {startError && (
+                  <p id="edit-start-error" role="alert" className="text-xs text-destructive">
+                    {startError}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="edit-end">Date et heure de fin *</Label>
                 <DateTimePicker
                   id="edit-end"
-                  value={endValue}
+                  value={end}
                   onChange={handleEndChange}
-                  minDate={parseLocalDate(date) ?? undefined}
+                  minDate={start?.day}
                   disabled={cancelled}
                   compact
                   aria-label="Date et heure de fin"
-                  aria-invalid={endBeforeStart || undefined}
-                  aria-describedby={endBeforeStart ? 'edit-end-error' : autoAdjustNote ? 'edit-end-autoadjust' : undefined}
-                  className={cn(endBeforeStart && 'border-destructive focus-visible:ring-destructive')}
+                  aria-invalid={!!endError || endBeforeStart || undefined}
+                  aria-describedby={
+                    [
+                      endError
+                        ? 'edit-end-nonexistent'
+                        : endBeforeStart
+                          ? 'edit-end-error'
+                          : autoAdjustNote && 'edit-end-autoadjust',
+                      hoursNoteId,
+                    ].filter(Boolean).join(' ') || undefined
+                  }
+                  className={cn((endError || endBeforeStart) && 'border-destructive focus-visible:ring-destructive')}
                 />
+                {endError && (
+                  <p id="edit-end-nonexistent" role="alert" className="text-xs text-destructive">
+                    {endError}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -510,12 +547,16 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
               )}
             </div>
 
-            {/* Roster des inscrits (lecture seule) — édition uniquement. */}
+            {/* Roster des inscrits et actions de présence — édition uniquement. */}
             {mode === 'edit' && (
               <SlotRoster
-                volunteers={slot.volunteers}
-                currentBookings={slot.currentBookings ?? 0}
+                roster={liveSlot.roster}
+                currentBookings={liveSlot.currentBookings ?? 0}
                 capacity={capacity}
+                onSetAttendance={(entry, absent) =>
+                  setAttendance(entry.bookingId, absent, entry.name?.trim() || 'cet inscrit')
+                }
+                pendingBookingId={attendancePendingBookingId}
               />
             )}
           </div>
@@ -573,7 +614,7 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
       </SheetShell>
       {mode === 'edit' && (
         <SlotDeleteDialog
-          slot={slot}
+          slot={liveSlot}
           open={deleteDialogOpen}
           onOpenChange={(open) => {
             setDeleteDialogOpen(open)

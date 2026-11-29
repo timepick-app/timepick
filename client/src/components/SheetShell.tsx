@@ -14,6 +14,8 @@ interface SheetShellProps
   onOpenChange: (open: boolean) => void
   /** Titre du panneau (rendu dans <SheetTitle>, sert d'aria-label au dialog). */
   title: React.ReactNode
+  /** Élément placé à droite du titre, hors du nom accessible du dialog (ex. mention « Heures de … »). */
+  headerAside?: React.ReactNode
   /** Zone d'action basse, sans bordure (cf. séparateur fade). Absent = aucun footer. */
   footer?: React.ReactNode
   children: React.ReactNode
@@ -37,6 +39,7 @@ export function SheetShell({
   open,
   onOpenChange,
   title,
+  headerAside,
   footer,
   children,
   className,
@@ -50,7 +53,14 @@ export function SheetShell({
         {...contentProps}
       >
         <SheetHeader className="shrink-0 px-6 py-4 pr-12">
-          <SheetTitle>{title}</SheetTitle>
+          {headerAside ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <SheetTitle>{title}</SheetTitle>
+              {headerAside}
+            </div>
+          ) : (
+            <SheetTitle>{title}</SheetTitle>
+          )}
         </SheetHeader>
 
         <div className="relative min-h-0 flex-1">

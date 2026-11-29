@@ -29,6 +29,14 @@ vi.mock('../../services/encryption-key.service', () => ({
   getSetupEncryptionKey: vi.fn(),
 }));
 
+// Liste des fuseaux et écriture setup : seules fonctions du service réglages
+// appelées par l'assistant.
+vi.mock('../../services/settings.service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/settings.service')>()),
+  getAllowedTimezones: vi.fn(),
+  saveOrganizationTimezone: vi.fn(),
+}));
+
 // Mock sonner pour capturer les toasts d'erreur (vi.hoisted évite le problème de TDZ).
 const { mockToastError } = vi.hoisted(() => ({ mockToastError: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { error: mockToastError, success: vi.fn() } }));
@@ -53,6 +61,7 @@ import {
   deleteSetupOrganizationLogo,
 } from '../../services/setup.service';
 import { getSetupEncryptionKey } from '../../services/encryption-key.service';
+import { getAllowedTimezones, saveOrganizationTimezone } from '../../services/settings.service';
 
 const mockedGetSetupSmtp = vi.mocked(getSetupSmtp);
 const mockedSaveSetupSmtp = vi.mocked(saveSetupSmtp);
@@ -64,6 +73,8 @@ const mockedGetSetupOrganization = vi.mocked(getSetupOrganization);
 const mockedSaveSetupOrganization = vi.mocked(saveSetupOrganization);
 const mockedUploadSetupOrganizationLogo = vi.mocked(uploadSetupOrganizationLogo);
 const mockedDeleteSetupOrganizationLogo = vi.mocked(deleteSetupOrganizationLogo);
+const mockedGetAllowedTimezones = vi.mocked(getAllowedTimezones);
+const mockedSaveOrganizationTimezone = vi.mocked(saveOrganizationTimezone);
 
 const emptySmtp: SmtpSettings = {
   smtpHost: '',
@@ -82,7 +93,18 @@ const emptyOrganization: OrganizationSettings = {
   logo: '',
   description: '',
   homepageFacade: true,
+  timezone: 'Europe/Paris',
 };
+
+/**
+ * Liste nominale SANS le fuseau du process de test (America/New_York) : le
+ * pré-remplissage retombe sur Europe/Paris, égal au fuseau en vigueur, donc
+ * l'étape organisation n'écrit aucun fuseau dans les flux qui ne le testent pas.
+ */
+const defaultTimezones = [
+  { id: 'Europe/Paris', utcOffset: '+01:00' },
+  { id: 'UTC', utcOffset: '+00:00' },
+];
 
 /** Statut de clé nominal : source `env`, aucun transport e-mail détecté. */
 const defaultKeyStatus: SetupEncryptionKeyStatus = {
@@ -114,6 +136,8 @@ const primeSetupMocks = (keyStatus: SetupEncryptionKeyStatus = defaultKeyStatus)
   mockedUploadSetupOrganizationLogo.mockResolvedValue({ logo: '' });
   mockedDeleteSetupOrganizationLogo.mockResolvedValue(undefined);
   mockedGetSetupEncryptionKey.mockResolvedValue(keyStatus);
+  mockedGetAllowedTimezones.mockResolvedValue(defaultTimezones);
+  mockedSaveOrganizationTimezone.mockImplementation(async (timezone) => timezone);
 };
 
 const createTestQueryClient = () =>
@@ -208,6 +232,58 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
     await waitFor(() => {
       expect(screen.getByTestId('smtp-host')).toBeInTheDocument();
     });
+  });
+
+  // FR80 / AD-2 — le process Vitest tourne en America/New_York : c'est le
+  // « fuseau de l'appareil » vu par l'assistant.
+  it('pré-remplit le fuseau avec celui de l’appareil quand il est dans la liste, et l’écrit par PUT setup', async () => {
+    const user = userEvent.setup();
+    mockedGetAllowedTimezones.mockResolvedValue([
+      ...defaultTimezones,
+      { id: 'America/New_York', utcOffset: '-05:00' },
+    ]);
+    renderWizard();
+
+    const combobox = await screen.findByRole('combobox', { name: 'Fuseau horaire' });
+    await waitFor(() => expect(combobox).toHaveTextContent('America/New_York — UTC\u22125'));
+    expect(screen.getByText(/Prérempli avec le fuseau de cet appareil\./)).toBeInTheDocument();
+    expect(mockedGetAllowedTimezones).toHaveBeenCalledWith('setup');
+
+    await waitFor(() => expect(screen.getByTestId('org-continue-btn')).toBeEnabled());
+    await user.click(screen.getByTestId('org-continue-btn'));
+
+    await waitFor(() => expect(screen.getByTestId('smtp-host')).toBeInTheDocument());
+    expect(mockedSaveOrganizationTimezone).toHaveBeenCalledWith('America/New_York', 'setup');
+  });
+
+  it('lecture de l’organisation en échec : aucun fuseau prérempli ni annoncé, « Continuer » n’en écrit aucun', async () => {
+    const user = userEvent.setup();
+    mockedGetSetupOrganization.mockRejectedValue(new Error('réseau'));
+    renderWizard();
+
+    await screen.findByTestId('org-load-error');
+    const combobox = await screen.findByRole('combobox', { name: 'Fuseau horaire' });
+    await waitFor(() => expect(mockedGetAllowedTimezones).toHaveBeenCalled());
+    expect(combobox).toHaveTextContent(/^$/);
+    expect(screen.queryByText(/Prérempli|présélectionné/)).not.toBeInTheDocument();
+
+    await skipOrganizationStep(user);
+    expect(mockedSaveOrganizationTimezone).not.toHaveBeenCalled();
+  });
+
+  it('pré-remplit Europe/Paris quand le fuseau de l’appareil est hors liste, sans rien écrire s’il est déjà en vigueur', async () => {
+    const user = userEvent.setup();
+    renderWizard();
+
+    const combobox = await screen.findByRole('combobox', { name: 'Fuseau horaire' });
+    await waitFor(() => expect(combobox).toHaveTextContent('Europe/Paris — UTC+1'));
+    expect(
+      screen.getByText(/Le fuseau de cet appareil \(America\/New_York\) n'est pas proposé : Europe\/Paris a été présélectionné\./),
+    ).toBeInTheDocument();
+
+    await skipOrganizationStep(user);
+
+    expect(mockedSaveOrganizationTimezone).not.toHaveBeenCalled();
   });
 
   // ── Étape 1 : SMTP ──────────────────────────────────────────────────────────

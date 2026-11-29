@@ -2,6 +2,10 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { MyReservationsPanel } from '../MyReservationsPanel'
 import type { Booking } from '../../../types/booking'
+import { setOrgTimezone } from '../../../lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 const activeBooking: Booking = {
   id: 'booking-active',

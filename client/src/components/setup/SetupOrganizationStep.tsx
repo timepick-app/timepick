@@ -1,21 +1,27 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import type { AllowedTimezone } from '@timepick/shared'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RichTextEditor } from '@/components/ui/rich-text-editor'
 import { FileDropzone } from '@/components/ui/file-dropzone'
 import { Button } from '@/components/ui/button'
+import { TimezoneCombobox } from '@/components/TimezoneCombobox'
 import {
   saveSetupOrganization,
   uploadSetupOrganizationLogo,
   deleteSetupOrganizationLogo,
 } from '@/services/setup.service'
+import { isTimezoneNotAllowed, saveOrganizationTimezone } from '@/services/settings.service'
 import {
   ORGANIZATION_DESCRIPTION_MAX_LENGTH,
   ORGANIZATION_NAME_MAX_LENGTH,
 } from '@/services/organization.service'
+import { adoptOrgTimezoneInPlace } from '@/hooks/usePublicOrganization'
 import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_HINT, IMAGE_UPLOAD_MAX_BYTES } from '@/lib/imageUpload'
+import { browserTimezone, PREFILL_FALLBACK_TIMEZONE } from '@/lib/orgTime'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { isRichTextEmpty, isSameRichText } from '@/lib/richText'
 
@@ -27,6 +33,8 @@ export interface SetupOrganizationDraft {
   name: string
   description: string
   logo: string
+  /** `null` tant que la liste des fuseaux n'est pas chargée (rien à pré-remplir). */
+  timezone: string | null
 }
 
 /**
@@ -73,6 +81,13 @@ interface Props {
    *  écrire un formulaire vide effacerait une identité jamais affichée. */
   loadFailed: boolean
   onRetryLoad: () => void
+  /** Liste admise du serveur ; `undefined` tant qu'elle n'est pas chargée. */
+  timezones: AllowedTimezone[] | undefined
+  timezonesLoadFailed: boolean
+  onRetryTimezones: () => void
+  /** Fuseau en vigueur côté serveur ; `null` tant que la lecture n'a pas abouti. */
+  savedTimezone: string | null
+  onTimezoneSaved: (timezone: string) => void
 }
 
 /**
@@ -98,6 +113,12 @@ interface Props {
  *   avance sans rien écrire. Sans ça, un formulaire vide effacerait une identité
  *   que l'utilisateur n'a jamais eue sous les yeux.
  *
+ * Le fuseau (FR80) suit la même règle : pré-rempli par le wizard
+ * (`prefillOrgTimezone`), écrit par « Continuer » seulement s'il diffère du
+ * fuseau en vigueur, jamais quand la lecture a échoué. Une fois écrit, il est
+ * adopté sur place (`adoptOrgTimezoneInPlace`) : l'assistant n'affiche aucune
+ * heure, et un rechargement le ramènerait à sa première étape.
+ *
  * Seule exception au modèle : le logo est persisté dès son téléversement (son
  * aperçu l'impose) et sa suppression est immédiate — reculer ne les annule pas.
  * C'est écrit à l'écran plutôt que contourné.
@@ -116,10 +137,17 @@ export function SetupOrganizationStep({
   isLoading,
   loadFailed,
   onRetryLoad,
+  timezones,
+  timezonesLoadFailed,
+  onRetryTimezones,
+  savedTimezone,
+  onTimezoneSaved,
 }: Props) {
+  const queryClient = useQueryClient()
   const [isSaving, setIsSaving] = useState(false)
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
   const [isDeletingLogo, setIsDeletingLogo] = useState(false)
+  const [timezoneError, setTimezoneError] = useState<string | null>(null)
 
   // La taille et le format sont déjà validés par FileDropzone : ne reste ici
   // que l'échec serveur.
@@ -171,22 +199,55 @@ export function SetupOrganizationStep({
     // (antérieure à l'éditeur riche) est affichée normalisée, donc Tiptap la
     // remonte en HTML dès l'hydratation. Comparer les chaînes brutes faisait
     // repartir une écriture alors que rien n'avait changé à l'écran.
-    if (payload.name === saved.name && isSameRichText(payload.description, saved.description)) {
+    const identityChanged =
+      payload.name !== saved.name || !isSameRichText(payload.description, saved.description)
+    const timezone = draft.timezone
+    const timezoneChanged = timezone !== null && savedTimezone !== null && timezone !== savedTimezone
+    if (!identityChanged && !timezoneChanged) {
       onDone()
       return
     }
     setIsSaving(true)
+    setTimezoneError(null)
     try {
-      await saveSetupOrganization(payload)
-      onSaved(payload)
+      if (identityChanged) {
+        try {
+          await saveSetupOrganization(payload)
+          onSaved(payload)
+        } catch (err) {
+          toast.error(
+            userFacingErrorMessage(
+              err,
+              "L'enregistrement de l'organisation a échoué. Vos modifications sont toujours à l'écran, réessayez.",
+            ),
+          )
+          return
+        }
+      }
+      if (timezoneChanged) {
+        let written: string
+        try {
+          written = await saveOrganizationTimezone(timezone, 'setup')
+        } catch (err) {
+          const message = userFacingErrorMessage(
+            err,
+            "L'enregistrement du fuseau horaire a échoué. Vos choix sont toujours à l'écran, réessayez.",
+          )
+          if (isTimezoneNotAllowed(err)) setTimezoneError(message)
+          else toast.error(message)
+          return
+        }
+        // Enregistré quoi qu'il arrive ensuite : un fuseau que ce navigateur ne
+        // connaît pas (ICU plus ancien que celui du serveur) ne doit pas faire
+        // annoncer un échec ni rejouer l'écriture.
+        try {
+          await adoptOrgTimezoneInPlace(queryClient, written)
+        } catch (error) {
+          console.error('[SetupOrganizationStep] fuseau enregistré mais inconnu de ce navigateur', written, error)
+        }
+        onTimezoneSaved(written)
+      }
       onDone()
-    } catch (err) {
-      toast.error(
-        userFacingErrorMessage(
-          err,
-          "L'enregistrement de l'organisation a échoué. Vos modifications sont toujours à l'écran, réessayez.",
-        ),
-      )
     } finally {
       setIsSaving(false)
     }
@@ -198,8 +259,17 @@ export function SetupOrganizationStep({
   const isInputDisabled = isLoading || loadFailed || isSaving
   const isBusy = isInputDisabled || isUploadingLogo || isDeletingLogo
   // « Continuer » reste utilisable sur échec de lecture : l'étape est
-  // facultative, elle ne doit pas devenir un cul-de-sac.
-  const isContinueDisabled = isLoading || isSaving || isUploadingLogo || isDeletingLogo
+  // facultative, elle ne doit pas devenir un cul-de-sac. Il attend en revanche
+  // la liste des fuseaux (chargement, R10 bis) : sans elle, le fuseau affiché
+  // ne serait pas encore celui qui part.
+  const isTimezonesLoading = timezones === undefined && !timezonesLoadFailed
+  const isContinueDisabled =
+    isLoading || isSaving || isUploadingLogo || isDeletingLogo || isTimezonesLoading
+  const browser = browserTimezone()
+  const browserInList = timezones?.some((entry) => entry.id === browser) ?? false
+  // Aide de pré-remplissage seulement quand un fuseau est réellement proposé
+  // (liste ET fuseau en vigueur connus) : sinon « Continuer » n'écrit rien.
+  const showTimezoneHelp = timezones !== undefined && draft.timezone !== null
 
   return (
     <div className="space-y-6">
@@ -237,6 +307,52 @@ export function SetupOrganizationStep({
           maxLength={ORGANIZATION_NAME_MAX_LENGTH}
           data-testid="org-name-input"
         />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="org-timezone">Fuseau horaire</Label>
+        {timezonesLoadFailed && (
+          <div className="space-y-2" data-testid="org-timezones-error">
+            <p className="text-xs text-muted-foreground">
+              Impossible de charger la liste des fuseaux horaires. « Continuer » laissera le fuseau
+              {savedTimezone ? ` sur ${savedTimezone}` : ' inchangé'}, modifiable ensuite dans
+              Paramètres → Calendrier.
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={onRetryTimezones}>
+              Réessayer
+            </Button>
+          </div>
+        )}
+        <TimezoneCombobox
+          id="org-timezone"
+          timezones={timezones ?? []}
+          value={draft.timezone ?? savedTimezone ?? ''}
+          onChange={(value) => {
+            onDraftChange({ timezone: value })
+            setTimezoneError(null)
+          }}
+          disabled={isInputDisabled || timezones === undefined}
+          aria-invalid={timezoneError !== null}
+          aria-describedby={
+            [timezoneError && 'org-timezone-error', showTimezoneHelp && 'org-timezone-help']
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
+        />
+        {timezoneError && (
+          <p id="org-timezone-error" className="text-xs text-destructive" role="alert">
+            {timezoneError}
+          </p>
+        )}
+        {showTimezoneHelp && (
+          <p id="org-timezone-help" className="text-xs text-muted-foreground">
+            {browserInList
+              ? 'Prérempli avec le fuseau de cet appareil.'
+              : `Le fuseau de cet appareil (${browser}) n'est pas proposé : ${PREFILL_FALLBACK_TIMEZONE} a été présélectionné.`}{' '}
+            Toutes les heures (calendriers, e-mails, exports) seront affichées dans ce fuseau ;
+            modifiable ensuite dans Paramètres → Calendrier.
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">

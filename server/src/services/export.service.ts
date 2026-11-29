@@ -1,8 +1,9 @@
 import { query } from '../db'
 import { NotFoundError } from '../errors/NotFoundError'
-import { format } from 'date-fns'
-import { fr } from 'date-fns/locale'
-import { ERROR_CODES } from '@timepick/shared'
+import { ERROR_CODES, type HoursExportFormat } from '@timepick/shared'
+import * as hoursService from './hours.service'
+import type { BookingHoursDbRow, MemberHoursDbRow } from './hours.service'
+import { formatOrgDateTime, formatOrgTime, orgTodayIso } from '../utils/orgTimezone'
 
 /**
  * Interface pour les données de réservation utilisées dans l'export CSV
@@ -128,16 +129,8 @@ export const exportService = {
     const csvContent = this.generateReservationsCSV(reservations, eventName)
 
     // Générer le nom de fichier
-    const dateStr = format(new Date(), 'yyyy-MM-dd')
-    // Nettoyer le nom de l'événement pour le nom de fichier (remplacer les espaces et caractères spéciaux)
-    const sanitizedName = eventName
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '') // retire les diacritiques (é → e, ê → e)
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '') // retire les underscores de début/fin
-      .substring(0, 50) || 'evenement' // garde-fou si le nom n'a aucun caractère alphanumérique
-    const filename = `reservations_${sanitizedName}_${dateStr}.csv`
+    const dateStr = orgTodayIso()
+    const filename = `reservations_${filenameSlug(eventName, 'evenement')}_${dateStr}.csv`
 
     return {
       csvContent,
@@ -209,7 +202,7 @@ export const exportService = {
     const csvContent = this.generateUsersCSV(users)
 
     // Générer le nom de fichier
-    const dateStr = format(new Date(), 'yyyy-MM-dd')
+    const dateStr = orgTodayIso()
     const filename = `${dateStr}-utilisateurs.csv`
 
     return {
@@ -271,8 +264,8 @@ export const exportService = {
 
     // Construire les lignes CSV
     const rows = reservations.map((reservation) => {
-      const formattedDate = format(new Date(reservation.created_at), 'dd/MM/yyyy HH:mm', { locale: fr })
-      const formattedSlot = `${format(new Date(reservation.start_time), 'dd/MM/yyyy HH:mm', { locale: fr })} - ${format(new Date(reservation.end_time), 'HH:mm', { locale: fr })}`
+      const formattedDate = formatOrgDateTime(new Date(reservation.created_at))
+      const formattedSlot = `${formatOrgDateTime(new Date(reservation.start_time))} - ${formatOrgTime(new Date(reservation.end_time))}`
 
       return [
         escapeCSVField(reservation.first_name || ''),
@@ -289,6 +282,139 @@ export const exportService = {
     return UTF8_BOM + [headers.join(CSV_DELIMITER), ...rows].join('\n')
   },
 
+  /**
+   * Exporter les heures d'un exercice en CSV (heures & présences).
+   *
+   * L'exercice se résout comme pour le tableau (AD-9) : `exerciseId` absent ⇒
+   * exercice de référence ; identifiant inconnu ⇒ `EXERCISE_NOT_FOUND`. Sans
+   * référence ni identifiant, il n'y a rien à exporter : même code, message
+   * propre (le client ne propose l'export que pour un exercice affiché).
+   *
+   * - `summary` : la requête du tableau, une ligne par membre ;
+   * - `detail` : une ligne par réservation comptable, Présent ou Absent.
+   *
+   * Ni e-mail ni auteur de marquage (AD-8). Nom de fichier :
+   * `heures_<synthese|detail>_<exercice>_<AAAA-MM-JJ>.csv`, date du jour en
+   * heure de l'organisation.
+   */
+  async exportHoursCSV(exerciseId: string | undefined, exportFormat: HoursExportFormat): Promise<ExportResult> {
+    const exercise = await hoursService.resolveExercise(exerciseId)
+    if (!exercise) {
+      throw new NotFoundError(
+        "Aucun exercice de référence n'est désigné : précisez l'exercice à exporter.",
+        ERROR_CODES.EXERCISE_NOT_FOUND,
+      )
+    }
+
+    const csvContent =
+      exportFormat === 'summary'
+        ? this.generateHoursSummaryCSV(exercise.name, await hoursService.getMemberHours(exercise))
+        : this.generateHoursDetailCSV(exercise.name, await hoursService.getBookingHours(exercise))
+
+    const kind = exportFormat === 'summary' ? 'synthese' : 'detail'
+    const filename = `heures_${kind}_${filenameSlug(exercise.name, 'exercice')}_${orgTodayIso()}.csv`
+
+    return { csvContent, filename }
+  },
+
+  /**
+   * Synthèse par membre : les chiffres du tableau des heures, minutes et
+   * heures décimales.
+   */
+  generateHoursSummaryCSV(exerciseName: string, rows: MemberHoursDbRow[]): string {
+    const headers = [
+      'Exercice',
+      'Prénom',
+      'Nom',
+      'Créneaux réalisés',
+      'Heures réalisées (minutes)',
+      'Heures réalisées (heures)',
+      'Absences',
+    ]
+
+    const lines = rows.map((row) =>
+      [
+        textCell(exerciseName),
+        textCell(row.first_name),
+        textCell(row.last_name || ''),
+        String(row.realized_slots),
+        String(row.realized.minutes),
+        formatDecimalHours(row.realized.hours),
+        String(row.absences),
+      ].join(CSV_DELIMITER),
+    )
+
+    return UTF8_BOM + [headers.join(CSV_DELIMITER), ...lines].join('\n')
+  },
+
+  /**
+   * Détail par réservation comptable. Une absence garde la durée du créneau,
+   * avec le statut « Absent » : la somme des minutes « Présent » d'un membre
+   * égale ses heures réalisées.
+   */
+  generateHoursDetailCSV(exerciseName: string, rows: BookingHoursDbRow[]): string {
+    const headers = [
+      'Exercice',
+      'Prénom',
+      'Nom',
+      'Événement',
+      'Début',
+      'Fin',
+      'Durée (minutes)',
+      'Durée (heures)',
+      'Présence',
+    ]
+
+    const lines = rows.map((row) =>
+      [
+        textCell(exerciseName),
+        textCell(row.first_name),
+        textCell(row.last_name || ''),
+        textCell(row.event_name),
+        row.starts_at,
+        row.ends_at,
+        String(row.duration_minutes),
+        formatDecimalHours(row.duration_hours),
+        row.is_absent ? 'Absent' : 'Présent',
+      ].join(CSV_DELIMITER),
+    )
+
+    return UTF8_BOM + [headers.join(CSV_DELIMITER), ...lines].join('\n')
+  },
+}
+
+/**
+ * Partie de nom de fichier tirée d'un libellé : sans diacritiques, minuscules,
+ * `_` entre les mots, 50 caractères au plus ; `fallback` si rien n'en reste.
+ */
+function filenameSlug(label: string, fallback: string): string {
+  return (
+    label
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '') // retire les diacritiques (é → e, ê → e)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') // retire les underscores de début/fin
+      .substring(0, 50) || fallback
+  )
+}
+
+/**
+ * Heures décimales pour un tableur réglé en français : deux décimales,
+ * séparateur virgule, celui qu'il attend pour reconnaître un nombre.
+ */
+function formatDecimalHours(hours: number): string {
+  return hours.toFixed(2).replace('.', ',')
+}
+
+/**
+ * Champ texte saisi par un utilisateur (nom, prénom, événement, exercice) dans
+ * un export d'heures : un tableur peut interpréter comme formule une valeur
+ * commençant par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot
+ * (injection CSV). Une apostrophe en tête la fait lire comme du texte.
+ */
+function textCell(value: string): string {
+  return escapeCSVField(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value)
 }
 
 /**
@@ -296,7 +422,7 @@ export const exportService = {
  *
  * Comportement:
  * - Les champs vides (null, undefined, '') sont retournés comme chaîne vide
- * - Si le champ contient le délimiteur (;), des guillemets ou des sauts de ligne,
+ * - Si le champ contient le délimiteur (;), des guillemets, un saut de ligne ou un retour chariot,
  *   il est entouré de guillemets et les guillemets internes sont échappés ("")
  *
  * @param field - Valeur du champ (peut être null/undefined)
@@ -307,8 +433,8 @@ function escapeCSVField(field: string): string {
     return ''
   }
 
-  // Si le champ contient le délimiteur, des guillemets ou des sauts de ligne
-  if (field.includes(CSV_DELIMITER) || field.includes('"') || field.includes('\n')) {
+  // Si le champ contient le délimiteur, des guillemets, un saut de ligne ou un retour chariot
+  if (field.includes(CSV_DELIMITER) || field.includes('"') || field.includes('\n') || field.includes('\r')) {
     // Échapper les guillemets en les doublant (standard CSV RFC 4180)
     const escaped = field.replace(/"/g, '""')
     return `"${escaped}"`

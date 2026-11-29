@@ -211,6 +211,33 @@ describe('Slots API - Integration Tests', () => {
       expect(res.status).toBe(400)
       expect(res.body.error).toMatch(/futur/i)
     })
+
+    it.each([
+      ['début', { startTime: '2030-09-01T08:00', endTime: '2030-09-01T10:00:00Z' }, /début invalide/],
+      ['fin', { startTime: '2030-09-01T08:00:00Z', endTime: '2030-09-01T10:00' }, /fin invalide/],
+      ['début en date seule', { startTime: '2030-09-01', endTime: '2030-09-02T10:00:00Z' }, /début invalide/],
+    ])('retourne 400 si le %s arrive sans décalage (AD-6) et ne crée rien', async (_field, times, message) => {
+      const res = await request(testServer())
+        .post(`/api/admin/events/${eventId}/slots`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...times, capacity: 5 })
+
+      expect(res.status).toBe(400)
+      expect(res.body.code).toBe('VALIDATION_ERROR')
+      expect(res.body.error).toMatch(message)
+      const created = await query(`SELECT 1 FROM slots WHERE event_id = $1 AND start_time >= '2030-01-01'`, [eventId])
+      expect(created.rowCount).toBe(0)
+    })
+
+    it('accepte un décalage explicite non nul : même instant que son équivalent UTC', async () => {
+      const res = await request(testServer())
+        .post(`/api/admin/events/${eventId}/slots`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ startTime: '2030-09-01T08:00:00-04:00', endTime: '2030-09-01T10:00:00-04:00', capacity: 5 })
+
+      expect(res.status).toBe(201)
+      expect(new Date(res.body.data.startTime).toISOString()).toBe('2030-09-01T12:00:00.000Z')
+    })
   })
 
   describe('GET /api/admin/events/:eventId/slots', () => {
@@ -379,6 +406,22 @@ describe('Slots API - Integration Tests', () => {
         })
 
       expect(res.status).toBe(400)
+    })
+
+    it.each([
+      ['début', { startTime: '2030-09-01T08:00' }],
+      ['fin', { endTime: '2030-09-01T10:00' }],
+    ])('retourne 400 si le %s modifié arrive sans décalage (AD-6), créneau intact', async (_field, body) => {
+      const before = await query<{ start_time: Date; end_time: Date }>(`SELECT start_time, end_time FROM slots WHERE id = $1`, [slotId])
+      const res = await request(testServer())
+        .put(`/api/admin/slots/${slotId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body)
+
+      expect(res.status).toBe(400)
+      expect(res.body.code).toBe('VALIDATION_ERROR')
+      const after = await query<{ start_time: Date; end_time: Date }>(`SELECT start_time, end_time FROM slots WHERE id = $1`, [slotId])
+      expect(after.rows[0]).toEqual(before.rows[0])
     })
 
     it('retourne 404 pour un ID inexistant', async () => {

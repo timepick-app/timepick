@@ -30,6 +30,11 @@ import {
   organizationLogoUpload,
   organizationLogoMulterErrorHandler,
 } from '../middleware/organizationLogoUpload'
+import {
+  getTimezonesHandler,
+  getTimezoneUsageHandler,
+  putTimezoneHandler,
+} from '../controllers/timezone-settings.controller'
 
 const router = Router()
 
@@ -63,6 +68,13 @@ router.post(
 // Chantier A1 — identité de l'organisation (contrat §Q1-Q4)
 router.get('/organization', getOrganizationHandler)
 router.put('/organization', putOrganizationSettingsHandler)
+
+// Fuseau de l'organisation (AD-2/AD-3) : route d'écriture dédiée, le PUT
+// organisation ci-dessus ne le touche pas. `usage` décide de la confirmation
+// avant un changement (FR82) ; pas de miroir setup.
+router.get('/timezones', getTimezonesHandler)
+router.get('/timezone/usage', getTimezoneUsageHandler)
+router.put('/timezone', putTimezoneHandler)
 
 // Même profil que `uploadLimiter` (uploads.routes.ts:18-24) — 30 requêtes/min/IP.
 const organizationLogoLimiter = rateLimit({

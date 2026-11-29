@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo } from 'react'
-import { format, parseISO } from 'date-fns'
+import { formatOrgDay, orgDayOf, type OrgDay } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { cn, formatSlotRangeCompact, formatSlotDuration } from '@/lib/utils'
 import type { Slot } from '@/types/slot'
@@ -126,10 +126,11 @@ function AgendaRow({
 
 export function SlotAgendaList({ slots, getHasBooked, renderAction, renderExtra }: SlotAgendaListProps) {
   const groups = useMemo(() => {
-    // Regroupement par jour de DÉBUT (un créneau = un seul groupe), tri chronologique.
-    const byDay = new Map<string, Slot[]>()
+    // Regroupement par jour de DÉBUT de l'organisation (un créneau = un seul
+    // groupe), tri chronologique.
+    const byDay = new Map<OrgDay, Slot[]>()
     for (const slot of slots) {
-      const key = format(parseISO(slot.startTime), 'yyyy-MM-dd')
+      const key = orgDayOf(slot.startTime)
       const bucket = byDay.get(key)
       if (bucket) bucket.push(slot)
       else byDay.set(key, [slot])
@@ -138,7 +139,7 @@ export function SlotAgendaList({ slots, getHasBooked, renderAction, renderExtra 
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([key, daySlots]) => {
         const sorted = [...daySlots].sort(
-          (a, b) => parseISO(a.startTime).getTime() - parseISO(b.startTime).getTime(),
+          (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
         )
         return [key, sorted] as const
       })
@@ -148,14 +149,13 @@ export function SlotAgendaList({ slots, getHasBooked, renderAction, renderExtra 
 
   return (
     <div className="@container/agenda">
-      {groups.map(([dateKey, daySlots]) => {
-        const day = parseISO(dateKey)
+      {groups.map(([day, daySlots]) => {
         return (
-          <section key={dateKey} className="border-t border-border first:border-t-0">
+          <section key={day} className="border-t border-border first:border-t-0">
             {/* Marqueur de jour — conteneur étroit uniquement */}
             <div className="px-1 pt-3 @xl/agenda:hidden">
               <Typography variant="body-xs" color="muted" className="font-medium first-letter:uppercase">
-                {format(day, 'eee d MMM', { locale: fr })}
+                {formatOrgDay(day, 'eee d MMM', { locale: fr })}
               </Typography>
             </div>
 
@@ -163,10 +163,10 @@ export function SlotAgendaList({ slots, getHasBooked, renderAction, renderExtra 
               {/* Gouttière — conteneur large uniquement (date 1×/jour) */}
               <div className="hidden @xl/agenda:block @xl/agenda:border-r @xl/agenda:border-border @xl/agenda:py-3 @xl/agenda:pr-3">
                 <Typography variant="body-sm" weight="semibold" className="leading-tight first-letter:uppercase">
-                  {format(day, 'eee', { locale: fr })}
+                  {formatOrgDay(day, 'eee', { locale: fr })}
                 </Typography>
                 <Typography variant="body-sm" color="muted" className="leading-tight">
-                  {format(day, 'd MMM', { locale: fr })}
+                  {formatOrgDay(day, 'd MMM', { locale: fr })}
                 </Typography>
               </div>
 

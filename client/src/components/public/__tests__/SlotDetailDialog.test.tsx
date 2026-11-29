@@ -2,17 +2,10 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { SlotDetailDialog } from '../SlotDetailDialog'
 import type { Slot } from '../../../types/slot'
+import { setOrgTimezone } from '../../../lib/orgTime'
 
-// Mock de date-fns : `format` (libellés de date localisés) → 'formatted_date',
-// pour neutraliser la locale. Les libellés calculés SANS `format`
-// (formatSlotDuration → « N jours », places disponibles) restent fiables.
-vi.mock('date-fns', async () => {
-  const actual = await vi.importActual('date-fns')
-  return {
-    ...actual,
-    format: vi.fn(() => 'formatted_date'),
-  }
-})
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 const mockSlot: Slot = {
   id: 'slot-1',

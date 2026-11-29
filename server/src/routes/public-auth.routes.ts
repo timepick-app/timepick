@@ -25,7 +25,8 @@ router.delete('/reservations/:id', requireAuth, reservationsController.cancelRes
 router.delete('/reservations/by-slot/:slotId', requireAuth, reservationsController.cancelReservationBySlot)
 
 // Chantier A1 — identité de l'organisation (façade publique, contrat §Q4 : expose
-// UNIQUEMENT name/logo/description + booléen façade, aucune fuite d'un autre champ app_config)
+// UNIQUEMENT name/logo/description + booléen façade + fuseau de l'organisation
+// (AD-3), aucune fuite d'un autre champ app_config)
 router.get('/organization', organizationController.getOrganizationHandler)
 
 export default router

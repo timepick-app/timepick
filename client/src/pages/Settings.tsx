@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import {
   PollingConfigPanel,
+  TimezoneConfigPanel,
+  ExercisesPanel,
   OrganizationConfigPanel,
   MagicLinkTTLCard,
   SessionTTLCard,
@@ -19,17 +21,18 @@ import { useCompactMode } from '@/hooks/useCompactMode'
 import { Typography } from '@/components/ui/typography'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { Building2, Calendar, LayoutTemplate, Lock, Mail } from 'lucide-react'
+import { Building2, Calendar, CalendarRange, LayoutTemplate, Lock, Mail } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-type TabId = 'organization' | 'calendar' | 'auth' | 'email' | 'email-template'
-const VALID_TABS: TabId[] = ['organization', 'calendar', 'auth', 'email', 'email-template']
+type TabId = 'organization' | 'calendar' | 'exercises' | 'auth' | 'email' | 'email-template'
+const VALID_TABS: TabId[] = ['organization', 'calendar', 'exercises', 'auth', 'email', 'email-template']
 
 const TAB_ITEMS = [
   { value: 'organization' as const, label: 'Organisation', icon: Building2 },
   { value: 'email' as const, label: "Serveur d'email", icon: Mail },
   { value: 'email-template' as const, label: "Modèle d'email", icon: LayoutTemplate },
   { value: 'calendar' as const, label: 'Calendrier', icon: Calendar },
+  { value: 'exercises' as const, label: 'Exercices', icon: CalendarRange },
   { value: 'auth' as const, label: 'Authentification', icon: Lock },
 ]
 
@@ -159,7 +162,13 @@ export default function Settings() {
             <OrganizationConfigPanel />
           </TabsContent>
           <TabsContent value="calendar" forceMount className={cn('mt-6', activeTab !== 'calendar' && 'hidden')}>
-            <PollingConfigPanel />
+            <div className="space-y-6">
+              <TimezoneConfigPanel />
+              <PollingConfigPanel />
+            </div>
+          </TabsContent>
+          <TabsContent value="exercises" forceMount className={cn('mt-6', activeTab !== 'exercises' && 'hidden')}>
+            <ExercisesPanel />
           </TabsContent>
           <TabsContent value="auth" forceMount className={cn('mt-6', activeTab !== 'auth' && 'hidden')}>
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">

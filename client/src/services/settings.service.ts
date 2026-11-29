@@ -1,5 +1,7 @@
 import axios from 'axios'
 import api, { type ApiResponse } from './api'
+import { ERROR_CODES, type AllowedTimezone, type TimezoneUsage } from '@timepick/shared'
+import type { ApiErrorEnvelope } from '@/types/apiError'
 import type { OrganizationSettings } from './organization.service'
 
 // Public endpoints live at the server root (outside /api). Derive root baseURL from VITE_API_URL.
@@ -161,6 +163,42 @@ export const getEmailProvidersCatalog = async (variant: 'admin' | 'setup' = 'adm
  */
 export const clearSmtpSettings = async (): Promise<void> => {
   await api.delete('/admin/settings/smtp')
+}
+
+/**
+ * Liste admise des fuseaux (identifiant IANA + décalage UTC courant), seule
+ * source des choix proposés : le serveur refuse toute autre valeur.
+ * `variant` : `'admin'` (Paramètres) ou `'setup'` (assistant d'installation).
+ */
+export const getAllowedTimezones = async (variant: 'admin' | 'setup' = 'admin'): Promise<AllowedTimezone[]> => {
+  const path = variant === 'setup' ? '/setup/timezones' : '/admin/settings/timezones'
+  const { data } = await api.get<ApiResponse<AllowedTimezone[]>>(path)
+  return data.data
+}
+
+/** Écrit le fuseau de l'organisation ; renvoie le fuseau enregistré. */
+export const saveOrganizationTimezone = async (
+  timezone: string,
+  variant: 'admin' | 'setup' = 'admin',
+): Promise<string> => {
+  const path = variant === 'setup' ? '/setup/timezone' : '/admin/settings/timezone'
+  const { data } = await api.put<ApiResponse<{ timezone: string }>>(path, { timezone })
+  return data.data.timezone
+}
+
+/**
+ * Refus `400 TIMEZONE_NOT_ALLOWED` du fuseau envoyé : il désigne le champ, donc
+ * s'affiche sous lui (R7) plutôt qu'en toast.
+ */
+export const isTimezoneNotAllowed = (err: unknown): boolean => {
+  const apiError = (err as ApiErrorEnvelope | null)?.response?.data?.error
+  return typeof apiError === 'object' && apiError?.code === ERROR_CODES.TIMEZONE_NOT_ALLOWED
+}
+
+/** Créneaux et exercices existants : décide de la confirmation d'un changement de fuseau (FR82). */
+export const getTimezoneUsage = async (): Promise<TimezoneUsage> => {
+  const { data } = await api.get<ApiResponse<TimezoneUsage>>('/admin/settings/timezone/usage')
+  return data.data
 }
 
 /**

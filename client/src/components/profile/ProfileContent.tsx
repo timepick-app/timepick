@@ -4,6 +4,8 @@ import { toast } from 'sonner'
 import { useMyProfile, useUpdateMyProfile } from '@/hooks/useMyProfile'
 import { useAuth } from '@/hooks/useAuth'
 import { useSessionTimeout } from '@/hooks/useSessionTimeout'
+import { formatOrgInstant } from '@/lib/orgTime'
+import { fr } from 'date-fns/locale'
 import {
   Card,
   CardContent,
@@ -38,12 +40,11 @@ function formatRemaining(seconds: number): string {
   return `environ ${m} min`
 }
 
-/** Date d'inscription humanisée (ex. « 12 janvier 2026 »). */
+/** Date d'inscription humanisée, jour de l'organisation (ex. « 12 janvier 2026 »). */
 function formatDate(iso?: string): string {
   if (!iso) return '—'
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+  if (Number.isNaN(new Date(iso).getTime())) return '—'
+  return formatOrgInstant(iso, 'd MMMM yyyy', { locale: fr })
 }
 
 /**

@@ -1,9 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { DataTable } from '@/components/ui/data-table'
 import { getInvitesColumns } from '../invitesColumns'
 import type { InvitationStatusUser } from '@/types/invitation'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 function makeUser(over: Partial<InvitationStatusUser>): InvitationStatusUser {
   return {
@@ -76,5 +81,19 @@ describe('invitesColumns', () => {
     ])
     // L'invité renvoyé 3× affiche le compteur ; l'invité envoyé 1× ne l'affiche pas.
     expect(screen.getByText('3')).toBeInTheDocument()
+  })
+
+  it('date et heure d’envoi dans le fuseau de l’organisation (11 juin 22:30Z = 12 juin 00:30 à Paris)', async () => {
+    renderTable([
+      makeUser({
+        invitationStatus: 'sent',
+        sentAt: '2026-06-11T22:30:00Z',
+        firstSentAt: '2026-06-11T22:30:00Z',
+        sendCount: 1,
+      }),
+    ])
+    const cell = screen.getByText('12 juin')
+    await userEvent.hover(cell)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('1re le 12 juin · dernière le 12 juin, 00:30')
   })
 })

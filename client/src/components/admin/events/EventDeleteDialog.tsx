@@ -9,6 +9,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { AlertTriangle } from 'lucide-react'
 import type { Event } from '@/hooks/useEvents'
+import { HoursImpactWarning } from '@/components/admin/HoursImpactWarning'
+import { useHoursImpact } from '@/hooks/useHours'
 
 interface EventDeleteDialogProps {
   event: Event | null
@@ -40,6 +42,8 @@ export function EventDeleteDialog({
   onConfirm,
   isDeleting = false,
 }: EventDeleteDialogProps) {
+  const hoursImpact = useHoursImpact('eventIds', event ? [event.id] : [], open)
+
   const handleConfirm = async () => {
     if (!event) return
     try {
@@ -92,6 +96,7 @@ export function EventDeleteDialog({
               </ul>
             </div>
           </div>
+          <HoursImpactWarning {...hoursImpact} />
         </div>
 
         <DialogFooter className="flex-col-reverse sm:flex-row gap-3">
@@ -107,7 +112,7 @@ export function EventDeleteDialog({
             type="button"
             variant="outline-destructive"
             onClick={handleConfirm}
-            disabled={isDeleting}
+            disabled={isDeleting || hoursImpact.isChecking}
           >
             {isDeleting ? 'Suppression...' : 'Supprimer'}
           </Button>

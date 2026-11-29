@@ -23,6 +23,12 @@ vi.mock('@/components/layout/AdminLayout', () => ({
 vi.mock('@/components/admin/PollingConfigPanel', () => ({
   PollingConfigPanel: () => <div data-testid="polling-config" />,
 }))
+vi.mock('@/components/admin/TimezoneConfigPanel', () => ({
+  TimezoneConfigPanel: () => <div data-testid="timezone-config" />,
+}))
+vi.mock('@/components/admin/ExercisesPanel', () => ({
+  ExercisesPanel: () => <div data-testid="exercises-panel" />,
+}))
 vi.mock('@/components/admin/MagicLinkTTLCard', () => ({
   MagicLinkTTLCard: () => <div data-testid="magic-link-ttl-card" />,
 }))
@@ -207,6 +213,13 @@ describe('Settings page — email-template tab extraction', () => {
       .getByTestId('email-subtabs-stub')
       .closest('[role="tabpanel"]')
     expect(templatePanel).toHaveClass('hidden')
+  })
+
+  it('opens the Exercices panel from the ?tab=exercises deep-link', () => {
+    renderAt('/admin/settings?tab=exercises')
+    expect(screen.getByRole('radio', { name: /exercices/i })).toHaveAttribute('data-state', 'on')
+    expect(screen.getByTestId('exercises-panel').closest('[role="tabpanel"]')).not.toHaveClass('hidden')
+    expect(screen.getByTestId('polling-config').closest('[role="tabpanel"]')).toHaveClass('hidden')
   })
 
   // The sidebar sub-items are NavLinks to `/admin/settings?tab=X`; the top-level

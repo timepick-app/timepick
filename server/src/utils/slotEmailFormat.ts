@@ -1,5 +1,4 @@
-import { format, isSameDay } from 'date-fns'
-import { fr } from 'date-fns/locale'
+import { formatOrgDate, formatOrgTimeH, isSameOrgDay, orgSlotLastInstant } from './orgTimezone'
 
 /**
  * Pré-format SERVEUR des variables `slot_date` / `slot_time` des e-mails de
@@ -13,33 +12,26 @@ import { fr } from 'date-fns/locale'
  * d'annulation admin) pour éviter une triple copie inline.
  *
  * Décision D-1 (revue Story 1.4) : les e-mails affichent la PLAGE DE DATES
- * (« du … au … »), jamais un décompte « N jours ». `formatSlotDuration` (client)
- * compte les jours *calendaires* (quirk : nuit 23h→01h = « 2 jours ») — on
- * évite de propager ce quirk dans les e-mails.
- */
-
-/**
- * Indique si un créneau s'étend sur plusieurs jours calendaires LOCAUX.
+ * (« du … au … »), jamais un décompte « N jours ».
  *
- * Miroir serveur de `isMultiDaySlot` (client) : compare via `isSameDay`, qui
- * raisonne en jours calendaires locaux (TZ du process, DST-safe). Les `Date`
- * proviennent de `timestamptz` (déjà converties en heure locale serveur), comme
- * pour l'affichage mono-jour actuel — aucune conversion UTC introduite (FR12).
+ * Jours et heures sont ceux de l'organisation (`orgTimezone`), jamais ceux du
+ * process : un conteneur en UTC affichait 08h00 pour un créneau de 10h00, et
+ * pouvait classer « mono-jour » un créneau de 23h à 1h. Mêmes formes que
+ * `orgSlotEmailDateSql` / `orgSlotEmailTimeSql` (e-mails de présence).
  */
-export function isMultiDaySlotServer(start: Date, end: Date): boolean {
-  return !isSameDay(start, end)
-}
 
 /**
- * Variable `slot_date` de l'e-mail.
- * - Mono-jour : `dd/MM/yyyy` (strictement inchangé — FR12).
+ * Variable `slot_date` de l'e-mail. Le jour de fin est le dernier jour occupé
+ * (`orgSlotLastInstant`, AD-7) : un créneau 20h → 00h reste d'un seul jour.
+ * - Mono-jour : `dd/MM/yyyy` (FR12).
  * - Multi-jours : `du dd/MM/yyyy au dd/MM/yyyy` (plage complète — FR11).
  */
 export function formatSlotEmailDate(start: Date, end: Date): string {
-  if (isMultiDaySlotServer(start, end)) {
-    return `du ${format(start, 'dd/MM/yyyy', { locale: fr })} au ${format(end, 'dd/MM/yyyy', { locale: fr })}`
+  const last = orgSlotLastInstant(start, end)
+  if (!isSameOrgDay(start, last)) {
+    return `du ${formatOrgDate(start)} au ${formatOrgDate(last)}`
   }
-  return format(start, 'dd/MM/yyyy', { locale: fr })
+  return formatOrgDate(start)
 }
 
 /**
@@ -49,5 +41,5 @@ export function formatSlotEmailDate(start: Date, end: Date): string {
  * pour les plages horaires).
  */
 export function formatSlotEmailTime(start: Date, end: Date): string {
-  return `${format(start, "HH'h'mm", { locale: fr })} → ${format(end, "HH'h'mm", { locale: fr })}`
+  return `${formatOrgTimeH(start)} → ${formatOrgTimeH(end)}`
 }

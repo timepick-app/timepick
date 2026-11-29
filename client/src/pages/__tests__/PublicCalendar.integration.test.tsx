@@ -16,6 +16,10 @@ vi.mock('@/services/api', () => ({
 }))
 
 import api from '@/services/api'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // Mock des hooks
 type MockPublicSlotsReturn = {

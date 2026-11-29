@@ -113,37 +113,12 @@ describe('Soft-delete slots — filtrage des lectures + garde-fous (AC2-AC8)', (
     await query(`DELETE FROM users WHERE id IN ($1, $2, $3)`, [adminId, aliceId, bobId])
   })
 
-  describe('getSlotsByEvent — 3 modes de filtrage', () => {
-    it('mode true (admin) → tous les créneaux, annulés inclus (arbitrage #1)', async () => {
-      const slots = await slotService.getSlotsByEvent(eventId, { includeCancelled: true })
+  describe('getSlotsByEvent (admin)', () => {
+    it('tous les créneaux, annulés inclus (arbitrage #1)', async () => {
+      const slots = await slotService.getSlotsByEvent(eventId)
       expect(slots.map((s) => s.id).sort()).toEqual(
         [activeSlotId, cancelledBookedSlotId, cancelledUnbookedSlotId].sort()
       )
-    })
-
-    it('mode false (défaut, public non-auth) → seulement les créneaux actifs', async () => {
-      const slots = await slotService.getSlotsByEvent(eventId)
-      expect(slots.map((s) => s.id)).toEqual([activeSlotId])
-    })
-
-    it("mode forCurrentUser → actif + créneau annulé réservé par l'inscrit, sans borne temporelle (AC2)", async () => {
-      const slots = await slotService.getSlotsByEvent(eventId, {
-        includeCancelled: 'forCurrentUser',
-        userId: aliceId,
-      })
-      // Annulé il y a 90 jours et toujours visible → aucune borne temporelle.
-      expect(slots.map((s) => s.id).sort()).toEqual(
-        [activeSlotId, cancelledBookedSlotId].sort()
-      )
-      expect(slots.find((s) => s.id === cancelledUnbookedSlotId)).toBeUndefined()
-    })
-
-    it('mode forCurrentUser pour un non-inscrit → aucun créneau annulé (AC3)', async () => {
-      const slots = await slotService.getSlotsByEvent(eventId, {
-        includeCancelled: 'forCurrentUser',
-        userId: bobId,
-      })
-      expect(slots.map((s) => s.id)).toEqual([activeSlotId])
     })
   })
 

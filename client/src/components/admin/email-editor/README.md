@@ -1,7 +1,7 @@
 # Éditeur d'e-mails MJML — surfaces à exercer avant de déclarer vérifié
 
-Ce dossier monte **un seul** composant d'éditeur (`MjmlEditorOverlay`) sur **10 surfaces** dont le
-comportement de coque diffère. Une vérification qui n'en exerce qu'une ne dit rien des neuf autres :
+Ce dossier monte **un seul** composant d'éditeur (`MjmlEditorOverlay`) sur **12 surfaces** dont le
+comportement de coque diffère. Une vérification qui n'en exerce qu'une ne dit rien des onze autres :
 le chantier de la coque du 2026-07-30 n'en avait exercé **qu'une** avant d'être déclaré vérifié, et
 c'est en ouvrant les éditeurs système après coup qu'un commentaire faux a été découvert.
 
@@ -47,7 +47,7 @@ Quatre observables, toujours les mêmes, dans cet ordre :
    restant**. Un plafond permanent coupait 144 px d'un nom d'événement pendant que 463 px restaient
    vides sur la même ligne. Le plafond de mesure, lui, reste indispensable : sans lui un nom long
    ouvre une ligne à lui seul et rompt la barre à TOUTE largeur.
-7. **Ligne Objet** — `email-subject-line`, entre la barre d'outils et le canevas, sur **les 10
+7. **Ligne Objet** — `email-subject-line`, entre la barre d'outils et le canevas, sur **les 12
    surfaces**. Quatre choses à y lire, dans cet ordre :
    - elle affiche l'objet **INTERPOLÉ**, jamais la source à jetons. Un `{{event_name}}` visible à
      l'écran est un défaut, pas un aperçu ;
@@ -91,7 +91,7 @@ Cliquer `invitation-open-editor-btn`.
 |---|---|---|
 | 3 | **template général** | la coque y est **éditable** : pastilles de structure seules, aucune pastille ambre, aucun estompage, aucun panneau — **même quand l'origine résolue remonte à la marque ou au filet d'usine**. Ce niveau est une *source* de la cascade, pas un niveau qui hérite. |
 
-### C. Les 7 éditeurs système — `/admin/settings?tab=email-template&subtab=<sous-onglet>`
+### C. Les 9 éditeurs système — `/admin/settings?tab=email-template&subtab=<sous-onglet>`
 
 Cliquer `system-open-editor-btn-<templateKey>`.
 
@@ -104,6 +104,8 @@ Cliquer `system-open-editor-btn-<templateKey>`.
 | 8 | `emails-systeme-desinscription` | Désinscription | `unregistration_confirmation` |
 | 9 | `emails-systeme-role-promu` | Promotion admin | `role_promoted` |
 | 10 | `emails-systeme-role-retrograde` | Retour membre | `role_demoted` |
+| 11 | `emails-systeme-absence` | Absence | `attendance_absent` |
+| 12 | `emails-systeme-presence-retablie` | Présence rétablie | `attendance_restored` |
 
 Attendu : en-tête **et** pied sont hérités (la coque ne s'édite que depuis l'onglet Invitation), donc
 tous deux portent liseré ambre, pastille de provenance et estompage. Le corps n'est **jamais**
@@ -112,7 +114,7 @@ deux zones éditables (accroche, signature) portent. **Aucun panneau d'héritage
 niveau événement.
 
 Portée de cet « attendu » : **observé** sur `magic_link_login` (éditeur réel le 2026-07-30, et
-asséré depuis par `tests/e2e/email-shell-locked-structure.spec.ts`). Sur les six autres, il est
+asséré depuis par `tests/e2e/email-shell-locked-structure.spec.ts`). Sur les huit autres, il est
 **déduit** du prédicat commun `isShellBlockInherited`, qui ne dépend pas de la clé de modèle. La
 déduction est solide sur la coque et ne l'est pas sur le corps : celui-ci diffère d'un modèle à
 l'autre, et c'est là que les surprises se logent.
@@ -122,7 +124,7 @@ l'autre, et c'est là que les surprises se logent.
 Cette table parle de **l'éditeur ouvert** — pastilles, estompage, badge, panneau. C'est le seul
 périmètre de ce document, et la distinction est essentielle : les modèles système sont largement
 testés **par ailleurs** (contenu composé par clé dans `__tests__/systemCanvas.test.ts`, qui couvre
-les 7 clés ; panneaux d'accueil dans `client/src/components/admin/__tests__/`), ce qui ne dit rien
+les 9 clés ; panneaux d'accueil dans `client/src/components/admin/__tests__/`), ce qui ne dit rien
 des signaux de coque une fois l'éditeur ouvert.
 
 | Surface | L'éditeur ouvert est-il gardé ? |
@@ -131,7 +133,7 @@ des signaux de coque une fois l'éditeur ouvert.
 | 2 — événement, bloc surchargé | Oui — `tests/e2e/email-shell-parts-26-2d.spec.ts` Smoke A, 2ᵉ cas + `__tests__/MjmlEditorOverlay.test.tsx` |
 | 3 — onglet Invitation | Oui — `tests/e2e/email-shell-parts-26-2d.spec.ts` Smoke D + `__tests__/MjmlEditorOverlay.test.tsx` (routage du panneau) |
 | 4 — Connexion (`magic_link_login`) | Oui, et c'est **la seule surface système** dans ce cas : `tests/e2e/email-shell-locked-structure.spec.ts` (en-tête ET pied hérités → deep-lock sur la section et tous ses descendants) et `tests/e2e/email-system-cta-lock.spec.ts` (CTA figé, zones accroche/signature éditables). Plus `__tests__/MjmlEditorOverlay.test.tsx` en unitaire, seule clé montée en `mode: 'system'`. |
-| 5 à 10 — les 6 autres éditeurs système | **Non.** Aucun test n'ouvre leur éditeur. Leur corps est testé par clé (`systemCanvas.test.ts`) et la Confirmation a même une capture Playwright — mais **de son panneau d'accueil**, pas de l'éditeur (`tests/e2e/email-editor-overlay.spec.ts`). Sur les signaux de coque, ces six surfaces reposent entièrement sur le fait qu'elles partagent le composant et le prédicat de la surface 4. |
+| 5 à 12 — les 8 autres éditeurs système | **Non.** Aucun test n'ouvre leur éditeur. Leur corps est testé par clé (`systemCanvas.test.ts`) et la Confirmation a même une capture Playwright — mais **de son panneau d'accueil**, pas de l'éditeur (`tests/e2e/email-editor-overlay.spec.ts`). Sur les signaux de coque, ces huit surfaces reposent entièrement sur le fait qu'elles partagent le composant et le prédicat de la surface 4. |
 
 Conséquence pratique : `magic_link_login` est le représentant testé de la famille système **pour
 l'éditeur**. Une modification des signaux de coque doit être ouverte à la main sur **au moins un
@@ -161,7 +163,7 @@ interpolé, trois états de badge, popover d'héritage sans champ, survie du bro
 retour au repli remontant `null`, Échap non propagé, insertion à la position du curseur, variantes
 de `magic_link_login`. `tests/e2e/email-subject.spec.ts` fait le trajet complet jusqu'à l'en-tête lu
 dans Mailpit, **au niveau modèle uniquement**. Ce qui n'est gardé par AUCUN test automatique : la
-ligne montée dans les six éditeurs système autres que `magic_link_login` — même angle mort que pour
+ligne montée dans les huit éditeurs système autres que `magic_link_login` — même angle mort que pour
 les signaux de coque, et pour la même raison. L'ouvrir à la main sur au moins un autre modèle reste
 la seule vérification qui les couvre.
 

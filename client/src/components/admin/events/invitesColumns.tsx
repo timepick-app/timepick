@@ -24,6 +24,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatFullName } from '@/lib/formatFullName'
+import { formatOrgInstant } from '@/lib/orgTime'
+import { fr } from 'date-fns/locale'
 import type { InvitationStatusType, InvitationStatusUser } from '@/types/invitation'
 
 export interface InvitesColumnsCallbacks {
@@ -51,17 +53,10 @@ export const INVITE_STATUS_OPTIONS: DataTableFacetOption[] = Object.entries(STAT
 )
 
 const fmtDate = (iso: string | null): string =>
-  iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '—'
+  iso ? formatOrgInstant(iso, 'd MMM', { locale: fr }) : '—'
 
 const fmtDateTime = (iso: string | null): string =>
-  iso
-    ? new Date(iso).toLocaleString('fr-FR', {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : ''
+  iso ? formatOrgInstant(iso, 'd MMM, HH:mm', { locale: fr }) : ''
 
 /**
  * Colonnes du tableau « Invités » fusionné (Drawbridge #42/#43/#44).

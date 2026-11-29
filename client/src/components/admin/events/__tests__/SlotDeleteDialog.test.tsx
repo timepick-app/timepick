@@ -1,7 +1,40 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import type { ReactElement, ReactNode } from 'react'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { HoursImpact } from '@timepick/shared'
 import { SlotDeleteDialog } from '../SlotDeleteDialog'
 import type { Slot } from '@/types/slot'
+
+// Le vrai `useHoursImpact` tourne : seule la couche HTTP est simulée.
+vi.mock('@/services/api', () => ({ default: { get: vi.fn() } }))
+
+import api from '@/services/api'
+
+const apiGet = vi.mocked(api.get)
+
+interface ImpactResponse {
+  data: { data: HoursImpact }
+}
+
+/** Réponse de `GET /admin/hours/impact`. */
+const impactResponse = (minutes: number, bookings: number): ImpactResponse => ({
+  data: { data: { realized: { minutes, hours: Math.round((minutes / 60) * 100) / 100 }, bookings } },
+})
+
+/** Rendu sous un QueryClient propre ; `rerender` garde le même. */
+function render(ui: ReactElement) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  )
+  return rtlRender(ui, { wrapper })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  apiGet.mockResolvedValue(impactResponse(0, 0))
+})
 
 // Mock des primitives AlertDialog (Radix) : on rend les enfants quand `open`,
 // les boutons en <button> natifs. La logique conditionnelle de wording du
@@ -110,5 +143,68 @@ describe('SlotDeleteDialog — reset du motif à la fermeture', () => {
     rerender(<SlotDeleteDialog {...baseProps} open slot={makeSlot(2)} />)
 
     expect(screen.getByRole('textbox')).toHaveValue('')
+  })
+})
+
+describe('SlotDeleteDialog — avertissement d’heures réalisées (FR78)', () => {
+  it('annuler un créneau terminé à inscrits présents affiche les heures qui disparaîtront', async () => {
+    apiGet.mockResolvedValue(impactResponse(4080, 2))
+    render(<SlotDeleteDialog {...baseProps} slot={makeSlot(2)} />)
+
+    expect(await screen.findByText('68 h réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+    expect(screen.getByText(/2 participations passées ne compteront plus/)).toBeInTheDocument()
+    expect(apiGet).toHaveBeenCalledWith('/admin/hours/impact', { params: { slotIds: 'slot-1' } })
+  })
+
+  it('n’affiche aucun avertissement d’heures sans heures réalisées', async () => {
+    render(<SlotDeleteDialog {...baseProps} slot={makeSlot(2)} />)
+
+    const button = screen.getByRole('button', { name: 'Annuler le créneau' })
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(screen.queryByText(/disparaîtr/)).not.toBeInTheDocument()
+  })
+
+  it('exige la confirmation : action désactivée tant que le chiffre n’est pas lu', async () => {
+    const onConfirm = vi.fn()
+    const pending = Promise.withResolvers<ImpactResponse>()
+    apiGet.mockReturnValue(pending.promise)
+    render(<SlotDeleteDialog {...baseProps} onConfirm={onConfirm} slot={makeSlot(1)} />)
+
+    const button = screen.getByRole('button', { name: 'Annuler le créneau' })
+    expect(button).toBeDisabled()
+    expect(screen.getByText('Vérification des heures réalisées concernées…')).toBeInTheDocument()
+    fireEvent.click(button)
+    expect(onConfirm).not.toHaveBeenCalled()
+
+    pending.resolve(impactResponse(210, 1))
+    expect(await screen.findByText('3 h 30 réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(onConfirm).not.toHaveBeenCalled()
+
+    fireEvent.click(button)
+    expect(onConfirm).toHaveBeenCalledWith('slot-1', undefined, true)
+  })
+
+  it('relit l’impact à chaque ouverture, sans présenter l’ancien chiffre comme actuel', async () => {
+    apiGet.mockResolvedValueOnce(impactResponse(210, 1))
+    const { rerender } = render(<SlotDeleteDialog {...baseProps} slot={makeSlot(1)} />)
+    expect(await screen.findByText('3 h 30 réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+
+    // Fermeture puis réouverture sur le même créneau : nouvelle lecture.
+    rerender(<SlotDeleteDialog {...baseProps} open={false} slot={makeSlot(1)} />)
+    const pending = Promise.withResolvers<ImpactResponse>()
+    apiGet.mockReturnValueOnce(pending.promise)
+    rerender(<SlotDeleteDialog {...baseProps} slot={makeSlot(1)} />)
+
+    await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('button', { name: 'Annuler le créneau' })).toBeDisabled()
+    expect(screen.getByText('Vérification des heures réalisées concernées…')).toBeInTheDocument()
+    expect(screen.queryByText(/3 h 30/)).not.toBeInTheDocument()
+
+    // Relecture échouée : l'ancien chiffre reste masqué, l'échec est dit.
+    pending.reject(new Error('Network Error'))
+    expect(await screen.findByText(/n'ont pas pu être vérifiées/)).toBeInTheDocument()
+    expect(screen.queryByText(/3 h 30/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Annuler le créneau' })).toBeEnabled()
   })
 })

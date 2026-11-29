@@ -1,4 +1,4 @@
-import { format } from 'date-fns'
+import { formatOrgInstant } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { AlertTriangle, Send } from 'lucide-react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
@@ -33,10 +33,8 @@ export function EventCancellationNotificationsSection({
   if (pending === 0 || !event) return null
 
   const plural = pending > 1
-  const formatSlot = (startISO: string, endISO: string) => {
-    const start = new Date(startISO)
-    return `${format(start, 'dd/MM/yyyy', { locale: fr })} · ${formatTimeRangeFrench(startISO, endISO)}`
-  }
+  const formatSlot = (startISO: string, endISO: string) =>
+    `${formatOrgInstant(startISO, 'dd/MM/yyyy', { locale: fr })} · ${formatTimeRangeFrench(startISO, endISO)}`
 
   return (
     <Card

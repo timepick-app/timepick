@@ -197,7 +197,7 @@ describe('useEmailTemplate hook suite', () => {
   })
 
   describe('templateKey coverage', () => {
-    it('all eight templateKey values are accepted by the mutation hook signature', () => {
+    it('every templateKey value is accepted by the mutation hook signature', () => {
       const keys: TemplateKey[] = [
         'invitation',
         'magic_link_login',
@@ -207,6 +207,8 @@ describe('useEmailTemplate hook suite', () => {
         'role_promoted',
         'role_demoted',
         'unregistration_confirmation',
+        'attendance_absent',
+        'attendance_restored',
       ]
       keys.forEach((key) => {
         const { result } = renderHook(() => usePatchEmailTemplate(key), {

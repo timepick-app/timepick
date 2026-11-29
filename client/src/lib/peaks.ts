@@ -1,19 +1,23 @@
 /**
  * Bucketing temporel pur pour le graphique « pics d'inscription » (POC).
  *
- * Principe clé : on traite l'heure locale Europe/Paris comme si c'était de
- * l'UTC (« naïve-locale »). Chaque bucket est donc représenté par un epoch ms
- * construit via `Date.UTC(...)` à partir des composantes Paris, puis formaté en
- * `timeZone: 'UTC'` — ce qui reconstitue exactement le libellé local SANS
- * dépendre d'une librairie de date (le projet s'en passe ; cf. `dashboard.ts`).
+ * Principe clé : on traite l'heure murale de l'organisation comme si c'était
+ * de l'UTC (« naïve-locale »). Chaque bucket est donc représenté par un epoch
+ * ms construit via `Date.UTC(...)` à partir des composantes de l'heure murale
+ * (`orgWallOf`). Ses composantes UTC sont celles d'un jour de l'organisation :
+ * il est relu par `orgDayOfMarker` et formaté par `formatOrgDay`, sans dépendre
+ * du fuseau du navigateur.
  * L'avantage : un axe catégoriel à pas constants (gap-fill uniforme), ce que
  * l'échelle temporelle continue actuelle ne permet pas (graduation incohérente).
  */
 
+import { fr } from 'date-fns/locale'
+import { formatOrgDay, orgDayOfMarker, orgSlotDays, orgWallOf } from './orgTime'
+
 export type Granularity = 'tenmin' | 'hour' | 'day' | 'week' | 'month'
 
 export interface PeakBucket {
-  /** epoch ms « naïve-local » (heure de Paris traitée comme UTC) : tri / gap-fill. */
+  /** epoch ms « naïve-local » (heure de l'organisation traitée comme UTC) : tri / gap-fill. */
   key: number
   /** Libellé d'axe court FR (ex. '14h', 'lun. 12', '12 juin', 'juin'). */
   label: string
@@ -51,42 +55,33 @@ const SPAN_WEEK = 400 * DAY_MS // <= 400 j → semaine ; au-delà → mois
 const ORDER: readonly Granularity[] = ['hour', 'day', 'week', 'month']
 const MAX_BUCKETS = 90
 
-// --- Formatage Intl (instances réutilisées) ---------------------------------
+// --- Libellés de jour ---------------------------------------------------------
 
-// Extraction des composantes Paris (en-US pour des chiffres stables ; hourCycle
-// 'h23' évite le quirks « 24 h » à minuit de `hour12: false` sur certains ICU).
-const parisParts = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'Europe/Paris',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
+/**
+ * Jour d'une clé naïve, formaté en français (motif date-fns de jour seulement).
+ * La clé porte l'heure murale de l'organisation dans ses composantes UTC, comme
+ * un marqueur FullCalendar : `orgDayOfMarker` en extrait le jour civil.
+ */
+function naiveDayLabel(naiveMs: number, pattern: string): string {
+  return formatOrgDay(orgDayOfMarker(new Date(naiveMs)), pattern, { locale: fr })
+}
 
-// Libellés : `timeZone: 'UTC'` car la clé EST déjà l'heure locale naïve.
-const fmtDayMonth = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' }) // "12 juin"
-const fmtDayLabel = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'short', day: 'numeric' }) // "ven. 12"
-const fmtDayFull = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }) // "vendredi 12 juin"
-const fmtMonthLabel = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', month: 'long' }) // "juin"
-const fmtMonthFull = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', month: 'long', year: 'numeric' }) // "juin 2026"
+const dayMonth = (naiveMs: number) => naiveDayLabel(naiveMs, 'd MMMM') // "12 juin"
+const dayLabel = (naiveMs: number) => naiveDayLabel(naiveMs, 'EEE d') // "ven. 12"
+const dayFull = (naiveMs: number) => naiveDayLabel(naiveMs, 'EEEE d MMMM') // "vendredi 12 juin"
+const monthLabel = (naiveMs: number) => naiveDayLabel(naiveMs, 'MMMM') // "juin"
+const monthFull = (naiveMs: number) => naiveDayLabel(naiveMs, 'MMMM yyyy') // "juin 2026"
 
-/** Composantes Paris (1-based month, minute incluse) d'un epoch ms. */
-function parisYmdHm(ts: number): { y: number; m: number; d: number; h: number; min: number } {
-  let y = 0
-  let m = 0
-  let d = 0
-  let h = 0
-  let min = 0
-  for (const p of parisParts.formatToParts(new Date(ts))) {
-    if (p.type === 'year') y = Number(p.value)
-    else if (p.type === 'month') m = Number(p.value)
-    else if (p.type === 'day') d = Number(p.value)
-    else if (p.type === 'hour') h = Number(p.value)
-    else if (p.type === 'minute') min = Number(p.value)
+/** Composantes (1-based month, minute incluse) de l'heure murale de l'organisation à un epoch ms. */
+function orgYmdHm(ts: number): { y: number; m: number; d: number; h: number; min: number } {
+  const wall = orgWallOf(ts) // YYYY-MM-DDTHH:mm:ss
+  return {
+    y: Number(wall.slice(0, 4)),
+    m: Number(wall.slice(5, 7)),
+    d: Number(wall.slice(8, 10)),
+    h: Number(wall.slice(11, 13)),
+    min: Number(wall.slice(14, 16)),
   }
-  return { y, m, d, h: h === 24 ? 0 : h, min }
 }
 
 /** Clé « lundi de la semaine » (naïve-UTC) pour une date locale (y, m 1-based, d). */
@@ -100,7 +95,7 @@ function mondayKey(y: number, m: number, d: number): number {
 
 /** Clé naïve-UTC tronquée à la granularité pour un timestamp. */
 function bucketKey(ts: number, granularity: Granularity): number {
-  const { y, m, d, h, min } = parisYmdHm(ts)
+  const { y, m, d, h, min } = orgYmdHm(ts)
   switch (granularity) {
     case 'tenmin':
       return Date.UTC(y, m - 1, d, h, Math.floor(min / 10) * 10)
@@ -146,26 +141,26 @@ function labelFor(key: number, granularity: Granularity): string {
     case 'hour':
       return hourLabel(key) // "14h"
     case 'day':
-      return fmtDayLabel.format(new Date(key)) // "ven. 12"
+      return dayLabel(key) // "ven. 12"
     case 'week':
-      return fmtDayMonth.format(new Date(key)) // "12 juin" (lundi)
+      return dayMonth(key) // "12 juin" (lundi)
     case 'month':
-      return fmtMonthLabel.format(new Date(key)) // "juin"
+      return monthLabel(key) // "juin"
   }
 }
 
 function fullLabelFor(key: number, granularity: Granularity): string {
   switch (granularity) {
     case 'tenmin':
-      return `${fmtDayMonth.format(new Date(key))}, ${tenminLabel(key)}` // "12 juin, 14h10"
+      return `${dayMonth(key)}, ${tenminLabel(key)}` // "12 juin, 14h10"
     case 'hour':
-      return `${fmtDayMonth.format(new Date(key))}, ${hourLabel(key)}` // "12 juin, 14h"
+      return `${dayMonth(key)}, ${hourLabel(key)}` // "12 juin, 14h"
     case 'day':
-      return fmtDayFull.format(new Date(key)) // "vendredi 12 juin"
+      return dayFull(key) // "vendredi 12 juin"
     case 'week':
-      return `semaine du ${fmtDayMonth.format(new Date(key))}` // "semaine du 12 juin"
+      return `semaine du ${dayMonth(key)}` // "semaine du 12 juin"
     case 'month':
-      return fmtMonthFull.format(new Date(key)) // "juin 2026"
+      return monthFull(key) // "juin 2026"
   }
 }
 
@@ -275,7 +270,7 @@ export const PRESET_LABELS: Record<Preset, string> = {
 }
 
 export interface Extent {
-  /** ms naïf-local (heure de Paris traitée comme UTC). */
+  /** ms naïf-local (heure de l'organisation traitée comme UTC). */
   from: number
   to: number
 }
@@ -303,11 +298,11 @@ function floorNaiveKey(naiveMs: number, granularity: Granularity): number {
 }
 
 /**
- * Convertit un epoch ms RÉEL en ms « naïf-local » : mêmes composantes Paris que
+ * Convertit un epoch ms RÉEL en ms « naïf-local » : mêmes composantes murales que
  * les clés de bucket, mais au pas minute (Date.UTC(y, m-1, d, h, min)).
  */
 export function toNaiveLocal(realEpochMs: number): number {
-  const { y, m, d, h, min } = parisYmdHm(realEpochMs)
+  const { y, m, d, h, min } = orgYmdHm(realEpochMs)
   return Date.UTC(y, m - 1, d, h, min)
 }
 
@@ -337,10 +332,13 @@ export function eventExtent(input: {
   } else {
     baseFrom = 0
   }
-  // Base de fin : endDate prioritaire, repli max(localTimestamps), sinon début + 1 j.
+  // Base de fin : endDate prioritaire (dernier jour occupé, AD-7 : une fin à
+  // minuit pile n'ajoute pas le lendemain), repli max(localTimestamps), sinon début + 1 j.
   let baseTo: number
   if (input.endDate !== null && input.endDate !== '') {
-    baseTo = toNaiveLocal(new Date(input.endDate).getTime())
+    const { last } = orgSlotDays(startSrc && startSrc !== '' ? startSrc : input.endDate, input.endDate)
+    const [y, m, d] = last.split('-').map(Number)
+    baseTo = Date.UTC(y, m - 1, d)
   } else if (input.localTimestamps.length > 0) {
     let max = -Infinity
     for (const t of input.localTimestamps) if (t > max) max = t
@@ -585,7 +583,7 @@ export function formatFull(naiveMs: number, granularity: Granularity): string {
 
 /** Libellé court « jour mois » FR d'une borne d'extent (naïve-local). Ex. « 12 juin ». */
 export function formatDayMonth(naiveMs: number): string {
-  return fmtDayMonth.format(new Date(naiveMs))
+  return dayMonth(naiveMs)
 }
 
 /**
@@ -612,9 +610,9 @@ export function bucketDurationLabel(granularity: Granularity): string {
 export function formatWindowLabel(from: number, to: number, granularity: Granularity): string {
   switch (granularity) {
     case 'tenmin':
-      return `${fmtDayMonth.format(new Date(from))}, ${hourLabel(from)}–${hourLabel(to)}`
+      return `${dayMonth(from)}, ${hourLabel(from)}–${hourLabel(to)}`
     case 'hour':
-      return fmtDayFull.format(new Date(from))
+      return dayFull(from)
     case 'day':
     case 'week':
     case 'month':
@@ -630,9 +628,9 @@ export function formatWindowLabel(from: number, to: number, granularity: Granula
 function formatDayMonthRange(from: number, to: number): string {
   const start = new Date(from)
   const end = new Date(to - DAY_MS)
-  if (start.getTime() === end.getTime()) return fmtDayMonth.format(start)
+  if (start.getTime() === end.getTime()) return dayMonth(from)
   if (start.getUTCFullYear() === end.getUTCFullYear() && start.getUTCMonth() === end.getUTCMonth()) {
-    return `${start.getUTCDate()} – ${end.getUTCDate()} ${fmtMonthLabel.format(end)}`
+    return `${start.getUTCDate()} – ${end.getUTCDate()} ${monthLabel(end.getTime())}`
   }
-  return `${fmtDayMonth.format(start)} – ${fmtDayMonth.format(end)}`
+  return `${dayMonth(from)} – ${dayMonth(end.getTime())}`
 }

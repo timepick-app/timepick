@@ -1,11 +1,15 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EventDetailsTab, type EventDetailsTabRef } from '../EventDetailsTab'
 import { createRef } from 'react'
 import type { Event, UseUpdateEventOptions } from '@/hooks/useEvents'
 import { getEventPublicUrl } from '@/hooks/useEvents'
+import { setOrgTimezone } from '@/lib/orgTime'
 // Toast is auto-mocked via global setup (vi.mock('sonner'))
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // Mock du hook useUpdateEvent
 const mockUpdateEvent = vi.fn()
@@ -164,6 +168,7 @@ describe('EventDetailsTab', () => {
   })
 
   it('devrait afficher le sélecteur de date d\'ouverture avec toggle activé', () => {
+    // 00h00Z le 1er février = 01h00 à Paris (19h00 le 31 janvier à New York).
     const eventWithDate = {
       ...mockEvent,
       opensAt: '2026-02-01T00:00:00Z'
@@ -179,7 +184,7 @@ describe('EventDetailsTab', () => {
 
     // Vérifier que le ToggleSwitch pour la planification est présent et activé
     expect(screen.getByTestId('toggle-isScheduled')).toBeChecked()
-    // Vérifier que le trigger affiche la date opensAt convertie en heure locale (TZ Europe/Paris)
+    // Vérifier que le trigger affiche la date opensAt dans le fuseau de l'organisation
     expect(screen.getByLabelText(/date d'ouverture des inscriptions/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/date d'ouverture des inscriptions/i)).toHaveTextContent('1 février 2026 à 01:00')
   })
@@ -232,7 +237,7 @@ describe('EventDetailsTab', () => {
 
     // Vérifier que le ToggleSwitch est activé quand opensAt est défini
     expect(screen.getByTestId('toggle-isScheduled')).toBeChecked()
-    // Vérifier que le trigger affiche la date opensAt convertie en heure locale (TZ Europe/Paris)
+    // Vérifier que le trigger affiche la date opensAt dans le fuseau de l'organisation
     expect(screen.getByLabelText(/date d'ouverture des inscriptions/i)).toHaveTextContent('1 février 2026 à 01:00')
   })
 
@@ -393,6 +398,99 @@ describe('EventDetailsTab', () => {
     )
 
     expect(screen.getByLabelText(/nom de l'événement/i)).toHaveValue('Saisie en cours')
+  })
+
+  describe('date d’ouverture saisie dans le fuseau de l’organisation (AD-6)', () => {
+    async function pickOpensAtHour(hour: string) {
+      const user = userEvent.setup()
+      await user.click(screen.getByTestId('opensAt-input'))
+      await user.click(within(screen.getByRole('listbox', { name: 'Heures' })).getByRole('option', { name: hour }))
+    }
+
+    it('activer la date d’ouverture la pose à maintenant, jour et heure de l’organisation', async () => {
+      // 03h30Z le 12 juin : 05h30 le 12 à Paris, 23h30 le 11 à New York (process).
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-06-12T03:30:00Z'))
+      try {
+        const ref = createRef<EventDetailsTabRef>()
+        render(<EventDetailsTab ref={ref} event={mockEvent} />)
+        fireEvent.click(screen.getByTestId('toggle-isScheduled'))
+
+        expect(screen.getByTestId('opensAt-input')).toHaveTextContent('12 juin 2026 à 05:30')
+        await act(async () => {
+          expect(await ref.current?.save()).toBe(true)
+        })
+        expect(mockUpdateEvent).toHaveBeenCalledWith('123', expect.objectContaining({ opensAt: '2026-06-12T03:30:00.000Z' }))
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('envoie l’heure choisie en instant de l’organisation (14h00 à Paris)', async () => {
+      const ref = createRef<EventDetailsTabRef>()
+      render(<EventDetailsTab ref={ref} event={{ ...mockEvent, opensAt: '2026-02-01T00:00:00Z' }} />)
+
+      await pickOpensAtHour('14')
+      await act(async () => {
+        expect(await ref.current?.save()).toBe(true)
+      })
+
+      // 14h00 à Paris le 1er février = 13h00Z (14h00 à New York serait 19h00Z).
+      expect(mockUpdateEvent).toHaveBeenCalledWith('123', expect.objectContaining({ opensAt: '2026-02-01T13:00:00.000Z' }))
+    })
+
+    it('refuse une heure inexistante (29/03/2026 02h30) : message sous le champ, rien n’est envoyé', async () => {
+      const ref = createRef<EventDetailsTabRef>()
+      // 08h30Z le 29 mars = 10h30 à Paris.
+      render(<EventDetailsTab ref={ref} event={{ ...mockEvent, opensAt: '2026-03-29T08:30:00Z' }} />)
+
+      await pickOpensAtHour('02')
+
+      expect(screen.getByRole('alert')).toHaveTextContent("02h30 n'existe pas le 29/03/2026 (changement d'heure)")
+      expect(screen.getByTestId('opensAt-input')).toHaveAttribute('aria-describedby', 'opensAt-error opensAt-hours-note')
+      await act(async () => {
+        expect(await ref.current?.save()).toBe(false)
+      })
+      expect(mockUpdateEvent).not.toHaveBeenCalled()
+    })
+
+    it('formulaire rouvert, seule la description modifiée : la date d’ouverture d’origine n’est pas reconvertie', async () => {
+      // SECONDE occurrence de 02h30 le 25/10/2026 (UTC+1) : reconvertie, elle deviendrait la première (00h30Z).
+      const event = { ...mockEvent, opensAt: '2026-10-25T01:30:00Z' }
+      const ref = createRef<EventDetailsTabRef>()
+      const { unmount } = render(<EventDetailsTab ref={ref} event={event} />)
+      unmount()
+      render(<EventDetailsTab ref={ref} event={event} />)
+
+      fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Nouvelle description' } })
+      await act(async () => {
+        expect(await ref.current?.save()).toBe(true)
+      })
+
+      const payload = mockUpdateEvent.mock.calls[0][1] as Record<string, unknown>
+      expect(payload.description).toContain('Nouvelle description')
+      // Champ non touché : rien n'est renvoyé, l'instant d'origine reste celui du serveur.
+      expect(payload).not.toHaveProperty('opensAt')
+    })
+  })
+
+  describe('mention « Heures de … » (FR86)', () => {
+    it('à côté du libellé de la date d’ouverture, rattachée au champ', () => {
+      render(<EventDetailsTab event={mockEvent} />)
+      expect(screen.getByText('Heures de Paris')).toHaveAttribute('id', 'opensAt-hours-note')
+      expect(screen.getByTestId('opensAt-input')).toHaveAttribute('aria-describedby', 'opensAt-hours-note')
+    })
+
+    it('absente quand les décalages coïncident (Toronto, process à New York)', () => {
+      setOrgTimezone('America/Toronto')
+      try {
+        render(<EventDetailsTab event={mockEvent} />)
+        expect(screen.queryByText(/^Heures de/)).not.toBeInTheDocument()
+        expect(screen.getByTestId('opensAt-input')).not.toHaveAttribute('aria-describedby')
+      } finally {
+        setOrgTimezone('Europe/Paris')
+      }
+    })
   })
 })
 

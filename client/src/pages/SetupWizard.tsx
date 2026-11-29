@@ -18,6 +18,8 @@ import { SetupEncryptionKeyStep } from '@/components/setup/SetupEncryptionKeySte
 import { SetupStepper } from '@/components/setup/SetupStepper';
 import type { SetupStepKey } from '@/components/setup/SetupStepper';
 import { createFirstAdmin, getSetupOrganization } from '@/services/setup.service';
+import { getAllowedTimezones } from '@/services/settings.service';
+import { prefillOrgTimezone } from '@/lib/orgTime';
 import { getSetupEncryptionKey } from '@/services/encryption-key.service';
 import type { AxiosError } from 'axios';
 import { EMAIL_RE } from '@/lib/email';
@@ -68,8 +70,11 @@ export function SetupWizard() {
     name: '',
     description: '',
     logo: '',
+    timezone: null,
   });
   const [savedOrganization, setSavedOrganization] = useState<SetupOrganizationSaved | null>(null);
+  // Fuseau en vigueur côté serveur, hydraté avec l'identité (même verrou).
+  const [savedTimezone, setSavedTimezone] = useState<string | null>(null);
 
   const {
     data: organizationSettings,
@@ -81,6 +86,29 @@ export function SetupWizard() {
     queryFn: getSetupOrganization,
   });
 
+  const {
+    data: timezones,
+    isError: isTimezonesError,
+    refetch: refetchTimezones,
+  } = useQuery({
+    queryKey: ['setup', 'timezones'],
+    queryFn: () => getAllowedTimezones('setup'),
+    // L'étape a son propre « Réessayer » : trois nouvelles tentatives
+    // bloqueraient « Continuer » plusieurs secondes et consommeraient le
+    // budget de requêtes de l'assistant, partagé par toutes les routes setup.
+    retry: false,
+  });
+  // Pré-remplissage (FR80) tant que l'installateur n'a rien choisi : dérivé au
+  // rendu, donc jamais d'écrasement d'un choix par un rechargement de la liste.
+  // Seulement une fois le fuseau en vigueur connu : sans lui, « Continuer »
+  // n'écrit rien, et un fuseau prérempli à l'écran mentirait.
+  const organizationDraft: SetupOrganizationDraft = {
+    ...organization,
+    timezone:
+      organization.timezone ??
+      (timezones && savedTimezone !== null ? prefillOrgTimezone(timezones) : null),
+  };
+
   // Hydratation unique : `savedOrganization` fait office de verrou (non-null dès
   // la première arrivée des données), donc un refetch d'arrière-plan n'écrase
   // jamais une saisie en cours. Le verrou n'est posé qu'au SUCCÈS — d'où
@@ -91,12 +119,14 @@ export function SetupWizard() {
   // payload envoyé : sans ça la comparaison « rien n'a changé » se désynchronise.
   useEffect(() => {
     if (!organizationSettings || savedOrganization) return;
-    setOrganization({
+    setOrganization((prev) => ({
+      ...prev,
       name: organizationSettings.name,
       description: organizationSettings.description,
       logo: organizationSettings.logo,
-    });
+    }));
     setSavedOrganization(toSavedOrganization(organizationSettings));
+    setSavedTimezone(organizationSettings.timezone);
   }, [organizationSettings, savedOrganization]);
 
   const steps = keyStatus
@@ -198,13 +228,18 @@ export function SetupWizard() {
                 <SetupOrganizationStep
                   onDone={() => setStep('smtp')}
                   onBack={onBack}
-                  draft={organization}
+                  draft={organizationDraft}
                   onDraftChange={(patch) => setOrganization((prev) => ({ ...prev, ...patch }))}
                   saved={savedOrganization}
                   onSaved={setSavedOrganization}
                   isLoading={isOrganizationLoading}
                   loadFailed={isOrganizationError}
                   onRetryLoad={() => void refetchOrganization()}
+                  timezones={timezones}
+                  timezonesLoadFailed={isTimezonesError}
+                  onRetryTimezones={() => void refetchTimezones()}
+                  savedTimezone={savedTimezone}
+                  onTimezoneSaved={setSavedTimezone}
                 />
               )}
 

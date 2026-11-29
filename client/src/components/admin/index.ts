@@ -1,6 +1,8 @@
 export { ExportButton } from './ExportButton'
 export { ImportUsersDialog } from './ImportUsersDialog'
 export { PollingConfigPanel } from './PollingConfigPanel'
+export { TimezoneConfigPanel } from './TimezoneConfigPanel'
+export { ExercisesPanel } from './ExercisesPanel'
 export { OrganizationConfigPanel } from './OrganizationConfigPanel'
 export { MagicLinkTTLCard } from './MagicLinkTTLCard'
 export { SessionTTLCard } from './SessionTTLCard'

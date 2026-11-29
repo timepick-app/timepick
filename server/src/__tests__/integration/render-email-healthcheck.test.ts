@@ -37,6 +37,8 @@ const ALL_KEYS: TemplateKey[] = [
   'role_promoted',
   'role_demoted',
   'unregistration_confirmation',
+  'attendance_absent',
+  'attendance_restored',
 ]
 
 /**
@@ -86,12 +88,13 @@ async function restoreEmailTemplates(): Promise<void> {
   )
 
   // account_created (023), slot_modification (025), role_promoted/role_demoted
-  // (026) et unregistration_confirmation (028) : ces rows seedées par globalSetup
-  // violent le ré-ADD des CHECK plus étroites de 013 (5 valeurs) et 023 (6 valeurs)
-  // lors du replay. On les retire avant le replay ; les migrations concernées
-  // ré-élargissent la CHECK et ré-insèrent les rows factory.
+  // (026), unregistration_confirmation (028) et attendance_absent/restored (048) :
+  // ces rows seedées par globalSetup violent le ré-ADD des CHECK plus étroites
+  // de 013 (5 valeurs), 023 (6 valeurs) et 028 (9 valeurs) lors du replay. On
+  // les retire avant le replay ; les migrations concernées ré-élargissent la
+  // CHECK et ré-insèrent les rows factory.
   await query(
-    `DELETE FROM email_templates WHERE template_key IN ('account_created', 'slot_modification', 'role_promoted', 'role_demoted', 'unregistration_confirmation')`,
+    `DELETE FROM email_templates WHERE template_key IN ('account_created', 'slot_modification', 'role_promoted', 'role_demoted', 'unregistration_confirmation', 'attendance_absent', 'attendance_restored')`,
   )
   // 027 retire magic_link_recovery de la CHECK (9→8 valeurs). Le replay de 006
   // ci-dessous re-seed magic_link_recovery (ON CONFLICT DO NOTHING) — il faut
@@ -131,6 +134,7 @@ async function restoreEmailTemplates(): Promise<void> {
     '032_add_cta_to_cancellation_confirmation.sql',
     '033_add_cta_to_unregistration_confirmation.sql',
     '034_remove_timepick_mentions_from_templates.sql',
+    '048_attendance_email_templates.sql',
   ]) {
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8')
     await query(sql)

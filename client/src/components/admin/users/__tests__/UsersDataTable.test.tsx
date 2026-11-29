@@ -12,6 +12,18 @@ vi.mock('@/hooks/useUsers', () => ({
   useBulkDeleteUsers: () => ({ mutate: mockMutate, isPending: false }),
 }))
 
+// Avertissement d'heures de la suppression groupée : aucune heure en jeu ici
+// (cas chiffrés dans UsersBulkActions.test).
+vi.mock('@/services/api', () => ({
+  default: { get: vi.fn(async () => ({ data: { data: { realized: { minutes: 0, hours: 0 }, bookings: 0 } } })) },
+}))
+
+import api from '@/services/api'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
+
 const USERS: User[] = [
   {
     id: 'u1',
@@ -120,7 +132,8 @@ describe('UsersDataTable', () => {
         opts.onSuccess({ deleted: ids.length, deletedBookings: 0, skipped: [] })
       }
     )
-    renderTable()
+    // u2 est l'administrateur connecté : la table le transmet à la barre groupée.
+    renderTable({ currentUserId: 'u2' })
 
     // Cocher les 2 lignes
     const checkboxes = screen.getAllByLabelText('Sélectionner la ligne')
@@ -135,8 +148,13 @@ describe('UsersDataTable', () => {
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText('Supprimer 2 membre(s) ?')).toBeInTheDocument()
 
-    // Cliquer le bouton de confirmation
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Supprimer' }))
+    // Cliquer le bouton de confirmation, une fois les heures concernées lues
+    const confirm = within(dialog).getByRole('button', { name: 'Supprimer' })
+    await waitFor(() => expect(confirm).toBeEnabled())
+    fireEvent.click(confirm)
+
+    // L'avertissement d'heures écarte le compte connecté, que le serveur ignore.
+    expect(api.get).toHaveBeenCalledWith('/admin/hours/impact', { params: { userIds: 'u1' } })
 
     // mockMutate doit être appelé avec les deux ids dans l'ordre de la table
     expect(mockMutate).toHaveBeenCalledWith(

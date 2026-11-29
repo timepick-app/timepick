@@ -6,7 +6,7 @@ import { sendSlotCancellationEmail, sendSlotModificationEmail } from './email.se
 import { computeSlotDiff } from '../utils/slot-diff'
 import { formatSlotEmailDate, formatSlotEmailTime } from '../utils/slotEmailFormat'
 import { formatFullName } from '../utils/nameUtils'
-import { VOLUNTEERS_AGG_FRAGMENT } from '../utils/slotSql'
+import { ADMIN_ROSTER_AGG_FRAGMENT, VOLUNTEERS_AGG_FRAGMENT } from '../utils/slotSql'
 import { ERROR_CODES } from '@timepick/shared'
 import type { Slot } from '@timepick/shared'
 
@@ -77,6 +77,18 @@ interface SlotRow {
   cancellation_reason: string | null
 }
 
+/** Row verrouillée par `updateSlot` : l'état « terminé » est lu sur l'horloge de la base. */
+interface SlotLockRow extends SlotRow {
+  has_ended: boolean
+}
+
+/**
+ * Refus de déplacer un créneau terminé (409 `SLOT_ENDED`) : dit pourquoi, et
+ * quoi remettre pour enregistrer le reste du formulaire.
+ */
+const SLOT_ENDED_MESSAGE =
+  "Ce créneau est terminé : son début et sa fin ne peuvent plus changer, car ses réservations comptent dans les heures réalisées. Remettez les horaires d'origine pour enregistrer la capacité ou la description."
+
 /**
  * Service de gestion des créneaux horaires
  * Gère les opérations CRUD pour les créneaux de participation
@@ -98,44 +110,26 @@ export const slotService = {
   },
 
   /**
-   * Lister tous les créneaux d'un événement avec compteur de réservations.
-   *
-   * Filtrage soft-delete (F7) piloté par `includeCancelled` :
-   *  - `false` (défaut, public non-auth) → seulement les créneaux actifs.
-   *  - `true` (admin) → tous les créneaux, annulés inclus (arbitrage #1).
-   *  - `'forCurrentUser'` (inscrit authentifié) → actifs + ses propres créneaux
-   *    annulés (réservés), sans aucune borne temporelle (décision #2).
+   * Lister tous les créneaux d'un événement, annulés inclus (arbitrage #1), avec
+   * compteur de réservations — surface ADMIN uniquement
+   * (`GET /api/admin/events/:eventId/slots`) : chaque créneau porte `roster`,
+   * les inscrits avec leur présence (`ADMIN_ROSTER_AGG_FRAGMENT`), donnée
+   * réservée aux administrateurs. Ne jamais l'appeler pour une surface membre
+   * ou publique : elles ont leurs propres requêtes (`getPublicSlotsByEventUuid`).
    *
    * @param eventId - UUID de l'événement
-   * @param options.includeCancelled - mode de filtrage des créneaux annulés
-   * @param options.userId - requis quand includeCancelled === 'forCurrentUser'
    * @returns Liste des créneaux triés par heure de début
    */
-  async getSlotsByEvent(
-    eventId: string,
-    options?: { includeCancelled?: boolean | 'forCurrentUser'; userId?: string }
-  ): Promise<Slot[]> {
-    const mode = options?.includeCancelled ?? false
-    const params: unknown[] = [eventId]
-    let cancelledClause = ''
-
-    if (mode === false) {
-      cancelledClause = 'AND s.cancelled_at IS NULL'
-    } else if (mode === 'forCurrentUser') {
-      params.push(options?.userId ?? null)
-      cancelledClause = `AND (s.cancelled_at IS NULL
-              OR EXISTS (SELECT 1 FROM bookings b2 WHERE b2.slot_id = s.id AND b2.user_id = $2))`
-    }
-    // mode === true → aucune clause : tous les créneaux (admin).
-
+  async getSlotsByEvent(eventId: string): Promise<Slot[]> {
     const result = await query(
       `SELECT s.*,
               (SELECT COUNT(*) FROM bookings b WHERE b.slot_id = s.id)::int as current_bookings,
-              ${VOLUNTEERS_AGG_FRAGMENT}
+              ${VOLUNTEERS_AGG_FRAGMENT},
+              ${ADMIN_ROSTER_AGG_FRAGMENT}
        FROM slots s
-       WHERE s.event_id = $1 ${cancelledClause}
+       WHERE s.event_id = $1
        ORDER BY s.start_time ASC`,
-      params
+      [eventId]
     )
     return result.rows as Slot[]
   },
@@ -219,6 +213,7 @@ export const slotService = {
    * @returns slot mis à jour + compteurs de notifications
    * @throws NotFoundError si le créneau n'existe pas
    * @throws ConflictError si le créneau est annulé
+   * @throws ConflictError `SLOT_ENDED` si le début ou la fin d'un créneau terminé change
    * @throws Error si la capacité est réduite en dessous du nombre de réservations
    */
   async updateSlot(id: string, data: UpdateSlotInput, options: { notify?: boolean } = {}): Promise<UpdateSlotResult> {
@@ -226,14 +221,26 @@ export const slotService = {
 
     const { after, diff, currentBookings } = await withTransaction(async (client) => {
       // Verrouiller la row : lit l'état avant mutation et sérialise les appels concurrents.
-      const lockRes = await client.query<SlotRow>(
-        'SELECT * FROM slots WHERE id = $1 FOR UPDATE',
+      const lockRes = await client.query<SlotLockRow>(
+        'SELECT *, end_time < NOW() AS has_ended FROM slots WHERE id = $1 FOR UPDATE',
         [id]
       )
       if (lockRes.rows.length === 0) throw new NotFoundError('Créneau non trouvé', ERROR_CODES.SLOT_NOT_FOUND)
       const beforeRow = lockRes.rows[0]
       if (beforeRow.cancelled_at !== null) {
         throw new ConflictError('Ce créneau est annulé et ne peut plus être modifié.', 'SLOT_CANCELLED')
+      }
+
+      // Heures & présences (AD-5) : les réservations d'un créneau terminé sont
+      // comptables ; le déplacer réécrirait des heures réalisées. Seul un
+      // CHANGEMENT est refusé — le formulaire renvoie toujours début et fin, une
+      // valeur identique laisse la capacité et la description modifiables.
+      if (beforeRow.has_ended) {
+        const startChanged = data.startTime !== undefined && data.startTime.getTime() !== beforeRow.start_time.getTime()
+        const endChanged = data.endTime !== undefined && data.endTime.getTime() !== beforeRow.end_time.getTime()
+        if (startChanged || endChanged) {
+          throw new ConflictError(SLOT_ENDED_MESSAGE, ERROR_CODES.SLOT_ENDED)
+        }
       }
 
       const countRes = await client.query<{ count: string }>(

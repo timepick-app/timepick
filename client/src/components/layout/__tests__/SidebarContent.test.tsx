@@ -40,6 +40,7 @@ describe('SidebarContent', () => {
     expect(screen.getByText('Tableau de bord')).toBeInTheDocument()
     expect(screen.getByText('Événements')).toBeInTheDocument()
     expect(screen.getByText('Membres')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Heures' })).toHaveAttribute('href', '/admin/heures')
     expect(screen.getByText('Paramètres')).toBeInTheDocument()
   })
 
@@ -106,6 +107,10 @@ describe('SidebarContent', () => {
     expect(screen.getByText("Modèle d'email").closest('a')).toHaveAttribute(
       'href',
       '/admin/settings?tab=email-template',
+    )
+    expect(screen.getByText('Exercices').closest('a')).toHaveAttribute(
+      'href',
+      '/admin/settings?tab=exercises',
     )
     expect(screen.getByText('Authentification').closest('a')).toHaveAttribute(
       'href',

@@ -15,6 +15,7 @@ const identity: OrganizationSettings = {
   logo: '',
   description: '',
   homepageFacade: true,
+  timezone: 'Europe/Paris',
 }
 
 function setup() {

@@ -1,12 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { SlotAgendaList } from '../SlotAgendaList'
+import { setOrgTimezone } from '@/lib/orgTime'
 import type { Slot } from '@/types/slot'
 
 /**
  * Tests du composant agenda partagé (Direction A · places E2).
  * Horloge gelée au 19 juin 2026 : le créneau du 17 est « passé », ceux des
- * 20-22 sont à venir. TZ=Europe/Paris requis (cf. run-vitest-single).
+ * 20-22 sont à venir. Process en America/New_York ; organisation posée en
+ * Europe/Paris (instants à `+02:00`, heure d'été de Paris), America/Toronto
+ * quand le test le dit.
  */
 
 const ISO = '2026-06-01T00:00:00+02:00'
@@ -37,6 +40,7 @@ describe('SlotAgendaList', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-06-19T12:00:00+02:00'))
+    setOrgTimezone('Europe/Paris')
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -95,5 +99,19 @@ describe('SlotAgendaList', () => {
     const reservedFull = makeSlot({ id: 'resfull', startTime: '2026-06-25T10:00:00+02:00', endTime: '2026-06-25T11:00:00+02:00', capacity: 10, currentBookings: 10 })
     render(<SlotAgendaList slots={[reservedFull]} getHasBooked={() => true} renderAction={() => <button type="button">x</button>} />)
     expect(screen.getAllByText('Réservé · complet').length).toBeGreaterThan(0)
+  })
+
+  it('regroupe et étiquette par jour de l\'organisation : un créneau de nuit change de jour à Toronto', () => {
+    // 22 juin 01h30 à Paris = 21 juin 19h30 à Toronto (EDT, UTC−4).
+    const night = makeSlot({ id: 'night', startTime: '2026-06-22T01:30:00+02:00', endTime: '2026-06-22T02:30:00+02:00', capacity: 4, currentBookings: 0 })
+    const { unmount } = render(<SlotAgendaList slots={[night]} renderAction={() => null} />)
+    expect(screen.getByText('lun. 22 juin')).toBeInTheDocument()
+    expect(screen.getByText('01h30 → 02h30')).toBeInTheDocument()
+    unmount()
+
+    setOrgTimezone('America/Toronto')
+    render(<SlotAgendaList slots={[night]} renderAction={() => null} />)
+    expect(screen.getByText('dim. 21 juin')).toBeInTheDocument()
+    expect(screen.getByText('19h30 → 20h30')).toBeInTheDocument()
   })
 })

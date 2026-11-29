@@ -1,4 +1,4 @@
-import { format } from 'date-fns'
+import { formatOrgInstant } from '../../lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { cn, isMultiDaySlot, formatSlotRange, formatSlotDuration } from '../../lib/utils'
 import type { SlotCardProps } from '../../types/slot'
@@ -22,7 +22,7 @@ export function SlotCard({ slot, onSelect, disabled = false, hasBooked = false, 
   const isPast = isSlotPast(slot)
   const isCancelled = isSlotCancelled(slot)
   // Plage multi-jours (FR12 / UX-DR3) : plage longue + durée « N jours » seulement
-  // si début et fin tombent des jours calendaires LOCAUX différents (DST-safe).
+  // si début et fin tombent des jours différents de l'organisation (DST-safe).
   const isMulti = isMultiDaySlot(slot.startTime, slot.endTime)
 
   // Statut sémantique unifié (palette + ordre de priorité partagés)
@@ -70,7 +70,7 @@ export function SlotCard({ slot, onSelect, disabled = false, hasBooked = false, 
           </div>
           {!isListVariant && !isMulti && (
             <p className="text-sm text-gray-500">
-              {format(new Date(slot.startTime), 'dd MMMM yyyy', { locale: fr })}
+              {formatOrgInstant(slot.startTime, 'dd MMMM yyyy', { locale: fr })}
             </p>
           )}
           {slot.description && (

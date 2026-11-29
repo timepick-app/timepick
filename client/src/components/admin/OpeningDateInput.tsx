@@ -1,35 +1,24 @@
 import { useState } from 'react'
 import { useUpdateOpeningDate } from '../../hooks/useEvents'
 import type { Event } from '../../hooks/useEvents'
-import { format } from 'date-fns'
+import { formatOrgInstant, orgDayTimeOf, orgInstantOf, type OrgDayTime } from '../../lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { Button } from '../ui/button'
 import { DateTimePicker } from '../ui/date-time-picker'
 import { Label } from '../ui/label'
-import { parseLocalDateTime, formatLocalDateTime } from '../../lib/datetime'
 
 interface OpeningDateInputProps {
   event: Event
 }
 
 /**
- * Formatage de date lisible en français selon l'AC: "1er février 2026 à 09h00"
- * @param dateString - Date ISO 8601
+ * Formatage de date lisible en français selon l'AC: "1er février 2026 à 09h00",
+ * dans le fuseau de l'organisation.
+ * @param dateString - Instant ISO 8601 à décalage
  * @returns Date formatée (ex: "1er février 2026 à 09h00")
  */
-const formatOpeningDate = (dateString: string): string => {
-  const date = new Date(dateString)
-  const day = date.getDate()
-  const month = format(date, 'MMMM', { locale: fr })
-  const year = date.getFullYear()
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-
-  // Gestion du "1er" pour le premier jour du mois
-  const dayStr = day === 1 ? '1er' : `${day}`
-
-  return `${dayStr} ${month} ${year} à ${hours}h${minutes}`
-}
+const formatOpeningDate = (dateString: string): string =>
+  formatOrgInstant(dateString, "d MMMM yyyy 'à' HH'h'mm", { locale: fr }).replace(/^1\s/, '1er ')
 
 /**
  * OpeningDateInput Component
@@ -44,28 +33,22 @@ export function OpeningDateInput({ event }: OpeningDateInputProps) {
   const { updateOpeningDate, isUpdating } = useUpdateOpeningDate()
   const [isOpen, setIsOpen] = useState(false)
 
-  // Convertir la date existante (ISO) en chaîne locale datetime-local pour l'état
-  const getDateTimeLocalValue = (dateString: string | null) => {
-    if (!dateString) return ''
-    const date = new Date(dateString)
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
-    const hours = String(date.getHours()).padStart(2, '0')
-    const minutes = String(date.getMinutes()).padStart(2, '0')
-    return `${year}-${month}-${day}T${hours}:${minutes}`
-  }
+  // Jour + heure de l'organisation de la date existante (AD-6).
+  const initialValue: OrgDayTime | null = event.opensAt ? orgDayTimeOf(event.opensAt) : null
+  const [localValue, setLocalValue] = useState<OrgDayTime | null>(initialValue)
 
-  const [localValue, setLocalValue] = useState(getDateTimeLocalValue(event.opensAt))
+  // Non touchée, la date d'origine repart telle quelle ; sinon seule conversion
+  // de la saisie (`orgInstantOf`). Heure inexistante = erreur sous le champ.
+  const untouched =
+    localValue !== null && initialValue !== null &&
+    localValue.day === initialValue.day && localValue.time === initialValue.time
+  const result = localValue && !untouched ? orgInstantOf(localValue.day, localValue.time) : null
+  const error = result && !result.ok ? result.message : null
 
   const handleSave = async () => {
+    if (!localValue || error) return
     try {
-      if (localValue) {
-        const date = new Date(localValue)
-        await updateOpeningDate(event.id, date.toISOString())
-      } else {
-        await updateOpeningDate(event.id, null)
-      }
+      await updateOpeningDate(event.id, result?.ok ? result.instant : event.opensAt)
       setIsOpen(false)
     } catch {
       // Erreur gérée dans le hook
@@ -75,7 +58,7 @@ export function OpeningDateInput({ event }: OpeningDateInputProps) {
   const handleClear = async () => {
     try {
       await updateOpeningDate(event.id, null)
-      setLocalValue('')
+      setLocalValue(null)
       setIsOpen(false)
     } catch {
       // Erreur gérée dans le hook
@@ -125,11 +108,20 @@ export function OpeningDateInput({ event }: OpeningDateInputProps) {
 
       <DateTimePicker
         id="opening-date-input"
-        value={parseLocalDateTime(localValue)}
-        onChange={(d) => setLocalValue(formatLocalDateTime(d))}
+        value={localValue}
+        onChange={setLocalValue}
         disabled={isUpdating}
         aria-label="Date d'ouverture des inscriptions"
+        aria-invalid={!!error || undefined}
+        aria-describedby={error ? 'opening-date-error' : undefined}
+        className={error ? 'border-destructive focus-visible:ring-destructive' : undefined}
       />
+      {/* E1 — heure inexistante (passage à l'heure d'été) : rien n'est envoyé. */}
+      {error && (
+        <p id="opening-date-error" className="text-xs text-destructive" role="alert">
+          {error}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {event.opensAt && (
@@ -147,7 +139,7 @@ export function OpeningDateInput({ event }: OpeningDateInputProps) {
           variant="outline"
           onClick={() => {
             setIsOpen(false)
-            setLocalValue(getDateTimeLocalValue(event.opensAt))
+            setLocalValue(initialValue)
           }}
           disabled={isUpdating}
           size="sm"
@@ -156,7 +148,8 @@ export function OpeningDateInput({ event }: OpeningDateInputProps) {
         </Button>
         <Button
           onClick={handleSave}
-          disabled={isUpdating || !localValue}
+          disabled={isUpdating || !localValue || !!error}
+          aria-describedby={error ? 'opening-date-error' : undefined}
           size="sm"
         >
           {isUpdating ? 'Enregistrement...' : 'Enregistrer'}

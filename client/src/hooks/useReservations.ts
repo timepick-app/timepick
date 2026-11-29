@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AxiosError } from 'axios'
 import api from '../services/api'
 import { toast } from '../services/toast.service'
+import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import type { Booking, BookingCreated, CreateReservationInput } from '../types/booking'
 
 /**
@@ -92,7 +93,9 @@ export const useCancelReservation = () => {
       } else if (error.response?.status === 401) {
         toast.error('Vous devez être connecté pour annuler une réservation.')
       } else {
-        toast.error('Erreur lors de l\'annulation. Réessayez.')
+        // 409 SLOT_PAST (créneau terminé entre l'affichage et le clic) : le
+        // message serveur dit que la réservation est conservée.
+        toast.error(userFacingErrorMessage(error, 'Erreur lors de l\'annulation. Réessayez.'))
       }
     },
   })
@@ -132,7 +135,9 @@ export const useCancelReservationBySlot = () => {
       } else if (error.response?.status === 401) {
         toast.error('Vous devez être connecté pour annuler une réservation.')
       } else {
-        toast.error('Erreur lors de l\'annulation. Réessayez.')
+        // 409 SLOT_PAST (créneau terminé entre l'affichage et le clic) : le
+        // message serveur dit que la réservation est conservée.
+        toast.error(userFacingErrorMessage(error, 'Erreur lors de l\'annulation. Réessayez.'))
       }
     },
   })

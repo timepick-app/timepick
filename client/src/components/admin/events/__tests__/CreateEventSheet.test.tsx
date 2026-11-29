@@ -1,9 +1,13 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { toast } from 'sonner'
 import type { ReactNode } from 'react'
 import { CreateEventSheet } from '../CreateEventSheet'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+// Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
+setOrgTimezone('Europe/Paris')
 
 // --- Mocks ---
 
@@ -88,6 +92,34 @@ describe('CreateEventSheet', () => {
     })
   })
 
+  it('transmet la date d’ouverture saisie en instant de l’organisation (14h00 à Paris)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-02-01T09:00:00Z'))
+    try {
+      const user = userEvent.setup()
+      mockCreateEvent.mockResolvedValue({ id: 'event-123', name: 'Mon Événement' })
+      render(<CreateEventSheet open={true} onOpenChange={vi.fn()} />)
+
+      await user.type(screen.getByLabelText(/Nom/i), 'Mon Événement')
+      await user.click(screen.getByRole('switch', { name: /Date d'ouverture/i }))
+      await user.click(screen.getByTestId('opensAt-input'))
+      await user.click(within(screen.getByRole('listbox', { name: 'Heures' })).getByRole('option', { name: '14' }))
+      await user.keyboard('{Escape}')
+      await user.click(screen.getByRole('button', { name: 'Créer' }))
+
+      // 14h00 à Paris le 1er février = 13h00Z (14h00 à New York serait 19h00Z).
+      await waitFor(() => {
+        expect(mockCreateEvent).toHaveBeenCalledWith({
+          name: 'Mon Événement',
+          description: '',
+          opensAt: '2026-02-01T13:00:00.000Z',
+        })
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('affiche une erreur sur le champ Nom en cas de réponse 409 (nom déjà pris)', async () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()
@@ -161,5 +193,24 @@ describe('CreateEventSheet', () => {
       expect(vi.mocked(toast.error)).toHaveBeenCalled()
     })
     expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('mention « Heures de … » (FR86) dans l’en-tête, à côté du titre, rattachée au champ date d’ouverture', () => {
+    render(<CreateEventSheet open={true} onOpenChange={vi.fn()} />)
+    const note = screen.getByText('Heures de Paris')
+    expect(note).toHaveAttribute('id', 'opensAt-hours-note')
+    expect(screen.getByRole('heading', { name: 'Nouvel événement' }).parentElement).toContainElement(note)
+    expect(screen.getByTestId('opensAt-input')).toHaveAttribute('aria-describedby', 'opensAt-hours-note')
+  })
+
+  it('aucune mention quand les décalages coïncident (Toronto, process à New York)', () => {
+    setOrgTimezone('America/Toronto')
+    try {
+      render(<CreateEventSheet open={true} onOpenChange={vi.fn()} />)
+      expect(screen.queryByText(/^Heures de/)).not.toBeInTheDocument()
+      expect(screen.getByTestId('opensAt-input')).not.toHaveAttribute('aria-describedby')
+    } finally {
+      setOrgTimezone('Europe/Paris')
+    }
   })
 })

@@ -13,6 +13,22 @@ const RAW_PALETTE =
 const PALETTE_MESSAGE =
   'Palette Tailwind brute dans un className : utiliser un composant ui/ (Banner, Badge, Alert) ou un token sémantique (text-destructive, bg-muted).'
 
+/**
+ * Garde AD-4 (fuseau de l'organisation) : formater une date, la rattacher à un
+ * jour ou lire une heure passe par `src/lib/orgTime.ts`, jamais par le fuseau
+ * du navigateur.
+ */
+const ORG_TIME_MESSAGE =
+  "Fuseau du navigateur : passer par `@/lib/orgTime` (formatOrgInstant, formatOrgDay, orgDayOf, orgDayTimeOf, orgInstantOf…), seul détenteur du fuseau de l'organisation (AD-4)."
+/** Imports date-fns sans fuseau : durées et validité d'un instant, aucun jour civil ni heure murale. */
+const DATE_FNS_TIMEZONE_FREE = ['isValid', 'differenceInMinutes', 'formatDistanceToNow']
+/** Méthodes de `Date` qui lisent ou écrivent dans le fuseau du navigateur. */
+const LOCAL_DATE_METHODS = [
+  'getFullYear', 'getMonth', 'getDate', 'getDay', 'getHours', 'getMinutes', 'getTimezoneOffset',
+  'setFullYear', 'setMonth', 'setDate', 'setHours', 'setMinutes',
+  'toLocaleString', 'toLocaleDateString', 'toLocaleTimeString', 'toDateString', 'toTimeString',
+]
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -85,6 +101,30 @@ export default defineConfig([
     files: ['src/pages/design-system/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': 'off',
+    },
+  },
+  {
+    // Garde AD-4, niveau erreur, partout (ui/ et design-system/ compris) sauf
+    // le détenteur du fuseau et ses tests, et le test qui vérifie le fuseau du
+    // process lui-même (il doit le lire : c'est son objet).
+    files: ['**/*.{ts,tsx}'],
+    ignores: [
+      'src/lib/orgTime.ts',
+      'src/lib/__tests__/orgTime.test.ts',
+      'src/__tests__/process-timezone.test.ts',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [
+          { name: 'date-fns', allowImportNames: DATE_FNS_TIMEZONE_FREE, message: ORG_TIME_MESSAGE },
+          { name: '@date-fns/tz', message: ORG_TIME_MESSAGE },
+        ],
+        patterns: [{ group: ['date-fns/*', '!date-fns/locale'], message: ORG_TIME_MESSAGE }],
+      }],
+      'no-restricted-properties': ['error',
+        ...LOCAL_DATE_METHODS.map((property) => ({ property, message: ORG_TIME_MESSAGE })),
+        { object: 'Intl', property: 'DateTimeFormat', message: ORG_TIME_MESSAGE },
+      ],
     },
   },
 ])

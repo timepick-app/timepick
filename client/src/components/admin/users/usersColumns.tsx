@@ -1,4 +1,5 @@
-import { format, isValid } from 'date-fns'
+import { isValid } from 'date-fns'
+import { formatOrgInstant } from '@/lib/orgTime'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -87,10 +88,10 @@ export function getUsersColumns({
       accessorKey: 'createdAt',
       header: 'Inscrit le',
       cell: ({ row }) => {
-        const date = new Date(row.original.createdAt)
+        const createdAt = row.original.createdAt
         return (
           <span className="text-muted-foreground">
-            {isValid(date) ? format(date, 'dd/MM/yyyy') : '—'}
+            {isValid(new Date(createdAt)) ? formatOrgInstant(createdAt, 'dd/MM/yyyy') : '—'}
           </span>
         )
       },

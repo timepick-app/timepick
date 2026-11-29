@@ -24,9 +24,10 @@ export const SYSTEM_EDIT_SIG_CLASS = SYSTEM_EDITABLE_ZONE_CLASSES[1]
 
 /**
  * Bloc figé au milieu du canvas par clé — miroir de `SYSTEM_TEMPLATE_SKELETONS`.
- * Pour les 4 templates avec CTA : bouton MJML figé (jamais sérialisé vers le serveur).
- * Pour cancellation_confirmation : bloc détails (Événement/Date/Horaires/motif/lien)
- * qui reste verrouillé en lecture, l'admin ne peut éditer que l'accroche et la signature.
+ * Pour les templates à CTA seul : bouton MJML figé (jamais sérialisé vers le serveur).
+ * Pour les templates de créneau (annulation, désinscription, absence, présence
+ * rétablie) : bloc détails (Événement/Date/Horaires, motif, lien) qui reste
+ * verrouillé en lecture, l'admin ne peut éditer que l'accroche et la signature.
  */
 const SYSTEM_FIXED_MIDDLE: Record<SystemTemplateKey, string> = {
   magic_link_login: `<mj-button href="{{magic_link}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>`,
@@ -43,6 +44,14 @@ const SYSTEM_FIXED_MIDDLE: Record<SystemTemplateKey, string> = {
     <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
     <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
     <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Voir les créneaux disponibles</mj-button>`,
+  attendance_absent: `<mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
+    <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
+    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>`,
+  attendance_restored: `<mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
+    <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
+    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>`,
 }
 
 /**

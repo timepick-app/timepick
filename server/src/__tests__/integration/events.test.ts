@@ -162,15 +162,23 @@ describe('Events API', () => {
       expect(res.body.data.opensAt).toBeNull()
     })
 
-    it('F4 — opensAt datetime-local naïf accepté et persisté', async () => {
-      const name = `Événement datetime-local-${Date.now()}`
+    it('F4 — opensAt sans fuseau refusé : le serveur ne devine pas le fuseau de la saisie', async () => {
       const res = await request(testServer())
         .post('/api/admin/events')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ name, opensAt: '2026-09-01T08:00' })
+        .send({ name: `Événement naïf-${Date.now()}`, opensAt: '2026-09-01T08:00' })
+
+      expect(res.status).toBe(400)
+    })
+
+    it('F4 — opensAt avec fuseau persisté à l’instant exact', async () => {
+      const res = await request(testServer())
+        .post('/api/admin/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: `Événement ISO-${Date.now()}`, opensAt: '2026-09-01T08:00:00+02:00' })
 
       expect(res.status).toBe(201)
-      expect(res.body.data.opensAt).not.toBeNull()
+      expect(new Date(res.body.data.opensAt).toISOString()).toBe('2026-09-01T06:00:00.000Z')
     })
 
     it('P3 — nom composé uniquement d\'espaces retourne 400', async () => {

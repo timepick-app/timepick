@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/select'
 import { Typography } from '@/components/ui/typography'
 import { cn } from '@/lib/utils'
-import { Mail, KeyRound, CheckCircle, RotateCcw, UserPlus, CalendarX2, ShieldCheck, ShieldOff, UserMinus, type LucideIcon } from 'lucide-react'
+import { Mail, KeyRound, CheckCircle, RotateCcw, UserPlus, CalendarX2, ShieldCheck, ShieldOff, UserMinus, UserX, UserCheck, type LucideIcon } from 'lucide-react'
 import { EmailInvitationTemplatePanel } from './EmailInvitationTemplatePanel'
 import { EmailSystemTemplatePanel, SYSTEM_TEMPLATE_LABELS } from './EmailSystemTemplatePanel'
 import { EmailReservationConfirmationPanel } from './EmailReservationConfirmationPanel'
@@ -56,7 +56,7 @@ import type {
 const RESET_ALL_BUTTON_LABEL = "Réinitialiser tous les modèles d'emails"
 const RESET_ALL_DIALOG_TITLE = "Réinitialiser tous les modèles d'emails ?"
 const RESET_ALL_DIALOG_DESCRIPTION =
-  "Le design partagé (en-tête, fond, marges) et le contenu des 8 modèles (invitation, connexion, confirmation, création de compte, annulation, désinscription, promotion administrateur, retour au rang de membre) reviendront à l'usine. Les événements et l'identité visuelle sont préservés. Cette action est immédiate et écrase le contenu courant."
+  "Le design partagé (en-tête, fond, marges) et le contenu des 10 modèles (invitation, connexion, confirmation, création de compte, annulation, désinscription, promotion administrateur, retour au rang de membre, absence, présence rétablie) reviendront à l'usine. Les événements et l'identité visuelle sont préservés. Cette action est immédiate et écrase le contenu courant."
 const RESET_ALL_CONFIRM_LABEL = 'Réinitialiser'
 
 const SUBTAB_ITEMS: { value: EmailSubtabId; label: string; icon: LucideIcon }[] = [
@@ -72,6 +72,8 @@ const SUBTAB_ITEMS: { value: EmailSubtabId; label: string; icon: LucideIcon }[] 
   { value: 'emails-systeme-desinscription', label: 'Désinscription', icon: UserMinus },
   { value: 'emails-systeme-role-promu', label: 'Promotion admin', icon: ShieldCheck },
   { value: 'emails-systeme-role-retrograde', label: 'Retour membre', icon: ShieldOff },
+  { value: 'emails-systeme-absence', label: 'Absence', icon: UserX },
+  { value: 'emails-systeme-presence-retablie', label: 'Présence rétablie', icon: UserCheck },
 ]
 
 /**
@@ -93,6 +95,8 @@ const SUBTAB_TO_TEMPLATE: Record<
   'emails-systeme-desinscription': { mode: 'system', templateKey: 'unregistration_confirmation' },
   'emails-systeme-role-promu': { mode: 'system', templateKey: 'role_promoted' },
   'emails-systeme-role-retrograde': { mode: 'system', templateKey: 'role_demoted' },
+  'emails-systeme-absence': { mode: 'system', templateKey: 'attendance_absent' },
+  'emails-systeme-presence-retablie': { mode: 'system', templateKey: 'attendance_restored' },
 }
 
 interface EmailSettingsSubtabsProps {
@@ -108,7 +112,7 @@ export const EmailSettingsSubtabs = ({
   const [resetAllOpen, setResetAllOpen] = useState(false)
 
   // Conductor (2026-06-22) — cet unique composant possède désormais l'éditeur
-  // GrapesJS pour les 8 modèles. `editingSubtab` désigne le modèle en cours
+  // GrapesJS pour tous les modèles. `editingSubtab` désigne le modèle en cours
   // d'édition (null = fermé). Les panneaux (cartes « muettes ») demandent
   // l'ouverture via `onOpenEditor`.
   const [editingSubtab, setEditingSubtab] = useState<EmailSubtabId | null>(null)
@@ -357,9 +361,37 @@ export const EmailSettingsSubtabs = ({
             onOpenEditor={() => setEditingSubtab('emails-systeme-role-retrograde')}
           />
         </TabsContent>
+
+        <TabsContent
+          value="emails-systeme-absence"
+          forceMount
+          className={cn(
+            'mt-6',
+            activeSubtab !== 'emails-systeme-absence' && 'hidden',
+          )}
+        >
+          <EmailSystemTemplatePanel
+            templateKey="attendance_absent"
+            onOpenEditor={() => setEditingSubtab('emails-systeme-absence')}
+          />
+        </TabsContent>
+
+        <TabsContent
+          value="emails-systeme-presence-retablie"
+          forceMount
+          className={cn(
+            'mt-6',
+            activeSubtab !== 'emails-systeme-presence-retablie' && 'hidden',
+          )}
+        >
+          <EmailSystemTemplatePanel
+            templateKey="attendance_restored"
+            onOpenEditor={() => setEditingSubtab('emails-systeme-presence-retablie')}
+          />
+        </TabsContent>
       </Tabs>
 
-      {/* Conductor — l'unique <MjmlEditorOverlay> pour les 8 modèles.
+      {/* Conductor — l'unique <MjmlEditorOverlay> pour tous les modèles.
           `key` = editingSubtab : le switch re-key l'overlay (init GrapesJS
           fraîche). Rendu uniquement quand un modèle est en édition ET ses
           données sont résolues. */}
@@ -404,7 +436,7 @@ export const EmailSettingsSubtabs = ({
               fallbackSubject: systemTpl.defaultSubject,
               level: 'template',
               // Présents pour magic_link_login SEUL ; leur absence est ce qui
-              // masque le sélecteur de variante sur les sept autres.
+              // masque le sélecteur de variante sur les autres modèles système.
               subjectAdmin: systemTpl.subjectAdmin,
               fallbackSubjectAdmin: systemTpl.defaultSubjectAdmin,
               variables: systemTpl.subjectVariables,

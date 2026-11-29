@@ -20,6 +20,8 @@ import * as configController from '../controllers/config.controller'
 import { validateUserEmail } from '../controllers/emailValidator.controller'
 import { getEditorContextHandler } from '../controllers/editor-context.controller'
 import * as exportController from '../controllers/export.controller'
+import * as exercisesController from '../controllers/exercises.controller'
+import * as hoursController from '../controllers/hours.controller'
 
 const router = Router()
 
@@ -61,6 +63,21 @@ router.get('/config/polling-interval', configController.getPollingInterval)
 router.put('/config/polling-interval', configController.updatePollingInterval)
 router.get('/config/magic-link', configController.getMagicLinkConfig)
 router.put('/config/magic-link', configController.updateMagicLinkConfig)
+
+// Exercices (heures & présences)
+router.get('/exercises', exercisesController.listExercises)
+router.post('/exercises', exercisesController.createExercise)
+router.put('/exercises/:id', exercisesController.updateExercise)
+router.delete('/exercises/:id', exercisesController.deleteExercise)
+router.put('/exercises/:id/reference', exercisesController.setReferenceExercise)
+
+// Heures réalisées (heures & présences)
+router.get('/hours', hoursController.getHoursTable)
+router.get('/hours/export', hoursController.exportHours)
+router.get('/hours/impact', hoursController.getHoursImpact)
+
+// Présence des inscrits (heures & présences)
+router.put('/bookings/:id/attendance', hoursController.setAttendance)
 
 // Editor context
 router.get('/editor-context', getEditorContextHandler)

@@ -8,6 +8,7 @@ import { query } from '../../db'
 import { testServer } from '../helpers/test-server'
 import { adminActionLimiter } from '../../middleware/adminActionLimiter'
 import * as shellPartsService from '../../services/shell-parts.service'
+import { composeSystemTemplate, type SystemTemplateKey } from '../../services/email-templates.service'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
 
@@ -39,7 +40,7 @@ describe('Email Templates API', () => {
   afterEach(async () => {
     await query(
       `UPDATE email_templates SET body_mjml = default_body_mjml WHERE template_key = ANY($1)`,
-      [['invitation', 'magic_link_login', 'reservation_confirmation', 'account_created', 'cancellation_confirmation', 'role_promoted', 'role_demoted', 'unregistration_confirmation']],
+      [['invitation', 'magic_link_login', 'reservation_confirmation', 'account_created', 'cancellation_confirmation', 'role_promoted', 'role_demoted', 'unregistration_confirmation', 'attendance_absent', 'attendance_restored']],
     )
   })
 
@@ -315,6 +316,8 @@ describe('Email Templates API', () => {
       'role_promoted',
       'role_demoted',
       'unregistration_confirmation',
+      'attendance_absent',
+      'attendance_restored',
     ]
     // shell_parts.owner_id is TEXT with no FK (migration 009), so a synthetic
     // UUID stands in for an event override without needing a real event row.
@@ -356,17 +359,17 @@ describe('Email Templates API', () => {
       await query("UPDATE email_brand_settings SET primary_color = '#18181b' WHERE id = 1")
     })
 
-    it('resets the 8 UI bodies to factory (data.templatesReset === 8)', async () => {
+    it('resets the 10 UI bodies to factory (data.templatesReset === 10)', async () => {
       const res = await request(testServer()).post(ENDPOINT).set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
-      expect(res.body.data.templatesReset).toBe(8)
+      expect(res.body.data.templatesReset).toBe(10)
 
       const { rows } = await query<{ body_mjml: string; default_body_mjml: string }>(
         `SELECT body_mjml, default_body_mjml FROM email_templates WHERE template_key = ANY($1)`,
         [UI_KEYS],
       )
-      expect(rows).toHaveLength(8)
+      expect(rows).toHaveLength(10)
       for (const row of rows) {
         expect(row.body_mjml).toBe(row.default_body_mjml)
       }
@@ -440,7 +443,7 @@ describe('Email Templates API', () => {
 
       const r2 = await request(testServer()).post(ENDPOINT).set('Authorization', `Bearer ${adminToken}`)
       expect(r2.status).toBe(200)
-      expect(r2.body.data.templatesReset).toBe(8)
+      expect(r2.body.data.templatesReset).toBe(10)
       expect(r2.body.data.shellPartsDeleted).toBe(0)
 
       const { rows } = await query<{ body_mjml: string; default_body_mjml: string }>(
@@ -522,5 +525,37 @@ describe('Email Templates API', () => {
 
       expect(res.status).toBe(403)
     })
+  })
+})
+
+/**
+ * Les corps d'usine sont écrits deux fois : en SQL (migrations) et en
+ * TypeScript (`SYSTEM_TEMPLATE_SKELETONS`). À la première édition admin, le
+ * corps stocké est RECOMPOSÉ depuis le squelette : un écart entre les deux
+ * changerait silencieusement l'e-mail (bouton, variables du bloc figé). Hors
+ * zones éditables, les deux doivent coïncider octet pour octet, pour chaque
+ * modèle système semé en base.
+ */
+describe("Squelettes système ⇄ corps d'usine en base", () => {
+  const withZones = (body: string, intro: string, sig: string) =>
+    body
+      .replace(/(<!-- INTRO:START -->\s*<mj-text[^>]*>)[\s\S]*?(<\/mj-text>)/, `$1${intro}$2`)
+      .replace(/(<!-- SIG:START -->\s*<mj-text[^>]*>)[\s\S]*?(<\/mj-text>)/, `$1${sig}$2`)
+
+  it('chaque modèle système semé est identique à son squelette hors accroche et signature', async () => {
+    const { rows } = await query<{ template_key: SystemTemplateKey; default_body_mjml: string }>(
+      `SELECT template_key, default_body_mjml FROM email_templates
+        WHERE template_key NOT IN ('invitation', 'slot_modification')
+        ORDER BY template_key`,
+    )
+
+    expect(rows.map((r) => r.template_key)).toEqual(expect.arrayContaining(['attendance_absent', 'attendance_restored']))
+    for (const row of rows) {
+      const composed = composeSystemTemplate({ templateKey: row.template_key, introText: '§INTRO§', signatureText: '§SIG§' })
+      expect({ key: row.template_key, body: withZones(row.default_body_mjml, '§INTRO§', '§SIG§') }).toEqual({
+        key: row.template_key,
+        body: composed,
+      })
+    }
   })
 })

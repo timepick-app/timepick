@@ -3,6 +3,8 @@ import api from '../services/api'
 import { toast } from 'sonner'
 import type { User } from '@/types/user'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import { formatOrgInstant } from '@/lib/orgTime'
+import { fr } from 'date-fns/locale'
 
 import type { Event, CreateEventInput, UpdateEventInput } from '@/types/event'
 export type { Event, CreateEventInput, UpdateEventInput }
@@ -206,14 +208,7 @@ export const useUpdateOpeningDate = () => {
         }
       })
       if (updatedEvent.opensAt) {
-        const date = new Date(updatedEvent.opensAt)
-        toast.success(`Date d'ouverture fixée au ${date.toLocaleDateString('fr-FR', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit'
-        })}`)
+        toast.success(`Date d'ouverture fixée au ${formatOrgInstant(updatedEvent.opensAt, "d MMMM yyyy 'à' HH:mm", { locale: fr })}`)
       } else {
         toast.success('Date d\'ouverture supprimée (ouverture immédiate)')
       }

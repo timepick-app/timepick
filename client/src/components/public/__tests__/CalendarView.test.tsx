@@ -3,11 +3,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CalendarView } from '../CalendarView'
 import FullCalendar from '@fullcalendar/react'
 import type { Slot } from '@/types/slot'
+import { setOrgTimezone } from '@/lib/orgTime'
 
-// Zone prescrite pour les assertions « piège UTC » (story 1.1, NFR1 — DST).
-// Déterministes uniquement sous Europe/Paris → exécutées via `TZ=Europe/Paris`,
-// skippées ailleurs (cf. lib/__tests__/utils.test.ts).
-const isParisTZ = Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Paris'
+// Process en America/New_York (vitest.config.ts), organisation posée en
+// Europe/Paris : chaque heure murale ou jour attendu diffère de ce que donnerait
+// une lecture dans le fuseau du process.
+setOrgTimezone('Europe/Paris')
 
 // Mock FullCalendar to avoid complex DOM testing.
 // NOTE: ce mock est un composant FONCTION sans forwardRef → la `ref` posée par
@@ -19,7 +20,8 @@ vi.mock('@fullcalendar/react', () => ({
   default: vi.fn(({
     events,
     eventClick,
-    dateClick,
+    timeZone,
+    now,
     eventContent,
     eventDidMount,
     eventWillUnmount,
@@ -60,6 +62,8 @@ vi.mock('@fullcalendar/react', () => ({
       <div data-testid="fc-expand-rows">{String(expandRows)}</div>
       <div data-testid="fc-valid-range">{JSON.stringify(validRange ?? null)}</div>
       <div data-testid="fc-initial-date">{initialDate ?? ''}</div>
+      <div data-testid="fc-time-zone">{timeZone}</div>
+      <div data-testid="fc-now">{typeof now === 'function' ? now() : String(now)}</div>
       {/* Week view props */}
       <div data-testid="fc-all-day-slot">{String(allDaySlot)}</div>
       <div data-testid="fc-all-day-text">{allDayText}</div>
@@ -164,13 +168,6 @@ vi.mock('@fullcalendar/react', () => ({
           +N more
         </button>
       )}
-      {/* Button to simulate dateClick for drawer */}
-      <button
-        data-testid="date-click-trigger"
-        onClick={() => dateClick?.({ date: new Date('2026-03-15') })}
-      >
-        Trigger Date Click
-      </button>
     </div>
   )),
 }))
@@ -189,33 +186,6 @@ vi.mock('@fullcalendar/timegrid', () => ({
 vi.mock('@fullcalendar/core/locales/fr', () => ({
   default: { code: 'fr' },
 }))
-
-// Mock date-fns format
-vi.mock('date-fns', async () => {
-  const actual = await vi.importActual('date-fns')
-  return {
-    ...actual,
-    format: vi.fn((date: Date | string, formatStr: string) => {
-      const d = typeof date === 'string' ? new Date(date) : date
-      if (formatStr === 'yyyy-MM-dd') {
-        return d.toISOString().split('T')[0]
-      }
-      if (formatStr === 'HH:mm') {
-        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-      }
-      if (formatStr === 'HH') {
-        return String(d.getHours()).padStart(2, '0')
-      }
-      if (formatStr === 'mm') {
-        return String(d.getMinutes()).padStart(2, '0')
-      }
-      if (formatStr === "HH'h'mm") {
-        return `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`
-      }
-      return String(d)
-    }),
-  }
-})
 
 describe('CalendarView', () => {
   const mockSlots: Slot[] = [
@@ -404,6 +374,11 @@ describe('CalendarView', () => {
       expect(labelFor(cancelled, true)).not.toContain('— Réservé')
       // Ni réservé ni annulé → aucun suffixe (le séparateur d'heure « - » n'est pas un tiret cadratin).
       expect(labelFor(base, false)).not.toContain('—')
+      // Mono-jour : le jour de l'organisation en tête de la plage.
+      expect(labelFor(base, false)).toBe('dimanche 15 mars 2026, 10h00 → 11h00')
+      // 23:30Z le 14 mars = dimanche 15 mars 00h30 à Paris (samedi 14 mars 19h30 dans le process).
+      const lateEvening: Slot = { ...base, startTime: '2026-03-14T23:30:00Z', endTime: '2026-03-15T00:30:00Z' }
+      expect(labelFor(lateEvening, true)).toBe('dimanche 15 mars 2026, 00h30 → 01h30 — Réservé')
     })
   })
 
@@ -427,9 +402,11 @@ describe('CalendarView', () => {
       expect(el).toHaveAttribute('data-allday', 'true')
       const classNames: string[] = JSON.parse(el.getAttribute('data-classnames') || '[]')
       expect(classNames).toContain('fc-event--multiday')
-      // M1 — fin EXCLUSIVE en date locale (yyyy-MM-dd) pour couvrir le bon
-      // nombre de jours (FC ignore l'heure de fin all-day). cf. getAllDayExclusiveEnd.
-      expect(el.getAttribute('data-end')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      // M1 — fin EXCLUSIVE en jour de l'organisation pour couvrir le bon nombre
+      // de jours (FC ignore l'heure de fin all-day). cf. getAllDayExclusiveEnd.
+      // 17 mars 17:00Z = 18h00 à Paris → dernier jour occupé le 17, fin exclusive le 18.
+      expect(el).toHaveAttribute('data-start', '2026-03-15T10:00:00')
+      expect(el).toHaveAttribute('data-end', '2026-03-18')
     })
 
     it('un créneau mono-jour reste allDay:false sans classe fc-event--multiday (FR12)', () => {
@@ -438,8 +415,9 @@ describe('CalendarView', () => {
       expect(el).toHaveAttribute('data-allday', 'false')
       const classNames: string[] = JSON.parse(el.getAttribute('data-classnames') || '[]')
       expect(classNames).not.toContain('fc-event--multiday')
-      // M1 — mono-jour : fin = ISO brut inchangé (event timed, pas all-day).
-      expect(el.getAttribute('data-end')).toBe(mockSlots[0].endTime)
+      // M1 — mono-jour : heures murales de l'organisation, sans décalage (AD-5).
+      expect(el).toHaveAttribute('data-start', '2026-03-15T10:00:00')
+      expect(el).toHaveAttribute('data-end', '2026-03-15T11:00:00')
     })
 
     it('la barre all-day affiche la plage multi-jours réelle + occupation (eventContent)', () => {
@@ -455,12 +433,13 @@ describe('CalendarView', () => {
       expect(content.textContent).not.toContain(' au ')
     })
 
-    it.runIf(isParisTZ)(
+    it(
       'snap < 30 min ignoré pour un multi-jours en vue semaine (start inchangé)',
       () => {
-        // Paris CET : 22:50Z = 15 mars 23h50 local ; 23:05Z = 16 mars 00h05 local.
-        // Multi-jours LOCAL (15≠16) MAIS durée 15 min < 30 → sans le garde-fou
-        // !isMultiDay, le snap s'appliquerait à tort à un event all-day.
+        // Paris CET : 22:50Z = 15 mars 23h50 ; 23:05Z = 16 mars 00h05 (à New York,
+        // process, les deux tombent le 15). Multi-jours dans l'organisation MAIS
+        // durée 15 min < 30 → sans le garde-fou !isMultiDay, le snap s'appliquerait
+        // à tort à un event all-day.
         const shortMultiDay: Slot = {
           id: 'slot-short-md',
           eventId: 'event-1',
@@ -476,16 +455,16 @@ describe('CalendarView', () => {
         render(<CalendarView slots={[shortMultiDay]} calendarViewMode="week" />)
         const el = screen.getByTestId('event-slot-short-md')
         expect(el).toHaveAttribute('data-allday', 'true')
-        // start NON snappé : conserve l'ISO brut (pas de réécriture local sans Z).
-        expect(el).toHaveAttribute('data-start', '2026-03-15T22:50:00Z')
+        // start NON snappé : heure murale exacte de l'organisation.
+        expect(el).toHaveAttribute('data-start', '2026-03-15T23:50:00')
       }
     )
 
-    it.runIf(isParisTZ)(
+    it(
       'snap < 30 min toujours appliqué pour un mono-jour court en vue semaine (non-régression)',
       () => {
-        // Mono-jour LOCAL, durée 15 min < 30 → le snap s'applique (start réécrit
-        // sans suffixe Z), allDay reste false.
+        // Mono-jour, durée 15 min < 30 → le snap s'applique sur l'heure murale de
+        // l'organisation (10:10Z = 11h10 à Paris → 11h00), allDay reste false.
         const shortMonoDay: Slot = {
           id: 'slot-short-mono',
           eventId: 'event-1',
@@ -501,8 +480,7 @@ describe('CalendarView', () => {
         render(<CalendarView slots={[shortMonoDay]} calendarViewMode="week" />)
         const el = screen.getByTestId('event-slot-short-mono')
         expect(el).toHaveAttribute('data-allday', 'false')
-        // start snappé → réécrit en ISO local SANS Z (cf. logique de snap).
-        expect(el.getAttribute('data-start')).not.toContain('Z')
+        expect(el).toHaveAttribute('data-start', '2026-03-15T11:00:00')
       }
     )
 
@@ -726,16 +704,16 @@ describe('CalendarView', () => {
 
   describe('Drawer intégration', () => {
     vi.mock('../DaySlotDrawer', () => ({
-      DaySlotDrawer: ({ open, date, slots, onOpenChange }: {
+      DaySlotDrawer: ({ open, day, slots, onOpenChange }: {
         open: boolean
-        date: Date | null
+        day: string | null
         slots: Slot[]
         onOpenChange: (open: boolean) => void
       }) => (
         <div
           data-testid="day-slot-drawer"
           data-open={String(open)}
-          data-date={date?.toISOString() || 'null'}
+          data-day={day ?? 'null'}
           data-slots-count={slots.length}
         >
           <button onClick={() => onOpenChange(false)}>Close Drawer</button>
@@ -907,7 +885,11 @@ describe('CalendarView', () => {
       const trigger = screen.getByTestId('more-link-trigger')
       act(() => { trigger.click() })
       expect(trigger.getAttribute('data-return')).toBe('void')
+      // Marqueur du 15 mars (minuit en composantes UTC) : lu dans le fuseau du
+      // process, il donnerait le 14.
       expect(screen.getByTestId('day-slot-drawer')).toHaveAttribute('data-open', 'true')
+      expect(screen.getByTestId('day-slot-drawer')).toHaveAttribute('data-day', '2026-03-15')
+      expect(screen.getByTestId('day-slot-drawer')).toHaveAttribute('data-slots-count', '2')
     })
   })
 
@@ -1007,6 +989,103 @@ describe('CalendarView', () => {
       render(<CalendarView slots={[]} />)
       expect(screen.queryByTestId('full-calendar-mock')).not.toBeInTheDocument()
       expect(screen.getByText('Aucun créneau disponible')).toBeInTheDocument()
+    })
+  })
+
+  describe("Fuseau de l'organisation (AD-5, story 28.4)", () => {
+    const slotAt = (id: string, startTime: string, endTime: string): Slot => ({
+      id,
+      eventId: 'event-1',
+      startTime,
+      endTime,
+      capacity: 5,
+      currentBookings: 0,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      cancelledAt: null,
+      cancellationReason: null,
+    })
+    const lastProps = () => {
+      const calls = (FullCalendar as unknown as { mock: { calls: Array<[Record<string, unknown>]> } }).mock.calls
+      return calls.at(-1)?.[0] as { dateClick?: (arg: { dateStr: string }) => void }
+    }
+
+    afterEach(() => {
+      setOrgTimezone('Europe/Paris')
+      vi.useRealTimers()
+    })
+
+    it("passe le fuseau nommé et un `now` fonction en heure murale de l'organisation", () => {
+      // 15 mars 23:30Z = 16 mars 00h30 à Paris, 19h30 le 15 à New York.
+      vi.useFakeTimers().setSystemTime(new Date('2026-03-15T23:30:00Z'))
+      render(<CalendarView slots={mockSlots} />)
+      expect(screen.getByTestId('fc-time-zone')).toHaveTextContent('Europe/Paris')
+      expect(screen.getByTestId('fc-now')).toHaveTextContent('2026-03-16T00:30:00')
+    })
+
+    it("23h30 → 00h30 : barre sur les deux jours de l'organisation, tiroir sur chacun", () => {
+      // 21:30Z → 22:30Z = 23h30 → 00h30 à Paris ; 17h30 → 18h30 le même jour à New York.
+      const night = slotAt('night', '2026-06-11T21:30:00Z', '2026-06-11T22:30:00Z')
+      render(<CalendarView slots={[night]} enableDrawer />)
+      const el = screen.getByTestId('event-night')
+      expect(el).toHaveAttribute('data-allday', 'true')
+      expect(el).toHaveAttribute('data-start', '2026-06-11T23:30:00')
+      expect(el).toHaveAttribute('data-end', '2026-06-13')
+      // `dateStr` des grilles jour (`YYYY-MM-DD`) et horaire (`YYYY-MM-DDTHH:mm:ss`).
+      for (const [dateStr, day] of [
+        ['2026-06-11', '2026-06-11'],
+        ['2026-06-12T09:00:00', '2026-06-12'],
+      ]) {
+        act(() => lastProps().dateClick?.({ dateStr }))
+        const drawer = screen.getByTestId('day-slot-drawer')
+        expect(drawer).toHaveAttribute('data-open', 'true')
+        expect(drawer).toHaveAttribute('data-day', day)
+        expect(drawer).toHaveAttribute('data-slots-count', '1')
+      }
+    })
+
+    it("validRange, initialDate et « Aujourd'hui » en jours de l'organisation", () => {
+      // 30 juin 22:30Z = 1er juillet 00h30 à Paris, encore le 30 juin à New York.
+      const edge = slotAt('edge', '2026-06-30T22:30:00Z', '2026-06-30T23:00:00Z')
+      vi.useFakeTimers().setSystemTime(new Date('2026-06-30T23:30:00Z'))
+      const { rerender } = render(<CalendarView slots={[edge]} />)
+      const validRange = () => JSON.parse(screen.getByTestId('fc-valid-range').textContent || 'null')
+      expect(validRange()).toEqual({ start: '2026-07-01', end: '2026-08-01' })
+      expect(screen.getByTestId('fc-initial-date')).toHaveTextContent('2026-07-01')
+      expect(JSON.parse(screen.getByTestId('fc-header-toolbar').textContent || '{}').left).toContain('today')
+      // Mercredi 1er juillet → semaine du lundi 29 juin au lundi 6 juillet (exclusif).
+      rerender(<CalendarView slots={[edge]} calendarViewMode="week" />)
+      expect(validRange()).toEqual({ start: '2026-06-29', end: '2026-07-06' })
+    })
+
+    it('validRange : dimanche (ISO 7) et passage de décembre à janvier', () => {
+      // Dimanche 6 décembre et jeudi 31 décembre 2026, 11h00 à Paris.
+      const slots = [
+        slotAt('sun', '2026-12-06T10:00:00Z', '2026-12-06T11:00:00Z'),
+        slotAt('nye', '2026-12-31T10:00:00Z', '2026-12-31T11:00:00Z'),
+      ]
+      const { rerender } = render(<CalendarView slots={slots} />)
+      const validRange = () => JSON.parse(screen.getByTestId('fc-valid-range').textContent || 'null')
+      expect(validRange()).toEqual({ start: '2026-12-01', end: '2027-01-01' })
+      rerender(<CalendarView slots={slots} calendarViewMode="week" />)
+      // Dimanche 6 → lundi 30 novembre ; jeudi 31 → lundi 4 janvier 2027 (exclusif).
+      expect(validRange()).toEqual({ start: '2026-11-30', end: '2027-01-04' })
+    })
+
+    it('Toronto : un instant qui change de jour entre Paris et Toronto', () => {
+      // 12 juin 02:30Z = 04h30 le 12 à Paris, 22h30 le 11 à Toronto.
+      const late = slotAt('late', '2026-06-12T02:30:00Z', '2026-06-12T03:30:00Z')
+      const { unmount } = render(<CalendarView slots={[late]} calendarViewMode="week" />)
+      expect(screen.getByTestId('event-late')).toHaveAttribute('data-start', '2026-06-12T04:30:00')
+      expect(screen.getByTestId('fc-initial-date')).toHaveTextContent('2026-06-12')
+      unmount()
+
+      setOrgTimezone('America/Toronto')
+      render(<CalendarView slots={[late]} calendarViewMode="week" />)
+      expect(screen.getByTestId('fc-time-zone')).toHaveTextContent('America/Toronto')
+      expect(screen.getByTestId('event-late')).toHaveAttribute('data-start', '2026-06-11T22:30:00')
+      expect(screen.getByTestId('event-late')).toHaveAttribute('data-end', '2026-06-11T23:30:00')
+      expect(screen.getByTestId('fc-initial-date')).toHaveTextContent('2026-06-11')
     })
   })
 })

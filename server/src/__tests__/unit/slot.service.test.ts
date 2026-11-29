@@ -171,7 +171,7 @@ describe('slotService', () => {
       ]
       mockQuery.mockResolvedValue({ rows: mockSlots })
 
-      const result = await slotService.getSlotsByEvent('event-123', { includeCancelled: true })
+      const result = await slotService.getSlotsByEvent('event-123')
 
       expect(result[0].volunteers).toEqual([{ id: 'u1', name: 'Alice Martin' }])
       expect(result[1].volunteers).toBeNull()
