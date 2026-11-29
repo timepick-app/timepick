@@ -21,6 +21,9 @@ beforeAll(() => {
 // soit vérifiée elle aussi.
 vi.mock('@/services/api', () => ({ default: { get: vi.fn() } }))
 
+const { authUser } = vi.hoisted(() => ({ authUser: { role: 'user' as 'admin' | 'user' } }))
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: authUser }) }))
+
 import api from '@/services/api'
 import { setOrgTimezone } from '@/lib/orgTime'
 
@@ -91,6 +94,8 @@ type SlotsResult = MySlotsResponse | { status: number; code: string }
 
 let exercisesResponse: Exercise[]
 let availableResponse: MyAvailableSlot[]
+/** Réponse de `GET /me/events` : seule sa longueur compte ici (vide ⇒ bandeau). */
+let eventsResponse: unknown[]
 /** Réponse de `GET /me/slots` ; une promesse permet de tenir une requête en attente. */
 let slotsResponse: (exerciseId: string | undefined) => SlotsResult | Promise<SlotsResult>
 
@@ -112,6 +117,7 @@ function resolveSlots(exerciseId: string | undefined): SlotsResult {
 function mockServer() {
   apiGet.mockImplementation(async (url: string, config?: { params?: { exerciseId?: string } }) => {
     if (url === '/me/exercises') return { data: { data: exercisesResponse } }
+    if (url === '/me/events') return { data: { data: eventsResponse } }
     if (url === '/me/available-slots') return { data: { data: availableResponse } }
     if (url === '/me/slots') {
       const result = await slotsResponse(config?.params?.exerciseId)
@@ -156,6 +162,8 @@ function card(title: string): HTMLElement {
 beforeEach(() => {
   vi.clearAllMocks()
   exercisesResponse = [reference, quarter]
+  eventsResponse = [{ uuid: 'evt-1', name: 'Atelier photo' }]
+  authUser.role = 'user'
   availableResponse = AVAILABLE
   slotsResponse = resolveSlots
   mockServer()
@@ -322,6 +330,34 @@ describe('MemberAgendaPage', () => {
       expect(screen.getByText('Impossible de charger vos créneaux passés. Réessayez plus tard.')).toBeInTheDocument()
       // Erreur ≠ vide.
       expect(screen.queryByText('Aucun créneau à venir.')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('espace membre vide', () => {
+    it('membre sans événement publié : bandeau explicatif, sans lien d’administration', async () => {
+      eventsResponse = []
+      renderPage()
+
+      const banner = await screen.findByRole('status')
+      expect(banner).toHaveTextContent("Vous n'êtes invité à aucun événement publié pour le moment.")
+      expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
+    })
+
+    it('administrateur sans invitation : bandeau qui mène aux événements', async () => {
+      eventsResponse = []
+      authUser.role = 'admin'
+      renderPage()
+
+      const banner = await screen.findByRole('status')
+      expect(banner).toHaveTextContent("ajoutez-vous aux invités d'un événement publié")
+      expect(within(banner).getByRole('link', { name: 'Événements' })).toHaveAttribute('href', '/admin/events')
+    })
+
+    it('au moins un événement : aucun bandeau', async () => {
+      renderPage()
+
+      await screen.findByText('Atelier photo')
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
   })
 })

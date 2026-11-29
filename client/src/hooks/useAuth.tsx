@@ -27,7 +27,8 @@ const USER_KEY = 'auth_user';
 /**
  * Garde de forme pour AuthUser parsé depuis le localStorage.
  * Durcissement contre un état localStorage périmé/partiel (résidus de tests, ancienne version) —
- * évite d'hydrater une session corrompue et d'attacher un Bearer invalide.
+ * évite d'hydrater une session corrompue et d'attacher un Bearer invalide. Les champs en trop
+ * sont ignorés : une session ouverte par une version antérieure reste valide.
  */
 function isValidStoredAuthUser(value: unknown): value is AuthUser {
   if (typeof value !== 'object' || value === null) return false;
@@ -35,8 +36,7 @@ function isValidStoredAuthUser(value: unknown): value is AuthUser {
   return (
     typeof v.id === 'string' && v.id.length > 0 &&
     typeof v.email === 'string' &&
-    (v.role === 'admin' || v.role === 'user') &&
-    typeof v.hasMemberAccess === 'boolean'
+    (v.role === 'admin' || v.role === 'user')
   );
 }
 

@@ -8,7 +8,7 @@ import { AdminGuard } from '../AdminGuard'
 const authState = vi.hoisted(() => ({
   isAuthenticated: false,
   isLoading: true,
-  user: null as { role: 'admin' | 'user'; hasMemberAccess: boolean } | null,
+  user: null as { role: 'admin' | 'user' } | null,
 }))
 
 vi.mock('@/hooks/useAuth', () => ({
@@ -59,7 +59,7 @@ describe('AdminGuard (D9 story 1.4)', () => {
   it('membre authentifié (role=user) → redirect /me (AC4)', () => {
     authState.isLoading = false
     authState.isAuthenticated = true
-    authState.user = { role: 'user', hasMemberAccess: true }
+    authState.user = { role: 'user' }
     renderGuard()
     expect(screen.getByTestId('me-page')).toBeInTheDocument()
     expect(screen.queryByTestId('admin-page')).toBeNull()
@@ -68,7 +68,7 @@ describe('AdminGuard (D9 story 1.4)', () => {
   it('admin authentifié → Outlet rendu (page admin enfant)', () => {
     authState.isLoading = false
     authState.isAuthenticated = true
-    authState.user = { role: 'admin', hasMemberAccess: false }
+    authState.user = { role: 'admin' }
     renderGuard()
     expect(screen.getByTestId('admin-page')).toBeInTheDocument()
   })

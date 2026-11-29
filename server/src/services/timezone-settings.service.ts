@@ -1,4 +1,4 @@
-import { ERROR_CODES, type AllowedTimezone, type TimezoneUsage } from '@timepick/shared'
+import { currentTimezoneId, ERROR_CODES, type AllowedTimezone, type TimezoneUsage } from '@timepick/shared'
 import { query } from '../db'
 import { ValidationError } from '../errors/ValidationError'
 import { DEFAULT_ORG_TIMEZONE, setOrgTimezone, utcOffsetOf } from '../utils/orgTimezone'
@@ -18,12 +18,15 @@ let allowedIds: Promise<readonly string[]> | undefined
 
 /**
  * Liste admise, triée : les fuseaux canoniques connus d'`Intl` (ICU du
- * serveur) plus `UTC`, que `supportedValuesOf` omet, restreints aux noms que
+ * serveur) sous leur nom IANA actuel (`Asia/Calcutta` d'ICU → `Asia/Kolkata`),
+ * plus `UTC`, que `supportedValuesOf` omet, restreints aux noms que
  * PostgreSQL connaît à l'identique (comparaison sensible à la casse) — les
  * helpers SQL injectent le fuseau dans `AT TIME ZONE`, les helpers JS dans
- * `Intl` : un fuseau admis doit être compris des deux. Les alias (liens IANA
- * comme `America/Montreal`) en sont exclus. Calculée une fois par process :
- * ni l'ICU de Node ni la base tz de PostgreSQL ne changent à chaud.
+ * `Intl` : un fuseau admis doit être compris des deux. Le nom actuel est connu
+ * de tout PostgreSQL, l'ancien seulement de ceux qui embarquent les liens
+ * hérités du tzdata. Les autres alias (liens IANA comme `America/Montreal`) en
+ * sont exclus. Calculée une fois par process : ni l'ICU de Node ni la base tz
+ * de PostgreSQL ne changent à chaud.
  */
 function allowedTimezoneIds(): Promise<readonly string[]> {
   allowedIds ??= computeAllowedTimezoneIds().catch((error: unknown) => {
@@ -34,7 +37,7 @@ function allowedTimezoneIds(): Promise<readonly string[]> {
 }
 
 async function computeAllowedTimezoneIds(): Promise<readonly string[]> {
-  const candidates = [...new Set([...Intl.supportedValuesOf('timeZone'), 'UTC'])]
+  const candidates = [...new Set([...Intl.supportedValuesOf('timeZone').map(currentTimezoneId), 'UTC'])]
   const result = await query<{ name: string }>(
     `SELECT name FROM pg_timezone_names WHERE name = ANY($1::text[])`,
     [candidates],
@@ -88,9 +91,11 @@ export async function getTimezoneUsage(): Promise<TimezoneUsage> {
 
 /**
  * Charge le fuseau en mémoire ; appelé par `index.ts` avant `listen`. Clé
- * absente ⇒ `Europe/Paris`. Une valeur stockée hors de la liste admise (base
- * modifiée à la main) empêche le démarrage : la remplacer en silence par le
- * défaut décalerait toutes les heures de l'instance sans le dire.
+ * absente ⇒ `Europe/Paris`. Un ancien nom ICU enregistré (`Asia/Calcutta`)
+ * est chargé sous son nom actuel, même zone donc mêmes heures ; la base n'est
+ * réécrite qu'au prochain enregistrement. Une valeur stockée hors de la liste
+ * admise (base modifiée à la main) empêche le démarrage : la remplacer en
+ * silence par le défaut décalerait toutes les heures de l'instance sans le dire.
  */
 export async function loadOrganizationTimezone(): Promise<void> {
   const result = await query<{ value: string }>(`SELECT value FROM app_config WHERE key = $1`, [TIMEZONE_KEY])
@@ -99,10 +104,11 @@ export async function loadOrganizationTimezone(): Promise<void> {
     setOrgTimezone(DEFAULT_ORG_TIMEZONE)
     return
   }
-  if (!(await allowedTimezoneIds()).includes(stored)) {
+  const timezone = currentTimezoneId(stored)
+  if (!(await allowedTimezoneIds()).includes(timezone)) {
     throw new Error(
       `app_config.${TIMEZONE_KEY} = ${JSON.stringify(stored)} n'est pas un fuseau admis ; corriger la valeur ou supprimer la ligne (défaut ${DEFAULT_ORG_TIMEZONE}).`,
     )
   }
-  setOrgTimezone(stored)
+  setOrgTimezone(timezone)
 }

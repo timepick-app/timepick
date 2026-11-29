@@ -213,7 +213,7 @@ describe('SetupRedirect + SetupGuard — non-régression : race bootstrap admin 
 
   // Jeton minimal valide pour isWellFormedJwt (3 segments non vides).
   const FAKE_JWT = 'header.payload.signature';
-  const ADMIN_USER = { id: 'u1', email: 'admin@timepick.fr', role: 'admin', hasMemberAccess: true };
+  const ADMIN_USER = { id: 'u1', email: 'admin@timepick.fr', role: 'admin' };
 
   beforeEach(() => {
     vi.clearAllMocks();

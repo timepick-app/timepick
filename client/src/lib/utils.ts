@@ -2,7 +2,7 @@ import { clsx, type ClassValue } from 'clsx'
 import { extendTailwindMerge } from 'tailwind-merge'
 import { differenceInMinutes } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { addOrgDays, eachOrgDay, formatOrgDay, formatOrgInstant, orgDaysBetween, orgSlotDays, type OrgDay } from './orgTime'
+import { addOrgDays, formatOrgDay, formatOrgInstant, orgDaysBetween, orgSlotDays, type OrgDay } from './orgTime'
 
 /**
  * Custom tailwind-merge with extended class groups
@@ -284,41 +284,6 @@ export function formatSlotRangeCompact(startISO: string, endISO: string): string
  */
 export function getAllDayExclusiveEnd(startISO: string, endISO: string): OrgDay {
   return addOrgDays(orgSlotDays(startISO, endISO).last, 1)
-}
-
-/**
- * Range chaque créneau dans le bucket `OrgDay` (`yyyy-MM-dd`) de CHAQUE jour
- * civil de l'organisation qu'il OCCUPE réellement. Un créneau multi-jours
- * apparaît donc sur chacun de ses jours, y compris ceux du milieu (FR8/FR10) ;
- * un mono-jour reste dans **exactement un** bucket (FR12). DST-safe :
- * énumération en jours civils (`eachOrgDay`), cohérente avec `isMultiDaySlot`
- * (NFR1).
- *
- * Bornes = jours occupés (`orgSlotDays`, AD-7), les mêmes que la barre
- * (`getAllDayExclusiveEnd`) : un créneau finissant à minuit pile n'occupe pas
- * ce jour, et une durée nulle reste sur le jour de début.
- *
- * Le même objet `slot` est partagé (par référence) entre les buckets ; l'ordre
- * intra-jour suit l'ordre d'entrée de `slots` (ajout en fin de tableau).
- *
- * @param slots - Créneaux à regrouper (instants ISO 8601 à décalage)
- */
-export function buildSlotsByDate<T extends { startTime: string; endTime: string }>(
-  slots: readonly T[],
-): Map<string, T[]> {
-  const grouped = new Map<string, T[]>()
-  for (const slot of slots) {
-    const { first, last } = orgSlotDays(slot.startTime, slot.endTime)
-    for (const dateKey of eachOrgDay(first, last)) {
-      const bucket = grouped.get(dateKey)
-      if (bucket) {
-        bucket.push(slot)
-      } else {
-        grouped.set(dateKey, [slot])
-      }
-    }
-  }
-  return grouped
 }
 
 /**

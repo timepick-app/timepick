@@ -82,10 +82,6 @@ export default function EmergencyLogin() {
           firstName: data.user.firstName ?? '',
           lastName: data.user.lastName ?? null,
           role: data.user.role,
-          // Emergency login = flux de secours admin (recovery.controller, hors
-          // scope 1.4). hasMemberAccess n'est pas retourné par ce endpoint ;
-          // défaut false (lien « Espace membre » masqué jusqu'au prochain login normal, D6).
-          hasMemberAccess: false,
         },
         data.sessionTtl
       )

@@ -29,9 +29,9 @@ const createWrapper = () => {
 }
 
 const mockUsers: User[] = [
-  { id: '1', email: 'alice@test.com', firstName: 'Alice', lastName: 'Dupont', role: 'user', createdAt: '2026-01-19T10:00:00Z', hasMemberAccess: false },
-  { id: '2', email: 'bob@test.com', firstName: 'Bob', lastName: 'Martin', role: 'user', createdAt: '2026-01-19T10:00:00Z', hasMemberAccess: false },
-  { id: '3', email: 'charlie@test.com', firstName: 'Charlie', lastName: 'Durand', role: 'admin', createdAt: '2026-01-19T10:00:00Z', hasMemberAccess: false }
+  { id: '1', email: 'alice@test.com', firstName: 'Alice', lastName: 'Dupont', role: 'user', createdAt: '2026-01-19T10:00:00Z' },
+  { id: '2', email: 'bob@test.com', firstName: 'Bob', lastName: 'Martin', role: 'user', createdAt: '2026-01-19T10:00:00Z' },
+  { id: '3', email: 'charlie@test.com', firstName: 'Charlie', lastName: 'Durand', role: 'admin', createdAt: '2026-01-19T10:00:00Z' }
 ]
 
 describe('UserMultiSelect', () => {

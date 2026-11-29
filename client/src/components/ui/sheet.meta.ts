@@ -4,7 +4,7 @@ export const sheetMeta: ComponentMeta = {
   name: 'Sheet',
   importPath: '@/components/ui/sheet',
   summary:
-    'Panneau coulissant modal basé sur Radix Dialog (`@radix-ui/react-dialog`), ancré à un bord de l\'écran. Dix exports composables : `Sheet` (Root, contrôlable via `open` + `onOpenChange`), `SheetTrigger`, `SheetClose`, `SheetPortal`, `SheetOverlay`, `SheetContent` (wrapper `forwardRef` portalisé, overlay + bouton de fermeture `<X>` intégré, prop `side` via cva), `SheetHeader`, `SheetFooter`, `SheetTitle` et `SheetDescription`. La seule variante est `side` (`top` / `bottom` / `left` / `right`, défaut `right`) qui gère le bord d\'ancrage, la bordure et l\'animation de glissement ; le contenu latéral mesure `w-3/4 sm:max-w-sm` par défaut, ajustable par `className`. Usages réels : `AdminLayout` (menu de navigation mobile, `side="left"`), `DaySlotDrawer` (drawer responsive `side={isMobile ? "bottom" : "right"}`).',
+    'Panneau coulissant modal basé sur Radix Dialog (`@radix-ui/react-dialog`), ancré à un bord de l\'écran. Dix exports composables : `Sheet` (Root, contrôlable via `open` + `onOpenChange`), `SheetTrigger`, `SheetClose`, `SheetPortal`, `SheetOverlay`, `SheetContent` (wrapper `forwardRef` portalisé, overlay + bouton de fermeture `<X>` intégré, prop `side` via cva), `SheetHeader`, `SheetFooter`, `SheetTitle` et `SheetDescription`. La seule variante est `side` (`top` / `bottom` / `left` / `right`, défaut `right`) qui gère le bord d\'ancrage, la bordure et l\'animation de glissement ; le contenu latéral mesure `w-3/4 sm:max-w-sm` par défaut, ajustable par `className`. Usages réels : `AppShell` (menu de navigation mobile, `side="left"`), `CreateEventSheet` (panneau responsive `side={isMobile ? "bottom" : "right"}`), `MemberReservationsPopover` (`side="bottom"` sur mobile).',
   variants: [
     {
       name: 'right',
@@ -15,7 +15,7 @@ export const sheetMeta: ComponentMeta = {
     {
       name: 'left',
       description: 'Panneau ancré à gauche, glisse depuis le bord gauche (`inset-y-0 left-0 h-full w-3/4 sm:max-w-sm`).',
-      whenToUse: 'Navigation latérale, typiquement le menu mobile (cf. `AdminLayout`).',
+      whenToUse: 'Navigation latérale, typiquement le menu mobile (cf. `AppShell`).',
       cssHint: 'side="left"',
     },
     {
@@ -27,7 +27,7 @@ export const sheetMeta: ComponentMeta = {
     {
       name: 'bottom',
       description: 'Bandeau ancré en bas, glisse depuis le bas (`inset-x-0 bottom-0 border-t`).',
-      whenToUse: 'Feuille d\'action mobile (bottom sheet), pattern tactile naturel (cf. `DaySlotDrawer` sur mobile).',
+      whenToUse: 'Feuille d\'action mobile (bottom sheet), pattern tactile naturel (cf. `CreateEventSheet` et `MemberReservationsPopover` sur mobile).',
       cssHint: 'side="bottom"',
     },
   ],

@@ -63,7 +63,6 @@ describe('POST /api/auth/verify - Magic Link Verification', () => {
     // Note: We use DELETE because this test file primarily uses API calls
     // which bypass transactions (see POC findings in 2-14-isolation-tests.md)
     await query("DELETE FROM users WHERE email LIKE 'test-verify-%@test.com'");
-    await query("DELETE FROM events WHERE name LIKE 'Verify HasMember Event%'");
     // Reset app_config to default after each test that modifies it
     await query("INSERT INTO app_config (key, value) VALUES ('session_ttl', '7200') ON CONFLICT (key) DO UPDATE SET value = '7200'");
   });
@@ -110,9 +109,6 @@ describe('POST /api/auth/verify - Magic Link Verification', () => {
       });
       expect(res.body.data.user).toHaveProperty('lastName');
       expect(res.body.data.user).not.toHaveProperty('fullName');
-      // D6 story 1.4 : hasMemberAccess présent (boolean). Admin sans event_users → false.
-      expect(typeof res.body.data.user.hasMemberAccess).toBe('boolean');
-      expect(res.body.data.user.hasMemberAccess).toBe(false);
     });
 
     it('retourne les infos utilisateur complètes pour un membre', async () => {
@@ -188,41 +184,6 @@ describe('POST /api/auth/verify - Magic Link Verification', () => {
       // Le token de session doit avoir une expiration plus courte (1h configuré vs 3h du magic link de test)
       expect(sessionDecoded.exp).toBeLessThan(magicLinkDecoded.exp);
       expect(sessionDecoded.exp).toBeGreaterThan(Math.floor(Date.now() / 1000) + 3000); // Au moins 50 minutes dans le futur
-    });
-  });
-
-  describe('hasMemberAccess (D6 story 1.4)', () => {
-    it('membre rattaché à un événement → hasMemberAccess=true', async () => {
-      const user = await createTestUser({ role: 'user' });
-      // Rattacher le membre à un événement via event_users (PK event_id+user_id).
-      const event = await query(
-        `INSERT INTO events (name, is_published) VALUES ($1, true) RETURNING id`,
-        [`Verify HasMember Event ${Date.now()}`]
-      );
-      await query('INSERT INTO event_users (event_id, user_id) VALUES ($1, $2)', [
-        event.rows[0].id,
-        user.id,
-      ]);
-
-      const token = await createTestToken(user.id);
-      const res = await request(testServer())
-        .post('/api/auth/verify')
-        .send({ token });
-
-      expect(res.status).toBe(200);
-      expect(res.body.data.user.hasMemberAccess).toBe(true);
-    });
-
-    it('membre sans aucun événement → hasMemberAccess=false', async () => {
-      const user = await createTestUser({ role: 'user' });
-      const token = await createTestToken(user.id);
-
-      const res = await request(testServer())
-        .post('/api/auth/verify')
-        .send({ token });
-
-      expect(res.status).toBe(200);
-      expect(res.body.data.user.hasMemberAccess).toBe(false);
     });
   });
 

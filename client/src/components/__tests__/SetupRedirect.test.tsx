@@ -83,7 +83,7 @@ describe('SetupRedirect — contrat de redirection', () => {
   });
 
   it('needsSetup=true MAIS user authentifié → navigate("/setup") jamais appelé (garde A2)', async () => {
-    authState.user = { id: 'u1', email: 'admin@timepick.fr', role: 'admin', hasMemberAccess: true };
+    authState.user = { id: 'u1', email: 'admin@timepick.fr', role: 'admin' };
     mockStatus({ needsSetup: true }, false);
 
     render(

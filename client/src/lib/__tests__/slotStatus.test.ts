@@ -89,7 +89,6 @@ describe('SLOT_STATUS_VARIANTS — exhaustivité', () => {
     expect(v.classes.surface).toMatch(/bg-\w+-\d+/)
     expect(v.classes.icon).toMatch(/text-\w+-\d+/)
     expect(v.classes.fill).toMatch(/bg-\w+-\d+/)
-    expect(v.classes.borderLeft).toMatch(/border-l-\w+-\d+/)
   })
 })
 

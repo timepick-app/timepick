@@ -1,4 +1,4 @@
-import { render, screen, act } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CalendarView } from '../CalendarView'
 import FullCalendar from '@fullcalendar/react'
@@ -25,7 +25,6 @@ vi.mock('@fullcalendar/react', () => ({
     eventContent,
     eventDidMount,
     eventWillUnmount,
-    moreLinkClick,
     headerToolbar,
     buttonText,
     locale,
@@ -75,7 +74,6 @@ vi.mock('@fullcalendar/react', () => ({
       <div data-testid="fc-has-event-content">{String(!!eventContent)}</div>
       <div data-testid="fc-has-event-did-mount">{String(!!eventDidMount)}</div>
       <div data-testid="fc-has-event-will-unmount">{String(!!eventWillUnmount)}</div>
-      <div data-testid="fc-has-more-link-click">{String(!!moreLinkClick)}</div>
       {events.map((e: { id: string; title: string; start: string; end?: string; allDay?: boolean; classNames?: string[] }) => (
         <div
           key={e.id}
@@ -154,20 +152,6 @@ vi.mock('@fullcalendar/react', () => ({
           <div data-testid="event-content-allday" dangerouslySetInnerHTML={{ __html: allDayResult.html }} />
         )
       })()}
-      {/* Button to simulate moreLinkClick */}
-      {moreLinkClick && (
-        <button
-          data-testid="more-link-trigger"
-          onClick={() => {
-            const result = moreLinkClick({ date: new Date('2026-03-15') })
-            // Store the return value for test assertions
-            const el = document.querySelector('[data-testid="more-link-trigger"]')
-            if (el) el.setAttribute('data-return', String(result ?? 'void'))
-          }}
-        >
-          +N more
-        </button>
-      )}
     </div>
   )),
 }))
@@ -635,16 +619,6 @@ describe('CalendarView', () => {
       expect(screen.getByTestId('fc-has-event-will-unmount')).toHaveTextContent('true')
     })
 
-    it('moreLinkClick est passé en vue mois', () => {
-      render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
-      expect(screen.getByTestId('fc-has-more-link-click')).toHaveTextContent('true')
-    })
-
-    it('moreLinkClick est passé en vue semaine', () => {
-      render(<CalendarView slots={mockSlots} calendarViewMode="week" />)
-      expect(screen.getByTestId('fc-has-more-link-click')).toHaveTextContent('true')
-    })
-
     it('expandRows=false en vue mois', () => {
       render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
       expect(screen.getByTestId('fc-expand-rows')).toHaveTextContent('false')
@@ -699,41 +673,6 @@ describe('CalendarView', () => {
     it('n\'affiche pas l\'indicateur de filtrage quand isFiltered est false', () => {
       render(<CalendarView slots={mockSlots} allSlotsCount={10} isFiltered={false} />)
       expect(screen.queryByText(/créneaux affichés/)).not.toBeInTheDocument()
-    })
-  })
-
-  describe('Drawer intégration', () => {
-    vi.mock('../DaySlotDrawer', () => ({
-      DaySlotDrawer: ({ open, day, slots, onOpenChange }: {
-        open: boolean
-        day: string | null
-        slots: Slot[]
-        onOpenChange: (open: boolean) => void
-      }) => (
-        <div
-          data-testid="day-slot-drawer"
-          data-open={String(open)}
-          data-day={day ?? 'null'}
-          data-slots-count={slots.length}
-        >
-          <button onClick={() => onOpenChange(false)}>Close Drawer</button>
-        </div>
-      ),
-    }))
-
-    it('ne rend pas le drawer par défaut', () => {
-      render(<CalendarView slots={mockSlots} />)
-      expect(screen.queryByTestId('day-slot-drawer')).not.toBeInTheDocument()
-    })
-
-    it('rend le drawer quand enableDrawer est true', () => {
-      render(<CalendarView slots={mockSlots} enableDrawer />)
-      expect(screen.getByTestId('day-slot-drawer')).toBeInTheDocument()
-    })
-
-    it('active selectable quand enableDrawer est true', () => {
-      render(<CalendarView slots={mockSlots} enableDrawer />)
-      expect(screen.getByTestId('fc-selectable')).toHaveTextContent('true')
     })
   })
 
@@ -872,27 +811,6 @@ describe('CalendarView', () => {
     })
   })
 
-  describe('moreLinkClick behavior', () => {
-    it('returns "popover" when enableDrawer is false', () => {
-      render(<CalendarView slots={mockSlots} enableDrawer={false} />)
-      const trigger = screen.getByTestId('more-link-trigger')
-      trigger.click()
-      expect(trigger.getAttribute('data-return')).toBe('popover')
-    })
-
-    it('opens drawer and returns void when enableDrawer is true', () => {
-      render(<CalendarView slots={mockSlots} enableDrawer />)
-      const trigger = screen.getByTestId('more-link-trigger')
-      act(() => { trigger.click() })
-      expect(trigger.getAttribute('data-return')).toBe('void')
-      // Marqueur du 15 mars (minuit en composantes UTC) : lu dans le fuseau du
-      // process, il donnerait le 14.
-      expect(screen.getByTestId('day-slot-drawer')).toHaveAttribute('data-open', 'true')
-      expect(screen.getByTestId('day-slot-drawer')).toHaveAttribute('data-day', '2026-03-15')
-      expect(screen.getByTestId('day-slot-drawer')).toHaveAttribute('data-slots-count', '2')
-    })
-  })
-
   describe('Accessibilité', () => {
     it('a le data-testid "calendar-view"', () => {
       render(<CalendarView slots={mockSlots} />)
@@ -1005,10 +923,6 @@ describe('CalendarView', () => {
       cancelledAt: null,
       cancellationReason: null,
     })
-    const lastProps = () => {
-      const calls = (FullCalendar as unknown as { mock: { calls: Array<[Record<string, unknown>]> } }).mock.calls
-      return calls.at(-1)?.[0] as { dateClick?: (arg: { dateStr: string }) => void }
-    }
 
     afterEach(() => {
       setOrgTimezone('Europe/Paris')
@@ -1023,25 +937,14 @@ describe('CalendarView', () => {
       expect(screen.getByTestId('fc-now')).toHaveTextContent('2026-03-16T00:30:00')
     })
 
-    it("23h30 → 00h30 : barre sur les deux jours de l'organisation, tiroir sur chacun", () => {
+    it("23h30 → 00h30 : barre sur les deux jours de l'organisation", () => {
       // 21:30Z → 22:30Z = 23h30 → 00h30 à Paris ; 17h30 → 18h30 le même jour à New York.
       const night = slotAt('night', '2026-06-11T21:30:00Z', '2026-06-11T22:30:00Z')
-      render(<CalendarView slots={[night]} enableDrawer />)
+      render(<CalendarView slots={[night]} />)
       const el = screen.getByTestId('event-night')
       expect(el).toHaveAttribute('data-allday', 'true')
       expect(el).toHaveAttribute('data-start', '2026-06-11T23:30:00')
       expect(el).toHaveAttribute('data-end', '2026-06-13')
-      // `dateStr` des grilles jour (`YYYY-MM-DD`) et horaire (`YYYY-MM-DDTHH:mm:ss`).
-      for (const [dateStr, day] of [
-        ['2026-06-11', '2026-06-11'],
-        ['2026-06-12T09:00:00', '2026-06-12'],
-      ]) {
-        act(() => lastProps().dateClick?.({ dateStr }))
-        const drawer = screen.getByTestId('day-slot-drawer')
-        expect(drawer).toHaveAttribute('data-open', 'true')
-        expect(drawer).toHaveAttribute('data-day', day)
-        expect(drawer).toHaveAttribute('data-slots-count', '1')
-      }
     })
 
     it("validRange, initialDate et « Aujourd'hui » en jours de l'organisation", () => {

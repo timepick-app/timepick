@@ -21,7 +21,7 @@ import {
 } from '@/services/organization.service'
 import { adoptOrgTimezoneInPlace } from '@/hooks/usePublicOrganization'
 import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_HINT, IMAGE_UPLOAD_MAX_BYTES } from '@/lib/imageUpload'
-import { browserTimezone, PREFILL_FALLBACK_TIMEZONE } from '@/lib/orgTime'
+import { browserTimezone, deviceTimezoneInList, PREFILL_FALLBACK_TIMEZONE } from '@/lib/orgTime'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { isRichTextEmpty, isSameRichText } from '@/lib/richText'
 
@@ -266,7 +266,7 @@ export function SetupOrganizationStep({
   const isContinueDisabled =
     isLoading || isSaving || isUploadingLogo || isDeletingLogo || isTimezonesLoading
   const browser = browserTimezone()
-  const browserInList = timezones?.some((entry) => entry.id === browser) ?? false
+  const browserInList = timezones !== undefined && deviceTimezoneInList(timezones, browser) !== null
   // Aide de pré-remplissage seulement quand un fuseau est réellement proposé
   // (liste ET fuseau en vigueur connus) : sinon « Continuer » n'écrit rien.
   const showTimezoneHelp = timezones !== undefined && draft.timezone !== null

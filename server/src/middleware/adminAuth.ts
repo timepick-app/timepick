@@ -3,7 +3,7 @@ import { ERROR_CODES } from '@timepick/shared'
 import { requireAuth } from './auth.middleware'
 
 /**
- * Admin guard = requireAuth (token + user-exists + role/has_member_access from DB)
+ * Admin guard = requireAuth (token + user-exists + role from DB)
  * puis vérification du rôle. Délègue tout le flux d'authentification à requireAuth
  * (plus de vérification de token ni de requête SQL dupliquées).
  */

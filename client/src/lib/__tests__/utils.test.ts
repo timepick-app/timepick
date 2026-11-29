@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  buildSlotsByDate,
   getAllDayExclusiveEnd,
   calculatePeriodRange,
   formatPeriodCompact,
@@ -80,26 +79,23 @@ describe('créneau qui finit à minuit (AD-7, story 28.5)', () => {
   const pastMidnight = ['2026-06-11T18:00:00Z', '2026-06-11T22:01:00Z'] as const
   const fullDay = ['2026-06-10T22:00:00Z', '2026-06-11T22:00:00Z'] as const
 
-  it('20h → 00h : un seul jour partout (plage, durée, barre, regroupement)', () => {
+  it('20h → 00h : un seul jour partout (plage, durée, barre)', () => {
     expect(isMultiDaySlot(...evening)).toBe(false)
     expect(formatSlotRange(...evening)).toBe('20h00 → 00h00')
     expect(formatSlotRangeCompact(...evening)).toBe('20h00 → 00h00')
     expect(formatSlotDuration(...evening)).toBe('4h00')
     expect(getAllDayExclusiveEnd(...evening)).toBe('2026-06-12')
-    expect([...buildSlotsByDate([{ startTime: evening[0], endTime: evening[1] }]).keys()]).toEqual(['2026-06-11'])
   })
 
   it('20h → 00h01 : deux jours', () => {
     expect(isMultiDaySlot(...pastMidnight)).toBe(true)
     expect(formatSlotDuration(...pastMidnight)).toBe('2 jours')
     expect(getAllDayExclusiveEnd(...pastMidnight)).toBe('2026-06-13')
-    expect([...buildSlotsByDate([{ startTime: pastMidnight[0], endTime: pastMidnight[1] }]).keys()]).toEqual(['2026-06-11', '2026-06-12'])
   })
 
   it('00h → 00h le lendemain : un seul jour', () => {
     expect(isMultiDaySlot(...fullDay)).toBe(false)
     expect(formatSlotDuration(...fullDay)).toBe('24h00')
-    expect([...buildSlotsByDate([{ startTime: fullDay[0], endTime: fullDay[1] }]).keys()]).toEqual(['2026-06-11'])
   })
 
   it('périodes : la fin à minuit pile n’ajoute pas le lendemain', () => {
@@ -190,85 +186,6 @@ describe('formatSlotDuration', () => {
   it('compte les jours civils à travers le passage à l’heure d’été', () => {
     // 28 mars 10h00 CET → 30 mars 16h00 CEST.
     expect(formatSlotDuration('2026-03-28T09:00:00Z', '2026-03-30T14:00:00Z')).toBe('3 jours')
-  })
-})
-
-describe('buildSlotsByDate', () => {
-  type TestSlot = { id: string; startTime: string; endTime: string }
-  const slot = (id: string, startTime: string, endTime: string): TestSlot => ({ id, startTime, endTime })
-
-  it('mono-jour → exactement un bucket (FR12)', () => {
-    // 11 juin 09h00 → 17h00 à Paris.
-    const s = slot('a', '2026-06-11T07:00:00Z', '2026-06-11T15:00:00Z')
-    const map = buildSlotsByDate([s])
-    expect([...map.keys()]).toEqual(['2026-06-11'])
-    expect(map.get('2026-06-11')).toEqual([s])
-  })
-
-  it('multi-jours 11→13 juin → un bucket par jour couvert, milieu inclus (FR10)', () => {
-    const s = slot('a', '2026-06-11T07:00:00Z', '2026-06-13T15:00:00Z')
-    const map = buildSlotsByDate([s])
-    expect([...map.keys()].sort()).toEqual(['2026-06-11', '2026-06-12', '2026-06-13'])
-    expect(map.get('2026-06-12')).toEqual([s])
-  })
-
-  it('multi-jours 2 jours consécutifs → 2 buckets', () => {
-    // 11 juin 22h00 → 12 juin 01h00 à Paris.
-    const s = slot('a', '2026-06-11T20:00:00Z', '2026-06-11T23:00:00Z')
-    const map = buildSlotsByDate([s])
-    expect([...map.keys()].sort()).toEqual(['2026-06-11', '2026-06-12'])
-  })
-
-  it('partage la MÊME référence de slot entre les buckets (pas de copie)', () => {
-    const s = slot('a', '2026-06-11T07:00:00Z', '2026-06-13T15:00:00Z')
-    const map = buildSlotsByDate([s])
-    expect(map.get('2026-06-11')?.[0]).toBe(s)
-    expect(map.get('2026-06-12')?.[0]).toBe(s)
-    expect(map.get('2026-06-13')?.[0]).toBe(s)
-  })
-
-  it('conserve l\'ordre intra-jour (ordre d\'entrée des slots)', () => {
-    const a = slot('a', '2026-06-11T07:00:00Z', '2026-06-11T08:00:00Z')
-    const b = slot('b', '2026-06-10T20:00:00Z', '2026-06-11T10:00:00Z') // multi-jours couvrant aussi le 11
-    const map = buildSlotsByDate([a, b])
-    expect(map.get('2026-06-11')).toEqual([a, b])
-  })
-
-  it('bord de mois (31 mars → 1 avril) → buckets corrects', () => {
-    const s = slot('a', '2026-03-31T20:00:00Z', '2026-04-01T04:00:00Z')
-    const map = buildSlotsByDate([s])
-    expect([...map.keys()].sort()).toEqual(['2026-03-31', '2026-04-01'])
-  })
-
-  it('découpe par jours civils à travers la bascule DST (28→30 mars)', () => {
-    // 29 mars 2026 = jour court (02h→03h) ; l'énumération reste 28/29/30.
-    const s = slot('a', '2026-03-28T09:00:00Z', '2026-03-30T14:00:00Z')
-    const map = buildSlotsByDate([s])
-    expect([...map.keys()].sort()).toEqual(['2026-03-28', '2026-03-29', '2026-03-30'])
-  })
-
-  it('énumère les jours de l’organisation et non UTC sur un span à cheval sur minuit UTC (NFR1)', () => {
-    // Paris : 12 juin 01h00 → 13 juin 03h00 (2 buckets ; en UTC : 11/12/13).
-    // Toronto : 11 juin 19h00 → 12 juin 21h00.
-    const s = slot('a', '2026-06-11T23:00:00Z', '2026-06-13T01:00:00Z')
-    expect([...buildSlotsByDate([s]).keys()].sort()).toEqual(['2026-06-12', '2026-06-13'])
-    setOrgTimezone('America/Toronto')
-    expect([...buildSlotsByDate([s]).keys()].sort()).toEqual(['2026-06-11', '2026-06-12'])
-  })
-
-  it('fin à minuit pile → jour de fin (0 s occupée) exclu, aligné sur la barre', () => {
-    // 12 juin 20h00 → 13 juin 00h00 à Paris : occupe le 12, 0 s le 13.
-    const s = slot('a', '2026-06-12T18:00:00Z', '2026-06-12T22:00:00Z')
-    const map = buildSlotsByDate([s])
-    expect([...map.keys()].sort()).toEqual(['2026-06-12'])
-  })
-
-  it('plein-jour 00:00→00:00 lendemain → exactement le jour couvert (1 bucket), deux à Toronto', () => {
-    // Paris : 11 juin 00h00 → 12 juin 00h00. Toronto : 10 juin 18h00 → 11 juin 18h00.
-    const s = slot('a', '2026-06-10T22:00:00Z', '2026-06-11T22:00:00Z')
-    expect([...buildSlotsByDate([s]).keys()].sort()).toEqual(['2026-06-11'])
-    setOrgTimezone('America/Toronto')
-    expect([...buildSlotsByDate([s]).keys()].sort()).toEqual(['2026-06-10', '2026-06-11'])
   })
 })
 

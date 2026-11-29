@@ -23,8 +23,6 @@ export interface User {
   informations?: string | null
   phone?: string | null
   role: UserRole
-  /** Accès membre : true si l'utilisateur a au moins une ligne event_users (D6 story 1.4). */
-  hasMemberAccess: boolean
   createdAt: string
   updatedAt?: string
   bookingCount?: number

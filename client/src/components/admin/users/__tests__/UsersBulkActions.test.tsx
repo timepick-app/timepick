@@ -34,7 +34,6 @@ const user = (id: string, role: User['role'] = 'user'): User => ({
   lastName: 'Test',
   role,
   createdAt: '2026-01-01T00:00:00Z',
-  hasMemberAccess: true,
 })
 const USERS = [user('u2'), user('u1'), user('me', 'admin')]
 

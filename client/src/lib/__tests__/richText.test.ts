@@ -4,7 +4,6 @@ import {
   isLikelyHtml,
   plainTextToSafeHtml,
   normalizeStoredDescription,
-  htmlToPlainText,
   isRichTextEmpty,
   flattenToLineBreaks,
   pastedHtmlToLineBreakHtml,
@@ -244,51 +243,6 @@ describe('normalizeStoredDescription', () => {
 })
 
 // ---------------------------------------------------------------------------
-// htmlToPlainText
-// ---------------------------------------------------------------------------
-describe('htmlToPlainText', () => {
-  it("retourne '' pour null", () => {
-    expect(htmlToPlainText(null)).toBe('')
-  })
-
-  it("retourne '' pour une chaîne vide", () => {
-    expect(htmlToPlainText('')).toBe('')
-  })
-
-  it("extrait le texte de '<p>A</p><p>B</p>' avec espace entre blocs", () => {
-    const out = htmlToPlainText('<p>A</p><p>B</p>')
-    expect(out).toBe('A B')
-  })
-
-  it('supprime les balises HTML', () => {
-    const out = htmlToPlainText('<strong>texte</strong>')
-    expect(out).toBe('texte')
-    expect(out).not.toContain('<')
-  })
-
-  it('décode &amp;', () => {
-    const out = htmlToPlainText('<p>AT&amp;T</p>')
-    expect(out).toContain('AT&T')
-    expect(out).not.toContain('&amp;')
-  })
-
-  it('décode &lt; et &gt;', () => {
-    const out = htmlToPlainText('<p>a &lt; b &gt; c</p>')
-    expect(out).toContain('a < b > c')
-  })
-
-  it('retourne le texte sans espaces superflus', () => {
-    const out = htmlToPlainText('<p>  texte  </p>')
-    expect(out.trim()).toBe('texte')
-  })
-
-  it('gère un seul paragraphe sans espace parasite', () => {
-    const out = htmlToPlainText('<p>bonjour</p>')
-    expect(out).toBe('bonjour')
-  })
-})
-
-// ---------------------------------------------------------------------------
 // isRichTextEmpty
 // ---------------------------------------------------------------------------
 describe('isRichTextEmpty', () => {
@@ -418,8 +372,8 @@ describe('pastedTextToLineBreakHtml', () => {
 
   it('convertit les fins de ligne Unicode (U+2028, U+2029, NEL) en <br>', () => {
     // Récoltées en copiant depuis un PDF ou Word. Laissées telles quelles, le
-    // navigateur les affiche comme un saut mais htmlToPlainText les compte
-    // comme une espace : deux vérités pour un même contenu.
+    // navigateur les affiche comme un saut sans `<br>` : l'invariant « le seul
+    // séparateur est `<br>` » est rompu.
     expect(pastedTextToLineBreakHtml('A\u2028B')).toBe('<p>A<br>B</p>')
     expect(pastedTextToLineBreakHtml('A\u2029B')).toBe('<p>A<br>B</p>')
     expect(pastedTextToLineBreakHtml('A\u0085B')).toBe('<p>A<br>B</p>')

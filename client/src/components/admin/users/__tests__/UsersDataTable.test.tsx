@@ -33,7 +33,6 @@ const USERS: User[] = [
     role: 'user',
     createdAt: '2026-06-12T10:00:00Z',
     bookingCount: 2,
-    hasMemberAccess: false,
   },
   {
     id: 'u2',
@@ -43,7 +42,6 @@ const USERS: User[] = [
     role: 'admin',
     createdAt: '2026-06-12T10:00:00Z',
     bookingCount: 0,
-    hasMemberAccess: false,
   },
 ]
 
@@ -184,7 +182,7 @@ describe('UsersDataTable', () => {
     // Rerendre avec une NOUVELLE référence de tableau (même contenu, nouvelle instance)
     const newUsers: User[] = [
       { ...USERS[0] },
-      { id: 'u3', email: 'carol@example.com', role: 'user', createdAt: '2026-06-12T10:00:00Z', hasMemberAccess: false },
+      { id: 'u3', email: 'carol@example.com', role: 'user', createdAt: '2026-06-12T10:00:00Z' },
     ]
     rerender(
       <QueryClientProvider client={client}>
@@ -230,7 +228,6 @@ describe('UsersDataTable', () => {
       lastName: null,
       role: 'user',
       createdAt: '2026-06-12T10:00:00Z',
-      hasMemberAccess: false,
       // bookingCount absent → undefined → ?? 0
     }
     const { container } = renderTable({ users: [edgeUser] })

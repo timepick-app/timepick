@@ -1,10 +1,13 @@
 import { Fragment, useEffect, useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Info } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { AxiosError } from 'axios'
 import { formatOrgInstant } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { ERROR_CODES } from '@timepick/shared'
+import { useAuth } from '@/hooks/useAuth'
+import { useMyEvents } from '@/hooks/useMyEvents'
 import { useMySlots } from '@/hooks/useMySlots'
 import { useMyAvailableSlots } from '@/hooks/useMyAvailableSlots'
 import { MY_EXERCISES_KEY, useMyExercises } from '@/hooks/useExercises'
@@ -12,6 +15,7 @@ import { formatIsoDay } from '@/lib/datetime'
 import { formatMinutes } from '@/lib/formatMinutes'
 import { formatSlotRange } from '@/lib/utils'
 import type { MySlotBooking } from '@/types/member'
+import { Banner, BannerDescription } from '@/components/ui/banner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -68,6 +72,33 @@ function BookingList({ bookings, withYear = false }: { bookings: MySlotBooking[]
 }
 
 /**
+ * Espace membre vide : le compte n'est invité à aucun événement publié. Un
+ * administrateur y arrive par « Espace membre » même sans invitation ; le
+ * bandeau lui dit comment voir l'espace comme ses membres.
+ */
+function NoEventsBanner({ isAdmin }: { isAdmin: boolean }) {
+  return (
+    <Banner variant="info" role="status">
+      <Info aria-hidden="true" />
+      <BannerDescription>
+        {isAdmin ? (
+          <>
+            Vous n'êtes invité à aucun événement publié{'\u00a0'}: votre espace membre reste vide. Pour le voir comme
+            vos membres, ajoutez-vous aux invités d'un événement publié depuis{' '}
+            <Link to="/admin/events" className="font-medium underline underline-offset-4">
+              Événements
+            </Link>{' '}
+            (onglet Invités).
+          </>
+        ) : (
+          "Vous n'êtes invité à aucun événement publié pour le moment. Vos événements apparaîtront ici dès qu'un administrateur vous y aura invité."
+        )}
+      </BannerDescription>
+    </Banner>
+  )
+}
+
+/**
  * MemberAgendaPage — corps de la route `/me` (index membre connecté).
  *
  * Le `<h1>` « Mon agenda » est rendu par `AppShell` via `pageTitle` — NE PAS
@@ -79,7 +110,8 @@ function BookingList({ bookings, withYear = false }: { bookings: MySlotBooking[]
  * lisent par exercice (FR72) : le serveur résout l'exercice (AD-9) — sans
  * choix, la référence ; sans référence, le total depuis le début. Le choix du
  * membre vit dans l'URL (`?exerciseId=`). Une absence porte la mention
- * « Absent » et n'entre pas dans le total (FR73).
+ * « Absent » et n'entre pas dans le total (FR73). Sans aucun événement publié
+ * ouvert au compte, un bandeau explique pourquoi l'espace est vide.
  *
  * États : les listes lisent `upcoming`/`past` avec un repli `[]` ; le total
  * affiche un squelette tant que la lecture de l'exercice demandé n'a pas
@@ -88,6 +120,9 @@ function BookingList({ bookings, withYear = false }: { bookings: MySlotBooking[]
  */
 export function MemberAgendaPage() {
   const queryClient = useQueryClient()
+  const { user } = useAuth()
+  // Même requête (et même cache) que la barre latérale de MemberLayout.
+  const { data: events } = useMyEvents()
   const [searchParams, setSearchParams] = useSearchParams()
   // `||` et non `??` : `?exerciseId=` vide vaut absent (le serveur résout la référence).
   const requestedId = searchParams.get(EXERCISE_PARAM) || undefined
@@ -156,6 +191,7 @@ export function MemberAgendaPage() {
 
   return (
     <div className="space-y-6">
+      {events?.length === 0 && <NoEventsBanner isAdmin={user?.role === 'admin'} />}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Card 1 — pleine largeur desktop */}
         <Card className="md:col-span-3">

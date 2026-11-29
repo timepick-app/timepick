@@ -14,7 +14,7 @@
       //   Les « unused export » résiduels y sont du bruit de vendoring. On
       //   exclut donc les .tsx de ui/ de l'analyse (les .meta.ts voisins,
       //   eux, restent analysés).
-      "ignore": ["src/components/ui/*.tsx", "src/components/public/index.ts"]
+      "ignore": ["src/components/ui/*.tsx"]
     },
     "server": {
       "entry": ["src/index.ts", "src/scripts/**/*.ts"],

@@ -52,8 +52,6 @@ export interface SlotStatusVariant {
     icon: string
     /** Couleur de remplissage de la barre de progression. */
     fill: string
-    /** Couleur de la bordure-gauche d'accent (SlotCard). */
-    borderLeft: string
   }
 }
 
@@ -82,7 +80,6 @@ export const SLOT_STATUS_VARIANTS: Record<SlotStatus, SlotStatusVariant> = {
       surface: 'border-blue-200 bg-blue-50 text-blue-800',
       icon: 'text-blue-600',
       fill: 'bg-blue-500',
-      borderLeft: 'border-l-blue-500',
     },
   },
   available: {
@@ -95,7 +92,6 @@ export const SLOT_STATUS_VARIANTS: Record<SlotStatus, SlotStatusVariant> = {
       surface: 'border-green-200 bg-green-50 text-green-800',
       icon: 'text-green-600',
       fill: 'bg-green-500',
-      borderLeft: 'border-l-green-500',
     },
   },
   partial: {
@@ -108,7 +104,6 @@ export const SLOT_STATUS_VARIANTS: Record<SlotStatus, SlotStatusVariant> = {
       surface: 'border-amber-200 bg-amber-50 text-amber-800',
       icon: 'text-amber-600',
       fill: 'bg-amber-500',
-      borderLeft: 'border-l-amber-500',
     },
   },
   full: {
@@ -120,7 +115,6 @@ export const SLOT_STATUS_VARIANTS: Record<SlotStatus, SlotStatusVariant> = {
       surface: 'border-orange-200 bg-orange-50 text-orange-800',
       icon: 'text-orange-600',
       fill: 'bg-orange-500',
-      borderLeft: 'border-l-orange-400',
     },
   },
   cancelled: {
@@ -133,7 +127,6 @@ export const SLOT_STATUS_VARIANTS: Record<SlotStatus, SlotStatusVariant> = {
       icon: 'text-red-600',
       // La barre de remplissage d'un créneau annulé reste neutre (gris).
       fill: 'bg-gray-400',
-      borderLeft: 'border-l-red-400',
     },
   },
   past: {
@@ -145,7 +138,6 @@ export const SLOT_STATUS_VARIANTS: Record<SlotStatus, SlotStatusVariant> = {
       surface: 'border-gray-200 bg-gray-50 text-gray-500',
       icon: 'text-gray-600',
       fill: 'bg-gray-400',
-      borderLeft: 'border-l-gray-300',
     },
   },
 }

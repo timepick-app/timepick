@@ -41,7 +41,6 @@ describe('useAuth Hook', () => {
       lastName: 'User',
       phone: '1234567890',
       role: 'user' as const,
-      hasMemberAccess: false,
     };
 
     act(() => {
@@ -69,7 +68,6 @@ describe('useAuth Hook', () => {
       lastName: 'User',
       phone: '1234567890',
       role: 'user' as const,
-      hasMemberAccess: false,
     };
 
     // D'abord login
@@ -109,7 +107,6 @@ describe('useAuth Hook', () => {
       lastName: 'User',
       phone: '1234567890',
       role: 'user' as const,
-      hasMemberAccess: false,
     };
 
     act(() => {
@@ -147,7 +144,6 @@ describe('useAuth Hook', () => {
       lastName: 'User',
       phone: '1234567890',
       role: 'user' as const,
-      hasMemberAccess: false,
     };
 
     localStorage.setItem('auth_token', 'aaa.bbb.ccc');
@@ -173,7 +169,6 @@ describe('useAuth Hook', () => {
       id: '456',
       email: 'admin@example.com',
       role: 'superadmin',
-      hasMemberAccess: true,
     };
 
     localStorage.setItem('auth_token', 'aaa.bbb.ccc');
@@ -193,17 +188,16 @@ describe('useAuth Hook', () => {
     expect(localStorage.getItem('auth_user')).toBeNull();
   });
 
-  it('purge localStorage si hasMemberAccess est manquant', async () => {
-    // User sans hasMemberAccess → doit être purgé
-    const badUser = {
+  it('garde la session ouverte par une version antérieure (champ hasMemberAccess en trop)', async () => {
+    const previousUser = {
       id: '789',
       email: 'user@example.com',
       role: 'user',
-      // hasMemberAccess absent intentionnellement
+      hasMemberAccess: true,
     };
 
     localStorage.setItem('auth_token', 'aaa.bbb.ccc');
-    localStorage.setItem('auth_user', JSON.stringify(badUser));
+    localStorage.setItem('auth_user', JSON.stringify(previousUser));
 
     const { result } = renderHook(() => useAuth(), {
       wrapper: AuthProvider,
@@ -213,9 +207,8 @@ describe('useAuth Hook', () => {
       expect(result.current.isLoading).toBe(false);
     });
 
-    expect(result.current.isAuthenticated).toBe(false);
-    expect(localStorage.getItem('auth_token')).toBeNull();
-    expect(localStorage.getItem('auth_user')).toBeNull();
+    expect(result.current.isAuthenticated).toBe(true);
+    expect(localStorage.getItem('auth_token')).toBe('aaa.bbb.ccc');
   });
 
   it('hydrate correctement un admin valide (régression bootstrap)', async () => {
@@ -224,7 +217,6 @@ describe('useAuth Hook', () => {
       id: 'admin-1',
       email: 'admin@timepick.com',
       role: 'admin' as const,
-      hasMemberAccess: true,
     };
 
     localStorage.setItem('auth_token', 'aaa.bbb.ccc');

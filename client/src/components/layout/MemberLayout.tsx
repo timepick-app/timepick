@@ -79,7 +79,7 @@ function buildMemberItems(events: MemberEvent[]): NavEntry[] {
  * le refetch/re-mount de la sidebar à chaque nav (D1).
  *
  * Garde défensif minimal (D11) : `isLoading → null`, `!isAuthenticated → /login`.
- * Le routage complet (destination post-login, hasMemberAccess, magic-link landing,
+ * Le routage complet (destination post-login, magic-link landing,
  * 301 /events/:uuid) = Story 1.4, hors scope. Contrairement à l'admin,
  * MemberLayout ne branche PAS `useSessionTimeout` — la détection proactive
  * T-5min/T-1min est DEFERRED à 1.5+. Un 401 (session expirée) déclenche une

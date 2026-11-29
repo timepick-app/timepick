@@ -47,8 +47,6 @@ describe('POST /api/auth/refresh - Session Refresh', () => {
   afterEach(async () => {
     // Clean up created test users
     await pool.query("DELETE FROM users WHERE email LIKE 'test-refresh-%@test.com'");
-    // Nettoyage des événements créés par le test hasMemberAccess=true (story 1.4)
-    await pool.query("DELETE FROM events WHERE name LIKE 'Refresh HasMember Event%'");
     // Reset app_config to default after each test that modifies it
     await pool.query("INSERT INTO app_config (key, value) VALUES ('session_ttl', '7200') ON CONFLICT (key) DO UPDATE SET value = '7200'");
   });
@@ -160,44 +158,6 @@ describe('POST /api/auth/refresh - Session Refresh', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data).toHaveProperty('token');
-    });
-
-    it('le nouveau token contient hasMemberAccess recalculé depuis la DB (D8 story 1.4)', async () => {
-      const user = await createTestUser({ role: 'admin' });
-      const sessionToken = createSessionToken(user.id, user.role);
-
-      const res = await request(testServer())
-        .post('/api/auth/refresh')
-        .set('Authorization', `Bearer ${sessionToken}`);
-
-      expect(res.status).toBe(200);
-      const decoded = jwt.decode(res.body.data.token) as { hasMemberAccess?: boolean };
-      // Admin sans event_users → false (recalculé à la volée via EXISTS, D1).
-      expect(decoded.hasMemberAccess).toBe(false);
-    });
-
-    it('le nouveau token contient hasMemberAccess=true pour un membre rattaché à un événement (D8 story 1.4)', async () => {
-      const user = await createTestUser({ role: 'user' });
-      // Rattacher le membre à un événement publié via event_users (PK event_id+user_id).
-      const event = await pool.query(
-        `INSERT INTO events (name, is_published) VALUES ($1, true) RETURNING id`,
-        [`Refresh HasMember Event ${Date.now()}`]
-      );
-      await pool.query('INSERT INTO event_users (event_id, user_id) VALUES ($1, $2)', [
-        event.rows[0].id,
-        user.id,
-      ]);
-
-      const sessionToken = createSessionToken(user.id, user.role);
-
-      const res = await request(testServer())
-        .post('/api/auth/refresh')
-        .set('Authorization', `Bearer ${sessionToken}`);
-
-      expect(res.status).toBe(200);
-      const decoded = jwt.decode(res.body.data.token) as { hasMemberAccess?: boolean };
-      // Membre rattaché → EXISTS(event_users) vrai, recalculé à la volée (D1/D8 story 1.4).
-      expect(decoded.hasMemberAccess).toBe(true);
     });
 
     it('retourne 401 si l\'utilisateur a été supprimé', async () => {

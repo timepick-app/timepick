@@ -9,15 +9,12 @@ import {
   useEvents,
   usePublishEvent,
   useUnpublishEvent,
-  useUpdateOpeningDate,
   useSetEventUsers,
   useEventDetails,
-  useEventUsers,
   useUpdateEvent,
   useDeleteEvent
 } from '@/hooks/useEvents'
 import type { Event } from '@/hooks/useEvents'
-import type { User } from '@/types/user'
 import { AuthProvider } from '@/hooks/useAuth'
 import { useBookingTimestamps, useDashboardEngagement } from '@/hooks/useDashboardAnalytics'
 import { useAllEventsStats } from '@/hooks/useStats'
@@ -63,10 +60,8 @@ vi.mock('@/hooks/useEvents', async (importOriginal) => {
     useEvents: vi.fn(),
     usePublishEvent: vi.fn(),
     useUnpublishEvent: vi.fn(),
-    useUpdateOpeningDate: vi.fn(),
     useSetEventUsers: vi.fn(),
     useEventDetails: vi.fn(),
-    useEventUsers: vi.fn(),
     useUpdateEvent: vi.fn(),
     useDeleteEvent: vi.fn()
   }
@@ -133,7 +128,6 @@ vi.mock('@/components/admin/events/SlotCalendar', () => ({
 
 const mockPublishEvent = vi.fn()
 const mockUnpublishEvent = vi.fn()
-const mockUpdateOpeningDate = vi.fn()
 const mockSetEventUsers = vi.fn()
 const mockDeleteEvent = vi.fn()
 const mockNavigate = vi.fn()
@@ -168,10 +162,6 @@ function setupEditModeMocks(event: Record<string, unknown> | null = null) {
     unpublishEvent: mockUnpublishEvent,
     isUnpublishing: false
   })
-  vi.mocked(useUpdateOpeningDate).mockReturnValue({
-    updateOpeningDate: mockUpdateOpeningDate,
-    isUpdating: false
-  })
   vi.mocked(useSetEventUsers).mockReturnValue({
     setEventUsers: mockSetEventUsers,
     isSetting: false
@@ -181,10 +171,6 @@ function setupEditModeMocks(event: Record<string, unknown> | null = null) {
     isLoading: false,
     error: null
   } as unknown as UseQueryResult<Event>)
-  vi.mocked(useEventUsers).mockReturnValue({
-    data: [],
-    refetch: vi.fn()
-  } as unknown as UseQueryResult<User[]>)
   vi.mocked(useUpdateEvent).mockReturnValue({
     updateEvent: vi.fn(),
     isUpdating: false
@@ -202,7 +188,6 @@ describe('EventEditPage', () => {
     queryClient = createQueryClient()
     mockPublishEvent.mockReset()
     mockUnpublishEvent.mockReset()
-    mockUpdateOpeningDate.mockReset()
     mockSetEventUsers.mockReset()
     mockDeleteEvent.mockReset()
     mockNavigate.mockReset()

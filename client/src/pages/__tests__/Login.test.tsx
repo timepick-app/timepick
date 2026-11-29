@@ -343,7 +343,6 @@ describe('Login — redirection post-login (priorité D4 : eventId > redirectAft
       firstName: string;
       lastName: string | null;
       role: 'admin' | 'user';
-      hasMemberAccess: boolean;
     };
     token: string;
     sessionTTL?: number;
@@ -378,7 +377,7 @@ describe('Login — redirection post-login (priorité D4 : eventId > redirectAft
 
   it('eventId présent → redirige vers /me/events/:id (prime sur redirectAfterLogin, AC1)', async () => {
     await triggerRedirect({
-      user: { id: 'u1', email: 'user@timepick.fr', firstName: 'U', lastName: 'S', role: 'user', hasMemberAccess: true },
+      user: { id: 'u1', email: 'user@timepick.fr', firstName: 'U', lastName: 'S', role: 'user' },
       token: 'session-token',
       eventId: 'evt-123',
       redirectAfterLogin: '/me',
@@ -389,7 +388,7 @@ describe('Login — redirection post-login (priorité D4 : eventId > redirectAft
 
   it("pas d'eventId, redirectAfterLogin présent → redirige vers cette URL (D4)", async () => {
     await triggerRedirect({
-      user: { id: 'u1', email: 'user@timepick.fr', firstName: 'U', lastName: 'S', role: 'user', hasMemberAccess: true },
+      user: { id: 'u1', email: 'user@timepick.fr', firstName: 'U', lastName: 'S', role: 'user' },
       token: 'session-token',
       redirectAfterLogin: '/me',
     });
@@ -399,7 +398,7 @@ describe('Login — redirection post-login (priorité D4 : eventId > redirectAft
 
   it('ni eventId ni redirectAfterLogin, rôle admin → redirige vers /admin (AC2)', async () => {
     await triggerRedirect({
-      user: { id: 'u1', email: 'admin@timepick.fr', firstName: 'A', lastName: 'D', role: 'admin', hasMemberAccess: true },
+      user: { id: 'u1', email: 'admin@timepick.fr', firstName: 'A', lastName: 'D', role: 'admin' },
       token: 'session-token',
     });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
@@ -408,7 +407,7 @@ describe('Login — redirection post-login (priorité D4 : eventId > redirectAft
 
   it('ni eventId ni redirectAfterLogin, rôle user → redirige vers /me (AC2)', async () => {
     await triggerRedirect({
-      user: { id: 'u1', email: 'user@timepick.fr', firstName: 'U', lastName: 'S', role: 'user', hasMemberAccess: true },
+      user: { id: 'u1', email: 'user@timepick.fr', firstName: 'U', lastName: 'S', role: 'user' },
       token: 'session-token',
     });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
@@ -661,7 +660,6 @@ describe('Login — préservation du lien profond via next', () => {
         firstName: 'U',
         lastName: 'S',
         role: 'user',
-        hasMemberAccess: true,
       }),
     );
     renderLogin('/login?next=/me/events/abc');

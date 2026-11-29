@@ -19,6 +19,7 @@ export * from './types/timezone'
 // Phase 2 — constantes runtime cross-boundary.
 export * from './constants/cssNamedColors'
 export * from './constants/email'
+export * from './constants/timezones'
 
 // Contrat d'erreur — source unique des codes portés par les réponses d'API.
 export * from './errorCodes'

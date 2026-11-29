@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fr } from 'date-fns/locale'
 import {
   addOrgDays,
-  eachOrgDay,
   formatOrgDay,
   formatOrgInstant,
   getOrgTimezone,
@@ -14,6 +13,7 @@ import {
   orgSlotDays,
   orgDaysBetween,
   orgHoursMention,
+  prefillOrgTimezone,
   orgToday,
   orgWallNow,
   orgWallOf,
@@ -126,15 +126,6 @@ describe('orgTime', () => {
       expect(formatOrgDay(day, 'EEEE d MMMM yyyy', { locale: fr })).toBe('vendredi 16 janvier 2026')
       setOrgTimezone('Pacific/Kiritimati')
       expect(formatOrgDay(day, 'eee d MMM', { locale: fr })).toBe('ven. 16 janv.')
-    })
-
-    it('énumère les jours inclus, à travers un changement d’heure et une fin de mois', () => {
-      const from = orgDayOf('2026-03-28T10:00:00Z')
-      expect(eachOrgDay(from, orgDayOf('2026-03-31T22:30:00Z'))).toEqual([
-        '2026-03-28', '2026-03-29', '2026-03-30', '2026-03-31', '2026-04-01',
-      ])
-      expect(eachOrgDay(from, from)).toEqual(['2026-03-28'])
-      expect(eachOrgDay(orgDayOf('2026-03-30T10:00:00Z'), from)).toEqual([])
     })
 
     it('compte les jours civils entre deux OrgDay, changement d’heure compris', () => {
@@ -315,7 +306,7 @@ describe('orgTime', () => {
       ['America/Toronto', 'Toronto'],
       ['America/New_York', 'New York'],
       ['America/Argentina/Buenos_Aires', 'Buenos Aires'],
-      ['Asia/Calcutta', 'Calcutta'],
+      ['Asia/Kolkata', 'Kolkata'],
       ['UTC', 'UTC'],
       ['Etc/UTC', 'UTC'],
       ['Etc/GMT+5', 'UTC\u22125'],
@@ -326,5 +317,18 @@ describe('orgTime', () => {
       const browser = zone === 'Etc/GMT-14' ? 'Europe/Paris' : 'Pacific/Kiritimati'
       expect(orgHoursMention(winter, browser)).toBe(label)
     })
+  })
+})
+
+describe('pré-remplissage du fuseau (FR80, AD-2)', () => {
+  // La liste admise porte les noms IANA actuels.
+  const allowed = [{ id: 'Europe/Paris' }, { id: 'Asia/Kolkata' }]
+
+  it.each([
+    ['Asia/Kolkata', 'Asia/Kolkata'], // Firefox, Safari : nom IANA actuel
+    ['Asia/Calcutta', 'Asia/Kolkata'], // Chrome : ancien nom ICU
+    ['America/New_York', 'Europe/Paris'], // hors liste
+  ])('appareil en %s : %s', (browser, expected) => {
+    expect(prefillOrgTimezone(allowed, browser)).toBe(expected)
   })
 })

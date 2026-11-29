@@ -202,8 +202,8 @@ describe('requireAdmin Middleware', () => {
     });
   });
 
-  describe('req.user enrichi (D3 story 1.4)', () => {
-    it('requireAdmin positionne req.user.hasMemberAccess (boolean) pour un admin', async () => {
+  describe('req.user (D3 story 1.4)', () => {
+    it('requireAdmin positionne req.user (identifiant et rôle relus en base) pour un admin', async () => {
       // requireAdmin ne renvoie PAS req.user dans la réponse HTTP ; un test
       // d'intégration HTTP ne peut donc pas l'observer. On invoque le middleware
       // directement avec un faux req/res et on capture req.user via next().
@@ -212,16 +212,12 @@ describe('requireAdmin Middleware', () => {
 
       const req = { headers: { authorization: `Bearer ${token}` } } as any;
       const res = {} as any;
-      let captured: { userId?: string; role?: string; hasMemberAccess?: boolean } | undefined;
+      let captured: { userId?: string; role?: string } | undefined;
       await requireAdmin(req, res, () => {
         captured = req.user;
       });
 
-      expect(captured).toBeDefined();
-      expect(captured!.role).toBe('admin');
-      expect(typeof captured!.hasMemberAccess).toBe('boolean');
-      // Admin sans event_users → false
-      expect(captured!.hasMemberAccess).toBe(false);
+      expect(captured).toEqual({ userId: admin.id, role: 'admin' });
     });
   });
 

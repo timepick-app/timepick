@@ -102,7 +102,7 @@ describe('Admin Page - Protection Admin & Gestion des erreurs', () => {
 
     it('redirige vers /me si utilisateur non-admin', async () => {
       localStorage.setItem('auth_token', 'header.payload.signature');
-      localStorage.setItem('auth_user', JSON.stringify({ id: 'u1', email: 'user@example.com', role: 'user', hasMemberAccess: true }));
+      localStorage.setItem('auth_user', JSON.stringify({ id: 'u1', email: 'user@example.com', role: 'user' }));
 
       render(<Admin />, { wrapper: TestWrapper });
 
@@ -112,7 +112,7 @@ describe('Admin Page - Protection Admin & Gestion des erreurs', () => {
     });
 
     it('affiche la page si utilisateur admin valide', async () => {
-      const adminUser = { id: 'a1', email: 'admin@example.com', role: 'admin', hasMemberAccess: false, firstName: 'Admin', lastName: 'User' };
+      const adminUser = { id: 'a1', email: 'admin@example.com', role: 'admin', firstName: 'Admin', lastName: 'User' };
       localStorage.setItem('auth_token', 'header.payload.signature');
       localStorage.setItem('auth_user', JSON.stringify(adminUser));
 
@@ -144,7 +144,7 @@ describe('Admin Page - Protection Admin & Gestion des erreurs', () => {
     // Ces tests vérifient que la fonction gère correctement les erreurs
 
     it('gère l\'erreur 401 en déconnectant et redirigeant vers login', async () => {
-      const adminUser = { id: 'a1', email: 'admin@example.com', role: 'admin', hasMemberAccess: false, firstName: 'Admin', lastName: 'User' };
+      const adminUser = { id: 'a1', email: 'admin@example.com', role: 'admin', firstName: 'Admin', lastName: 'User' };
       localStorage.setItem('auth_token', 'header.payload.signature');
       localStorage.setItem('auth_user', JSON.stringify(adminUser));
 
@@ -175,7 +175,7 @@ describe('Admin Page - Protection Admin & Gestion des erreurs', () => {
     });
 
     it('gère l\'erreur 403 sans déconnexion (accès refusé)', async () => {
-      const adminUser = { id: 'a1', email: 'admin@example.com', role: 'admin', hasMemberAccess: false, firstName: 'Admin', lastName: 'User' };
+      const adminUser = { id: 'a1', email: 'admin@example.com', role: 'admin', firstName: 'Admin', lastName: 'User' };
       localStorage.setItem('auth_token', 'header.payload.signature');
       localStorage.setItem('auth_user', JSON.stringify(adminUser));
 
@@ -202,7 +202,7 @@ describe('Admin Page - Protection Admin & Gestion des erreurs', () => {
 
   describe('Vérification rôle côté client', () => {
     it('accepte le rôle admin', async () => {
-      const adminUser = { id: 'a1', email: 'admin@example.com', role: 'admin', hasMemberAccess: false, firstName: 'Admin', lastName: 'User' };
+      const adminUser = { id: 'a1', email: 'admin@example.com', role: 'admin', firstName: 'Admin', lastName: 'User' };
       localStorage.setItem('auth_token', 'header.payload.signature');
       localStorage.setItem('auth_user', JSON.stringify(adminUser));
 
@@ -215,7 +215,7 @@ describe('Admin Page - Protection Admin & Gestion des erreurs', () => {
     });
 
     it('refuse le rôle utilisateur', async () => {
-      const parentUser = { id: 'u2', email: 'parent@example.com', role: 'user', hasMemberAccess: true, firstName: 'Utilisateur', lastName: 'User' };
+      const parentUser = { id: 'u2', email: 'parent@example.com', role: 'user', firstName: 'Utilisateur', lastName: 'User' };
       localStorage.setItem('auth_token', 'header.payload.signature');
       localStorage.setItem('auth_user', JSON.stringify(parentUser));
 

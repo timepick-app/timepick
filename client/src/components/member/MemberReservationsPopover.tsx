@@ -40,9 +40,8 @@ export interface MemberReservationsPopoverProps {
  * - Mobile (`isMobile`) → `<Sheet side="bottom">` + `<SheetTitle>` sr-only (a11y).
  *
  * Les deux primitives doivent exister physiquement dans le rendu (sélectionnées
- * par `useMediaQuery`) — NE PAS faire un Sheet unique avec `side` variable
- * (raccourci DaySlotDrawer) : cela violerait AC2 et ferait échouer le test
- * anti-régression desktop.
+ * par `useMediaQuery`) — NE PAS faire un Sheet unique avec `side` variable :
+ * cela violerait AC2 et ferait échouer le test anti-régression desktop.
  *
  * État `open` contrôlé dans CE composant (parent), pas dans `PopoverContent`
  * (démonté à la fermeture — règle EmailIdentityMenu).

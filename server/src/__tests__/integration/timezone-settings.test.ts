@@ -1,7 +1,7 @@
 import { describe, it, expect, jest, beforeEach, afterEach, afterAll } from '@jest/globals'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
-import { ERROR_CODES } from '@timepick/shared'
+import { ERROR_CODES, LEGACY_TIMEZONE_IDS, currentTimezoneId } from '@timepick/shared'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import { startTestTransaction, rollbackTestTransaction } from '../helpers/transaction'
@@ -36,8 +36,8 @@ async function storedTimezone(): Promise<string | undefined> {
   return result.rows[0]?.value
 }
 
-/** Valeurs hors liste : casse, inconnu, injection, alias IANA, vide. */
-const REFUSED = ['europe/paris', 'Mars/Olympus', "Europe/Paris'; --", 'America/Montreal', '']
+/** Valeurs hors liste : casse, inconnu, injection, alias IANA, ancien nom ICU, vide. */
+const REFUSED = ['europe/paris', 'Mars/Olympus', "Europe/Paris'; --", 'America/Montreal', 'Asia/Calcutta', '']
 
 afterEach(async () => {
   jest.restoreAllMocks()
@@ -57,7 +57,7 @@ describe('Fuseau — routes admin', () => {
   })
 
   describe('GET /api/admin/settings/timezones', () => {
-    it('renvoie la liste admise : canonique Intl ∪ UTC, connue de PostgreSQL, triée, avec décalage courant', async () => {
+    it('renvoie la liste admise : canonique Intl sous son nom IANA actuel ∪ UTC, connue de PostgreSQL, triée, avec décalage courant', async () => {
       const res = await request(testServer())
         .get('/api/admin/settings/timezones')
         .set('Authorization', `Bearer ${admin.token}`)
@@ -66,14 +66,21 @@ describe('Fuseau — routes admin', () => {
       const entries = res.body.data as Array<{ id: string; utcOffset: string }>
       const ids = entries.map((entry) => entry.id)
 
-      expect(ids).toEqual(expect.arrayContaining(['Europe/Paris', 'America/Toronto', 'UTC', 'Australia/Sydney']))
-      // Alias IANA (lien vers America/Toronto) et nom propre à PostgreSQL : absents.
+      expect(ids).toEqual(
+        expect.arrayContaining(['Europe/Paris', 'America/Toronto', 'UTC', 'Australia/Sydney', 'Asia/Kolkata', 'Europe/Kyiv']),
+      )
+      // Alias IANA (lien vers America/Toronto), ancien nom ICU et nom propre à PostgreSQL : absents.
       expect(ids).not.toContain('America/Montreal')
+      expect(ids).not.toContain('Asia/Calcutta')
       expect(ids).not.toContain('Factory')
       expect(ids).not.toContain('US/Pacific')
 
-      const intl = new Set([...Intl.supportedValuesOf('timeZone'), 'UTC'])
+      // Aucun fuseau d'Intl perdu par l'intersection, y compris avec un PostgreSQL
+      // sans les liens hérités du tzdata (image Debian `postgres:16` de la CI) :
+      // un ancien nom absent de LEGACY_TIMEZONE_IDS ferait échouer ce décompte.
+      const intl = new Set([...Intl.supportedValuesOf('timeZone').map(currentTimezoneId), 'UTC'])
       expect(ids.filter((id) => !intl.has(id))).toEqual([])
+      expect(ids).toHaveLength(intl.size)
       const pg = await query<{ name: string }>(`SELECT name FROM pg_timezone_names WHERE name = ANY($1::text[])`, [ids])
       expect(pg.rowCount).toBe(ids.length)
 
@@ -349,9 +356,26 @@ describe('Fuseau — chargement au démarrage (loadOrganizationTimezone)', () =>
     expect(getOrgTimezone()).toBe('America/Toronto')
   })
 
+  it('ancien nom ICU stocké : chargé sous son nom IANA actuel, base inchangée', async () => {
+    await query(`INSERT INTO app_config (key, value) VALUES ('organization_timezone', 'Asia/Calcutta')`)
+    await loadOrganizationTimezone()
+    expect(getOrgTimezone()).toBe('Asia/Kolkata')
+    expect(await storedTimezone()).toBe('Asia/Calcutta')
+  })
+
   it('valeur stockée hors liste : refuse de démarrer, cache intact', async () => {
     await query(`INSERT INTO app_config (key, value) VALUES ('organization_timezone', 'europe/paris')`)
     await expect(loadOrganizationTimezone()).rejects.toThrow(/organization_timezone = "europe\/paris"/)
     expect(getOrgTimezone()).toBe('Europe/Paris')
+  })
+})
+
+describe('Fuseau — anciens noms ICU (LEGACY_TIMEZONE_IDS)', () => {
+  // Seule l'équivalence fait foi : que l'ICU de Node adopte un jour le nom actuel
+  // comme canonique ne casse rien (la liste admise dédoublonne). Le décompte « aucun
+  // fuseau perdu » de la liste admise signale, lui, un ancien nom absent de la table.
+  it.each([...LEGACY_TIMEZONE_IDS])('%s → %s : même zone pour ICU', (legacy, current) => {
+    const zoneOf = (id: string) => new Intl.DateTimeFormat('en', { timeZone: id }).resolvedOptions().timeZone
+    expect(zoneOf(current)).toBe(zoneOf(legacy))
   })
 })

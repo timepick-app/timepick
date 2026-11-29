@@ -39,7 +39,6 @@ describe('useAdminAuth Hook', () => {
       lastName: 'User',
       phone: '1234567890',
       role: 'user' as const,
-      hasMemberAccess: true,
     }
 
     localStorage.setItem('auth_token', 'aaa.bbb.ccc')
@@ -62,7 +61,6 @@ describe('useAdminAuth Hook', () => {
       lastName: 'User',
       phone: '0987654321',
       role: 'admin' as const,
-      hasMemberAccess: false,
     }
 
     localStorage.setItem('auth_token', 'aaa.bbb.ccc')
@@ -101,7 +99,6 @@ describe('useAdminAuth Hook', () => {
       lastName: 'User',
       phone: '0987654321',
       role: 'admin' as const,
-      hasMemberAccess: false,
     }
 
     localStorage.setItem('auth_token', 'aaa.bbb.ccc')
@@ -126,7 +123,6 @@ describe('useAdminAuth Hook', () => {
       lastName: 'User',
       phone: '5555555555',
       role: 'volunteer' as const,
-      hasMemberAccess: false,
     }
 
     localStorage.setItem('auth_token', 'aaa.bbb.ccc')

@@ -303,14 +303,13 @@ Toutes les réponses de succès utilisent l'enveloppe `{ "data": … }`. Exemple
       "email": "alice@example.com",
       "firstName": "Alice",
       "lastName": "Dupont",
-      "role": "user",
-      "hasMemberAccess": true
+      "role": "user"
     }
   }
 }
 ```
 
-> Les réponses de succès sont converties en `camelCase` par un middleware global. Le champ `hasMemberAccess` vaut `true` si l'utilisateur est invité sur au moins un événement — il ouvre l'accès à l'espace membre `/me`.
+> Les réponses de succès sont converties en `camelCase` par un middleware global. Le rôle (`admin` ou `user`) est relu en base à chaque requête authentifiée ; un `user` ne réserve que dans les événements publiés auxquels il est invité.
 
 ---
 

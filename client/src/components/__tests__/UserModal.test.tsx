@@ -21,7 +21,6 @@ const mockUser: User = {
   phone: '+33612345678',
   role: 'user',
   createdAt: '2026-01-01T00:00:00Z',
-  hasMemberAccess: false,
   bookingCount: 2
 }
 
@@ -198,7 +197,7 @@ describe('UserModal', () => {
     it('shows self-demotion dialog when admin demotes themselves to user', async () => {
       const user = userEvent.setup()
       const adminUser: User = { ...mockUser, role: 'admin' }
-      const currentUser = { id: adminUser.id, email: adminUser.email, role: 'admin' as const, hasMemberAccess: false }
+      const currentUser = { id: adminUser.id, email: adminUser.email, role: 'admin' as const }
 
       render(
         <UserModal
@@ -224,7 +223,7 @@ describe('UserModal', () => {
     it('rétablit le radio sur le rôle persisté quand la sauvegarde échoue', async () => {
       const user = userEvent.setup()
       const adminUser: User = { ...mockUser, role: 'admin' }
-      const currentUser = { id: adminUser.id, email: adminUser.email, role: 'admin' as const, hasMemberAccess: false }
+      const currentUser = { id: adminUser.id, email: adminUser.email, role: 'admin' as const }
       // Forme réelle de PUT /admin/users/:id en 409 : message plat + code frère
       // `LAST_ADMIN`, qui EST sur la liste blanche — c'est précisément pour rendre
       // ce refus lisible que le code a été ajouté côté serveur.

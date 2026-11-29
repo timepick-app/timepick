@@ -3,8 +3,6 @@ import api from '../services/api'
 import { toast } from 'sonner'
 import type { User } from '@/types/user'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
-import { formatOrgInstant } from '@/lib/orgTime'
-import { fr } from 'date-fns/locale'
 
 import type { Event, CreateEventInput, UpdateEventInput } from '@/types/event'
 export type { Event, CreateEventInput, UpdateEventInput }
@@ -183,72 +181,9 @@ export const useUnpublishEvent = () => {
 }
 
 /**
- * useUpdateOpeningDate Hook
- * Met à jour la date d'ouverture des inscriptions d'un événement
- *
- * API: PUT /api/admin/events/:id/opening-date (via api.put avec préfixe /api)
- * Body: { opensAt: string | null } - ISO 8601 date string ou null
- */
-export const useUpdateOpeningDate = () => {
-  const queryClient = useQueryClient()
-
-  const updateMutation = useMutation({
-    mutationFn: async ({ eventId, opensAt }: { eventId: string; opensAt: string | null }) => {
-      const { data } = await api.put(`/admin/events/${eventId}/opening-date`, { opensAt })
-      return data.data as Event
-    },
-    onSuccess: (updatedEvent) => {
-      queryClient.invalidateQueries({ queryKey: ['events'] })
-      queryClient.invalidateQueries({ queryKey: ['event', updatedEvent.id] })
-      // Also invalidate ALL public-event queries (using predicate to match any UUID)
-      queryClient.invalidateQueries({
-        predicate: (query) => {
-          // Invalidate any query that starts with ['public-event']
-          return Array.isArray(query.queryKey) && query.queryKey[0] === 'public-event'
-        }
-      })
-      if (updatedEvent.opensAt) {
-        toast.success(`Date d'ouverture fixée au ${formatOrgInstant(updatedEvent.opensAt, "d MMMM yyyy 'à' HH:mm", { locale: fr })}`)
-      } else {
-        toast.success('Date d\'ouverture supprimée (ouverture immédiate)')
-      }
-    },
-    onError: (err) => {
-      toast.error(
-        userFacingErrorMessage(
-          err,
-          "La mise à jour de la date d'ouverture a échoué. La date n'a pas été modifiée, réessayez."
-        )
-      )
-    }
-  })
-
-  return {
-    updateOpeningDate: (eventId: string, opensAt: string | null) =>
-      updateMutation.mutateAsync({ eventId, opensAt }),
-    isUpdating: updateMutation.isPending
-  }
-}
-
-/**
  * Type utilisateur — réexporté depuis la source unique (@/types/user)
  */
 export type { User }
-
-/**
- * useEventUsers Hook
- * Récupère les utilisateurs sélectionnés pour un événement
- */
-export const useEventUsers = (eventId: string) => {
-  return useQuery<User[]>({
-    queryKey: ['events', eventId, 'users'],
-    queryFn: async () => {
-      const { data } = await api.get(`/admin/events/${eventId}/users`)
-      return data.data as User[]
-    },
-    enabled: !!eventId
-  })
-}
 
 /**
  * useSetEventUsers Hook

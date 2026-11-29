@@ -341,7 +341,7 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
 
     // Vérifier que l'utilisateur existe toujours
     const userResult = await query(
-      'SELECT id, email, first_name, last_name, role, token_version, EXISTS(SELECT 1 FROM event_users WHERE user_id = $1) AS has_member_access FROM users WHERE id = $1',
+      'SELECT id, email, first_name, last_name, role, token_version FROM users WHERE id = $1',
       [magicLinkPayload.userId]
     );
 
@@ -366,10 +366,9 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
     const sessionTTL = await configService.getSessionTTL();
 
     // Créer un nouveau token de session avec expiration dynamique
-    const sessionPayload: { userId: string; role: string; hasMemberAccess: boolean; tv: number } = {
+    const sessionPayload: { userId: string; role: string; tv: number } = {
       userId: user.id,
       role: user.role,
-      hasMemberAccess: Boolean(user.has_member_access),
       tv: user.token_version,
     };
     const sessionToken = jwt.sign(sessionPayload, JWT_SECRET, { expiresIn: sessionTTL });
@@ -384,7 +383,6 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
         first_name: string | null;
         last_name: string | null;
         role: string;
-        has_member_access: boolean;
       };
       redirectAfterLogin?: string;
       eventId?: string;
@@ -397,7 +395,6 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
         first_name: user.first_name,
         last_name: user.last_name,
         role: user.role,
-        has_member_access: Boolean(user.has_member_access),
       },
     };
 
@@ -467,7 +464,7 @@ export const refreshSession = async (req: Request, res: Response): Promise<void>
 
     // Vérifier que l'utilisateur existe toujours
     const userResult = await query(
-      'SELECT id, role, token_version, EXISTS(SELECT 1 FROM event_users WHERE user_id = $1) AS has_member_access FROM users WHERE id = $1',
+      'SELECT id, role, token_version FROM users WHERE id = $1',
       [userId]
     );
 
@@ -492,7 +489,6 @@ export const refreshSession = async (req: Request, res: Response): Promise<void>
     const sessionPayload = {
       userId,
       role,
-      hasMemberAccess: Boolean(userResult.rows[0].has_member_access),
       tv: userResult.rows[0].token_version,
       iat: now, // Ajouter iat pour garantir un token différent à chaque appel
     };

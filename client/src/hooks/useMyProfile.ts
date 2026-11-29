@@ -8,8 +8,6 @@ import type { ApiPatchMyProfileInput } from '@/types/user'
  * conversion par `snakeToCamelMiddleware`).
  *
  * Miroir du type serveur (`MyProfileRow` dans `server/src/services/me.service.ts`).
- * `hasMemberAccess` n'est PAS renvoyé par /me/profile (déjà connu côté client via
- * `useAuth().user` et recalculé par `requireAuth` à chaque requête).
  */
 export interface MyProfile {
   id: string

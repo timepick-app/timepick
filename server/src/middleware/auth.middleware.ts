@@ -11,7 +11,6 @@ if (!JWT_SECRET) {
 interface JwtPayload {
   userId: string
   role: string
-  hasMemberAccess?: boolean   // présent dans le session JWT (émis par verify/refresh, D2) — non trusté, recalculé depuis la DB ci-dessous
   tv?: number   // token_version au moment de l'émission (F-085) — comparé à users.token_version ci-dessous ; absent = 0 (tokens émis avant ce correctif)
 }
 
@@ -43,7 +42,7 @@ export const requireAuth = async (
 
     // Verify the user still exists in database
     const result = await query(
-      'SELECT id, role, token_version, EXISTS(SELECT 1 FROM event_users WHERE user_id = $1) AS has_member_access FROM users WHERE id = $1',
+      'SELECT id, role, token_version FROM users WHERE id = $1',
       [decoded.userId]
     )
 
@@ -60,7 +59,7 @@ export const requireAuth = async (
     }
 
     // Add user info to request for downstream handlers
-    req.user = { userId: decoded.userId, role: result.rows[0].role, hasMemberAccess: Boolean(result.rows[0].has_member_access) }
+    req.user = { userId: decoded.userId, role: result.rows[0].role }
     next()
   } catch (err) {
     if (err instanceof jwt.TokenExpiredError) {
@@ -100,14 +99,14 @@ export const optionalAuth = async (
 
     // Verify the user still exists in database
     const result = await query(
-      'SELECT id, role, token_version, EXISTS(SELECT 1 FROM event_users WHERE user_id = $1) AS has_member_access FROM users WHERE id = $1',
+      'SELECT id, role, token_version FROM users WHERE id = $1',
       [decoded.userId]
     )
 
     // F-085 : version révoquée (logout) → traité comme anonyme, comme un token invalide.
     if (result.rows.length > 0 && (decoded.tv ?? 0) === result.rows[0].token_version) {
       // Add user info to request for downstream handlers
-      req.user = { userId: decoded.userId, role: result.rows[0].role, hasMemberAccess: Boolean(result.rows[0].has_member_access) }
+      req.user = { userId: decoded.userId, role: result.rows[0].role }
     }
     // Si utilisateur non trouvé ou session révoquée, on continue sans req.user (mode anonyme)
   } catch (err) {

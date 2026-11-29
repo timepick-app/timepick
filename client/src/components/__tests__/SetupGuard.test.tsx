@@ -67,7 +67,7 @@ describe('SetupGuard — contrat de redirection et rendu', () => {
   });
 
   it('user admin, needsSetup=true (cache stale) → navigate vers /admin (corrige la race bootstrap)', () => {
-    authState.user = { id: 'u1', email: 'admin@timepick.fr', role: 'admin', hasMemberAccess: true };
+    authState.user = { id: 'u1', email: 'admin@timepick.fr', role: 'admin' };
     mockStatus({ needsSetup: true }, false);
 
     renderGuard();
@@ -76,7 +76,7 @@ describe('SetupGuard — contrat de redirection et rendu', () => {
   });
 
   it("user role='user', needsSetup=true → navigate vers /me", () => {
-    authState.user = { id: 'u2', email: 'user@timepick.fr', role: 'user', hasMemberAccess: true };
+    authState.user = { id: 'u2', email: 'user@timepick.fr', role: 'user' };
     mockStatus({ needsSetup: true }, false);
 
     renderGuard();
@@ -94,7 +94,7 @@ describe('SetupGuard — contrat de redirection et rendu', () => {
   });
 
   it('user authentifié + needsSetup=true → affiche le spinner en attendant la redirection (pas de rendu vide)', () => {
-    authState.user = { id: 'u1', email: 'admin@timepick.fr', role: 'admin', hasMemberAccess: true };
+    authState.user = { id: 'u1', email: 'admin@timepick.fr', role: 'admin' };
     mockStatus({ needsSetup: true }, false);
 
     renderGuard();

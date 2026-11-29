@@ -19,7 +19,7 @@
  *    présence des inscrits, que les surfaces membre et publique ne voient pas.
  *
  * Helpers runtime (isSlotCancelled, getAvailabilityStatus, getAvailablePlaces,
- * isSlotPast), props UI (SlotCardProps, SlotDetailDialogProps) et le type UI
+ * isSlotPast), props UI (SlotDetailDialogProps) et le type UI
  * AvailabilityStatus restent côté client (G3) — seuls les contrats API entrent
  * dans shared.
  */

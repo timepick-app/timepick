@@ -47,17 +47,6 @@ export function getAvailablePlaces(slot: Slot): number {
 }
 
 /**
- * Props pour le composant SlotCard
- */
-export interface SlotCardProps {
-  slot: Slot
-  onSelect?: (slotId: string) => void
-  disabled?: boolean
-  hasBooked?: boolean // Story 6.7 - Indique si l'utilisateur a réservé ce créneau
-  variant?: 'calendar' | 'list' // Variant pour différents styles d'affichage
-}
-
-/**
  * Props pour le composant SlotDetailDialog
  */
 export interface SlotDetailDialogProps {

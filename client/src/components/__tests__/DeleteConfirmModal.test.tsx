@@ -41,7 +41,6 @@ const mockUser: User = {
   lastName: 'User',
   role: 'user',
   createdAt: '2026-01-01T00:00:00Z',
-  hasMemberAccess: false,
   bookingCount: 3
 }
 

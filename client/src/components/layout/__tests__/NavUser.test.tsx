@@ -8,25 +8,27 @@ import { NavUser } from '../NavUser'
 // clic sur Déconnexion (cf. auth.service.ts).
 const mockFetch = vi.fn()
 
-const { mockNavigate, blocker, mockClearSessionData, authUser } = vi.hoisted(() => ({
+const { mockNavigate, blocker, mockClearSessionData, mockInvalidateQueries, authUser } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
+  mockInvalidateQueries: vi.fn(),
   blocker: { isBlocked: false, requestNavigation: vi.fn() },
   mockClearSessionData: vi.fn(),
-  // Utilisateur authentifié mutable — les tests de bascule (D7) font varier
-  // role/hasMemberAccess. hasMemberAccess: false par défaut (préserve les tests
-  // existants : shell admin par défaut + pas d'item de bascule).
+  // Utilisateur authentifié mutable — les tests de bascule (D7) font varier le rôle.
   authUser: {
     id: 'u1',
     email: 'jane@timepick.fr',
     firstName: 'Jane',
     lastName: 'Admin',
     role: 'admin' as 'admin' | 'user',
-    hasMemberAccess: false,
   },
 }))
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
+}))
+
+vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }))
 
 vi.mock('@/hooks/useAuth', () => ({
@@ -86,7 +88,6 @@ describe('NavUser', () => {
     mockLocation.href = ''
     // Réinitialiser l'utilisateur entre les tests (bascule D7 story 1.4).
     authUser.role = 'admin'
-    authUser.hasMemberAccess = false
   })
 
   afterEach(() => {
@@ -193,16 +194,9 @@ describe('NavUser', () => {
   })
 
   describe('bascule admin↔membre (D7 story 1.4)', () => {
-    it('shell admin + hasMemberAccess → item « Espace membre » présent (AC5)', () => {
-      authUser.hasMemberAccess = true
+    it('shell admin → item « Espace membre » présent, même sans invitation', () => {
       render(<NavUser shell="admin" />)
       expect(screen.getByText('Espace membre')).toBeInTheDocument()
-    })
-
-    it('shell admin + hasMemberAccess=false → item « Espace membre » absent (AC6)', () => {
-      authUser.hasMemberAccess = false
-      render(<NavUser shell="admin" />)
-      expect(screen.queryByText('Espace membre')).toBeNull()
     })
 
     it('shell member + role admin → item « Console admin » présent (AC5)', () => {
@@ -217,10 +211,10 @@ describe('NavUser', () => {
       expect(screen.queryByText('Console admin')).toBeNull()
     })
 
-    it('item « Espace membre » navigue vers /me', () => {
-      authUser.hasMemberAccess = true
+    it('item « Espace membre » relit les données membre puis navigue vers /me', () => {
       render(<NavUser shell="admin" />)
       screen.getByText('Espace membre').click()
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['me'] })
       expect(mockNavigate).toHaveBeenCalledWith('/me')
     })
 
@@ -229,6 +223,7 @@ describe('NavUser', () => {
       render(<NavUser shell="member" />)
       screen.getByText('Console admin').click()
       expect(mockNavigate).toHaveBeenCalledWith('/admin')
+      expect(mockInvalidateQueries).not.toHaveBeenCalled()
     })
   })
 })

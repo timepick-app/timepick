@@ -3,16 +3,15 @@ import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import frLocale from '@fullcalendar/core/locales/fr'
-import type { EventContentArg, EventMountArg, MoreLinkArg, DatesSetArg } from '@fullcalendar/core'
+import type { EventContentArg, EventMountArg, DatesSetArg } from '@fullcalendar/core'
 import type { Slot } from '../../types/slot'
 import { getAvailabilityStatus } from '../../types/slot'
 import { getSlotClassNames } from '../../lib/slotClassNames'
 import { renderWeekDayHeader } from '../../lib/calendarDayHeader'
-import { isMultiDaySlot, formatSlotRange, formatSlotRangeCompact, formatTimeRangeFrench, getAllDayExclusiveEnd, buildSlotsByDate } from '../../lib/utils'
-import { addOrgDays, formatOrgDay, formatOrgInstant, getOrgTimezone, orgDayOf, orgDayOfMarker, orgWallNow, orgWallOf, type OrgDay, type OrgWall } from '../../lib/orgTime'
+import { isMultiDaySlot, formatSlotRange, formatSlotRangeCompact, formatTimeRangeFrench, getAllDayExclusiveEnd } from '../../lib/utils'
+import { addOrgDays, formatOrgDay, formatOrgInstant, getOrgTimezone, orgDayOf, orgWallNow, orgWallOf, type OrgDay, type OrgWall } from '../../lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { CHECK_CIRCLE_SOLID_PATH } from '../ui/CheckCircleSolid'
-import { DaySlotDrawer } from './DaySlotDrawer'
 import { CalendarTooltip, type CalendarTooltipData } from './CalendarTooltip'
 
 // ============================================================================
@@ -41,7 +40,6 @@ export interface CalendarViewProps {
   onSelectSlot?: (slotId: string) => void
   disabled?: boolean
   bookedSlotIds?: Set<string> // Story 6.7 - IDs des créneaux réservés par l'utilisateur
-  enableDrawer?: boolean // Story 19.3 - Activer le drawer au clic sur un jour
   calendarViewMode?: CalendarViewMode // Story 19.5 - 'month' ou 'week' (défaut: 'month')
   slotRangeSource?: Slot[] // Slots non-filtrés pour le calcul du range de navigation
 }
@@ -146,14 +144,9 @@ function CalendarViewInner({
   onSelectSlot,
   disabled = false,
   bookedSlotIds,
-  enableDrawer = false,
   calendarViewMode = 'month',
   slotRangeSource,
 }: CalendarViewProps) {
-  // Story 19.3: State pour le drawer
-  const [selectedDay, setSelectedDay] = useState<OrgDay | null>(null)
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
-
   // Story 19.6: State pour le tooltip
   const [tooltipData, setTooltipData] = useState<CalendarTooltipData | null>(null)
   const [tooltipVisible, setTooltipVisible] = useState(false)
@@ -177,14 +170,6 @@ function CalendarViewInner({
     slots.forEach((s) => map.set(s.id, s))
     return map
   }, [slots])
-
-  // Grouper les slots par jour de l'organisation. Un créneau multi-jours est
-  // rangé dans CHAQUE jour qu'il couvre (y compris ceux du milieu) → un clic
-  // sur n'importe quelle cellule jour ouvre le drawer avec ce créneau
-  // (FR8/FR10). Mono-jour : un seul bucket (FR12). Fan-out en jours RÉELS
-  // inclusifs — voir buildSlotsByDate (NE PAS confondre avec la fin exclusive
-  // de rendu getAllDayExclusiveEnd, Story 1.2).
-  const slotsByDate = useMemo(() => buildSlotsByDate(slots), [slots])
 
   // Calculer le range de navigation depuis les slots non-filtrés
   // Étendu aux semaines/mois complets pour éviter les jours grisés dans les semaines/mois visibles.
@@ -286,41 +271,6 @@ function CalendarViewInner({
     [disabled, onSelectSlot]
   )
 
-  // Story 19.3: Handler pour le clic sur une cellule jour. Le jour est lu par
-  // `dateStr` (marqueur AD-5), jamais dans le fuseau du navigateur.
-  const handleDateClick = useCallback(
-    (clickInfo: { dateStr: string }) => {
-      if (!enableDrawer) return
-
-      const day = orgDayOfMarker(clickInfo.dateStr)
-      const daySlots = slotsByDate.get(day) || []
-
-      // AC8: Ne pas ouvrir le drawer si le jour n'a pas de créneaux
-      if (daySlots.length === 0) return
-
-      setSelectedDay(day)
-      setIsDrawerOpen(true)
-    },
-    [enableDrawer, slotsByDate]
-  )
-
-  // Story 19.3: créneaux du jour sélectionné pour le drawer
-  const selectedDaySlots = useMemo(
-    () => (selectedDay ? slotsByDate.get(selectedDay) || [] : []),
-    [selectedDay, slotsByDate]
-  )
-
-  // moreLinkClick: ouvre le drawer ou affiche le popover natif
-  const handleMoreLinkClick = useCallback(
-    (arg: MoreLinkArg) => {
-      if (!enableDrawer) return 'popover' as const
-      setSelectedDay(orgDayOfMarker(arg.date))
-      setIsDrawerOpen(true)
-      // Return void to suppress FullCalendar's default popover
-    },
-    [enableDrawer]
-  )
-
   // Equalize week rows: set table height = tallest row × row count
   // Deferred to next frame so FC has rendered events into cells
   // Clear explicit height before measuring to prevent Firefox feedback loop
@@ -346,16 +296,6 @@ function CalendarViewInner({
       el.style.setProperty('--fc-week-rows', String(rows.length))
     })
   }, [])
-
-  // Story 19.3: Handler pour la sélection d'un créneau dans le drawer
-  const handleDrawerSelectSlot = useCallback(
-    (slotId: string) => {
-      if (onSelectSlot) {
-        onSelectSlot(slotId)
-      }
-    },
-    [onSelectSlot]
-  )
 
   // ============================================
   // Story 19.6: Tooltips
@@ -580,16 +520,14 @@ function CalendarViewInner({
             headerToolbar={headerToolbar}
             buttonText={FC_BUTTON_TEXT}
             editable={false}
-            selectable={enableDrawer}
+            selectable={false}
             droppable={false}
             dayMaxEvents={DAY_MAX_EVENTS}
             eventDisplay="block"
             eventClick={handleEventClick}
-            dateClick={handleDateClick}
             eventContent={renderEventContent}
             eventDidMount={handleEventDidMount}
             eventWillUnmount={handleEventWillUnmount}
-            moreLinkClick={handleMoreLinkClick}
             datesSet={handleDatesSet}
             firstDay={1}
             dayHeaderContent={renderWeekDayHeader}
@@ -603,18 +541,6 @@ function CalendarViewInner({
             expandRows={calendarViewMode === 'week'}
           />
         </div>
-      )}
-
-      {/* Story 19.3: Drawer latéral pour les créneaux du jour */}
-      {enableDrawer && (
-        <DaySlotDrawer
-          open={isDrawerOpen}
-          onOpenChange={setIsDrawerOpen}
-          day={selectedDay}
-          slots={selectedDaySlots}
-          bookedSlotIds={bookedSlotIds}
-          onSelectSlot={handleDrawerSelectSlot}
-        />
       )}
 
       {/* Story 19.6: Tooltip pour le calendrier public */}

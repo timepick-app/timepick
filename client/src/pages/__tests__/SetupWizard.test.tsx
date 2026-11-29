@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SmtpSettings } from '../../services/settings.service';
 import type { OrganizationSettings } from '../../services/organization.service';
 import type { SetupEncryptionKeyStatus } from '../../services/encryption-key.service';
+import { browserTimezone } from '@/lib/orgTime';
 
 // Tiptap/ProseMirror est inutilisable sous jsdom — cf. @/test/mockRichTextEditor.
 vi.mock('@/components/ui/rich-text-editor', () => import('@/test/mockRichTextEditor'));
@@ -254,6 +255,28 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
 
     await waitFor(() => expect(screen.getByTestId('smtp-host')).toBeInTheDocument());
     expect(mockedSaveOrganizationTimezone).toHaveBeenCalledWith('America/New_York', 'setup');
+  });
+
+  it('appareil sous un ancien nom ICU (Chrome en Inde : Asia/Calcutta) : présélectionne et annonce Asia/Kolkata', async () => {
+    // Le fuseau du process est le fuseau de l'appareil ; V8 rapporte l'ancien nom ICU, comme Chrome.
+    const previousTz = process.env.TZ;
+    process.env.TZ = 'Asia/Kolkata';
+    try {
+      expect(browserTimezone()).toBe('Asia/Calcutta');
+      const user = userEvent.setup();
+      mockedGetAllowedTimezones.mockResolvedValue([...defaultTimezones, { id: 'Asia/Kolkata', utcOffset: '+05:30' }]);
+      renderWizard();
+
+      const combobox = await screen.findByRole('combobox', { name: 'Fuseau horaire' });
+      await waitFor(() => expect(combobox).toHaveTextContent('Asia/Kolkata — UTC+5:30'));
+      expect(screen.getByText(/Prérempli avec le fuseau de cet appareil\./)).toBeInTheDocument();
+
+      await waitFor(() => expect(screen.getByTestId('org-continue-btn')).toBeEnabled());
+      await user.click(screen.getByTestId('org-continue-btn'));
+      await waitFor(() => expect(mockedSaveOrganizationTimezone).toHaveBeenCalledWith('Asia/Kolkata', 'setup'));
+    } finally {
+      process.env.TZ = previousTz;
+    }
   });
 
   it('lecture de l’organisation en échec : aucun fuseau prérempli ni annoncé, « Continuer » n’en écrit aucun', async () => {

@@ -4,7 +4,6 @@
  * Contrat unique consommé par :
  *  - `RichTextEditor`        (normalise la valeur initiale, détecte le vide)
  *  - `RichTextContent`       (rendu sanitisé côté membre)
- *  - `EventCard`             (aperçu texte tronqué via `htmlToPlainText`)
  *
  * Politique de sécurité : allowlist minimaliste `p/br/strong/em/a`, liens http(s)
  * uniquement, `rel="noopener noreferrer"` forcé sur tout lien `target="_blank"`.
@@ -116,8 +115,8 @@ export function pastedTextToLineBreakHtml(text: string): string {
     // (ancien Mac), NEL (U+0085), séparateurs de ligne et de paragraphe
     // (U+2028/U+2029, qu'on récolte en copiant depuis un PDF ou Word). Sans
     // ça le caractère survit littéralement : le navigateur l'affiche comme un
-    // saut, mais `htmlToPlainText` le compte comme une espace — l'invariant
-    // « le seul séparateur est `<br>` » est rompu.
+    // saut sans `<br>`, et l'invariant « le seul séparateur est `<br>` » est
+    // rompu.
     .replace(/\r\n?|[\u0085\u2028\u2029]/g, '\n')
     .replace(/^\s*\n/, '')
     .replace(/\s*\n\s*$/, '')
@@ -242,27 +241,6 @@ export function normalizeStoredDescription(value: string | null | undefined): st
   if (!value) return ''
   const html = isLikelyHtml(value) ? sanitizeRichHtml(value) : plainTextToSafeHtml(value)
   return flattenToLineBreaks(html)
-}
-
-/**
- * Extrait le texte visible d'un HTML riche (sans DOM) — pour l'aperçu tronqué
- * des cartes et le décompte de caractères. Les frontières de blocs deviennent
- * des espaces afin que « <p>A</p><p>B</p> » donne « A B ».
- */
-export function htmlToPlainText(html: string | null | undefined): string {
-  if (!html) return ''
-  return html
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<\/p>/gi, ' ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, ' ')
-    .trim()
 }
 
 /**

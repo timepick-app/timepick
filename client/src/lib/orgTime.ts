@@ -1,5 +1,6 @@
 import { format, type FormatOptions } from 'date-fns'
 import { TZDate, tz, tzOffset } from '@date-fns/tz'
+import { currentTimezoneId } from '@timepick/shared'
 
 /**
  * Seul détenteur du fuseau de l'organisation côté client.
@@ -112,12 +113,23 @@ export function browserTimezone(): string {
 export const PREFILL_FALLBACK_TIMEZONE = 'Europe/Paris'
 
 /**
+ * Fuseau de l'appareil tel qu'il figure dans la liste admise du serveur, sinon
+ * `null`. La liste porte les noms IANA actuels : Chrome rapporte encore
+ * certains anciens noms ICU (`Asia/Calcutta`), Firefox et Safari le nom actuel
+ * (`Asia/Kolkata`), d'où la comparaison par `currentTimezoneId`.
+ */
+export function deviceTimezoneInList(allowed: readonly { id: string }[], browser: string = browserTimezone()): string | null {
+  const device = currentTimezoneId(browser)
+  return allowed.some((entry) => entry.id === device) ? device : null
+}
+
+/**
  * Pré-remplissage du fuseau dans l'assistant d'installation (FR80, AD-2) :
  * celui de l'appareil s'il figure dans la liste admise du serveur, sinon
  * `Europe/Paris`. Jamais un repli d'affichage : `getOrgTimezone` n'en a aucun.
  */
 export function prefillOrgTimezone(allowed: readonly { id: string }[], browser: string = browserTimezone()): string {
-  return allowed.some((entry) => entry.id === browser) ? browser : PREFILL_FALLBACK_TIMEZONE
+  return deviceTimezoneInList(allowed, browser) ?? PREFILL_FALLBACK_TIMEZONE
 }
 
 /** Décalage `±HH:MM` (liste admise du serveur) en minutes. */
@@ -153,8 +165,8 @@ const SIX_MONTHS_MS = 183 * DAY_MS
  * Libellé de fuseau (FR86, AD-9) : dernier segment de l'identifiant, `_` →
  * espace (`America/Argentina/Buenos_Aires` → « Buenos Aires »). `UTC` et
  * `Etc/*` n'ont pas de ville : leur décalage à l'instant `at` (« UTC »,
- * « UTC−5 » pour `Etc/GMT+5`). Les noms ICU hérités de la liste admise restent
- * tels quels (`Asia/Calcutta` → « Calcutta »), comme dans le sélecteur.
+ * « UTC−5 » pour `Etc/GMT+5`). La liste admise porte les noms IANA actuels
+ * (`Asia/Kolkata` → « Kolkata »), comme le sélecteur.
  */
 function orgTimezoneLabel(zone: string, at: number): string {
   if (zone === 'UTC' || zone.startsWith('Etc/')) {
@@ -201,15 +213,6 @@ export function formatOrgDay(
   options?: Omit<FormatOptions, 'in'>,
 ): string {
   return format(dayAnchor(day), pattern, { ...options, in: tz('UTC') })
-}
-
-/** Jours civils de `first` à `last` inclus ; vide si `last` précède `first`. */
-export function eachOrgDay(first: OrgDay, last: OrgDay): OrgDay[] {
-  const days: OrgDay[] = []
-  for (let anchor = dayAnchor(first); anchor <= dayAnchor(last); anchor += DAY_MS) {
-    days.push(dayFromAnchor(anchor))
-  }
-  return days
 }
 
 /** Jour civil décalé de `days` jours (négatif : en arrière). */

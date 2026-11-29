@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { ChevronsUpDown, LogOut, UserRound, CalendarClock, LayoutDashboard, BookOpen, ExternalLink } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { revokeSessionOnServer } from '@/services/auth.service'
@@ -26,8 +27,9 @@ interface NavUserProps {
    *  code ce chemin en dur). MemberLayout passe '/me/profile' (D4). */
   profilePath?: string
   /** Shell courant : détermine l'item de bascule (D7 story 1.4).
-   *  'admin' → lien « Espace membre » (ssi hasMemberAccess) ; 'member' → lien
-   *  « Console admin » (ssi role admin). Défaut 'admin' (préserve NavUser.test.tsx). */
+   *  'admin' → lien « Espace membre », toujours (un compte sans invitation y
+   *  trouve un bandeau qui l'explique) ; 'member' → lien « Console admin »
+   *  (ssi role admin). Défaut 'admin' (préserve NavUser.test.tsx). */
   shell?: 'admin' | 'member'
 }
 
@@ -41,6 +43,7 @@ interface NavUserProps {
  */
 export function NavUser({ onNavigate, profilePath = '/admin/profile', shell = 'admin' }: NavUserProps) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { user } = useAuth()
   const { isBlocked, requestNavigation } = useNavigationBlocker()
 
@@ -74,17 +77,21 @@ export function NavUser({ onNavigate, profilePath = '/admin/profile', shell = 'a
   }
 
   // Bascule admin↔membre (D7 story 1.4). Un seul slot : selon le shell courant,
-  // on propose l'accès à l'autre espace — conditionnel à hasMemberAccess (shell
-  // admin) ou au rôle admin (shell member). hasMemberAccess undefined (localStorage
-  // antérieur à 1.4) → traité comme false (lien absent jusqu'au prochain login, D6).
+  // on propose l'accès à l'autre espace. Le shell admin n'est rendu qu'à un
+  // administrateur, et l'espace membre lui est toujours ouvert : vide s'il
+  // n'est invité à aucun événement publié, ce que « Mon agenda » explique.
   const switchTarget =
-    shell === 'admin' && user?.hasMemberAccess === true
+    shell === 'admin'
       ? { label: 'Espace membre', icon: CalendarClock, path: '/me' }
-      : shell === 'member' && user?.role === 'admin'
+      : user?.role === 'admin'
         ? { label: 'Console admin', icon: LayoutDashboard, path: '/admin' }
         : null
 
   const handleSwitch = (path: string) => {
+    // Depuis la console, l'admin a pu s'inviter, publier ou retirer un
+    // événement : l'espace membre relit ses données au lieu de servir un cache
+    // vieux de cinq minutes au plus (`staleTime` de `useMyEvents`).
+    if (shell === 'admin') void queryClient.invalidateQueries({ queryKey: ['me'] })
     if (isBlocked) {
       requestNavigation(path)
     } else {
