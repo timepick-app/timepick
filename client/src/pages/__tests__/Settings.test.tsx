@@ -29,6 +29,9 @@ vi.mock('@/components/admin/TimezoneConfigPanel', () => ({
 vi.mock('@/components/admin/ExercisesPanel', () => ({
   ExercisesPanel: () => <div data-testid="exercises-panel" />,
 }))
+vi.mock('@/components/admin/HourTypesPanel', () => ({
+  HourTypesPanel: () => <div data-testid="hour-types-panel" />,
+}))
 vi.mock('@/components/admin/MagicLinkTTLCard', () => ({
   MagicLinkTTLCard: () => <div data-testid="magic-link-ttl-card" />,
 }))
@@ -215,10 +218,11 @@ describe('Settings page — email-template tab extraction', () => {
     expect(templatePanel).toHaveClass('hidden')
   })
 
-  it('opens the Exercices panel from the ?tab=exercises deep-link', () => {
-    renderAt('/admin/settings?tab=exercises')
-    expect(screen.getByRole('radio', { name: /exercices/i })).toHaveAttribute('data-state', 'on')
+  it('opens the Heures panel (exercices and hour types) from the ?tab=hours deep-link', () => {
+    renderAt('/admin/settings?tab=hours')
+    expect(screen.getByRole('radio', { name: /heures/i })).toHaveAttribute('data-state', 'on')
     expect(screen.getByTestId('exercises-panel').closest('[role="tabpanel"]')).not.toHaveClass('hidden')
+    expect(screen.getByTestId('hour-types-panel').closest('[role="tabpanel"]')).not.toHaveClass('hidden')
     expect(screen.getByTestId('polling-config').closest('[role="tabpanel"]')).toHaveClass('hidden')
   })
 

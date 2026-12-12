@@ -4,7 +4,7 @@ export const timePickerMeta: ComponentMeta = {
   name: 'TimePicker',
   importPath: '@/components/ui/time-picker',
   summary:
-    "Sélecteur d'heure DS : `Button` outline + `Popover` contenant deux COLONNES défilantes (heures 00-23 / minutes 00-59) de boutons stylés DS (jetons shadcn, focus ring). Reproduit l'UX « molette » d'un sélecteur d'heure, mais en vrai composant DS sans déléguer l'UI au navigateur (un `<input type=\"time\">` aurait rendu le sélecteur natif de l'OS). Contrôlé via `value` (chaîne `HH:mm`) + `onChange(value)`. Le tier compact `size=\"sm\"` (h-8) aligne le déclencheur sur une barre d'outils dense. Les colonnes sont exposées via `TimeColumns` (sans popover), intégrées inline par `DateTimePicker` sous le calendrier.",
+    "Sélecteur d'heure DS : `Button` outline + `Popover` contenant deux COLONNES défilantes (heures 00-23 / minutes 00-59) de boutons stylés DS (jetons shadcn, focus ring). Reproduit l'UX « molette » d'un sélecteur d'heure, mais en vrai composant DS sans déléguer l'UI au navigateur (un `<input type=\"time\">` aurait rendu le sélecteur natif de l'OS). Contrôlé via `value` (chaîne `HH:mm`) + `onChange(value)`. Choisir une minute ferme la liste et rend le focus au déclencheur : au clavier, Tab mène ensuite au champ suivant (dans les colonnes, le focus boucle). Le tier compact `size=\"sm\"` (h-8) aligne le déclencheur sur une barre d'outils dense. Les colonnes sont exposées via `TimeColumns` (sans popover), intégrées inline par `DateTimePicker` sous le calendrier.",
   variants: [],
   sizes: [],
   guidelines: [
@@ -17,6 +17,11 @@ export const timePickerMeta: ComponentMeta = {
       rule: "Fournir un `aria-label` décrivant le champ (porté par le déclencheur) ; le déclencheur affiche la valeur ou le `placeholder` (par défaut « Choisir une heure », cohérent avec DatePicker/DateTimePicker)",
       correct: '<TimePicker value={t} onChange={setT} aria-label="Heure de fin" />',
       wrong: '<TimePicker value={t} onChange={setT} /> // déclencheur sans nom accessible',
+    },
+    {
+      rule: "`aria-invalid` vrai pose la bordure d'erreur du Design System (`border-destructive`, anneau de focus `ring-destructive`) : le champ fautif se voit, et son message E1 lui est rattaché par `aria-describedby`",
+      correct: '<TimePicker id="start" value={start} onChange={setStart} aria-invalid={!!conflict} aria-describedby={conflict ? "conflict" : undefined} />',
+      wrong: '<TimePicker … className="border-destructive" /> // style posé à la main, sans aria-invalid : invisible aux technologies d\'assistance',
     },
   ],
   antiPatterns: [

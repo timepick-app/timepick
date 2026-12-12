@@ -5,6 +5,7 @@ import {
   PollingConfigPanel,
   TimezoneConfigPanel,
   ExercisesPanel,
+  HourTypesPanel,
   OrganizationConfigPanel,
   MagicLinkTTLCard,
   SessionTTLCard,
@@ -21,18 +22,18 @@ import { useCompactMode } from '@/hooks/useCompactMode'
 import { Typography } from '@/components/ui/typography'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { Building2, Calendar, CalendarRange, LayoutTemplate, Lock, Mail } from 'lucide-react'
+import { Building2, Calendar, Clock, LayoutTemplate, Lock, Mail } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-type TabId = 'organization' | 'calendar' | 'exercises' | 'auth' | 'email' | 'email-template'
-const VALID_TABS: TabId[] = ['organization', 'calendar', 'exercises', 'auth', 'email', 'email-template']
+type TabId = 'organization' | 'calendar' | 'hours' | 'auth' | 'email' | 'email-template'
+const VALID_TABS: TabId[] = ['organization', 'calendar', 'hours', 'auth', 'email', 'email-template']
 
 const TAB_ITEMS = [
   { value: 'organization' as const, label: 'Organisation', icon: Building2 },
   { value: 'email' as const, label: "Serveur d'email", icon: Mail },
   { value: 'email-template' as const, label: "Modèle d'email", icon: LayoutTemplate },
   { value: 'calendar' as const, label: 'Calendrier', icon: Calendar },
-  { value: 'exercises' as const, label: 'Exercices', icon: CalendarRange },
+  { value: 'hours' as const, label: 'Heures', icon: Clock },
   { value: 'auth' as const, label: 'Authentification', icon: Lock },
 ]
 
@@ -167,8 +168,11 @@ export default function Settings() {
               <PollingConfigPanel />
             </div>
           </TabsContent>
-          <TabsContent value="exercises" forceMount className={cn('mt-6', activeTab !== 'exercises' && 'hidden')}>
-            <ExercisesPanel />
+          <TabsContent value="hours" forceMount className={cn('mt-6', activeTab !== 'hours' && 'hidden')}>
+            <div className="space-y-6">
+              <ExercisesPanel />
+              <HourTypesPanel />
+            </div>
           </TabsContent>
           <TabsContent value="auth" forceMount className={cn('mt-6', activeTab !== 'auth' && 'hidden')}>
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">

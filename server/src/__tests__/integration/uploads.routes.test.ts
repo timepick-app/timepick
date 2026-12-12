@@ -5,6 +5,7 @@ jest.mock('isomorphic-dompurify')
 import { describe, it, expect, jest, beforeAll, afterAll, afterEach } from '@jest/globals'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { query } from '../../db'
 import { testServer } from '../helpers/test-server'
 import * as emailUpload from '../../services/email-upload.service'
@@ -29,7 +30,7 @@ describe('POST /api/admin/uploads/email-image — route contract', () => {
       [`test-uploads-admin-${Date.now()}@example.com`, 'Uploads Admin', 'admin'],
     )
     adminId = r.rows[0].id
-    adminToken = jwt.sign({ userId: adminId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    adminToken = jwt.sign({ ...sessionClaims(), userId: adminId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   })
 
   afterAll(async () => {

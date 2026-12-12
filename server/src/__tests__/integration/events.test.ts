@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import {
@@ -31,7 +32,7 @@ describe('Events API', () => {
    * Helper pour générer un token admin valide
    */
   function generateAdminToken(userId: string): string {
-    return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   // Setup: Créer un admin et générer son token avant tous les tests
@@ -138,7 +139,7 @@ describe('Events API', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-events-user-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
       const res = await request(testServer())
         .post('/api/admin/events')
@@ -254,7 +255,7 @@ describe('Events API', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-events-get-user-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
       const res = await request(testServer())
         .get('/api/admin/events')
@@ -667,7 +668,7 @@ describe('Events API', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-events-publish-user-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
       const res = await request(testServer())
         .put(`/api/admin/events/00000000-0000-0000-0000-000000000000/publish`)
@@ -731,7 +732,7 @@ describe('Events API', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-events-unpublish-user-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
       const res = await request(testServer())
         .put(`/api/admin/events/00000000-0000-0000-0000-000000000000/unpublish`)

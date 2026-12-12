@@ -12,7 +12,7 @@ beforeAll(() => {
 })
 
 const ev = (o: Partial<Event> & { id: string; name: string }): Event => ({
-  description: null, isPublished: true, opensAt: null, hasCustomInvitation: false,
+  description: null, isPublished: true, opensAt: null, hasCustomInvitation: false, hourTypeId: 'hour-type-default',
   createdAt: '2026-01-01', updatedAt: '2026-01-01', periodStart: null, periodEnd: null, ...o,
 })
 const events = [ev({ id: 'e1', name: 'Assemblée générale' }), ev({ id: 'e2', name: 'Permanence' })]

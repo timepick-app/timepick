@@ -4,7 +4,7 @@ export const checkboxMeta: ComponentMeta = {
   name: 'Checkbox',
   importPath: '@/components/ui/checkbox',
   summary:
-    'Case à cocher accessible basée sur Radix UI (`@radix-ui/react-checkbox`). Wrapper `forwardRef` unique (`Checkbox`) sans variantes cva : carré compact `size-4 rounded-lg border border-input shadow-sm`, indicateur `<Check>` (lucide) affiché à l\'état coché, fond `bg-primary` + bordure `border-primary` à la sélection. Le focus suit le pattern shadcn (`focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]`). Composant contrôlé via `checked` + `onCheckedChange(value: boolean | "indeterminate")`. À utiliser pour toute sélection binaire ou multiple : « envoyer une invitation », sélection de lignes (select-all + par-ligne), choix multiples dans un filtre.',
+    'Case à cocher accessible basée sur Radix UI (`@radix-ui/react-checkbox`). Wrapper `forwardRef` unique (`Checkbox`) sans variantes cva : carré compact `size-4 rounded-lg border border-muted-foreground shadow-sm` (bordure #71717a : 4,83:1 sur blanc, au-dessus du seuil de 3:1 des composants d\'interface, WCAG 1.4.11 ; les champs texte gardent `border-input`), indicateur `<Check>` (lucide) affiché à l\'état coché, fond `bg-primary` + bordure `border-primary` à la sélection. Le focus suit le pattern shadcn (`focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]`). Composant contrôlé via `checked` + `onCheckedChange(value: boolean | "indeterminate")`. À utiliser pour toute sélection binaire ou multiple : « envoyer une invitation », sélection de lignes (select-all + par-ligne), choix multiples dans un filtre.',
   variants: [],
   sizes: [],
   guidelines: [

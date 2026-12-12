@@ -32,10 +32,18 @@ export const USER_FACING_ERROR_CODES = {
   [ERROR_CODES.SLOT_FULL]: 'Créneau complet — phrase de repli explicite, propose une action',
   [ERROR_CODES.SLOT_PAST]: "Créneau terminé — explique pourquoi l'inscription ou la désinscription est refusée",
   [ERROR_CODES.SLOT_ENDED]: "Horaires d'un créneau terminé — dit pourquoi le refus et quoi remettre pour enregistrer le reste",
+  [ERROR_CODES.SLOT_START_IN_PAST]: 'Début de créneau dans le passé — dit quoi corriger et que la saisie est conservée',
+  [ERROR_CODES.INVITATIONS_NOT_SENDABLE]: "Envoi d'invitations refusé — dit que rien n'est parti et quoi ajouter",
   [ERROR_CODES.SLOT_CANCELLED]: 'Créneau annulé — explique pourquoi la modification est refusée',
   [ERROR_CODES.SLOT_ALREADY_CANCELLED]: 'Créneau déjà annulé — état, pas jargon',
   [ERROR_CODES.ALREADY_BOOKED]: 'Réservation déjà posée — état, pas jargon',
   [ERROR_CODES.BOOKING_NOT_OPEN]: "Inscriptions pas encore ouvertes — dit pourquoi le refus, le serveur porte la date d'ouverture",
+  // Heures déclarées (AD-6) : chaque refus désigne un champ du formulaire, où
+  // il s'affiche (R7) ; le chevauchement y est reformulé à partir de `details`.
+  [ERROR_CODES.HOUR_ENTRY_NOT_ENDED]: 'Fin pas encore passée — dit quoi modifier (la fin)',
+  [ERROR_CODES.HOUR_ENTRY_TOO_OLD]: "Date à plus de 10 ans — dit de vérifier l'année",
+  [ERROR_CODES.HOUR_ENTRY_OVERLAP]: 'Chevauchement — dit de modifier le début ou la fin',
+  [ERROR_CODES.EVENT_NOT_ATTACHABLE]: "Événement non rattachable — dit pourquoi et quoi choisir à la place",
   [ERROR_CODES.BOOKING_NOT_ACCOUNTABLE]: "Présence d'une réservation non comptable — dit pourquoi le refus et de recharger pour voir l'état actuel",
 
   // Conflits d'administration — la cause exacte du refus n'est connue que du
@@ -45,6 +53,11 @@ export const USER_FACING_ERROR_CODES = {
   [ERROR_CODES.LAST_ADMIN]: 'Dernier administrateur — explique pourquoi le refus est structurel',
   [ERROR_CODES.SELF_DELETE_FORBIDDEN]: 'Suppression de son propre compte — refus explicite',
   [ERROR_CODES.EVENT_NAME_TAKEN]: "Nom d'événement déjà pris — propose l'action (en choisir un autre)",
+  [ERROR_CODES.HOUR_TYPE_NAME_TAKEN]: 'Nom de type déjà pris — affiché sous le champ Nom',
+  [ERROR_CODES.HOUR_TYPE_CODE_TAKEN]: 'Code court déjà pris — affiché sous le champ Code court',
+  [ERROR_CODES.HOUR_TYPE_IN_USE]: 'Type utilisé sans remplaçant — dit de choisir le remplaçant',
+  [ERROR_CODES.HOUR_TYPE_DEFAULT_NEEDS_REPLACEMENT]: 'Type par défaut sans remplaçant — dit de choisir le remplaçant',
+  [ERROR_CODES.HOUR_TYPE_LAST]: 'Dernier type — explique pourquoi le refus est structurel',
   [ERROR_CODES.EVENT_NAME_REQUIRED]: "Publication refusée faute de nom — dit exactement quoi corriger",
 
   // Limitation de débit — message dynamique (« patienter N secondes »),
@@ -91,6 +104,8 @@ export const USER_FACING_ERROR_CODES = {
   [ERROR_CODES.BOOKING_NOT_FOUND]: "Réservation absente — nomme l'objet, pas le champ",
   [ERROR_CODES.USER_NOT_FOUND]: "Utilisateur absent — nomme l'objet, pas le champ",
   [ERROR_CODES.EXERCISE_NOT_FOUND]: "Exercice supprimé entre-temps — nomme l'objet et dit de recharger",
+  [ERROR_CODES.HOUR_TYPE_NOT_FOUND]: "Type d'heures supprimé entre-temps — nomme l'objet et dit de vérifier la liste",
+  [ERROR_CODES.HOUR_ENTRY_NOT_FOUND]: "Déclaration supprimée entre-temps — dit si la modification est perdue et quoi faire",
   [ERROR_CODES.USER_NOT_INVITED]: "Membre non sélectionné pour l'événement — nomme la cause",
   // `TEMPLATE_NOT_FOUND` et `INVITATION_TEMPLATE_NOT_FOUND` sont **délibérément
   // absents** : leurs messages disent « template » (le client dit « modèle »)

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AxiosError } from 'axios'
 import api from '../services/api'
-import { toast } from '../services/toast.service'
+import { toast } from 'sonner'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import type { Booking, BookingCreated, CreateReservationInput } from '../types/booking'
 
@@ -74,12 +74,8 @@ export const useCancelReservation = () => {
       return response.data
     },
     onSuccess: () => {
-      // Toast de confirmation (AC9: "Réservation annulée avec succès")
-      toast.success('Réservation annulée avec succès')
-      // Message de suggestion (AC10)
-      setTimeout(() => {
-        toast.info('Votre place est libérée. Vous pouvez réserver un autre créneau.')
-      }, 1500)
+      // Un seul toast par annulation : confirme ET oriente la suite.
+      toast.success('Votre place est libérée. Vous pouvez réserver un autre créneau.')
       // Invalider les queries slots pour rafraîchir current_bookings
       queryClient.invalidateQueries({ queryKey: SLOTS_QUERY_KEY })
       queryClient.invalidateQueries({ queryKey: PUBLIC_SLOTS_QUERY_KEY })
@@ -116,12 +112,8 @@ export const useCancelReservationBySlot = () => {
       return response.data
     },
     onSuccess: () => {
-      // Toast de confirmation (AC9: "Réservation annulée avec succès")
-      toast.success('Réservation annulée avec succès')
-      // Message de suggestion (AC10)
-      setTimeout(() => {
-        toast.info('Votre place est libérée. Vous pouvez réserver un autre créneau.')
-      }, 1500)
+      // Un seul toast par annulation : confirme ET oriente la suite.
+      toast.success('Votre place est libérée. Vous pouvez réserver un autre créneau.')
       // Invalider les queries slots pour rafraîchir current_bookings
       queryClient.invalidateQueries({ queryKey: SLOTS_QUERY_KEY })
       queryClient.invalidateQueries({ queryKey: PUBLIC_SLOTS_QUERY_KEY })

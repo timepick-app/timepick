@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import pool from '../../db/pool'
 import * as emailService from '../../services/email-send.service'
@@ -69,7 +70,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
       RETURNING id
     `)
     adminUserId = adminResult.rows[0].id
-    adminToken = jwt.sign({ userId: adminUserId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    adminToken = jwt.sign({ ...sessionClaims(), userId: adminUserId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
 
     // Create test user 1
     const userResult = await pool.query(`
@@ -79,7 +80,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
       RETURNING id
     `)
     testUserId = userResult.rows[0].id
-    testUserToken = jwt.sign({ userId: testUserId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+    testUserToken = jwt.sign({ ...sessionClaims(), userId: testUserId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
     // Create test user 2
     const userResult2 = await pool.query(`
@@ -89,7 +90,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
       RETURNING id
     `)
     testUserId2 = userResult2.rows[0].id
-    testUserToken2 = jwt.sign({ userId: testUserId2, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+    testUserToken2 = jwt.sign({ ...sessionClaims(), userId: testUserId2, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
     // Create a test event
     const eventResult = await pool.query(`
@@ -191,7 +192,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
       ])
       await attachUsersToEvent(testEventId, users.map(u => u.rows[0].id))
 
-      const userTokens = users.map(u => jwt.sign({ userId: u.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
+      const userTokens = users.map(u => jwt.sign({ ...sessionClaims(), userId: u.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
 
       // 3 requêtes simultanées pour 1 place
       const bookingPromises = [
@@ -244,7 +245,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
       }
       await attachUsersToEvent(testEventId, userIds)
 
-      const tokens = userIds.map(id => jwt.sign({ userId: id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
+      const tokens = userIds.map(id => jwt.sign({ ...sessionClaims(), userId: id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
 
       // 10 requêtes simultanées pour 5 places
       const bookingPromises = tokens.map(token =>
@@ -296,7 +297,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
       }
       await attachUsersToEvent(testEventId, userIds)
 
-      const tokens = userIds.map(id => jwt.sign({ userId: id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
+      const tokens = userIds.map(id => jwt.sign({ ...sessionClaims(), userId: id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
 
       // 20 requêtes simultanées pour 3 places
       const bookingPromises = tokens.map(token =>
@@ -352,7 +353,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
       }
       await attachUsersToEvent(testEventId, userIds)
 
-      const tokens = userIds.map(id => jwt.sign({ userId: id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
+      const tokens = userIds.map(id => jwt.sign({ ...sessionClaims(), userId: id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
 
       // 3 requêtes simultanées pour 2 places (test de bord)
       const bookingPromises = tokens.map(token =>

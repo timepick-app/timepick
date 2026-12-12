@@ -133,6 +133,17 @@ export default {
   			slotFull: {
   				DEFAULT: 'hsl(var(--slot-full))',
   				foreground: 'hsl(var(--slot-full-foreground))'
+  			},
+  			category: {
+  				blue: 'hsl(var(--category-blue))',
+  				amber: 'hsl(var(--category-amber))',
+  				green: 'hsl(var(--category-green))',
+  				rose: 'hsl(var(--category-rose))',
+  				violet: 'hsl(var(--category-violet))',
+  				teal: 'hsl(var(--category-teal))',
+  				orange: 'hsl(var(--category-orange))',
+  				slate: 'hsl(var(--category-slate))',
+  				foreground: 'hsl(var(--category-foreground))'
   			}
   		},
   		animation: {

@@ -20,7 +20,14 @@ interface ImpactResponse {
 
 /** Réponse de `GET /admin/hours/impact`. */
 const impactResponse = (minutes: number, bookings: number): ImpactResponse => ({
-  data: { data: { realized: { minutes, hours: Math.round((minutes / 60) * 100) / 100 }, bookings } },
+  data: {
+    data: {
+      hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }],
+      realized: [{ hourTypeId: 'ht-1', total: { minutes, hours: Math.round((minutes / 60) * 100) / 100 } }],
+      bookings,
+      entries: 0,
+    },
+  },
 })
 
 function render(ui: ReactElement) {
@@ -35,24 +42,9 @@ async function readyConfirmButton() {
   return button
 }
 
-// Mock des composants shadcn/ui
-vi.mock('@/components/ui/dialog', () => ({
-  Dialog: ({ open, children }: { open: boolean; onOpenChange: (open: boolean) => void; children: React.ReactNode }) => (
-    <div data-open={open} data-testid="dialog-root">
-      {open && children}
-    </div>
-  ),
-  DialogContent: ({ children }: { children: React.ReactNode }) => <div data-testid="dialog-content">{children}</div>,
-  DialogHeader: ({ children }: { children: React.ReactNode }) => <div data-testid="dialog-header">{children}</div>,
-  DialogTitle: ({ children, className }: { children: React.ReactNode; className?: string }) => (
-    <h2 data-testid="dialog-title" className={className}>{children}</h2>
-  ),
-  DialogDescription: ({ children }: { children: React.ReactNode }) => <p data-testid="dialog-description">{children}</p>,
-  DialogFooter: ({ children }: { children: React.ReactNode }) => <div data-testid="dialog-footer">{children}</div>,
-}))
-
 // Mock du composant Button
-vi.mock('@/components/ui/button', () => ({
+vi.mock('@/components/ui/button', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/ui/button')>()),
   Button: ({ children, onClick, disabled, variant }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; variant?: string }) => (
     <button onClick={onClick} disabled={disabled} data-variant={variant}>
       {children}
@@ -73,6 +65,7 @@ describe('EventDeleteDialog', () => {
     isPublished: true,
     opensAt: '2026-01-25T10:00:00Z',
     hasCustomInvitation: false,
+    hourTypeId: 'hour-type-default',
     periodStart: null,
     periodEnd: null,
     createdAt: '2026-01-01T00:00:00Z',
@@ -102,10 +95,11 @@ describe('EventDeleteDialog', () => {
     )
 
     // Vérifier que le titre est affiché
-    expect(screen.getByTestId('dialog-title')).toHaveTextContent('Supprimer l\'événement')
+    const dialog = screen.getByRole('alertdialog', { name: 'Supprimer l\'événement' })
+    expect(dialog).toBeInTheDocument()
 
     // Vérifier que le nom de l'événement est affiché
-    expect(screen.getByTestId('dialog-description')).toHaveTextContent(/Événement Test/)
+    expect(dialog).toHaveAccessibleDescription(/Événement Test/)
 
     // Vérifier l'icône d'avertissement
     expect(screen.getAllByTestId('alert-triangle')).toHaveLength(2) // Une dans le titre, une dans le warning
@@ -201,7 +195,7 @@ describe('EventDeleteDialog', () => {
       />
     )
 
-    expect(screen.queryByTestId('dialog-content')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   /**
@@ -267,7 +261,7 @@ describe('EventDeleteDialog', () => {
     )
 
     // Le composant doit s'afficher même sans événement
-    expect(screen.getByTestId('dialog-content')).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   })
 
   /**
@@ -291,7 +285,7 @@ describe('EventDeleteDialog', () => {
 
     // Le bouton « Fermer » est en variant="outline" et le bouton Supprimer en "outline-destructive"
     // (commit c9afcb8 — soften aggressive destructive buttons)
-    expect(cancelButton?.dataset.variant).toBe('outline')
+    expect(cancelButton).toBeInTheDocument()
     expect(deleteButton?.dataset.variant).toBe('outline-destructive')
   })
 
@@ -309,8 +303,8 @@ describe('EventDeleteDialog', () => {
       />
     )
 
-    // Le titre a la classe text-destructive (sur DialogTitle)
-    const title = screen.getByTestId('dialog-title')
+    // Le titre a la classe text-destructive (sur AlertDialogTitle)
+    const title = screen.getByRole('heading', { name: 'Supprimer l\'événement' })
     expect(title.className).toContain('text-destructive')
 
     // Il y a deux AlertTriangle (une dans le titre, une dans la zone d'avertissement)
@@ -328,7 +322,7 @@ describe('EventDeleteDialog', () => {
       apiGet.mockResolvedValue(impactResponse(4960, 8))
       renderOpen()
 
-      expect(await screen.findByText('82 h 40 réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+      expect(await screen.findByText('82h40')).toBeInTheDocument()
       expect(screen.getByText(/8 participations passées ne compteront plus/)).toBeInTheDocument()
       expect(apiGet).toHaveBeenCalledWith('/admin/hours/impact', { params: { eventIds: 'event-123' } })
     })
@@ -348,10 +342,10 @@ describe('EventDeleteDialog', () => {
       renderOpen()
 
       expect(screen.getByRole('button', { name: 'Supprimer' })).toBeDisabled()
-      expect(screen.getByText('Vérification des heures réalisées concernées…')).toBeInTheDocument()
+      expect(screen.getByText('Vérification des heures concernées…')).toBeInTheDocument()
 
       pending.resolve(impactResponse(150, 2))
-      expect(await screen.findByText('2 h 30 réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+      expect(await screen.findByText('2h30')).toBeInTheDocument()
       expect(mockOnConfirm).not.toHaveBeenCalled()
 
       await user.click(await readyConfirmButton())

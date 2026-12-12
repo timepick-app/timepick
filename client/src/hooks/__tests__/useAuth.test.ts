@@ -2,6 +2,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { AuthProvider, useAuth } from '../useAuth';
 import api from '@/services/api';
+import { AxiosError, AxiosHeaders } from 'axios';
 
 // Note: localStorage.clear() is called in src/test/setup.ts before each test
 // No need to call it here
@@ -91,16 +92,10 @@ describe('useAuth Hook', () => {
     expect(localStorage.getItem('auth_user')).toBeNull();
   });
 
-  it('refreshSession en échec déconnecte localement sans appeler /auth/logout', async () => {
-    vi.mocked(api.post).mockRejectedValueOnce(new Error('network'));
-    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: AuthProvider,
-    });
-
-    const mockUser = {
+  // AD-9 : renouvellement — jeton, loginTime et sessionTTL réécrits avec la réponse ;
+  // 401 ⇒ déconnexion locale ; échec réseau ⇒ session intacte ; un seul POST en vol.
+  describe('refreshSession', () => {
+    const member = {
       id: '123',
       email: 'test@example.com',
       firstName: 'Test',
@@ -109,30 +104,85 @@ describe('useAuth Hook', () => {
       role: 'user' as const,
     };
 
-    act(() => {
-      result.current.login('test-token', mockUser);
+    const loggedIn = () => {
+      const hook = renderHook(() => useAuth(), { wrapper: AuthProvider });
+      act(() => {
+        hook.result.current.login('old-token', member, 7200);
+      });
+      return hook;
+    };
+
+    it('réécrit auth_token, loginTime et sessionTTL avec la réponse du serveur', async () => {
+      vi.mocked(api.post).mockResolvedValueOnce({
+        data: { data: { token: 'new-token', expiresAt: 1_800_000_000, sessionTTL: 2_592_000 } },
+      });
+      const { result } = loggedIn();
+
+      await act(async () => {
+        await result.current.refreshSession();
+      });
+
+      expect(result.current.token).toBe('new-token');
+      expect(localStorage.getItem('auth_token')).toBe('new-token');
+      expect(localStorage.getItem('sessionTTL')).toBe('2592000');
+      expect(localStorage.getItem('loginTime')).toBe(String(1_800_000_000 - 2_592_000));
     });
 
-    expect(result.current.isAuthenticated).toBe(true);
+    it('401 ⇒ déconnexion locale, sans révocation serveur', async () => {
+      const unauthorized = new AxiosError('401', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 401, statusText: 'Unauthorized', headers: {}, config: { headers: new AxiosHeaders() }, data: {},
+      });
+      vi.mocked(api.post).mockRejectedValueOnce(unauthorized);
+      const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+      vi.stubGlobal('fetch', fetchMock);
+      const { result } = loggedIn();
 
-    await act(async () => {
-      await expect(result.current.refreshSession()).rejects.toThrow();
+      await act(async () => {
+        await expect(result.current.refreshSession()).rejects.toBe(unauthorized);
+      });
+
+      expect(result.current.isAuthenticated).toBe(false);
+      expect(localStorage.getItem('auth_token')).toBeNull();
+      expect(localStorage.getItem('auth_user')).toBeNull();
+      expect(localStorage.getItem('loginTime')).toBeNull();
+      // Déconnexion automatique : jamais de révocation serveur (F-085, gestes utilisateur seulement).
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    // Déconnexion locale déclenchée par l'échec du refresh
-    expect(result.current.token).toBeNull();
-    expect(result.current.user).toBeNull();
-    expect(result.current.isAuthenticated).toBe(false);
-    expect(localStorage.getItem('auth_token')).toBeNull();
-    expect(localStorage.getItem('auth_user')).toBeNull();
+    it('échec réseau ⇒ session intacte (jeton, utilisateur, loginTime)', async () => {
+      vi.mocked(api.post).mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'));
+      const { result } = loggedIn();
+      const loginTime = localStorage.getItem('loginTime');
 
-    // Déconnexion automatique (échec technique) : jamais de révocation serveur F-085,
-    // réservée aux gestes de déconnexion initiés par l'utilisateur (voir @/services/auth.service).
-    // Assertion suivante en apparence tautologique (le helper n'utilise plus axios) : c'est un
-    // garde-fou contre un retour à l'implémentation `api.post('/auth/logout')` du plan initial.
-    expect(api.post).toHaveBeenCalledWith('/auth/refresh');
-    expect(api.post).not.toHaveBeenCalledWith('/auth/logout');
-    expect(fetchMock).not.toHaveBeenCalled();
+      await act(async () => {
+        await expect(result.current.refreshSession()).rejects.toThrow('Network Error');
+      });
+
+      expect(result.current.isAuthenticated).toBe(true);
+      expect(localStorage.getItem('auth_token')).toBe('old-token');
+      expect(localStorage.getItem('loginTime')).toBe(loginTime);
+      expect(localStorage.getItem('sessionTTL')).toBe('7200');
+    });
+
+    it('deux appels simultanés ⇒ un seul POST /auth/refresh', async () => {
+      let resolve!: (value: unknown) => void;
+      vi.mocked(api.post).mockReturnValueOnce(new Promise((r) => (resolve = r)) as never);
+      const { result } = loggedIn();
+
+      let first!: Promise<void>;
+      let second!: Promise<void>;
+      act(() => {
+        first = result.current.refreshSession();
+        second = result.current.refreshSession();
+      });
+      await act(async () => {
+        resolve({ data: { data: { token: 't', expiresAt: 1_800_000_000, sessionTTL: 100 } } });
+        await Promise.all([first, second]);
+      });
+
+      expect(api.post).toHaveBeenCalledTimes(1);
+      expect(api.post).toHaveBeenCalledWith('/auth/refresh');
+    });
   });
 
   it('récupère l\'utilisateur au montage si token et user sont valides', async () => {

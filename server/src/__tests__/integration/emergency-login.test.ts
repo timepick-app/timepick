@@ -11,6 +11,7 @@
 
 import request from 'supertest'
 import bcrypt from 'bcrypt'
+import jwt from 'jsonwebtoken'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import { BCRYPT_COST } from '../../services/recovery.service'
@@ -48,5 +49,13 @@ describe('POST /api/auth/emergency-login — contrat nom (S2)', () => {
     expect(res.body.user.lastName).toBe('Root')
     expect(res.body.user).not.toHaveProperty('fullName')
     expect(res.body.user).not.toHaveProperty('full_name')
+
+    // AD-9 : jeton de session (kind + sat), durée de la session ADMINISTRATEUR.
+    const adminTtl = await query(`SELECT value FROM app_config WHERE key = 'session_ttl'`)
+    const decoded = jwt.decode(res.body.token) as { kind: string; sat: number; exp: number; iat: number }
+    expect(decoded.kind).toBe('session')
+    expect(typeof decoded.sat).toBe('number')
+    expect(decoded.exp - decoded.iat).toBe(res.body.sessionTtl)
+    expect(res.body.sessionTtl).toBe(parseInt(adminTtl.rows[0]?.value ?? '7200', 10))
   })
 })

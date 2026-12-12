@@ -123,16 +123,13 @@ export function formatOrgDate(date: Date): string {
   return `${p.day}/${p.month}/${p.year}`
 }
 
-/** `HH:MM` en heure de l'organisation (exports CSV). */
+/**
+ * `HH:MM` en heure de l'organisation : seule notation des horaires (exports
+ * CSV, e-mails), celle des écrans. Une durée s'écrit « 4h30 », jamais un horaire.
+ */
 export function formatOrgTime(date: Date): string {
   const p = orgParts(date)
   return `${p.hour}:${p.minute}`
-}
-
-/** `HHhMM` en heure de l'organisation (e-mails, notation « h » française). */
-export function formatOrgTimeH(date: Date): string {
-  const p = orgParts(date)
-  return `${p.hour}h${p.minute}`
 }
 
 /** `JJ/MM/AAAA HH:MM` en heure de l'organisation — même forme que `orgDateTimeTextSql`. */
@@ -140,9 +137,9 @@ export function formatOrgDateTime(date: Date): string {
   return `${formatOrgDate(date)} ${formatOrgTime(date)}`
 }
 
-/** `1 décembre 2026 à 10h05` en heure de l'organisation (expiration des liens dans les e-mails). */
+/** `1 décembre 2026 à 10:05` en heure de l'organisation (expiration des liens dans les e-mails). */
 export function formatOrgLongDateTime(date: Date): string {
-  return `${formattersFor(currentTimezone).longDate.format(date)} à ${formatOrgTimeH(date)}`
+  return `${formattersFor(currentTimezone).longDate.format(date)} à ${formatOrgTime(date)}`
 }
 
 /** Le jour courant de l'organisation, `AAAA-MM-JJ` (date d'extraction dans un nom de fichier). */
@@ -249,9 +246,9 @@ export function orgSlotEmailDateSql(startExpr: string, endExpr: string): string 
 }
 
 /**
- * Expression SQL `text` : variable `slot_time` d'un e-mail, `HHhMM → HHhMM` en
+ * Expression SQL `text` : variable `slot_time` d'un e-mail, `HH:MM → HH:MM` en
  * heure de l'organisation — même forme que `formatSlotEmailTime`.
  */
 export function orgSlotEmailTimeSql(startExpr: string, endExpr: string): string {
-  return `(to_char(${orgLocalSql(startExpr)}, 'HH24"h"MI') || ' → ' || to_char(${orgLocalSql(endExpr)}, 'HH24"h"MI'))`
+  return `(to_char(${orgLocalSql(startExpr)}, 'HH24:MI') || ' → ' || to_char(${orgLocalSql(endExpr)}, 'HH24:MI'))`
 }

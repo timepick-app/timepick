@@ -50,6 +50,7 @@ describe('usePublicSlots - Gestion des erreurs avec retry (Story 8.3)', () => {
         updatedAt: '2026-01-20T00:00:00Z',
         cancelledAt: null,
         cancellationReason: null,
+        hourTypeId: null,
       },
     ]
 
@@ -145,6 +146,7 @@ describe('usePublicSlots - Gestion des erreurs avec retry (Story 8.3)', () => {
         updatedAt: '2026-01-20T00:00:00Z',
         cancelledAt: null,
         cancellationReason: null,
+        hourTypeId: null,
       },
     ]
 

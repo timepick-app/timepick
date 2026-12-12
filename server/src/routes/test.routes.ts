@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import jwt from 'jsonwebtoken';
+import { signSessionToken } from '../services/auth.service';
 import pool from '../db/pool';
 
 const router = Router();
@@ -128,17 +128,11 @@ router.post('/login', async (req, res) => {
 
     const user = result.rows[0];
 
-    // Générer un token JWT valide (expire dans 2 heures)
-    const JWT_SECRET = process.env.JWT_SECRET!;
-    const exp = Math.floor(Date.now() / 1000) + 7200; // 2 heures
-
-    // role/tv ajoutés par parité avec le payload du token de session réel
-    // (verifyMagicLink/refreshSession) — requireAuth relit le rôle depuis la DB, mais
-    // `tv` (F-085, token_version) DOIT matcher : sans lui, un logout révoquerait
-    // silencieusement tout token minté ici (tv absent traité comme 0, cf. auth.middleware.ts).
-    const token = jwt.sign(
-      { userId: user.id, role: user.role, tv: user.token_version, exp },
-      JWT_SECRET
+    // Jeton de SESSION (kind + sat, AD-9) par le même émetteur que la connexion
+    // réelle, mais à durée fixe de 2 heures (procédure d'amorçage : sessionTTL = 7200).
+    const { token } = signSessionToken(
+      { userId: user.id, role: user.role, tv: user.token_version, sat: Math.floor(Date.now() / 1000) },
+      7200,
     );
 
     // Rien à stocker : ce jeton est une SESSION (en-tête Authorization), pas un lien

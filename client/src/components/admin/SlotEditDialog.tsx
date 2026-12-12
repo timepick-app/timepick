@@ -18,6 +18,7 @@ import {
   orgHoursMention,
   orgInstantOf,
   orgSlotDays,
+  orgToday,
   type OrgDayTime,
   type OrgInstantResult,
 } from '@/lib/orgTime'
@@ -27,6 +28,22 @@ import { cn, isMultiDaySlot, formatSlotRange, formatSlotDuration } from '@/lib/u
 import { SlotDeleteDialog } from './events/SlotDeleteDialog'
 import { SlotRoster } from './SlotRoster'
 import { OrgHoursNote } from '@/components/OrgHoursNote'
+import { toast } from 'sonner'
+import { HourTypeField } from '@/components/hours/HourTypeField'
+import { useEventDetails } from '@/hooks/useEvents'
+import { useHourTypes } from '@/hooks/useHourTypes'
+import { useFetchReclassification } from '@/hooks/useHours'
+import { reclassificationMessage } from '@/lib/hourTypes'
+import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+} from '@/components/ui/alert-dialog'
 
 type DialogMode = 'create' | 'edit'
 
@@ -111,6 +128,16 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
   const [autoAdjustNote, setAutoAdjustNote] = useState<string | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [notifyBookings, setNotifyBookings] = useState(true)
+  // Type propre au créneau ; `null` = comme l'événement.
+  const [hourTypeId, setHourTypeId] = useState<string | null>(null)
+  // Annonce chiffrée d'un reclassement en attente de confirmation (FR91) : elle
+  // remplace le formulaire dans le même panneau, jamais un dialogue empilé.
+  const [reclassification, setReclassification] = useState<string | null>(null)
+  const [isCheckingHours, setIsCheckingHours] = useState(false)
+  const { data: hourTypes = [] } = useHourTypes()
+  const { data: event } = useEventDetails(slot.eventId)
+  const eventHourType = hourTypes.find((type) => type.id === event?.hourTypeId)
+  const fetchReclassification = useFetchReclassification()
 
   // État original pour détecter les modifications (dirty state) et renvoyer
   // tels quels les instants des bornes non touchées.
@@ -119,7 +146,8 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
     end: OrgDayTime | null
     capacity: number
     description: string
-  }>({ start: null, end: null, capacity: 1, description: '' })
+    hourTypeId: string | null
+  }>({ start: null, end: null, capacity: 1, description: '', hourTypeId: null })
 
   // Initialiser les champs avec les valeurs du slot lors de l'ouverture
   useEffect(() => {
@@ -136,24 +164,30 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
       setValidationError(null)
       setAutoAdjustNote(null)
       setNotifyBookings(true)
+      setHourTypeId(slot.hourTypeId ?? null)
+      setReclassification(null)
 
       // Sauvegarder les valeurs originales pour le dirty state
       setOriginalValues({
         start: initialStart,
         end: initialEnd,
         capacity: slot.capacity,
-        description: slot.description || ''
+        description: slot.description || '',
+        hourTypeId: slot.hourTypeId ?? null
       })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot.id, slot.startTime, slot.endTime, slot.capacity, open])
 
-  // Détecter si des modifications ont été faites (dirty state)
-  const hasChanges =
+  // Modifications autres que le type : la confirmation de reclassement les annonce,
+  // car « Changer le type » les enregistre aussi.
+  const hasOtherChanges =
     !sameDayTime(start, originalValues.start) ||
     !sameDayTime(end, originalValues.end) ||
     capacity !== originalValues.capacity ||
     description !== originalValues.description
+  // Détecter si des modifications ont été faites (dirty state)
+  const hasChanges = hasOtherChanges || hourTypeId !== originalValues.hourTypeId
 
   // Instants envoyés : d'origine pour une borne non touchée, convertis sinon.
   const startResult = boundInstant(start, originalValues.start, slot.startTime)
@@ -182,12 +216,16 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
   }
   const showLongWarning = spannedDays > 7
 
-  const isFormValid = bothValid && capacity > 0 && !endBeforeStart
+  // Création : le serveur refuse tout début passé (SLOT_START_IN_PAST). Calculable
+  // au rendu → bouton désactivé + motif relié (R10/R11) plutôt qu'un refus au clic.
+  const startInPast = mode === 'create' && !!startInstant && Date.parse(startInstant) < Date.now()
+  const isFormValid = bothValid && capacity > 0 && !endBeforeStart && !startInPast
   // Motifs du blocage de l'enregistrement, rattachés au bouton (R11).
   const submitBlockerIds = [
     startError && 'edit-start-error',
     endError && 'edit-end-nonexistent',
     endBeforeStart && 'edit-end-error',
+    startInPast && 'edit-start-past',
   ].filter(Boolean).join(' ') || undefined
   // Mention FR86 rattachée aux deux champs, après leur message éventuel.
   const hoursNoteId = orgHoursMention() === null ? null : 'edit-hours-note'
@@ -204,6 +242,10 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
     }
 
     // Valider que la date/heure de fin est après la date/heure de début
+    if (startInPast) {
+      return false
+    }
+
     if (endBeforeStart) {
       setValidationError('La date/heure de fin doit être après le début')
       return false
@@ -245,31 +287,63 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
       return
     }
 
-    try {
-      // Mode création: utiliser createSlotAsync et attendre le succès
-      if (mode === 'create') {
+    // Mode création : le créneau suit l'événement sauf choix contraire.
+    if (mode === 'create') {
+      try {
         await createSlotAsync({
           startTime: startInstant,
           endTime: endInstant,
           capacity,
           description: description || undefined,
+          hourTypeId,
         })
         // Fermer le dialog uniquement après succès de la création
         onOpenChange(false)
-      } else {
-        // Mode édition: utiliser updateSlot avec onSuccess callback
-        updateSlot(slot.id, {
-          startTime: startInstant,
-          endTime: endInstant,
-          capacity,
-          description: description || undefined,
-          notifyBookings,
-          onSuccess: () => onOpenChange(false), // Fermer le dialog uniquement après succès
-        })
+      } catch {
+        // Les erreurs sont gérées par le hook (toast), ne rien faire ici
       }
-    } catch {
-      // Les erreurs sont gérées par le hook (toast), ne rien faire ici
+      return
     }
+
+    // Type effectif changé (« comme l'événement » compris) : confirmation
+    // chiffrée s'il reclasse des heures réalisées.
+    const fromTypeId = originalValues.hourTypeId ?? event?.hourTypeId
+    const toTypeId = hourTypeId ?? event?.hourTypeId
+    if (fromTypeId !== toTypeId) {
+      setIsCheckingHours(true)
+      try {
+        const { minutes } = await fetchReclassification({ slotId: slot.id })
+        if (minutes > 0) {
+          const nameOf = (id: string | undefined) => hourTypes.find((type) => type.id === id)?.name ?? 'un type supprimé'
+          setReclassification(reclassificationMessage(minutes, nameOf(fromTypeId), nameOf(toTypeId)))
+          return
+        }
+      } catch (error) {
+        toast.error(
+          userFacingErrorMessage(
+            error,
+            "La vérification des heures concernées a échoué. Rien n'a été enregistré, vos modifications sont toujours à l'écran : réessayez."
+          )
+        )
+        return
+      } finally {
+        setIsCheckingHours(false)
+      }
+    }
+    saveEdit()
+  }
+
+  /** Mode édition : `updateSlot`, fermeture uniquement après succès. */
+  const saveEdit = () => {
+    updateSlot(slot.id, {
+      startTime: startInstant,
+      endTime: endInstant,
+      capacity,
+      description: description || undefined,
+      ...(hourTypeId !== originalValues.hourTypeId ? { hourTypeId } : {}),
+      notifyBookings,
+      onSuccess: () => onOpenChange(false), // Fermer le dialog uniquement après succès
+    })
   }
 
   const handleStartChange = (next: OrgDayTime | null) => {
@@ -338,8 +412,8 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
         }
         // Mention FR86 dans l'en-tête : elle vaut pour toute la plage, pas pour un champ.
         headerAside={<OrgHoursNote id="edit-hours-note" />}
-        onInteractOutside={(e) => { if (deleteDialogOpen) e.preventDefault() }}
-        onEscapeKeyDown={(e) => { if (deleteDialogOpen) e.preventDefault() }}
+        onInteractOutside={(e) => { if (deleteDialogOpen || reclassification !== null) e.preventDefault() }}
+        onEscapeKeyDown={(e) => { if (deleteDialogOpen || reclassification !== null) e.preventDefault() }}
         footer={
           <div className="flex w-full flex-col gap-3">
             {/* Erreur de validation générale — dans le footer figé, toujours visible
@@ -380,10 +454,10 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
                 <Button
                   type="submit"
                   form="slot-form"
-                  disabled={!isFormValid || isPending || (mode === 'edit' && !hasChanges)}
+                  disabled={!isFormValid || isPending || isCheckingHours || (mode === 'edit' && !hasChanges)}
                   aria-describedby={submitBlockerIds}
                 >
-                  {isPending
+                  {isPending || isCheckingHours
                     ? 'Enregistrement...'
                     : mode === 'create'
                       ? 'Créer'
@@ -427,13 +501,19 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
                   id="edit-start"
                   value={start}
                   onChange={handleStartChange}
+                  minDate={mode === 'create' ? orgToday() : undefined}
                   disabled={cancelled}
                   compact
                   aria-label="Date et heure de début"
                   aria-invalid={!!startError || undefined}
-                  aria-describedby={[startError && 'edit-start-error', hoursNoteId].filter(Boolean).join(' ') || undefined}
+                  aria-describedby={[startError && 'edit-start-error', startInPast && 'edit-start-past', hoursNoteId].filter(Boolean).join(' ') || undefined}
                   className={cn(startError && 'border-destructive focus-visible:ring-destructive')}
                 />
+                {startInPast && (
+                  <p id="edit-start-past" className="text-xs text-destructive">
+                    Le début est déjà passé : choisissez une heure à venir.
+                  </p>
+                )}
                 {/* Heure inexistante (passage à l'heure d'été) : E1, rien n'est envoyé. */}
                 {startError && (
                   <p id="edit-start-error" role="alert" className="text-xs text-destructive">
@@ -586,13 +666,24 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
             )}
           </div>
 
+          {eventHourType && (
+            <HourTypeField
+              idPrefix="slot"
+              types={hourTypes}
+              value={hourTypeId}
+              onChange={setHourTypeId}
+              disabled={cancelled}
+              inheritFrom={eventHourType}
+            />
+          )}
+
           {mode === 'edit' && (slot.currentBookings ?? 0) > 0 && (
             <>
               <div className="h-px bg-border" />
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <Label htmlFor="notify-bookings">
-                    Notifier les {slot.currentBookings ?? 0} inscrit{(slot.currentBookings ?? 0) > 1 ? 's' : ''}
+                    {(slot.currentBookings ?? 0) === 1 ? "Notifier l'inscrit" : `Notifier les ${slot.currentBookings ?? 0} inscrits`}
                   </Label>
                   <Switch
                     id="notify-bookings"
@@ -612,6 +703,25 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
           )}
         </form>
       </SheetShell>
+      <AlertDialog open={reclassification !== null} onOpenChange={(o) => { if (!o && !isPending) setReclassification(null) }}>
+        <AlertDialogContent className="sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Changer le type de ce créneau ?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>{reclassification}</p>
+                {hasOtherChanges && <p>Vos autres modifications seront enregistrées en même temps.</p>}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPending}>Retour</AlertDialogCancel>
+            <Button type="button" onClick={saveEdit} disabled={isPending}>
+              {isPending ? 'Enregistrement...' : 'Changer le type'}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {mode === 'edit' && (
         <SlotDeleteDialog
           slot={liveSlot}

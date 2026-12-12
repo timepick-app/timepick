@@ -25,6 +25,11 @@ export const datePickerMeta: ComponentMeta = {
       correct: '<Label htmlFor="open-date">Date</Label>\n<DatePicker id="open-date" value={d} onChange={setD} />',
       wrong: '<span>Date</span>\n<DatePicker value={d} onChange={setD} /> // déclencheur orphelin pour les lecteurs d\'écran',
     },
+    {
+      rule: "`aria-invalid` vrai pose la bordure d'erreur du Design System (`border-destructive`, anneau de focus `ring-destructive`) : le champ fautif se voit, et son message E1 lui est rattaché par `aria-describedby`",
+      correct: '<DatePicker id="day" value={day} onChange={setDay} aria-invalid={!!dayError} aria-describedby={dayError ? "day-error" : undefined} />',
+      wrong: '<DatePicker … className="border-destructive" /> // style posé à la main, sans aria-invalid : invisible aux technologies d\'assistance',
+    },
   ],
   antiPatterns: [
     {

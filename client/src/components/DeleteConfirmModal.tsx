@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
@@ -50,32 +49,19 @@ export const DeleteConfirmModal = ({ user, onConfirm, onCancel, isLoading = fals
       >
         <AlertDialogHeader>
           <AlertDialogTitle>Confirmer la suppression</AlertDialogTitle>
-        </AlertDialogHeader>
-
-        <div className="flex items-start gap-4">
-          <div
-            className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center"
-            aria-hidden="true"
-          >
-            <AlertTriangle className="h-6 w-6 text-red-600" />
-          </div>
           <AlertDialogDescription asChild>
-            <div className="flex-1">
-              <p className="text-sm text-gray-700">
+            <div className="space-y-2">
+              <p>
                 Êtes-vous sûr de vouloir supprimer le membre{' '}
-                <span className="font-semibold">{user.email}</span> ?
+                <span className="font-semibold text-foreground">{user.email}</span> ?
               </p>
               {(user.bookingCount ?? 0) > 0 && (
-                <p className="mt-2 text-sm text-red-600">
-                  ⚠️ Ce membre a {user.bookingCount} réservation(s) qui seront également supprimées.
-                </p>
+                <p>Ce membre a {user.bookingCount} réservation(s) qui seront également supprimées.</p>
               )}
-              <p className="mt-2 text-sm text-gray-500">
-                Cette action est irréversible.
-              </p>
+              <p>Cette action est irréversible.</p>
             </div>
           </AlertDialogDescription>
-        </div>
+        </AlertDialogHeader>
         <HoursImpactWarning {...hoursImpact} />
 
         <AlertDialogFooter>

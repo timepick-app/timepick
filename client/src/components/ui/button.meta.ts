@@ -52,8 +52,8 @@ export const buttonMeta: ComponentMeta = {
     },
     {
       name: 'link',
-      description: 'Navigation inline, style lien hypertexte',
-      whenToUse: 'Action textuelle embarquée dans une liste, une carte ou un tableau (Modifier, Supprimer, Voir détails dans une ligne d\'utilisateur), ou navigation inline qui doit ressembler à un lien. Privilégier link à ghost quand l\'action est rendue à côté de texte de contenu et doit s\'y intégrer typographiquement.',
+      description: 'Navigation inline, style lien hypertexte, souligné au repos',
+      whenToUse: 'Action textuelle embarquée dans une liste, une carte ou un tableau (Modifier, Supprimer, Voir détails dans une ligne d\'utilisateur), ou navigation inline qui doit ressembler à un lien. Privilégier link à ghost quand l\'action est rendue à côté de texte de contenu et doit s\'y intégrer typographiquement. Soulignée dès le repos (trait épaissi au survol) : sa couleur est celle du texte, le soulignement est le seul signe qui la distingue (WCAG 1.4.1) — ne pas le retirer par `className`.',
     },
   ],
   sizes: [

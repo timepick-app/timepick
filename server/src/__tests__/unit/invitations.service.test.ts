@@ -36,6 +36,7 @@ jest.mock('../../services/config.service', () => ({
 // Importer après les mocks
 import { invitationsService } from '../../services/invitations.service'
 import { NotFoundError } from '../../errors/NotFoundError'
+import { ConflictError } from '../../errors/ConflictError'
 import { EmailDeliveryError } from '../../errors/EmailDeliveryError'
 
 describe('invitationsService', () => {
@@ -61,7 +62,7 @@ describe('invitationsService', () => {
 
     it('[P0] returns NO_SLOTS when event has no slots', async () => {
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: null, slot_count: '0' }]
+        rows: [{ end: null, slot_count: '0', upcoming_slot_count: '0' }]
       })
 
       const result = await invitationsService.validateEventForInvitations(eventId)
@@ -74,7 +75,7 @@ describe('invitationsService', () => {
     it('[P0] returns EVENT_ENDED when event end is in the past', async () => {
       const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000) // yesterday
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: pastDate, slot_count: '5' }]
+        rows: [{ end: pastDate, slot_count: '5', upcoming_slot_count: '5' }]
       })
 
       const result = await invitationsService.validateEventForInvitations(eventId)
@@ -84,10 +85,22 @@ describe('invitationsService', () => {
       expect(result.errorMessage).toBe('Cet événement est terminé')
     })
 
+    it('[P0] returns NO_UPCOMING_SLOTS when every slot is past or cancelled', async () => {
+      mockQuery.mockResolvedValueOnce({
+        rows: [{ end: null, slot_count: '1', upcoming_slot_count: '0' }]
+      })
+
+      const result = await invitationsService.validateEventForInvitations(eventId)
+
+      expect(result.canSend).toBe(false)
+      expect(result.errorCode).toBe('NO_UPCOMING_SLOTS')
+      expect(result.errorMessage).toContain('Aucun créneau à venir')
+    })
+
     it('[P0] returns canSend: true for valid events with slots', async () => {
       const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days from now
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       })
 
       const result = await invitationsService.validateEventForInvitations(eventId)
@@ -106,7 +119,7 @@ describe('invitationsService', () => {
 
     it('[P1] returns canSend: true when event has slots but no end date', async () => {
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: null, slot_count: '5' }]
+        rows: [{ end: null, slot_count: '5', upcoming_slot_count: '5' }]
       })
 
       const result = await invitationsService.validateEventForInvitations(eventId)
@@ -121,7 +134,7 @@ describe('invitationsService', () => {
     it('[P0] retourne le userTTL fixe quel que soit event.end', async () => {
       const twoDaysFromNow = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: twoDaysFromNow, slot_count: '1' }]
+        rows: [{ end: twoDaysFromNow, slot_count: '1', upcoming_slot_count: '1' }]
       })
 
       const result = await invitationsService.calculateInvitationTTL(eventId)
@@ -134,7 +147,7 @@ describe('invitationsService', () => {
     it('[P0] retourne le userTTL fixe pour un événement lointain', async () => {
       const thirtyDaysFromNow = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: thirtyDaysFromNow, slot_count: '5' }]
+        rows: [{ end: thirtyDaysFromNow, slot_count: '5', upcoming_slot_count: '5' }]
       })
 
       const result = await invitationsService.calculateInvitationTTL(eventId)
@@ -143,25 +156,36 @@ describe('invitationsService', () => {
       expect(result!.ttl).toBe(604800) // TTL fixe = userTTL
     })
 
-    it('[P0] returns null for events with no slots', async () => {
+    it('[P0] lève INVITATIONS_NOT_SENDABLE pour un événement sans créneau', async () => {
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: null, slot_count: '0' }]
+        rows: [{ end: null, slot_count: '0', upcoming_slot_count: '0' }]
       })
 
-      const result = await invitationsService.calculateInvitationTTL(eventId)
-
-      expect(result).toBeNull()
+      await expect(invitationsService.calculateInvitationTTL(eventId)).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'INVITATIONS_NOT_SENDABLE',
+        message: expect.stringContaining('aucun créneau'),
+      })
     })
 
-    it('[P0] returns null for past events', async () => {
+    it('[P0] lève INVITATIONS_NOT_SENDABLE pour un événement terminé', async () => {
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: yesterday, slot_count: '5' }]
+        rows: [{ end: yesterday, slot_count: '5', upcoming_slot_count: '5' }]
       })
 
-      const result = await invitationsService.calculateInvitationTTL(eventId)
+      await expect(invitationsService.calculateInvitationTTL(eventId)).rejects.toBeInstanceOf(ConflictError)
+    })
 
-      expect(result).toBeNull()
+    it('[P0] lève INVITATIONS_NOT_SENDABLE quand tous les créneaux sont passés', async () => {
+      mockQuery.mockResolvedValueOnce({
+        rows: [{ end: null, slot_count: '1', upcoming_slot_count: '0' }]
+      })
+
+      await expect(invitationsService.calculateInvitationTTL(eventId)).rejects.toMatchObject({
+        code: 'INVITATIONS_NOT_SENDABLE',
+        message: expect.stringContaining('aucun créneau à venir'),
+      })
     })
 
     it('[P0] throws NotFoundError when event does not exist', async () => {
@@ -175,7 +199,7 @@ describe('invitationsService', () => {
       // Create a specific date that doesn't align to minute boundaries
       const twoDaysFromNow = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000 + 37423) // +37 seconds
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: twoDaysFromNow, slot_count: '1' }]
+        rows: [{ end: twoDaysFromNow, slot_count: '1', upcoming_slot_count: '1' }]
       })
 
       const result = await invitationsService.calculateInvitationTTL(eventId)
@@ -212,7 +236,7 @@ describe('invitationsService', () => {
         ]
       }) // 2. Authorized users
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // 3. validateEventForInvitations - has slots
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -242,7 +266,7 @@ describe('invitationsService', () => {
         ]
       }) // 2. Authorized users
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // 3. validateEventForInvitations - has slots
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -266,7 +290,7 @@ describe('invitationsService', () => {
         rows: [{ id: 'user-1', email: 'user1@example.com', first_name: 'User One' }]
       })
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -294,24 +318,24 @@ describe('invitationsService', () => {
         rows: [{ id: 'user-1', email: 'user1@example.com', first_name: 'User One' }]
       }) // Authorized users query
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: null, slot_count: '0' }]
+        rows: [{ end: null, slot_count: '0', upcoming_slot_count: '0' }]
       }) // validateEventForInvitations - no slots
       // No need for event end query since validateEventForInvitations returns null
 
       await expect(invitationsService.sendInvitations(eventId, ['user-1']))
-        .rejects.toThrow('Impossible d\'envoyer des invitations pour cet événement')
+        .rejects.toMatchObject({ statusCode: 409, code: 'INVITATIONS_NOT_SENDABLE' })
     })
 
     it('[P0] throws error when event has ended', async () => {
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
       mockQuery.mockResolvedValueOnce({ rows: [eventData] }) // Event check
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: yesterday, slot_count: '5' }]
+        rows: [{ end: yesterday, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations - event ended
       mockQuery.mockResolvedValueOnce({ rows: [{ end: yesterday }] }) // calculateInvitationTTL - event end
 
       await expect(invitationsService.sendInvitations(eventId, ['user-1']))
-        .rejects.toThrow('Impossible d\'envoyer des invitations pour cet événement')
+        .rejects.toMatchObject({ statusCode: 409, code: 'INVITATIONS_NOT_SENDABLE' })
     })
 
     it('[P1] appelle calculateInvitationTTL une seule fois avant la boucle', async () => {
@@ -323,7 +347,7 @@ describe('invitationsService', () => {
         ]
       })
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -345,7 +369,7 @@ describe('invitationsService', () => {
         rows: [{ id: 'user-1', email: 'user1@example.com', first_name: 'User One' }]
       })
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -371,7 +395,7 @@ describe('invitationsService', () => {
         rows: [{ id: 'user-1', email: 'user1@example.com', first_name: 'User One' }]
       }) // Seul user-1 est autorisé
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -402,7 +426,7 @@ describe('invitationsService', () => {
         rows: [{ id: 'user-1', email: 'user1@example.com', first_name: 'User One' }]
       })
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -430,7 +454,7 @@ describe('invitationsService', () => {
         ]
       })
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -457,7 +481,7 @@ describe('invitationsService', () => {
         rows: [{ id: 'user-1', email: 'user1@example.com', first_name: 'User One' }]
       })
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -481,7 +505,7 @@ describe('invitationsService', () => {
       mockQuery.mockResolvedValueOnce({ rows: [] }) // Pas d'utilisateurs autorisés (empty array result)
       // calculateInvitationTTL is still called even with no users
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -500,7 +524,7 @@ describe('invitationsService', () => {
         rows: [{ id: 'user-1', email: 'user1@example.com', first_name: 'User One' }]
       }) // Authorized users
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]
@@ -526,7 +550,7 @@ describe('invitationsService', () => {
         rows: [{ id: 'user-1', email: 'user1@example.com', first_name: 'User One' }]
       }) // Authorized users
       mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5' }]
+        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
       }) // validateEventForInvitations
       mockQuery.mockResolvedValueOnce({
         rows: [{ end: futureDate }]

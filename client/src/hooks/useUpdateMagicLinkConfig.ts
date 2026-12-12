@@ -18,6 +18,9 @@ export const MAX_USER_TTL = 30 * 24 * 60 * 60   // 30 jours
  * backend reste la source de vérité et fait office de filet de sécurité.
  */
 export const MAX_SESSION_TTL = 24 * 60 * 60     // 24 heures
+/** Session membre (AD-9) : de 1 à 90 jours. */
+export const MIN_MEMBER_SESSION_TTL = 24 * 60 * 60       // 1 jour
+export const MAX_MEMBER_SESSION_TTL = 90 * 24 * 60 * 60  // 90 jours
 
 /**
  * useUpdateMagicLinkConfig Hook
@@ -50,13 +53,13 @@ export const useUpdateMagicLinkConfig = () => {
       queryClient.invalidateQueries({ queryKey: ['config', 'magic-link'] })
 
       // Toast de confirmation
-      toast.success('Configuration des magic links mise à jour')
+      toast.success("Réglages d'authentification enregistrés")
     },
     onError: (err) => {
       toast.error(
         userFacingErrorMessage(
           err,
-          "L'enregistrement des réglages de lien magique a échoué. Vos modifications sont toujours à l'écran, réessayez."
+          "L'enregistrement des réglages d'authentification a échoué. Vos modifications sont toujours à l'écran, réessayez."
         )
       )
     }

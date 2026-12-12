@@ -7,8 +7,9 @@ import { offsetInstant } from './zod-utils'
 // Schéma de création de créneau
 export const createSlotSchema = z.object({
   eventId: z.string().uuid('Event ID invalide'),
-  startTime: offsetInstant('Date de début invalide')
-    .refine((date) => date > new Date(), 'La date de début doit être dans le futur'),
+  // « Pas dans le passé » n'est pas une règle de forme : elle porte un code
+  // métier (`SLOT_START_IN_PAST`) posé par le service à la création.
+  startTime: offsetInstant('Date de début invalide'),
   endTime: offsetInstant('Date de fin invalide'),
   capacity: z.number().int('La capacité doit être un entier')
     .positive('La capacité doit être supérieure à 0')
@@ -16,6 +17,8 @@ export const createSlotSchema = z.object({
   description: z.string()
     .max(500, 'La description ne peut pas dépasser 500 caractères')
     .optional(),
+  // `null` ou absent = comme l'événement. Inconnu : 404 au service.
+  hourTypeId: z.uuid('Type d\'heures invalide').nullable().optional(),
 }).refine(
   (data) => data.endTime > data.startTime,
   { message: 'L\'heure de fin doit être après l\'heure de début', path: ['endTime'] }
@@ -29,6 +32,8 @@ export const updateSlotSchema = z.object({
   description: z.string()
     .max(500, 'La description ne peut pas dépasser 500 caractères')
     .optional(),
+  // `null` remet « comme l'événement » ; absent = inchangé.
+  hourTypeId: z.uuid('Type d\'heures invalide').nullable().optional(),
 }).refine(
   (data) => {
     if (data.startTime && data.endTime) {

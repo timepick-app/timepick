@@ -162,6 +162,7 @@ import {
   RADIUS_MIN_BRAND,
 } from '../lib/email-validation-patterns'
 import { UUID_RE } from '../lib/constants'
+import { memberSpaceUrl } from '../utils/frontendUrl'
 
 // Plan 5a du 2026-05-24 — la règle dev/prod (HTTPS + /uploads/ strict + tolérance
 // `http://localhost:PORT/uploads/` hors prod) est centralisée dans
@@ -766,7 +767,11 @@ async function renderEmailWithBrand(
   params: RenderEmailParams,
   brand: EmailBrandSettings,
 ): Promise<RenderEmailOutput> {
-  const { templateKey, eventId, variables } = params
+  const { templateKey, eventId } = params
+  // Lien « Mon espace » : même valeur pour tout destinataire et tout modèle,
+  // posée ici pour qu'aucun chemin de rendu (envoi, aperçu, test, healthcheck)
+  // ne puisse l'omettre. Une valeur fournie explicitement par l'appelant l'emporte.
+  const variables: VariablesPayload = { member_space_url: memberSpaceUrl(), ...params.variables }
 
   if (eventId !== undefined && !UUID_RE.test(eventId)) {
     throw new InvalidEventIdError(eventId)
@@ -891,7 +896,7 @@ export function renderSetupAdminEmail(vars: {
   <mj-column>
     <mj-text padding-bottom="16px">Bonjour {{user_first_name}},</mj-text>
     <mj-text padding-bottom="8px">votre espace vient d'être créé et vous en êtes l'administrateur. Connectez-vous pour le découvrir :</mj-text>
-    <mj-button href="{{magic_link}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
+    <mj-button href="{{magic_link}}" font-weight="bold" padding="20px 0">Me connecter</mj-button>
     <mj-text padding-bottom="8px">Quelques conseils pour bien démarrer :</mj-text>
     <mj-text padding-bottom="16px" line-height="22px">&bull; Importez ou ajoutez les membres que vous inviterez à vos événements.<br/>&bull; Créez votre premier événement et proposez des créneaux à réserver.</mj-text>
     <mj-text color="#999999" font-size="13px" align="center" padding-top="0">Ce lien expire le {{expiration_date}}.</mj-text>

@@ -4,6 +4,7 @@ jest.mock('isomorphic-dompurify')
 
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { query } from '../../db'
 import { testServer } from '../helpers/test-server'
 import { adminActionLimiter } from '../../middleware/adminActionLimiter'
@@ -28,7 +29,7 @@ describe('Email Templates API', () => {
   }
 
   function generateAdminToken(userId: string): string {
-    return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   beforeAll(async () => {
@@ -513,7 +514,7 @@ describe('Email Templates API', () => {
         [`test-tpl-user-${uniqueSuffix}@example.com`, 'Test User', 'user'],
       )
       const userToken = jwt.sign(
-        { userId: userResult.rows[0].id, role: 'user' },
+        { ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' },
         JWT_SECRET,
         { expiresIn: '1h' },
       )

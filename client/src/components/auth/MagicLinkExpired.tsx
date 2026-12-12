@@ -10,7 +10,7 @@ import { AuthShell, AuthBrand } from './AuthShell'
 
 function formatExpirationDate(dateString: string): string {
   try {
-    return formatOrgInstant(dateString, "d MMMM yyyy 'à' HH'h'mm", { locale: fr })
+    return formatOrgInstant(dateString, "d MMMM yyyy 'à' HH:mm", { locale: fr })
   } catch {
     return dateString
   }

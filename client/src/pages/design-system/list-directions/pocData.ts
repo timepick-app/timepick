@@ -28,6 +28,7 @@ export const POC_SLOTS: Slot[] = [
     updatedAt: ISO,
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
     description: 'Yolo day !',
   },
   {
@@ -41,6 +42,7 @@ export const POC_SLOTS: Slot[] = [
     updatedAt: ISO,
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
     description:
       'Observation de la lune, toute la nuit ! Places limitées, pensez à apporter une couverture chaude et un thermos.',
   },
@@ -55,6 +57,7 @@ export const POC_SLOTS: Slot[] = [
     updatedAt: ISO,
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
   },
   {
     id: 'poc-s4',
@@ -67,6 +70,7 @@ export const POC_SLOTS: Slot[] = [
     updatedAt: ISO,
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
     description:
       'Le créneau du matin : pour le rangement, il faudra des gens disponibles et motivés.',
   },
@@ -81,6 +85,7 @@ export const POC_SLOTS: Slot[] = [
     updatedAt: ISO,
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
     description: 'Atelier crêpes.',
   },
   {
@@ -95,6 +100,7 @@ export const POC_SLOTS: Slot[] = [
     description: 'Veillée musicale au bord du lac.',
     cancelledAt: '2026-06-25T10:00:00+02:00',
     cancellationReason: 'Météo défavorable — report à une date ultérieure.',
+    hourTypeId: null,
   },
 ]
 

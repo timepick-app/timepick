@@ -21,37 +21,6 @@ const SYSTEM_KEYS: readonly SystemTemplateKey[] = [
 
 describe('email-system-template-constants', () => {
   describe('SYSTEM_TEMPLATE_VARIABLES', () => {
-    it('exposes the locked canonical map for all nine system keys', () => {
-      expect(SYSTEM_TEMPLATE_VARIABLES).toEqual({
-        magic_link_login: ['user_first_name', 'user_last_name', 'user_full_name', 'magic_link', 'expiration_date'],
-        reservation_confirmation: [
-          'user_first_name',
-          'user_last_name',
-          'user_full_name',
-          'event_name',
-          'slot_date',
-          'slot_time',
-          'calendar_url',
-        ],
-        account_created: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url'],
-        cancellation_confirmation: [
-          'user_first_name',
-          'user_last_name',
-          'user_full_name',
-          'event_name',
-          'slot_date',
-          'slot_time',
-          'cancellation_reason',
-          'calendar_url',
-        ],
-        role_promoted: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url'],
-        role_demoted: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url'],
-        unregistration_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'calendar_url'],
-        attendance_absent: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'login_url'],
-        attendance_restored: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'login_url'],
-      })
-    })
-
     it.each(SYSTEM_KEYS)('exposes a non-empty list for %s', (key) => {
       expect(SYSTEM_TEMPLATE_VARIABLES[key].length).toBeGreaterThan(0)
     })

@@ -52,7 +52,7 @@ export interface CalendarTooltipProps {
 function formatSlotContent(data: SlotTooltipData): { title: string; description: string } {
   const { slot } = data
 
-  // Plage du créneau via le formateur canonique : mono-jour « 09h00 → 11h00 »,
+  // Plage du créneau via le formateur canonique : mono-jour « 09:00 → 11:00 »,
   // multi-jours « du … au … ». Séparateur flèche (convention DS des plages horaires).
   const title = formatSlotRange(slot.startTime, slot.endTime)
 

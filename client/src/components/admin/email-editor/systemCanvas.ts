@@ -23,6 +23,13 @@ export const SYSTEM_EDIT_INTRO_CLASS = SYSTEM_EDITABLE_ZONE_CLASSES[0]
 export const SYSTEM_EDIT_SIG_CLASS = SYSTEM_EDITABLE_ZONE_CLASSES[1]
 
 /**
+ * Lien « Mon espace » (AD-10) posé sous le bouton quand celui-ci mène ailleurs
+ * que l'espace membre. Couleur d'encre du corps (#333333, 12,6:1 sur blanc) et
+ * souligné : un lien d'e-mail, pas le bleu par défaut du client de messagerie.
+ */
+const MEMBER_SPACE_LINK = `<mj-text align="center" padding-top="0" padding-bottom="16px"><a href="{{member_space_url}}" style="display:inline-block;padding:6px 0;color:#333333;text-decoration:underline">Mon espace</a></mj-text>`
+
+/**
  * Bloc figé au milieu du canvas par clé — miroir de `SYSTEM_TEMPLATE_SKELETONS`.
  * Pour les templates à CTA seul : bouton MJML figé (jamais sérialisé vers le serveur).
  * Pour les templates de créneau (annulation, désinscription, absence, présence
@@ -30,28 +37,32 @@ export const SYSTEM_EDIT_SIG_CLASS = SYSTEM_EDITABLE_ZONE_CLASSES[1]
  * verrouillé en lecture, l'admin ne peut éditer que l'accroche et la signature.
  */
 const SYSTEM_FIXED_MIDDLE: Record<SystemTemplateKey, string> = {
-  magic_link_login: `<mj-button href="{{magic_link}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>`,
-  reservation_confirmation: `<mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Gérer ma réservation</mj-button>`,
-  account_created: `<mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>`,
+  magic_link_login: `<mj-button href="{{magic_link}}" font-weight="bold" padding="20px 0">Me connecter</mj-button>`,
+  reservation_confirmation: `<mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Gérer ma réservation</mj-button>
+    ${MEMBER_SPACE_LINK}`,
+  account_created: `<mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Ouvrir la page de connexion</mj-button>
+    ${MEMBER_SPACE_LINK}`,
   cancellation_confirmation: `<mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
     <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
     <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
     <mj-text padding-bottom="8px">{{cancellation_reason}}</mj-text>
-    <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Choisir un nouveau créneau</mj-button>`,
-  role_promoted: `<mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>`,
-  role_demoted: `<mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>`,
+    <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Choisir un nouveau créneau</mj-button>
+    ${MEMBER_SPACE_LINK}`,
+  role_promoted: `<mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Ouvrir la page de connexion</mj-button>`,
+  role_demoted: `<mj-button href="{{member_space_url}}" font-weight="bold" padding="20px 0">Mon espace</mj-button>`,
   unregistration_confirmation: `<mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
     <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
     <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
-    <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Voir les créneaux disponibles</mj-button>`,
+    <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Voir les créneaux disponibles</mj-button>
+    ${MEMBER_SPACE_LINK}`,
   attendance_absent: `<mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
     <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
     <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
-    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>`,
+    <mj-button href="{{member_space_url}}" font-weight="bold" padding="20px 0">Mon espace</mj-button>`,
   attendance_restored: `<mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
     <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
     <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
-    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>`,
+    <mj-button href="{{member_space_url}}" font-weight="bold" padding="20px 0">Mon espace</mj-button>`,
 }
 
 /**

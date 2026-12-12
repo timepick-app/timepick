@@ -37,6 +37,11 @@ interface DataTableProps<TData, TValue> {
   initialState?: InitialTableState
   emptyMessage?: string
   pageSizeOptions?: number[]
+  /**
+   * Clic simple sur une ligne (hors contrôles). Raccourci souris seulement :
+   * une cellule porte un bouton focalisable qui fait la même chose (clavier).
+   */
+  onRowClick?: (row: TData) => void
 }
 
 /**
@@ -58,6 +63,7 @@ export function DataTable<TData, TValue>({
   initialState,
   emptyMessage = "Aucun résultat.",
   pageSizeOptions,
+  onRowClick,
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
@@ -105,6 +111,7 @@ export function DataTable<TData, TValue>({
           table={table}
           columnCount={columns.length}
           emptyMessage={emptyMessage}
+          onRowClick={onRowClick}
         />
       </div>
       <DataTablePagination table={table} pageSizeOptions={pageSizeOptions} />

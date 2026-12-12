@@ -21,9 +21,13 @@ interface DurationFieldProps {
   onChange: (value: string, unit: TimeUnit) => void
   disabled: boolean
   id?: string
+  /** Champ fautif : pose `aria-invalid` (bordure d'erreur du DS). */
+  invalid?: boolean
+  /** `id` du message d'erreur rattaché au champ numérique. */
+  describedBy?: string
 }
 
-export const DurationField = ({ value, unit, units, onChange, disabled, id }: DurationFieldProps) => {
+export const DurationField = ({ value, unit, units, onChange, disabled, id, invalid, describedBy }: DurationFieldProps) => {
   return (
     <div className="flex items-center gap-2">
       <Input
@@ -32,6 +36,8 @@ export const DurationField = ({ value, unit, units, onChange, disabled, id }: Du
         value={value}
         onChange={(e) => onChange(e.target.value, unit)}
         disabled={disabled}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         className="w-24"
       />
 

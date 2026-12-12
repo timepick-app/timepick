@@ -11,6 +11,7 @@ import api, { type ApiResponse } from '../services/api'
 const DEFAULT_ADMIN_TTL = 24 * 60 * 60         // 86400 secondes = 24 heures
 const DEFAULT_USER_TTL = 7 * 24 * 60 * 60      // 604800 secondes = 7 jours
 export const DEFAULT_SESSION_TTL = 2 * 60 * 60        // 7200 secondes = 2 heures
+const DEFAULT_MEMBER_SESSION_TTL = 30 * 24 * 60 * 60 // 2592000 secondes = 30 jours
 
 /**
  * Type pour la configuration des magic links (exposé par l'API)
@@ -18,7 +19,8 @@ export const DEFAULT_SESSION_TTL = 2 * 60 * 60        // 7200 secondes = 2 heure
 export interface MagicLinkConfig {
   adminTTL: number    // secondes
   userTTL: number     // secondes
-  sessionTTL: number  // secondes - durée de session après connexion
+  sessionTTL: number  // secondes - session administrateur après connexion
+  memberSessionTTL: number // secondes - session membre, glissante (AD-9)
 }
 
 /**
@@ -55,6 +57,7 @@ export const useMagicLinkConfig = () => {
       adminTTL: DEFAULT_ADMIN_TTL,
       userTTL: DEFAULT_USER_TTL,
       sessionTTL: DEFAULT_SESSION_TTL,
+      memberSessionTTL: DEFAULT_MEMBER_SESSION_TTL,
     },
   }
 }

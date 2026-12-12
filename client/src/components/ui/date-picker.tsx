@@ -83,6 +83,8 @@ export function DatePicker({
           data-testid={dataTestid}
           className={cn(
             "w-full justify-start gap-2 font-normal",
+            // Bordure d'erreur du Design System quand le champ est invalide (`aria-invalid`).
+            "aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive",
             !value && "text-muted-foreground",
             className
           )}

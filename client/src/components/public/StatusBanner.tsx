@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { formatOrgInstant } from '../../lib/orgTime'
+import { formatOrgInstant, formatOrgTime } from '../../lib/orgTime'
 import { fr } from 'date-fns/locale'
 import type { LucideIcon } from 'lucide-react'
 import { CalendarClock, CheckCircle2, AlertCircle } from 'lucide-react'
@@ -77,9 +77,8 @@ function formatOpeningDateTime(slotStartTime: string): string {
     : formattedDate
 
   // Formatage de l'heure uniquement si pas à minuit (heure de l'organisation)
-  const timePart = formatOrgInstant(slotStartTime, 'HH:mm') === '00:00'
-    ? ''
-    : formatOrgInstant(slotStartTime, ' à HH\'h\'mm', { locale: fr })
+  const time = formatOrgTime(slotStartTime)
+  const timePart = time === '00:00' ? '' : ` à ${time}`
 
   return `Les inscriptions ouvrent le ${datePart}${timePart}`
 }

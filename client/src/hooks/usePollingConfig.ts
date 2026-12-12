@@ -23,7 +23,7 @@ export interface PollingConfig {
 
 /**
  * usePollingConfig Hook
- * Récupère la configuration de polling depuis l'API admin
+ * Récupère la configuration de polling depuis la route membre en lecture seule (`/me/config/polling-interval`, accessible à tout compte connecté)
  *
  * Features:
  * - Cache de 5 minutes (la config change rarement)
@@ -40,7 +40,7 @@ export const usePollingConfig = () => {
   const query = useQuery<PollingConfig>({
     queryKey: ['config', 'polling-interval'],
     queryFn: async () => {
-      const { data } = await api.get<ApiResponse<PollingConfig>>('/admin/config/polling-interval')
+      const { data } = await api.get<ApiResponse<PollingConfig>>('/me/config/polling-interval')
       return data.data
     },
     // Cache de 5 minutes - la config change rarement

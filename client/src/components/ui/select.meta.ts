@@ -47,11 +47,11 @@ export const selectMeta: ComponentMeta = {
         '<SelectTrigger size="default"> {/* h-9 dans une barre de filtres de table : rompt la densité compacte */}\n  <SelectValue placeholder="Tous les rôles" />\n</SelectTrigger>',
     },
     {
-      rule: 'Combobox de formulaire/filtre : la valeur affichée par `<SelectValue>` est MUTÉE par défaut (`text-muted-foreground`, hérité du `SelectTrigger`) — règle TimePick délibérée. EXCEPTION : le fallback compact de navigation (Tabs ↔ Select via `useCompactMode`, items porteurs d\'icônes) reste foreground via `className="text-foreground"` car il représente l\'onglet actif',
+      rule: 'Valeur choisie en couleur normale du texte (`text-foreground`, défaut du `SelectTrigger`), y compris une valeur « tous » d\'un filtre (« Tous les types ») ; seul le texte d\'invite, tant qu\'aucune valeur n\'est choisie, est gris (`data-[placeholder]:text-muted-foreground`). Ne jamais forcer la couleur par `className` (règle révisée le 2026-12-05, story 29.5 : la valeur mutée se confondait avec un texte d\'invite)',
       correct:
-        '// Formulaire : valeur mutée (défaut du SelectTrigger)\n<SelectTrigger><SelectValue placeholder="Sélectionner une police" /></SelectTrigger>\n\n// Fallback de tablist : exception foreground\n{compact && (\n  <Select value={activeTab} onValueChange={setActiveTab}>\n    <SelectTrigger className="w-full text-foreground"><SelectValue /></SelectTrigger>\n  </Select>\n)}',
+        '<SelectTrigger><SelectValue placeholder="Choisir un exercice" /></SelectTrigger> // valeur choisie en foreground, invite en gris',
       wrong:
-        '// Forcer text-foreground sur un combobox de formulaire classique : rompt la règle de densité TimePick\n<SelectTrigger className="text-foreground"><SelectValue placeholder="…" /></SelectTrigger>',
+        '<SelectTrigger className="text-muted-foreground"><SelectValue placeholder="…" /></SelectTrigger> // valeur choisie grisée : lue comme une invite',
     },
     {
       rule: '`text-field` sur `SelectTrigger` est une cohérence visuelle avec les autres champs, PAS un correctif anti-zoom iOS — `SelectTrigger` rend un `<button>` (jamais un `<input>`), que iOS Safari n\'auto-zoome pas',

@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { formatFullName } from '@/lib/formatFullName'
+import { formatMinutes } from '@/lib/formatMinutes'
 import { getInitials } from '@/lib/getInitials'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { SecurityPanel, EncryptionKeyPanel } from '@/components/admin'
@@ -30,14 +31,12 @@ const PHONE_REGEX = /^\+?[0-9\s-]{10,20}$/
 
 /**
  * Temps de session restant, humanisé (standard SaaS — pas de compte à rebours à
- * la seconde). Ex. « environ 1 h 35 min », « environ 35 min », « moins d'une minute ».
+ * la seconde). Ex. « environ 1h35 », « environ 35 min », « moins d'une minute ».
  */
 function formatRemaining(seconds: number): string {
   if (seconds <= 60) return "moins d'une minute"
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  if (h > 0) return m > 0 ? `environ ${h} h ${m} min` : `environ ${h} h`
-  return `environ ${m} min`
+  const minutes = Math.floor(seconds / 60)
+  return minutes >= 60 ? `environ ${formatMinutes(minutes)}` : `environ ${minutes} min`
 }
 
 /** Date d'inscription humanisée, jour de l'organisation (ex. « 12 janvier 2026 »). */

@@ -137,7 +137,7 @@ describe('TimezoneConfigPanel', () => {
 
     const dialog = await screen.findByRole('alertdialog', { name: 'Passer au fuseau America/Toronto ?' })
     expect(dialog).toHaveTextContent("L'instance contient 3 créneaux et 1 exercice.")
-    expect(dialog).toHaveTextContent("les heures affichées sont décalées (de \u22126 h aujourd'hui)")
+    expect(dialog).toHaveTextContent("les heures affichées sont décalées (de \u22126h aujourd'hui)")
     expect(dialog).toHaveTextContent('les heures réalisées des exercices sont recalculées')
     expect(dialog).toHaveTextContent('les e-mails déjà envoyés et les exports déjà téléchargés ne changent pas.')
     expect(dialog).toHaveTextContent('les modifications non enregistrées des autres onglets seront perdues.')
@@ -155,7 +155,7 @@ describe('TimezoneConfigPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      "les heures affichées sont décalées (de +4 h 30 aujourd'hui)",
+      "les heures affichées sont décalées (de +4h30 aujourd'hui)",
     )
   })
 

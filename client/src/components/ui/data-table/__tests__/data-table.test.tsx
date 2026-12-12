@@ -106,6 +106,22 @@ describe('DataTable (mode client)', () => {
     expect(screen.getByText(/Page 2 sur 2/)).toBeInTheDocument()
   })
 
+  it("annonce l'état de tri par aria-sort sur l'en-tête trié, rien sur une colonne non triable", async () => {
+    const user = userEvent.setup()
+    renderTable()
+    const header = screen.getByRole('columnheader', { name: /Titre/ })
+    expect(header).toHaveAttribute('aria-sort', 'none')
+    expect(screen.getByRole('columnheader', { name: 'Tout sélectionner' })).not.toHaveAttribute('aria-sort')
+
+    await user.click(screen.getByRole('button', { name: /Titre/ }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Croissant' }))
+    expect(header).toHaveAttribute('aria-sort', 'ascending')
+
+    await user.click(screen.getByRole('button', { name: /Titre/ }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Décroissant' }))
+    expect(header).toHaveAttribute('aria-sort', 'descending')
+  })
+
   it('filtre les lignes via la recherche par titre', () => {
     renderTable()
     fireEvent.change(screen.getByPlaceholderText('Rechercher…'), {

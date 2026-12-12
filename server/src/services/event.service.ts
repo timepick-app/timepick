@@ -5,6 +5,17 @@ import { NotPublishedError } from '../errors/NotPublishedError'
 import { ValidationError } from '../errors/ValidationError'
 import { deleteShellPartsForOwner } from './shell-parts.service'
 import { ERROR_CODES } from '@timepick/shared'
+import { hourTypeNotFound, isUnknownHourType } from './hour-types.service'
+
+/** Exécute une écriture d'événement en traduisant un type d'heures inconnu en 404. */
+async function withHourTypeCheck<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write()
+  } catch (error) {
+    if (isUnknownHourType(error)) throw hourTypeNotFound()
+    throw error
+  }
+}
 
 /**
  * Constante pour le suffixe de duplication d'événement
@@ -25,6 +36,7 @@ export interface Event {
   isPublished: boolean
   opensAt: string | null
   hasCustomInvitation: boolean
+  hourTypeId: string
   createdAt: string
   updatedAt: string
 }
@@ -40,12 +52,16 @@ export const eventService = {
    * @returns L'événement créé
    */
   async createEvent(data: CreateEventInput): Promise<Event> {
-    const result = await query(
-      `INSERT INTO events (name, description, is_published, opens_at)
-       VALUES ($1, $2, false, $3)
+    // Type absent : la colonne est omise et reçoit le DEFAULT `default_hour_type_id()`.
+    const withType = data.hourTypeId !== undefined
+    const result = await withHourTypeCheck(() => query(
+      `INSERT INTO events (name, description, is_published, opens_at${withType ? ', hour_type_id' : ''})
+       VALUES ($1, $2, false, $3${withType ? ', $4' : ''})
        RETURNING *, (invitation_mjml IS NOT NULL OR EXISTS(SELECT 1 FROM shell_parts WHERE owner_kind = 'event' AND owner_id = events.id::text)) AS has_custom_invitation`,
-      [data.name, data.description || null, data.opensAt ?? null]
-    )
+      withType
+        ? [data.name, data.description || null, data.opensAt ?? null, data.hourTypeId]
+        : [data.name, data.description || null, data.opensAt ?? null]
+    ))
     return result.rows[0] as Event
   },
 
@@ -160,7 +176,7 @@ export const eventService = {
    * @throws Error si l'événement n'existe pas
    */
   async updateEvent(id: string, data: UpdateEventInput): Promise<Event> {
-    const { name, description, isPublished, opensAt } = data
+    const { name, description, isPublished, opensAt, hourTypeId } = data
     const updates: string[] = []
     const values: (string | boolean | Date | null)[] = []
     let paramIndex = 1
@@ -181,6 +197,10 @@ export const eventService = {
       updates.push(`opens_at = $${paramIndex++}`)
       values.push(opensAt)
     }
+    if (hourTypeId !== undefined) {
+      updates.push(`hour_type_id = $${paramIndex++}`)
+      values.push(hourTypeId)
+    }
 
     if (updates.length === 0) {
       // `ValidationError` typée, et non un `Error` nu reconnu par comparaison de
@@ -194,10 +214,10 @@ export const eventService = {
     }
 
     values.push(id)
-    const result = await query(
+    const result = await withHourTypeCheck(() => query(
       `UPDATE events SET ${updates.join(', ')} WHERE id = $${paramIndex} RETURNING *, (invitation_mjml IS NOT NULL OR EXISTS(SELECT 1 FROM shell_parts WHERE owner_kind = 'event' AND owner_id = events.id::text)) AS has_custom_invitation`,
       values
-    )
+    ))
     if (result.rows.length === 0) {
       throw new NotFoundError('Événement non trouvé', ERROR_CODES.EVENT_NOT_FOUND)
     }
@@ -314,20 +334,22 @@ export const eventService = {
    * - Le nom est suffixé de " (copie)" (constante DUPLICATE_SUFFIX)
    * - L'état est forcé à "Brouillon" (is_published = false)
    * - opens_at est réinitialisé à NULL
+   * - Le type d'heures est conservé
    * - Les créneaux (slots) ne sont PAS copiés
    * - Les utilisateurs autorisés (event_users) ne sont PAS copiés
    */
   async duplicateEvent(id: string): Promise<Event> {
-    // 1. Récupérer l'événement original
-    const original = await this.getEventById(id)
-
-    // 2. Créer une copie avec le nom suffixé et état brouillon
+    // Une seule instruction : la copie lit l'original (nom, description, type)
+    // au moment de l'insertion.
     const result = await query(
-      `INSERT INTO events (name, description, is_published, opens_at)
-       VALUES ($1, $2, false, NULL)
+      `INSERT INTO events (name, description, is_published, opens_at, hour_type_id)
+       SELECT name || $2, description, false, NULL, hour_type_id FROM events WHERE id = $1
        RETURNING *, (invitation_mjml IS NOT NULL OR EXISTS(SELECT 1 FROM shell_parts WHERE owner_kind = 'event' AND owner_id = events.id::text)) AS has_custom_invitation`,
-      [`${original.name}${DUPLICATE_SUFFIX}`, original.description]
+      [id, DUPLICATE_SUFFIX]
     )
+    if (result.rows.length === 0) {
+      throw new NotFoundError('Événement non trouvé', ERROR_CODES.EVENT_NOT_FOUND)
+    }
 
     return result.rows[0] as Event
   },

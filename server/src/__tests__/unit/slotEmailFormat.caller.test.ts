@@ -55,7 +55,7 @@ describe('reservationService.sendConfirmationEmailAsync — pré-format e-mail',
   })
 
   it('multi-jours : slotDate contient la plage « du … au … » (FR11)', async () => {
-    // Instants UTC : 09h00 et 17h00 heure de Paris (été), quel que soit le fuseau du runner.
+    // Instants UTC : 09:00 et 17:00 heure de Paris (été), quel que soit le fuseau du runner.
     const start = new Date('2026-06-11T07:00:00Z')
     const end = new Date('2026-06-13T15:00:00Z')
     await reservationService.sendConfirmationEmailAsync(
@@ -67,7 +67,7 @@ describe('reservationService.sendConfirmationEmailAsync — pré-format e-mail',
     expect(mockSendReservationEmail).toHaveBeenCalledTimes(1)
     const arg = mockSendReservationEmail.mock.calls[0][0]
     expect(arg.slotDate).toBe('du 11/06/2026 au 13/06/2026')
-    expect(arg.slotTime).toBe('09h00 → 17h00')
+    expect(arg.slotTime).toBe('09:00 → 17:00')
   })
 
   it('mono-jour : slotDate `dd/MM/yyyy` strictement inchangé (FR12)', async () => {
@@ -82,7 +82,7 @@ describe('reservationService.sendConfirmationEmailAsync — pré-format e-mail',
     expect(mockSendReservationEmail).toHaveBeenCalledTimes(1)
     const arg = mockSendReservationEmail.mock.calls[0][0]
     expect(arg.slotDate).toBe('11/06/2026')
-    expect(arg.slotTime).toBe('09h00 → 17h00')
+    expect(arg.slotTime).toBe('09:00 → 17:00')
   })
 })
 
@@ -100,7 +100,7 @@ describe('reservationService.sendUnregistrationEmailAsync — pré-format e-mail
     await reservationService.sendUnregistrationEmailAsync('slot-1', 'user-1')
 
     expect(mockSendUnregistrationEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ slotDate: 'du 11/06/2026 au 12/06/2026', slotTime: '23h00 → 01h00' }),
+      expect.objectContaining({ slotDate: 'du 11/06/2026 au 12/06/2026', slotTime: '23:00 → 01:00' }),
     )
   })
 })
@@ -143,7 +143,7 @@ describe('slotService.cancelSlot — pré-format e-mail d’annulation admin (AC
     expect(mockSendSlotCancellationEmail).toHaveBeenCalledTimes(1)
     const arg = mockSendSlotCancellationEmail.mock.calls[0][0]
     expect(arg.slotDate).toBe('du 11/06/2026 au 13/06/2026')
-    expect(arg.slotTime).toBe('09h00 → 17h00')
+    expect(arg.slotTime).toBe('09:00 → 17:00')
   })
 
   it('mono-jour : slotDate `dd/MM/yyyy` strictement inchangé (FR12)', async () => {
@@ -156,6 +156,6 @@ describe('slotService.cancelSlot — pré-format e-mail d’annulation admin (AC
     expect(mockSendSlotCancellationEmail).toHaveBeenCalledTimes(1)
     const arg = mockSendSlotCancellationEmail.mock.calls[0][0]
     expect(arg.slotDate).toBe('11/06/2026')
-    expect(arg.slotTime).toBe('09h00 → 17h00')
+    expect(arg.slotTime).toBe('09:00 → 17:00')
   })
 })

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -72,7 +73,14 @@ vi.mock('@/hooks/useAuth', () => ({
 
 // Enfants lourds stubbés (rendu léger + déterministe).
 vi.mock('@/components/public/CalendarView', () => ({
-  CalendarView: () => <div data-testid="calendar-view">Calendar</div>,
+  CalendarView: ({ onSelectSlot }: { onSelectSlot: (id: string) => void }) => (
+    <div data-testid="calendar-view">
+      Calendar
+      <button type="button" onClick={() => onSelectSlot('slot-1')}>
+        Ouvrir le créneau
+      </button>
+    </div>
+  ),
 }))
 vi.mock('@/components/public/PublicSlotList', () => ({
   PublicSlotList: () => <div data-testid="public-slot-list">Slots</div>,
@@ -91,12 +99,6 @@ vi.mock('@/components/public/PollingIndicator', () => ({
 }))
 vi.mock('@/components/public/ConnectionStatusIndicator', () => ({
   ConnectionStatusIndicator: () => <div data-testid="connection-status">Connected</div>,
-}))
-vi.mock('@/components/public/SlotDetailDialog', () => ({
-  SlotDetailDialog: () => null,
-}))
-vi.mock('@/components/public/ConfirmCancelDialog', () => ({
-  ConfirmCancelDialog: () => null,
 }))
 vi.mock('@/components/public/PublicEventHeader', () => ({
   PublicEventHeader: ({ eventDescription }: { eventDescription?: string }) => (
@@ -165,11 +167,11 @@ describe('EventCalendarContent — header injectable (anti-régression S5 / AC2)
 
   it('renderHeader membre → header membre rendu, PublicNavHeader/avatar ABSENT (AC2)', async () => {
     renderContent({
-      renderHeader: (ctx) => <MemberEventStickyHeader {...ctx} />,
+      renderHeader: (ctx) => <MemberEventStickyHeader {...ctx} onDeclareHours={() => {}} />,
     })
     // Le calendrier (succès) s'affiche.
     await waitFor(() => {
-      expect(screen.getByText('Événement Membre 1')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Événement Membre 1' })).toBeInTheDocument()
     })
 
     // Aucun avatar / menu utilisateur / lien « Se connecter » (PublicNavHeader
@@ -235,17 +237,17 @@ describe('EventCalendarContent — panneau « Mes réservations » de pied (tâc
   it('route publique (défaut) → panneau de pied ABSENT', async () => {
     renderContent({})
     await waitFor(() => {
-      expect(screen.getByText('Événement Membre 1')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Événement Membre 1' })).toBeInTheDocument()
     })
     expect(screen.queryByTestId('my-reservations-panel')).toBeNull()
   })
 
   it('renderHeader fourni (contexte membre) → panneau de pied ABSENT', async () => {
     renderContent({
-      renderHeader: (ctx) => <MemberEventStickyHeader {...ctx} />,
+      renderHeader: (ctx) => <MemberEventStickyHeader {...ctx} onDeclareHours={() => {}} />,
     })
     await waitFor(() => {
-      expect(screen.getByText('Événement Membre 1')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Événement Membre 1' })).toBeInTheDocument()
     })
     expect(screen.queryByTestId('my-reservations-panel')).toBeNull()
   })
@@ -254,6 +256,61 @@ describe('EventCalendarContent — panneau « Mes réservations » de pied (tâc
     authState.isAuthenticated = false
     renderContent({})
     expect(mockUseMyReservations).toHaveBeenCalledWith(false)
+  })
+})
+
+describe('EventCalendarContent — annulation depuis le dialogue du créneau', () => {
+  const bookedSlot = {
+    id: 'slot-1',
+    eventId: 'evt-1',
+    startTime: '2099-02-15T14:00:00Z',
+    endTime: '2099-02-15T16:00:00Z',
+    capacity: 3,
+    currentBookings: 1,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    cancelledAt: null,
+    cancellationReason: null,
+    hourTypeId: null,
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    authState.isAuthenticated = true
+    localStorage.clear()
+    mockApiGet.mockResolvedValue(mockEventEnvelope)
+    mockUsePublicSlots.mockReturnValue({
+      data: [bookedSlot],
+      isLoading: false,
+      isRefetching: false,
+      error: null,
+      failureCount: 0,
+      dataUpdatedAt: 0,
+    })
+    mockUseMyReservations.mockReturnValue({
+      data: [{ id: 'b-1', slotId: 'slot-1', userId: 'u-1', createdAt: '2026-01-01T00:00:00Z' }],
+      isLoading: false,
+    } as never)
+  })
+
+  it('un seul dialogue à chaque étape : la confirmation remplace le dialogue du créneau', async () => {
+    const user = userEvent.setup()
+    renderContent({})
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir le créneau' }))
+
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Annuler ma réservation' }))
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // Annuler la confirmation rouvre le dialogue du créneau, seul à l'écran.
+    await user.click(screen.getByTestId('cancel-dialog-keep-button'))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByTestId('slot-detail-dialog')).toBeInTheDocument()
   })
 })
 
@@ -301,7 +358,7 @@ describe('EventCalendarContent — accès réservé non-connecté (cas B, masqua
     mockApiGet.mockResolvedValue(mockEventEnvelope)
     renderContent({})
     await waitFor(() => {
-      expect(screen.getByText('Événement Membre 1')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Événement Membre 1' })).toBeInTheDocument()
     })
     expect(screen.getByText('Description de test')).toBeInTheDocument()
     expect(screen.queryByText('Accès réservé')).toBeNull()

@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import { slotService } from '../../services/slot.service'
@@ -18,7 +19,7 @@ import { slotService } from '../../services/slot.service'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
 const token = (userId: string, role = 'user') =>
-  jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: '1h' })
+  jwt.sign({ ...sessionClaims(), userId, role }, JWT_SECRET, { expiresIn: '1h' })
 
 const futureSlot = (offsetHours: number) => ({
   start: new Date(Date.now() + offsetHours * 3600_000),

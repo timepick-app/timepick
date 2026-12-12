@@ -44,7 +44,7 @@ describe('usePollingConfig', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
     expect(result.current.data?.interval).toBe(45000)
-    expect(mockApi.get).toHaveBeenCalledWith('/admin/config/polling-interval')
+    expect(mockApi.get).toHaveBeenCalledWith('/me/config/polling-interval')
   })
 
   it('utilise le fallback si l\'API échoue', async () => {

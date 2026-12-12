@@ -256,6 +256,18 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
     
                 </td>
               </tr>
+            
+              <tr>
+                <td
+                   align="center" style="font-size:0px;padding:10px 25px;padding-top:0;padding-bottom:16px;word-break:break-word;"
+                >
+                  
+      <div
+         style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:center;color:#333333;"
+      ><a href="http://localhost:5173/me" style="display:inline-block;padding:6px 0;color:#333333;text-decoration:underline">Mon espace</a></div>
+    
+                </td>
+              </tr>
             <!-- SIG:START -->
               <tr>
                 <td
@@ -624,6 +636,18 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
             
               <tr>
                 <td
+                   align="center" style="font-size:0px;padding:10px 25px;padding-top:0;padding-bottom:16px;word-break:break-word;"
+                >
+                  
+      <div
+         style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:center;color:#333333;"
+      ><a href="http://localhost:5173/me" style="display:inline-block;padding:6px 0;color:#333333;text-decoration:underline">Mon espace</a></div>
+    
+                </td>
+              </tr>
+            
+              <tr>
+                <td
                    align="center" style="font-size:0px;padding:10px 25px;padding-top:0;word-break:break-word;"
                 >
                   
@@ -941,7 +965,7 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
               <a
                  href="https://timepick.example.com/auth/verify?token=abc123def456&ctx=admin" style="display:inline-block;background:#18181b;color:#ffffff;font-family:Inter, Arial, sans-serif;font-size:13px;font-weight:bold;line-height:120%;margin:0;text-decoration:none;text-transform:none;padding:10px 25px;mso-padding-alt:0px;border-radius:4px;" target="_blank"
               >
-                Accéder à mon espace
+                Me connecter
               </a>
             </td>
           </tr>
@@ -1267,7 +1291,7 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
               <a
                  href="https://timepick.example.com/auth/verify?token=user789xyz" style="display:inline-block;background:#18181b;color:#ffffff;font-family:Inter, Arial, sans-serif;font-size:13px;font-weight:bold;line-height:120%;margin:0;text-decoration:none;text-transform:none;padding:10px 25px;mso-padding-alt:0px;border-radius:4px;" target="_blank"
               >
-                Accéder à mon espace
+                Me connecter
               </a>
             </td>
           </tr>
@@ -1599,6 +1623,18 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
           </tr>
         </tbody>
       </table>
+    
+                </td>
+              </tr>
+            
+              <tr>
+                <td
+                   align="center" style="font-size:0px;padding:10px 25px;padding-top:0;padding-bottom:16px;word-break:break-word;"
+                >
+                  
+      <div
+         style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:center;color:#333333;"
+      ><a href="http://localhost:5173/me" style="display:inline-block;padding:6px 0;color:#333333;text-decoration:underline">Mon espace</a></div>
     
                 </td>
               </tr>

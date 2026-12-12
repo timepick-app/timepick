@@ -17,7 +17,7 @@ const LONG_DESC =
   'Observation de la lune, toute la nuit ! Places limitées, pensez à apporter une couverture chaude et un thermos.'
 
 function makeSlot(partial: Partial<Slot> & Pick<Slot, 'id' | 'startTime' | 'endTime' | 'capacity' | 'currentBookings'>): Slot {
-  return { eventId: 'evt', createdAt: ISO, updatedAt: ISO, cancelledAt: null, cancellationReason: null, ...partial }
+  return { eventId: 'evt', createdAt: ISO, updatedAt: ISO, cancelledAt: null, cancellationReason: null, hourTypeId: null, ...partial }
 }
 
 const pastSlot = makeSlot({ id: 'past', startTime: '2026-06-17T09:00:00+02:00', endTime: '2026-06-17T10:00:00+02:00', capacity: 6, currentBookings: 0 })
@@ -53,7 +53,7 @@ describe('SlotAgendaList', () => {
 
   it('regroupe par jour de début : un créneau multi-jours n\'apparaît qu\'une fois, sans « (suite) » (remarque #24)', () => {
     renderList()
-    expect(screen.getAllByText('20 juin 23h00 → 21 juin 05h00')).toHaveLength(1)
+    expect(screen.getAllByText('20 juin 23:00 → 21 juin 05:00')).toHaveLength(1)
     expect(screen.queryByText(/\(suite\)/)).not.toBeInTheDocument()
   })
 
@@ -76,10 +76,10 @@ describe('SlotAgendaList', () => {
   it('remarques #22/#23 : durée sans « · » de tête', () => {
     renderList()
     expect(screen.queryByText('· 2 jours')).not.toBeInTheDocument()
-    expect(screen.queryByText('· 2h00')).not.toBeInTheDocument()
-    expect(screen.queryByText('· 1h00')).not.toBeInTheDocument()
+    expect(screen.queryByText('· 2h')).not.toBeInTheDocument()
+    expect(screen.queryByText('· 1h')).not.toBeInTheDocument()
     expect(screen.getByText('2 jours')).toBeInTheDocument()
-    expect(screen.getByText('2h00')).toBeInTheDocument()
+    expect(screen.getByText('2h')).toBeInTheDocument()
   })
 
   it('délègue action et extra par créneau (multi-jours rendu une seule fois)', () => {
@@ -102,16 +102,16 @@ describe('SlotAgendaList', () => {
   })
 
   it('regroupe et étiquette par jour de l\'organisation : un créneau de nuit change de jour à Toronto', () => {
-    // 22 juin 01h30 à Paris = 21 juin 19h30 à Toronto (EDT, UTC−4).
+    // 22 juin 01:30 à Paris = 21 juin 19:30 à Toronto (EDT, UTC−4).
     const night = makeSlot({ id: 'night', startTime: '2026-06-22T01:30:00+02:00', endTime: '2026-06-22T02:30:00+02:00', capacity: 4, currentBookings: 0 })
     const { unmount } = render(<SlotAgendaList slots={[night]} renderAction={() => null} />)
     expect(screen.getByText('lun. 22 juin')).toBeInTheDocument()
-    expect(screen.getByText('01h30 → 02h30')).toBeInTheDocument()
+    expect(screen.getByText('01:30 → 02:30')).toBeInTheDocument()
     unmount()
 
     setOrgTimezone('America/Toronto')
     render(<SlotAgendaList slots={[night]} renderAction={() => null} />)
     expect(screen.getByText('dim. 21 juin')).toBeInTheDocument()
-    expect(screen.getByText('19h30 → 20h30')).toBeInTheDocument()
+    expect(screen.getByText('19:30 → 20:30')).toBeInTheDocument()
   })
 })

@@ -94,16 +94,13 @@ describe('AppShell', () => {
     expect(sidebars[1]).toHaveAttribute('data-has-nav', 'false')
   })
 
-  it('rend pageTitle en <h1> sur desktop et mobile (exclusifs par breakpoint)', () => {
+  it('rend pageTitle en un seul <h1>, pour toutes les largeurs', () => {
     render(
       <AppShell pageTitle="Tableau de bord">
         <div />
       </AppShell>,
     )
-    // Deux <h1> dans le DOM (desktop + mobile) ; masqués alternativement par CSS
-    // au runtime (hidden / lg:hidden) → un seul visible par viewport pour le lecteur d'écran.
-    const titres = screen.getAllByRole('heading', { level: 1, name: 'Tableau de bord' })
-    expect(titres).toHaveLength(2)
+    expect(screen.getAllByRole('heading', { level: 1, name: 'Tableau de bord' })).toHaveLength(1)
   })
 
   it('transmet items/header/footer à SidebarContent (renderer paramétrable, AC2)', () => {
@@ -169,9 +166,20 @@ describe('AppShell', () => {
         <p>contenu</p>
       </AppShell>,
     )
-    // Desktop et mobile rendent chacun le titre (exclusifs par breakpoint).
-    for (const heading of screen.getAllByRole('heading', { level: 1, name: 'Mon agenda' })) {
-      expect(heading.parentElement).toHaveTextContent('Heures de Paris')
-    }
+    const heading = screen.getByRole('heading', { level: 1, name: 'Mon agenda' })
+    expect(heading.parentElement).toHaveTextContent('Heures de Paris')
+    expect(heading).not.toHaveTextContent('Heures de Paris')
+  })
+
+  it('pageActions : rendues une seule fois dans l’en-tête, après le titre (D5)', () => {
+    render(
+      <AppShell pageTitle="Mes heures" pageActions={<button type="button">Exercice</button>}>
+        <p>contenu</p>
+      </AppShell>,
+    )
+    const action = screen.getByRole('button', { name: 'Exercice' })
+    const heading = screen.getByRole('heading', { level: 1, name: 'Mes heures' })
+    expect(heading.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(action.closest('header')).toBe(heading.closest('header'))
   })
 })

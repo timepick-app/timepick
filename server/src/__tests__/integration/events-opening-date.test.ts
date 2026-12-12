@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 
@@ -28,7 +29,7 @@ describe('Events Opening Date API', () => {
    * Helper pour générer un token admin valide
    */
   function generateAdminToken(userId: string): string {
-    return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   beforeAll(async () => {
@@ -99,7 +100,7 @@ describe('Events Opening Date API', () => {
         [`test-opening-date-user-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
 
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
       const res = await request(testServer())
         .put(`/api/admin/events/${testEventId}/opening-date`)
         .set('Authorization', `Bearer ${userToken}`)

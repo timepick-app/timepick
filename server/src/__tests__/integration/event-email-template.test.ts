@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import {
@@ -47,7 +48,7 @@ describe('Event Email Template API (E3.S2)', () => {
   }
 
   function generateToken(userId: string, role: string): string {
-    return jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   beforeAll(async () => {

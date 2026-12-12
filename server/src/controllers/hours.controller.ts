@@ -5,6 +5,9 @@ import { HttpError } from '../errors/HttpError'
 import * as attendanceService from '../services/attendance.service'
 import * as exercisesService from '../services/exercises.service'
 import * as hoursService from '../services/hours.service'
+import * as hourEntriesService from '../services/hour-entries.service'
+import { canManageHoursOf } from '../services/hoursPolicy'
+import { meService } from '../services/me.service'
 import { exportService } from '../services/export.service'
 import { attendanceUpdateSchema } from '../validators/attendance.validator'
 
@@ -116,9 +119,34 @@ function parseImpactTarget(params: Request['query']): { target: HoursImpactTarge
 export const getHoursImpact = async (req: Request, res: Response): Promise<void> => {
   try {
     const { target, ids } = parseImpactTarget(req.query)
+    // AD-7 : chaque membre visé passe par le point unique d'autorisation.
+    if (target === 'userIds' && !ids.every((id) => canManageHoursOf(req.user!, id))) throw hoursService.memberNotFound()
     res.json({ data: await hoursService.getHoursImpact(target, ids) })
   } catch (error) {
     sendError(res, error, "Erreur lors du calcul des heures concernées par la suppression")
+  }
+}
+
+/**
+ * GET /api/admin/hours/reclassification?eventId=|slotId= — heures réalisées
+ * qui changeraient de type si celui de la cible changeait (FR91), pour la
+ * confirmation chiffrée. Exactement un paramètre, UUID ; sinon 400
+ * `VALIDATION_ERROR` (comme l'impact). Cible inconnue : 200, total nul.
+ */
+export const getReclassification = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { eventId, slotId } = req.query
+    if ((eventId === undefined) === (slotId === undefined)) {
+      throw impactValidationError('Un seul paramètre attendu : eventId ou slotId')
+    }
+    const raw = eventId ?? slotId
+    const id = uuidSchema.safeParse(raw)
+    if (!id.success) throw impactValidationError('Identifiant mal formé')
+    const target: hoursService.ReclassificationTarget =
+      eventId !== undefined ? { eventId: id.data } : { slotId: id.data }
+    res.json({ data: await hoursService.getReclassification(target) })
+  } catch (error) {
+    sendError(res, error, 'Erreur lors du calcul des heures reclassées')
   }
 }
 
@@ -144,5 +172,55 @@ export const setAttendance = async (req: Request, res: Response): Promise<void> 
     })
   } catch (error) {
     sendError(res, error, 'Erreur lors de la modification de la présence')
+  }
+}
+
+/**
+ * Membre d'une route `/api/admin/users/:id/*` (AD-7) : identifiant mal formé,
+ * refusé par `canManageHoursOf` ou inconnu ⇒ 404 `USER_NOT_FOUND`.
+ */
+async function resolveMember(req: Request): Promise<string> {
+  const id = uuidSchema.safeParse(req.params.id)
+  if (!id.success || !canManageHoursOf(req.user!, id.data)) throw hoursService.memberNotFound()
+  await hoursService.assertMemberExists(id.data)
+  return id.data
+}
+
+/**
+ * GET /api/admin/users/:id/hours?exerciseId= — heures d'un membre (FR99) :
+ * totaux par type et lignes, auteur de la dernière modification nommé (AD-8).
+ */
+export const getMemberHours = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const userId = await resolveMember(req)
+    res.json({ data: await hoursService.getMemberHoursDetail(userId, parseExerciseId(req.query.exerciseId)) })
+  } catch (error) {
+    sendError(res, error, "Erreur lors de la récupération des heures du membre")
+  }
+}
+
+/**
+ * GET /api/admin/users/:id/events — événements publiés où le membre est
+ * invité, même requête que `GET /api/me/events` (FR100) : champ Événement du
+ * formulaire admin.
+ */
+export const getMemberEvents = async (req: Request, res: Response): Promise<void> => {
+  try {
+    res.json({ data: await meService.getMyEvents(await resolveMember(req)) })
+  } catch (error) {
+    sendError(res, error, 'Erreur lors de la récupération des événements du membre')
+  }
+}
+
+/**
+ * GET /api/admin/users/:id/hour-entries/last — type et durée de la dernière
+ * heure déclarée par le membre lui-même (valeurs par défaut du formulaire
+ * admin, spécification § 7.3), `null` sans déclaration.
+ */
+export const getMemberLastHourEntry = async (req: Request, res: Response): Promise<void> => {
+  try {
+    res.json({ data: await hourEntriesService.getLastHourEntry(await resolveMember(req)) })
+  } catch (error) {
+    sendError(res, error, 'Erreur lors de la récupération de la dernière déclaration du membre')
   }
 }

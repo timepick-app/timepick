@@ -34,31 +34,16 @@ export const popoverMeta: ComponentMeta = {
       description:
         'Le popover est non-modal et contextuel (ancré à un trigger) : il ne piège pas le focus ni ne pose d\'overlay. Pour une interaction qui doit interrompre l\'utilisateur ou couvrir l\'écran (confirmation destructive, formulaire plein écran mobile), utiliser `<Dialog>` ou `<Sheet>`.',
     },
+    {
+      title: 'Recomposer une liste déroulante avec recherche sur `Popover`',
+      description:
+        'Choisir une valeur dans une longue liste avec recherche : importer `Combobox` (`@/components/ui/combobox`), qui assemble déjà `Popover` + `cmdk` (filtrage sans casse ni accents, groupes, état vide, liste portée dans un `Dialog`). Un déclencheur `role="combobox"` monté à la main sur `Popover` en est une seconde copie.',
+    },
   ],
   examples: [
     {
       label: 'Import',
       code: 'import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"',
-    },
-    {
-      label: 'Combobox (largeur calée sur le trigger, padding retiré)',
-      code: `<Popover open={open} onOpenChange={setOpen}>
-  <PopoverTrigger asChild>
-    <button type="button" role="combobox" aria-expanded={open} className="h-9 w-full justify-between">
-      {selected?.label ?? "Sélectionner un événement"}
-    </button>
-  </PopoverTrigger>
-  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-    <div className="border-b p-2">
-      <input placeholder="Rechercher…" className="w-full" />
-    </div>
-    <ul className="max-h-60 overflow-auto p-1">
-      {options.map((o) => (
-        <li key={o.id} onClick={() => select(o)}>{o.label}</li>
-      ))}
-    </ul>
-  </PopoverContent>
-</Popover>`,
     },
     {
       label: 'Menu contextuel de formulaire (envoi de test)',

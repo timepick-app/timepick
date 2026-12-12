@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import * as emailService from '../../services/email-send.service'
@@ -82,7 +83,7 @@ describe('Invitations API', () => {
    * Helper pour générer un token admin valide
    */
   function generateAdminToken(userId: string): string {
-    return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   // Setup: Créer un admin et générer son token avant tous les tests
@@ -194,6 +195,26 @@ describe('Invitations API', () => {
       expect(res.status).toBe(404)
     })
 
+    it('retourne 409 INVITATIONS_NOT_SENDABLE (et non 500) quand tous les créneaux sont passés', async () => {
+      await query('DELETE FROM slots WHERE event_id = $1', [testEventId])
+      await query(
+        `INSERT INTO slots (event_id, start_time, end_time, capacity) VALUES ($1, NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days' + INTERVAL '2 hours', 2)`,
+        [testEventId]
+      )
+      const sendSpy = jest.spyOn(emailService, 'sendEventInvitation')
+      sendSpy.mockClear()
+
+      const res = await request(testServer())
+        .post(`/api/admin/events/${testEventId}/invitations/send`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ userIds: testUserIds })
+
+      expect(res.status).toBe(409)
+      expect(res.body.code).toBe('INVITATIONS_NOT_SENDABLE')
+      expect(res.body.error).toMatch(/Aucune invitation n'est partie/)
+      expect(sendSpy).not.toHaveBeenCalled()
+    })
+
     it('retourne 401 sans authentification', async () => {
       const res = await request(testServer())
         .post(`/api/admin/events/${testEventId}/invitations/send`)
@@ -208,7 +229,7 @@ describe('Invitations API', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-invitations-nonadmin-${uniqueSuffix}@example.com`, 'Test NonAdmin', 'user']
       )
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
       const res = await request(testServer())
         .post(`/api/admin/events/${testEventId}/invitations/send`)
@@ -289,6 +310,34 @@ describe('Invitations API', () => {
     })
   })
 
+  describe('GET /api/admin/events/:id/invitations/eligibility', () => {
+    it('retourne 200 canSend: true avec un créneau à venir', async () => {
+      const res = await request(testServer())
+        .get(`/api/admin/events/${testEventId}/invitations/eligibility`)
+        .set('Authorization', `Bearer ${adminToken}`)
+
+      expect(res.status).toBe(200)
+      expect(res.body.data).toEqual({ canSend: true })
+    })
+
+    it('retourne 200 canSend: false + motif quand tous les créneaux sont passés', async () => {
+      await query('DELETE FROM slots WHERE event_id = $1', [testEventId])
+      await query(
+        `INSERT INTO slots (event_id, start_time, end_time, capacity) VALUES ($1, NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days' + INTERVAL '2 hours', 2)`,
+        [testEventId]
+      )
+
+      const res = await request(testServer())
+        .get(`/api/admin/events/${testEventId}/invitations/eligibility`)
+        .set('Authorization', `Bearer ${adminToken}`)
+
+      expect(res.status).toBe(200)
+      expect(res.body.data.canSend).toBe(false)
+      expect(res.body.data.errorCode).toBe('NO_UPCOMING_SLOTS')
+      expect(res.body.data.errorMessage).toMatch(/créneau/)
+    })
+  })
+
   describe('GET /api/admin/events/:id/invitations/status', () => {
     it('retourne 401 sans authentification', async () => {
       const res = await request(testServer()).get(`/api/admin/events/${testEventId}/invitations/status`)
@@ -302,7 +351,7 @@ describe('Invitations API', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-status-nonadmin-${uniqueSuffix}@example.com`, 'Test NonAdmin', 'user']
       )
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
       const res = await request(testServer())
         .get(`/api/admin/events/${testEventId}/invitations/status`)
@@ -466,7 +515,7 @@ describe('Invitations API', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-invitations-get-nonadmin-${uniqueSuffix}@example.com`, 'Test NonAdmin', 'user']
       )
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
       const res = await request(testServer())
         .get(`/api/admin/events/${testEventId}/invitations`)
@@ -494,7 +543,7 @@ describe('Invitations API', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-resend-nonadmin-${uniqueSuffix}@example.com`, 'Test NonAdmin', 'user']
       )
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
       const res = await request(testServer())
         .post(`/api/admin/events/${testEventId}/invitations/${testUserIds[0]}/resend`)
@@ -715,7 +764,7 @@ describe('Invitations API', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-resendunans-nonadmin-${uniqueSuffix}@example.com`, 'Test NonAdmin', 'user']
       )
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
       const res = await request(testServer())
         .post(`/api/admin/events/${testEventId}/invitations/resend-unanswered`)

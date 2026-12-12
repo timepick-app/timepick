@@ -113,6 +113,7 @@ export const MagicLinkTTLCard = ({ className = '' }: MagicLinkTTLCardProps) => {
       adminTTL,
       userTTL,
       sessionTTL: magicLinkConfig!.sessionTTL,
+      memberSessionTTL: magicLinkConfig!.memberSessionTTL,
     })
   }
 

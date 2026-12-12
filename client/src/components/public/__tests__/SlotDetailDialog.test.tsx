@@ -18,6 +18,7 @@ const mockSlot: Slot = {
   updatedAt: '2026-01-01T00:00:00Z',
   cancelledAt: null,
   cancellationReason: null,
+  hourTypeId: null,
 }
 
 const mockSlotFull: Slot = {
@@ -114,7 +115,8 @@ describe('SlotDetailDialog', () => {
       />
     )
 
-    fireEvent.click(screen.getByText('Fermer'))
+    // Bouton du pied ; la croix de la modale s'appelle aussi « Fermer ».
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fermer' })[0])
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
@@ -206,7 +208,7 @@ describe('SlotDetailDialog', () => {
 
       const cancelButton = screen.getByTestId('cancel-reservation-button')
       expect(cancelButton).toBeInTheDocument()
-      expect(cancelButton).toHaveTextContent('Annuler')
+      expect(cancelButton).toHaveTextContent('Annuler ma réservation')
     })
 
     it("n'affiche pas le bouton Annuler quand hasBooked=false", () => {
@@ -311,7 +313,7 @@ describe('SlotDetailDialog', () => {
       expect(screen.queryByText('Réserver ce créneau')).not.toBeInTheDocument()
       expect(screen.queryByTestId('cancel-reservation-button')).not.toBeInTheDocument()
       // Seul « Fermer » reste actionnable
-      expect(screen.getByText('Fermer')).toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: 'Fermer' }).length).toBeGreaterThan(0)
     })
   })
 })

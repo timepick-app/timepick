@@ -49,6 +49,12 @@ export const dataTableMeta: ComponentMeta = {
   ],
   guidelines: [
     {
+      rule: 'Ligne activable (ouvrir un détail) : `onRowClick` pour le clic simple ET un bouton focalisable dans une cellule pour le clavier (la ligne n\'est pas focalisable) ; garder la colonne en `columnHelper.accessor()` pour qu\'elle reste triable',
+      correct:
+        'columnHelper.accessor("firstName", { cell: ({ row, getValue }) => <Button variant="link" onClick={() => open(row.original)}>{getValue()}</Button> })\n<DataTable … onRowClick={open} />',
+      wrong: '<DataTable … onRowClick={open} />  // aucun équivalent clavier',
+    },
+    {
       rule: 'Définir les en-têtes triables via DataTableColumnHeader',
       correct:
         'header: ({ column }) => <DataTableColumnHeader column={column} title="Email" />',

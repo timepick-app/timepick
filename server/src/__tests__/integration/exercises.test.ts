@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import { startTestTransaction, rollbackTestTransaction } from '../helpers/transaction'
@@ -37,7 +38,7 @@ describe('Exercises API', () => {
     return result.rows[0].id
   }
 
-  const sign = (userId: string, role: string) => jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: '1h' })
+  const sign = (userId: string, role: string) => jwt.sign({ ...sessionClaims(), userId, role }, JWT_SECRET, { expiresIn: '1h' })
 
   /** Date civile `YYYY-MM-DD` du jour en heure de Paris, décalée de `offsetDays`. */
   function parisDate(offsetDays: number): string {
@@ -189,7 +190,7 @@ describe('Exercises API', () => {
     })
 
     it.each([
-      // 03:30Z le 01/09 = 23h30 le 31/08 à Toronto (05h30 le 01/09 à Paris) : dans l'exercice.
+      // 03:30Z le 01/09 = 23:30 le 31/08 à Toronto (05:30 le 01/09 à Paris) : dans l'exercice.
       ['2026-09-01T03:30:00Z', true],
       ['2026-09-01T04:00:00Z', false],
       ['2025-09-01T03:59:59Z', false],
@@ -203,13 +204,13 @@ describe('Exercises API', () => {
     })
 
     it.each([
-      ["passage à l'heure d'été", '2026-03-08T06:30:00Z', '2026-03-08T08:30:00Z', '08/03/2026 01:30', '08/03/2026', '01h30 → 04h30'],
-      ["retour à l'heure d'hiver (heure double)", '2026-11-01T05:30:00Z', '2026-11-01T06:30:00Z', '01/11/2026 01:30', '01/11/2026', '01h30 → 01h30'],
-      ['soirée, veille à Toronto et lendemain à Paris', '2026-06-11T23:00:00Z', '2026-06-12T01:00:00Z', '11/06/2026 19:00', '11/06/2026', '19h00 → 21h00'],
+      ["passage à l'heure d'été", '2026-03-08T06:30:00Z', '2026-03-08T08:30:00Z', '08/03/2026 01:30', '08/03/2026', '01:30 → 04:30'],
+      ["retour à l'heure d'hiver (heure double)", '2026-11-01T05:30:00Z', '2026-11-01T06:30:00Z', '01/11/2026 01:30', '01/11/2026', '01:30 → 01:30'],
+      ['soirée, veille à Toronto et lendemain à Paris', '2026-06-11T23:00:00Z', '2026-06-12T01:00:00Z', '11/06/2026 19:00', '11/06/2026', '19:00 → 21:00'],
       // AD-7 (story 28.5), Toronto en été (UTC−4) : le jour de fin est celui de end − 1 µs.
-      ['20h → 00h, un seul jour', '2026-06-12T00:00:00Z', '2026-06-12T04:00:00Z', '11/06/2026 20:00', '11/06/2026', '20h00 → 00h00'],
-      ['20h → 00h01, deux jours', '2026-06-12T00:00:00Z', '2026-06-12T04:01:00Z', '11/06/2026 20:00', 'du 11/06/2026 au 12/06/2026', '20h00 → 00h01'],
-      ['00h → 00h le lendemain, un seul jour', '2026-06-11T04:00:00Z', '2026-06-12T04:00:00Z', '11/06/2026 00:00', '11/06/2026', '00h00 → 00h00'],
+      ['20h → 00h, un seul jour', '2026-06-12T00:00:00Z', '2026-06-12T04:00:00Z', '11/06/2026 20:00', '11/06/2026', '20:00 → 00:00'],
+      ['20h → 00:01, deux jours', '2026-06-12T00:00:00Z', '2026-06-12T04:01:00Z', '11/06/2026 20:00', 'du 11/06/2026 au 12/06/2026', '20:00 → 00:01'],
+      ['00h → 00h le lendemain, un seul jour', '2026-06-11T04:00:00Z', '2026-06-12T04:00:00Z', '11/06/2026 00:00', '11/06/2026', '00:00 → 00:00'],
     ])('formats SQL des exports et e-mails, %s', async (_label, start, end, dateTime, slotDate, slotTime) => {
       const result = await query<{ date_time: string; slot_date: string; slot_time: string }>(
         `SELECT ${orgDateTimeTextSql('$1::timestamptz')} AS date_time,

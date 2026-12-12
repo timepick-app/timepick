@@ -22,6 +22,7 @@ jest.mock('../../db/settings.db', () => {
 // --- Imports (after mocks) -------------------------------------------------
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { query } from '../../db'
 import { testServer } from '../helpers/test-server'
 
@@ -51,7 +52,7 @@ describe('Health & SMTP Deletion API', () => {
   }
 
   function generateAdminToken(userId: string): string {
-    return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   beforeAll(async () => {
@@ -136,7 +137,7 @@ describe('Health & SMTP Deletion API', () => {
         [`test-health-admin-user-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
       const userToken = jwt.sign(
-        { userId: userResult.rows[0].id, role: 'user' },
+        { ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' },
         JWT_SECRET,
         { expiresIn: '1h' }
       )

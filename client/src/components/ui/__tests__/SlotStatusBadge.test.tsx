@@ -18,6 +18,7 @@ function makeSlot(overrides: Partial<Slot> = {}): Slot {
     updatedAt: new Date(now).toISOString(),
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
     ...overrides,
   }
 }

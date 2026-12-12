@@ -1,10 +1,13 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from './helpers/auth'
 import { testServer } from './helpers/test-server'
 import pool from '../db/pool'
 import * as emailService from '../services/email.service'
+import * as hoursPolicy from '../services/hoursPolicy'
 import type { Request, Response } from 'express'
 import { bulkDeleteUsers } from '../controllers/admin.controller'
+import { adminActionLimiter } from '../middleware/adminActionLimiter'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
 
@@ -15,12 +18,12 @@ afterAll(() => {
 
 // Helper to generate admin token
 const generateAdminToken = (userId: string) => {
-  return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+  return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
 }
 
 // Helper to generate user token (membre)
 const generateUserToken = (userId: string) => {
-  return jwt.sign({ userId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+  return jwt.sign({ ...sessionClaims(), userId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 }
 
 describe('Admin User Management', () => {
@@ -67,7 +70,7 @@ describe('Admin User Management', () => {
 
     it('refuses access with expired token', async () => {
       const expiredToken = jwt.sign(
-        { userId: adminUserId, role: 'admin' },
+        { ...sessionClaims(), userId: adminUserId, role: 'admin' },
         JWT_SECRET,
         { expiresIn: '-1h' }
       )
@@ -1193,6 +1196,14 @@ describe('Admin User Management', () => {
       expect(res.body.users.length).toBeLessThanOrEqual(5)
     })
 
+    it('accepte jusqu’à 1000 lignes par page (champ Membre des heures), plafonne au-delà', async () => {
+      const [all, over] = await Promise.all([
+        request(testServer()).get('/api/admin/users?limit=1000').set('Authorization', `Bearer ${adminToken}`),
+        request(testServer()).get('/api/admin/users?limit=5000').set('Authorization', `Bearer ${adminToken}`),
+      ])
+      expect([all.body.pagination.limit, over.body.pagination.limit]).toEqual([1000, 1000])
+    })
+
     it('converts snake_case DB response to camelCase API response', async () => {
       const res = await request(testServer())
         .get('/api/admin/users')
@@ -1381,5 +1392,77 @@ describe('Admin User Management', () => {
       expect(res.body.lastName).toBeNull()
     })
   })
-})
 
+  // AD-9 — « Déconnecter partout » : token_version + 1, toutes les sessions refusées.
+  describe('POST /api/admin/users/:id/revoke-sessions', () => {
+    const revoke = (id: string, token = adminToken) =>
+      request(testServer()).post(`/api/admin/users/${id}/revoke-sessions`).set('Authorization', `Bearer ${token}`)
+
+    beforeEach(() => adminActionLimiter.resetKey(`admin:${adminUserId}`))
+    afterAll(() => adminActionLimiter.resetKey(`admin:${adminUserId}`))
+
+    it('rate-limit : 429 RATE_LIMITED au-delà de 10 actions par minute (adminActionLimiter)', async () => {
+      // Identifiant inconnu : 404 sans effet de bord, mais chaque appel consomme le budget.
+      for (let i = 0; i < 10; i++) {
+        expect((await revoke('00000000-0000-4000-8000-000000000000')).status).toBe(404)
+      }
+      const res = await revoke('00000000-0000-4000-8000-000000000000')
+      expect(res.status).toBe(429)
+      expect(res.body.error.code).toBe('RATE_LIMITED')
+    })
+
+    it('révoque toutes les sessions du membre (204), ses jetons sont refusés', async () => {
+      const created = await pool.query(
+        `INSERT INTO users (email, first_name, role) VALUES ('test-created-revoke@test.com', 'Rev', 'user') RETURNING id`
+      )
+      const memberId = created.rows[0].id
+      const memberToken = generateUserToken(memberId)
+      const getMe = () => request(testServer()).get('/api/me/events').set('Authorization', `Bearer ${memberToken}`)
+      expect((await getMe()).status).toBe(200)
+
+      const res = await revoke(memberId)
+      expect(res.status).toBe(204)
+      expect((await getMe()).status).toBe(401)
+      // La session de l'administrateur qui révoque n'est pas touchée.
+      expect((await request(testServer()).get('/api/admin/users').set('Authorization', `Bearer ${adminToken}`)).status).toBe(200)
+    })
+
+    it('identifiant inconnu ⇒ 404 USER_NOT_FOUND', async () => {
+      const res = await revoke('00000000-0000-4000-8000-000000000000')
+      expect(res.status).toBe(404)
+      expect(res.body.code).toBe('USER_NOT_FOUND')
+    })
+
+    it('identifiant mal formé ⇒ 404 USER_NOT_FOUND', async () => {
+      const res = await revoke('pas-un-uuid')
+      expect(res.status).toBe(404)
+      expect(res.body.code).toBe('USER_NOT_FOUND')
+    })
+
+    it('AD-7 : cible refusée par le point unique d’autorisation ⇒ 404, aucune session révoquée', async () => {
+      const created = await pool.query(
+        `INSERT INTO users (email, first_name, role) VALUES ('test-created-revoke3@test.com', 'Rev', 'user') RETURNING id, token_version`
+      )
+      const { id: memberId, token_version: before } = created.rows[0]
+      const policy = jest.spyOn(hoursPolicy, 'canManageHoursOf').mockReturnValue(false)
+      try {
+        const res = await revoke(memberId)
+        expect(res.status).toBe(404)
+        expect(res.body.code).toBe('USER_NOT_FOUND')
+        expect(policy).toHaveBeenCalledWith(expect.objectContaining({ userId: adminUserId }), memberId)
+      } finally {
+        policy.mockRestore()
+      }
+      const after = await pool.query('SELECT token_version FROM users WHERE id = $1', [memberId])
+      expect(after.rows[0].token_version).toBe(before)
+    })
+
+    it('un membre ne peut pas révoquer (403)', async () => {
+      const created = await pool.query(
+        `INSERT INTO users (email, first_name, role) VALUES ('test-created-revoke2@test.com', 'Rev', 'user') RETURNING id`
+      )
+      const res = await revoke(adminUserId, generateUserToken(created.rows[0].id))
+      expect(res.status).toBe(403)
+    })
+  })
+})

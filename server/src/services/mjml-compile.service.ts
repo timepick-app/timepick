@@ -124,6 +124,9 @@ const SUBSTITUTABLE_KEYS = [
   'changes_blocks',
   // URL ABSOLUE du calendrier public (CTA « Gérer ma réservation »).
   'calendar_url',
+  // URL ABSOLUE de l'espace membre (`${APP_URL}/me`, lien « Mon espace ») :
+  // fournie à tout rendu par renderEmailWithBrand.
+  'member_space_url',
 ] as const
 
 type SubstitutableKey = (typeof SUBSTITUTABLE_KEYS)[number]
@@ -149,7 +152,7 @@ export function substituteVariables(html: string, vars: VariablesPayload): strin
 //   * `event_description` : longueur non maîtrisée (décision produit) ;
 //   * `cancellation_reason` et `changes_blocks` : HTML pré-assemblé, illisible
 //     dans une ligne d'objet ;
-//   * `magic_link`, `login_url`, `calendar_url` : des URL ;
+//   * `magic_link`, `login_url`, `calendar_url`, `member_space_url` : des URL ;
 //   * `expiration_date` : appartient au CORPS, pas à l'objet (décision produit
 //     2026-08-02) — la retirer d'ici fait échouer la compilation partout où
 //     elle subsiste, libellé compris.

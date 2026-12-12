@@ -23,17 +23,17 @@ beforeEach(() => {
 
 describe('isMultiDaySlot', () => {
   it('retourne false pour un créneau le même jour de l’organisation', () => {
-    // 15 mars 09h00 → 11h00 à Paris.
+    // 15 mars 09:00 → 11:00 à Paris.
     expect(isMultiDaySlot('2026-03-15T08:00:00Z', '2026-03-15T10:00:00Z')).toBe(false)
   })
 
   it('retourne true pour 2 jours consécutifs', () => {
-    // 15 mars 22h00 → 16 mars 01h00 à Paris.
+    // 15 mars 22:00 → 16 mars 01:00 à Paris.
     expect(isMultiDaySlot('2026-03-15T21:00:00Z', '2026-03-16T00:00:00Z')).toBe(true)
   })
 
   it('retourne true au passage de fin de mois (31 mars → 1 avril)', () => {
-    // 31 mars 22h00 → 1er avril 02h00 à Paris.
+    // 31 mars 22:00 → 1er avril 02:00 à Paris.
     expect(isMultiDaySlot('2026-03-31T20:00:00Z', '2026-04-01T00:00:00Z')).toBe(true)
   })
 
@@ -54,19 +54,19 @@ describe('isMultiDaySlot', () => {
     expect(isMultiDaySlot('2026-10-24T22:30:00Z', '2026-10-25T03:30:00Z')).toBe(false)
   })
 
-  it('piège UTC (hiver) : 23h30→00h30 traverse minuit à Paris mais PAS minuit UTC → true', () => {
+  it('piège UTC (hiver) : 23:30→00:30 traverse minuit à Paris mais PAS minuit UTC → true', () => {
     expect(isMultiDaySlot('2026-03-15T22:30:00Z', '2026-03-15T23:30:00Z')).toBe(true)
   })
 
-  it('piège UTC (été) : 01h30→03h30 le même jour à Paris, à cheval sur minuit UTC → false', () => {
+  it('piège UTC (été) : 01:30→03:30 le même jour à Paris, à cheval sur minuit UTC → false', () => {
     expect(isMultiDaySlot('2026-06-14T23:30:00Z', '2026-06-15T01:30:00Z')).toBe(false)
   })
 
   it('suit le fuseau de l’organisation : le même créneau change de nature à Toronto', () => {
-    // Paris : 15 mars 23h30 → 16 mars 00h30. Toronto : 15 mars 18h30 → 19h30.
+    // Paris : 15 mars 23:30 → 16 mars 00:30. Toronto : 15 mars 18:30 → 19:30.
     setOrgTimezone('America/Toronto')
     expect(isMultiDaySlot('2026-03-15T22:30:00Z', '2026-03-15T23:30:00Z')).toBe(false)
-    // Toronto, 8 mars, jour du passage à l'heure d'été : 19h00 → 22h00 EDT,
+    // Toronto, 8 mars, jour du passage à l'heure d'été : 19:00 → 22:00 EDT,
     // jours UTC 8 ≠ 9.
     expect(isMultiDaySlot('2026-03-08T23:00:00Z', '2026-03-09T02:00:00Z')).toBe(false)
   })
@@ -81,9 +81,9 @@ describe('créneau qui finit à minuit (AD-7, story 28.5)', () => {
 
   it('20h → 00h : un seul jour partout (plage, durée, barre)', () => {
     expect(isMultiDaySlot(...evening)).toBe(false)
-    expect(formatSlotRange(...evening)).toBe('20h00 → 00h00')
-    expect(formatSlotRangeCompact(...evening)).toBe('20h00 → 00h00')
-    expect(formatSlotDuration(...evening)).toBe('4h00')
+    expect(formatSlotRange(...evening)).toBe('20:00 → 00:00')
+    expect(formatSlotRangeCompact(...evening)).toBe('20:00 → 00:00')
+    expect(formatSlotDuration(...evening)).toBe('4h')
     expect(getAllDayExclusiveEnd(...evening)).toBe('2026-06-12')
   })
 
@@ -95,7 +95,7 @@ describe('créneau qui finit à minuit (AD-7, story 28.5)', () => {
 
   it('00h → 00h le lendemain : un seul jour', () => {
     expect(isMultiDaySlot(...fullDay)).toBe(false)
-    expect(formatSlotDuration(...fullDay)).toBe('24h00')
+    expect(formatSlotDuration(...fullDay)).toBe('24h')
   })
 
   it('périodes : la fin à minuit pile n’ajoute pas le lendemain', () => {
@@ -109,60 +109,60 @@ describe('créneau qui finit à minuit (AD-7, story 28.5)', () => {
 
 describe('formatTimeRangeFrench', () => {
   it('formate la plage dans le fuseau de l’organisation, avec le remplissage', () => {
-    expect(formatTimeRangeFrench('2026-06-11T20:00:00Z', '2026-06-11T21:00:00Z', 1, 3)).toBe('22h00 → 23h00 | 1/3')
+    expect(formatTimeRangeFrench('2026-06-11T20:00:00Z', '2026-06-11T21:00:00Z', 1, 3)).toBe('22:00 → 23:00 | 1/3')
     setOrgTimezone('America/Toronto')
-    expect(formatTimeRangeFrench('2026-06-11T20:00:00Z', '2026-06-11T21:00:00Z')).toBe('16h00 → 17h00')
+    expect(formatTimeRangeFrench('2026-06-11T20:00:00Z', '2026-06-11T21:00:00Z')).toBe('16:00 → 17:00')
   })
 })
 
 describe('formatSlotRange', () => {
   it('même jour → format compact « HH\'h\'mm → HH\'h\'mm »', () => {
-    expect(formatSlotRange('2026-03-15T08:00:00Z', '2026-03-15T10:00:00Z')).toBe('09h00 → 11h00')
+    expect(formatSlotRange('2026-03-15T08:00:00Z', '2026-03-15T10:00:00Z')).toBe('09:00 → 11:00')
   })
 
   it('multi-jours → format long « du <jour d MMM HHhmm> au … »', () => {
     expect(formatSlotRange('2026-03-15T08:00:00Z', '2026-03-17T16:00:00Z')).toBe(
-      'du dim. 15 mars 09h00 au mar. 17 mars 17h00'
+      'du dim. 15 mars 09:00 au mar. 17 mars 17:00'
     )
   })
 
   it('multi-jours au bord de mois (31 mars → 1 avril)', () => {
     expect(formatSlotRange('2026-03-31T20:00:00Z', '2026-04-01T04:00:00Z')).toBe(
-      'du mar. 31 mars 22h00 au mer. 1 avr. 06h00'
+      'du mar. 31 mars 22:00 au mer. 1 avr. 06:00'
     )
   })
 
   it('un créneau qui change de jour à Paris reste dans la journée à Toronto', () => {
-    // Paris : 11 juin 23h00 → 12 juin 01h00. Toronto : 11 juin 17h00 → 19h00.
+    // Paris : 11 juin 23:00 → 12 juin 01:00. Toronto : 11 juin 17:00 → 19:00.
     expect(formatSlotRange('2026-06-11T21:00:00Z', '2026-06-11T23:00:00Z')).toBe(
-      'du jeu. 11 juin 23h00 au ven. 12 juin 01h00'
+      'du jeu. 11 juin 23:00 au ven. 12 juin 01:00'
     )
     setOrgTimezone('America/Toronto')
-    expect(formatSlotRange('2026-06-11T21:00:00Z', '2026-06-11T23:00:00Z')).toBe('17h00 → 19h00')
+    expect(formatSlotRange('2026-06-11T21:00:00Z', '2026-06-11T23:00:00Z')).toBe('17:00 → 19:00')
   })
 })
 
 describe('formatSlotRangeCompact', () => {
   it('même jour → identique à formatSlotRange (« HH\'h\'mm → HH\'h\'mm »)', () => {
-    expect(formatSlotRangeCompact('2026-03-15T08:00:00Z', '2026-03-15T10:00:00Z')).toBe('09h00 → 11h00')
+    expect(formatSlotRangeCompact('2026-03-15T08:00:00Z', '2026-03-15T10:00:00Z')).toBe('09:00 → 11:00')
   })
 
   it('multi-jours → forme compacte sans jour de semaine ni « du … au », flèche « → »', () => {
     expect(formatSlotRangeCompact('2026-03-15T08:00:00Z', '2026-03-17T16:00:00Z')).toBe(
-      '15 mars 09h00 → 17 mars 17h00'
+      '15 mars 09:00 → 17 mars 17:00'
     )
   })
 
   it('multi-jours au bord de mois (31 mars → 1 avril)', () => {
     expect(formatSlotRangeCompact('2026-03-31T20:00:00Z', '2026-04-01T04:00:00Z')).toBe(
-      '31 mars 22h00 → 1 avr. 06h00'
+      '31 mars 22:00 → 1 avr. 06:00'
     )
   })
 
   it('suit le fuseau de l’organisation (Toronto)', () => {
     setOrgTimezone('America/Toronto')
     expect(formatSlotRangeCompact('2026-06-11T21:00:00Z', '2026-06-12T23:00:00Z')).toBe(
-      '11 juin 17h00 → 12 juin 19h00'
+      '11 juin 17:00 → 12 juin 19:00'
     )
   })
 })
@@ -177,14 +177,14 @@ describe('formatSlotDuration', () => {
   })
 
   it('multi-jours 2 jours consécutifs → « 2 jours », mais une durée à Toronto', () => {
-    // Paris : 15 mars 22h00 → 16 mars 01h00. Toronto : 15 mars 17h00 → 20h00.
+    // Paris : 15 mars 22:00 → 16 mars 01:00. Toronto : 15 mars 17:00 → 20:00.
     expect(formatSlotDuration('2026-03-15T21:00:00Z', '2026-03-16T00:00:00Z')).toBe('2 jours')
     setOrgTimezone('America/Toronto')
-    expect(formatSlotDuration('2026-03-15T21:00:00Z', '2026-03-16T00:00:00Z')).toBe('3h00')
+    expect(formatSlotDuration('2026-03-15T21:00:00Z', '2026-03-16T00:00:00Z')).toBe('3h')
   })
 
   it('compte les jours civils à travers le passage à l’heure d’été', () => {
-    // 28 mars 10h00 CET → 30 mars 16h00 CEST.
+    // 28 mars 10:00 CET → 30 mars 16:00 CEST.
     expect(formatSlotDuration('2026-03-28T09:00:00Z', '2026-03-30T14:00:00Z')).toBe('3 jours')
   })
 })
@@ -260,7 +260,7 @@ describe('formatPeriodCompact', () => {
   })
 
   it('l’année se lit dans le fuseau de l’organisation (31 décembre au soir à Toronto)', () => {
-    // Début : 1er janvier 2027 00h30 à Paris, 31 décembre 2026 18h30 à Toronto.
+    // Début : 1er janvier 2027 00:30 à Paris, 31 décembre 2026 18:30 à Toronto.
     expect(formatPeriodCompact('2026-12-31T23:30:00Z', '2027-01-05T12:00:00Z')).toBe('01/01 – 05/01/27')
     setOrgTimezone('America/Toronto')
     expect(formatPeriodCompact('2026-12-31T23:30:00Z', '2027-01-05T12:00:00Z')).toBe('31/12/26 – 05/01/27')

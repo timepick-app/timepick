@@ -2,7 +2,7 @@ import { useMemo, useCallback, useState, useRef, useEffect, useLayoutEffect, mem
 import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
-import frLocale from '@fullcalendar/core/locales/fr'
+import { fullCalendarFr } from '@/lib/fullCalendarLocale'
 import type { EventContentArg, EventMountArg, DatesSetArg } from '@fullcalendar/core'
 import type { Slot } from '../../types/slot'
 import { getAvailabilityStatus } from '../../types/slot'
@@ -52,7 +52,7 @@ export interface CalendarViewProps {
 // Options FullCalendar statiques — déclarées au niveau module pour référence stable
 // (évite que resetOptions les revoie comme "changées" à chaque render)
 const FC_PLUGINS = [dayGridPlugin, timeGridPlugin]
-const FC_LOCALES = [frLocale]
+const FC_LOCALES = [fullCalendarFr]
 const FC_BUTTON_TEXT = { today: "Aujourd'hui" }
 
 /** Premier jour du mois d'un jour de l'organisation. */
@@ -67,9 +67,9 @@ function startOfOrgWeek(day: OrgDay): OrgDay {
 
 function buildSlotAriaLabel(slot: Slot, isBooked: boolean): string {
   const isMulti = isMultiDaySlot(slot.startTime, slot.endTime)
-  // Plage via le formateur canonique : mono-jour « 09h00 → 10h00 », multi-jours
+  // Plage via le formateur canonique : mono-jour « 09:00 → 10:00 », multi-jours
   // « du … au … ». La plage mono-jour n'a pas de jour : il est dit en tête
-  // (« samedi 13 juin 2026, 10h00 → 12h00 »), le lecteur d'écran ne lisant pas
+  // (« samedi 13 juin 2026, 10:00 → 12:00 »), le lecteur d'écran ne lisant pas
   // la colonne. `nature` explicite le multi-jours.
   const range = formatSlotRange(slot.startTime, slot.endTime)
   const when = isMulti ? range : `${formatOrgInstant(slot.startTime, 'EEEE d MMMM yyyy', { locale: fr })}, ${range}`
@@ -81,9 +81,9 @@ function buildSlotAriaLabel(slot: Slot, isBooked: boolean): string {
  * Rendu custom des événements (vues Mois ET Semaine) : un libellé unique
  * uniforme `.tp-event-label`, identique au calendrier admin (source de vérité
  * partagée). Le contenu vient des formateurs canoniques `lib/utils` :
- *  - mono-jour   → `formatTimeRangeFrench` (« 18h00 → 19h00 | 0/3 »)
- *  - multi-jours → `formatSlotRangeCompact` + occupation (« 13 juin 14h00 → 15 juin 14h00 | 1/4 »)
- * Le séparateur « h », le « | » et l'occupation sont donc portés par les
+ *  - mono-jour   → `formatTimeRangeFrench` (« 18:00 → 19:00 | 0/3 »)
+ *  - multi-jours → `formatSlotRangeCompact` + occupation (« 13 juin 14:00 → 15 juin 14:00 | 1/4 »)
+ * La notation des horaires, le « | » et l'occupation sont donc portés par les
  * formateurs — plus aucun formateur local divergent côté public.
  */
 function renderEventContent(eventInfo: EventContentArg): { html: string } {

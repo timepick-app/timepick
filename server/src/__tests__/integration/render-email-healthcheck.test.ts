@@ -135,6 +135,10 @@ async function restoreEmailTemplates(): Promise<void> {
     '033_add_cta_to_unregistration_confirmation.sql',
     '034_remove_timepick_mentions_from_templates.sql',
     '048_attendance_email_templates.sql',
+    // Idempotente : ne touche que les lignes re-semées sans le lien « Mon espace ».
+    '052_member_space_link.sql',
+    // Idempotente : libellés par destination et lien « Mon espace » stylé.
+    '053_email_link_labels.sql',
   ]) {
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8')
     await query(sql)

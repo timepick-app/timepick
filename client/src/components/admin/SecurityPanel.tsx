@@ -34,6 +34,7 @@ import {
   type RecoveryCodesStatus,
 } from '@/services/recovery.service'
 import { formatCountdown } from '@/lib/format'
+import { formatMinutes } from '@/lib/formatMinutes'
 
 const RECOVERY_CODES_QUERY_KEY = ['admin', 'recovery-codes', 'status'] as const
 const REGEN_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -43,7 +44,7 @@ const MODAL_LIFETIME_MS = 10 * 60 * 1000
 function formatRetryAfter(ms: number): string {
   const hours = Math.floor(ms / (60 * 60 * 1000))
   const minutes = Math.floor((ms % (60 * 60 * 1000)) / (60 * 1000))
-  if (hours > 0) return `${hours}h${minutes > 0 ? minutes.toString().padStart(2, '0') : ''}`
+  if (hours > 0) return formatMinutes(hours * 60 + minutes)
   if (minutes > 0) return `${minutes} minute${minutes > 1 ? 's' : ''}`
   return 'quelques instants'
 }

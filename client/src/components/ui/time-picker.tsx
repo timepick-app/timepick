@@ -91,6 +91,8 @@ export function TimePicker({
           data-testid={dataTestid}
           className={cn(
             "w-full justify-between gap-2 font-normal",
+            // Bordure d'erreur du Design System quand le champ est invalide (`aria-invalid`).
+            "aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive",
             !value && "text-muted-foreground",
             sizeClasses[size],
             className
@@ -101,7 +103,17 @@ export function TimePicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start" container={container}>
-        <TimeColumns value={value} onChange={onChange} />
+        {/* Les minutes complètent l'heure : leur choix ferme la liste et rend le
+            focus au déclencheur. Sans cela, au clavier, Tab boucle dans les
+            colonnes (focus en boucle de Radix) et rien ne mène au champ suivant. */}
+        <TimeColumns
+          value={value}
+          onChange={onChange}
+          onMinutePick={() => {
+            setOpen(false)
+            triggerRef.current?.focus()
+          }}
+        />
       </PopoverContent>
     </Popover>
   )
@@ -110,6 +122,8 @@ export function TimePicker({
 export interface TimeColumnsProps {
   value: string
   onChange: (value: string) => void
+  /** Appelé après le choix d'une minute (fin de la saisie). */
+  onMinutePick?: () => void
   disabled?: boolean
   className?: string
 }
@@ -119,7 +133,7 @@ export interface TimeColumnsProps {
  * du `Calendar`. Réutilisable inline, notamment par `DateTimePicker` à côté du
  * calendrier.
  */
-export function TimeColumns({ value, onChange, disabled, className }: TimeColumnsProps) {
+export function TimeColumns({ value, onChange, onMinutePick, disabled, className }: TimeColumnsProps) {
   const [rawHour, rawMinute] = (value || "00:00").split(":")
   const hour = getValidNumber(rawHour ?? "00", 23)
   const minute = getValidNumber(rawMinute ?? "00", 59)
@@ -137,7 +151,10 @@ export function TimeColumns({ value, onChange, disabled, className }: TimeColumn
         label="Minutes"
         options={MINUTES}
         selected={Number.parseInt(minute, 10)}
-        onSelect={(m) => onChange(`${hour}:${pad(m)}`)}
+        onSelect={(m) => {
+          onChange(`${hour}:${pad(m)}`)
+          onMinutePick?.()
+        }}
         disabled={disabled}
       />
     </div>

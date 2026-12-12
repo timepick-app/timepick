@@ -12,6 +12,7 @@ import { invalidateRecoveryCodes } from '../services/recovery.service'
 import { configService } from '../services/config.service'
 import * as authService from '../services/auth.service'
 import { UUID_RE } from '../lib/constants'
+import { canManageHoursOf } from '../services/hoursPolicy'
 import { importUsersCsv, CsvFormatError } from '../services/user-import.service'
 import { ERROR_CODES } from '@timepick/shared'
 
@@ -78,7 +79,8 @@ export const getUsers = async (req: Request, res: Response) => {
   try {
     // Parse query parameters
     const page = Math.max(1, parseInt(req.query.page as string) || 1)
-    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20))
+    // Plafond 1 000 : listes de choix complètes (champ Membre des heures, invitations).
+    const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit as string) || 20))
     const search = (req.query.search as string)?.trim() || ''
     const role = req.query.role as string
     const offset = (page - 1) * limit
@@ -378,7 +380,11 @@ export const updateUser = async (req: Request, res: Response) => {
     }
 
     if (validatedData.role !== undefined) {
+      // AD-9 : passage au rôle admin ⇒ token_version + 1 dans la MÊME instruction
+      // que le rôle (`role` à droite = valeur avant l'UPDATE) : le jeton membre, long,
+      // cesse d'être accepté. Aucune décision prise sur la lecture sans verrou ci-dessus.
       updates.push(`role = $${paramCount}`)
+      updates.push(`token_version = token_version + CASE WHEN role <> 'admin' AND $${paramCount} = 'admin' THEN 1 ELSE 0 END`)
       values.push(validatedData.role)
       paramCount++
     }
@@ -451,6 +457,27 @@ export const updateUser = async (req: Request, res: Response) => {
       res.status(400).json({ error: formatZodError(err), code: ERROR_CODES.VALIDATION_ERROR })
       return
     }
+    console.error(err)
+    res.status(500).json({ error: 'Server Error' })
+  }
+}
+
+// POST /admin/users/:id/revoke-sessions - « Déconnecter partout » (AD-9)
+// token_version + 1 : toutes les sessions du compte cessent d'être acceptées.
+// Identifiant mal formé, inconnu ou refusé par le point unique d'autorisation
+// (AD-7) ⇒ 404. Derrière adminActionLimiter (routes).
+export const revokeUserSessions = async (req: Request, res: Response) => {
+  const { id } = req.params
+  try {
+    const result = UUID_RE.test(id) && canManageHoursOf(req.user!, id)
+      ? await query('UPDATE users SET token_version = token_version + 1 WHERE id = $1 RETURNING id', [id])
+      : null
+    if (!result || result.rows.length === 0) {
+      res.status(404).json({ error: 'Utilisateur non trouvé', code: ERROR_CODES.USER_NOT_FOUND })
+      return
+    }
+    res.status(204).end()
+  } catch (err) {
     console.error(err)
     res.status(500).json({ error: 'Server Error' })
   }

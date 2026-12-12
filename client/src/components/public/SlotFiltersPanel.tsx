@@ -50,9 +50,9 @@ export interface SlotFiltersPanelProps {
  * Time of day options with labels
  */
 const TIME_OF_DAY_OPTIONS: { value: TimeOfDay; label: string; description: string }[] = [
-  { value: 'morning', label: 'Matin', description: '6h - 12h' },
-  { value: 'afternoon', label: 'Après-midi', description: '12h - 18h' },
-  { value: 'evening', label: 'Soir', description: '18h - 24h' },
+  { value: 'morning', label: 'Matin', description: '06:00 → 12:00' },
+  { value: 'afternoon', label: 'Après-midi', description: '12:00 → 18:00' },
+  { value: 'evening', label: 'Soir', description: '18:00 → 00:00' },
 ]
 
 /**

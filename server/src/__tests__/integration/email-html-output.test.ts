@@ -526,3 +526,47 @@ describe('renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0)', () => {
     })
   })
 })
+
+describe('member_space_url — lien « Mon espace » (story 29.10, AD-10)', () => {
+  const previousAppUrl = process.env.APP_URL
+  beforeAll(() => {
+    process.env.APP_URL = 'https://asso.example.org'
+  })
+  afterAll(() => {
+    if (previousAppUrl === undefined) delete process.env.APP_URL
+    else process.env.APP_URL = previousAppUrl
+  })
+
+  const MEMBER_KEYS: TemplateKey[] = [
+    'invitation',
+    'reservation_confirmation',
+    'cancellation_confirmation',
+    'account_created',
+    'slot_modification',
+    'unregistration_confirmation',
+    'attendance_absent',
+    'attendance_restored',
+    'role_demoted',
+  ]
+
+  it.each(MEMBER_KEYS)('%s mène à ${APP_URL}/me', async (templateKey) => {
+    const { html } = await renderEmail({ templateKey, variables: {} })
+    const $ = cheerio.load(html)
+    const hrefs = $('a').map((_, a) => $(a).attr('href')).get()
+    expect(hrefs).toContain('https://asso.example.org/me')
+  })
+
+  it.each<TemplateKey>(['magic_link_login', 'role_promoted'])('%s ne porte pas de lien « Mon espace »', async (templateKey) => {
+    const { html } = await renderEmail({ templateKey, variables: {} })
+    expect(html).not.toContain('https://asso.example.org/me')
+  })
+
+  it("une valeur fournie explicitement par l'appelant l'emporte", async () => {
+    const { html } = await renderEmail({
+      templateKey: 'reservation_confirmation',
+      variables: { member_space_url: 'https://example.invalid/me' },
+    })
+    expect(html).toContain('href="https://example.invalid/me"')
+    expect(html).not.toContain('https://asso.example.org/me')
+  })
+})

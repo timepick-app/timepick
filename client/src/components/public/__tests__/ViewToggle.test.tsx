@@ -293,11 +293,12 @@ describe('ViewToggle', () => {
       })
     })
 
-    it('has border container styling matching admin toggle', () => {
+    it('bordure du jeton --border, jamais une couleur Tailwind brute', () => {
       const { container } = render(<ViewToggle viewMode="calendar" onChange={vi.fn()} />)
 
       const group = container.querySelector('[role="group"]')
-      expect(group).toHaveClass('items-center', 'justify-center', 'gap-1', 'inline-flex', 'flex-nowrap', 'rounded-md', 'border', 'border-gray-200', 'p-1')
+      expect(group).toHaveClass('inline-flex', 'flex-nowrap', 'rounded-md', 'border', 'p-1')
+      expect(group?.className).not.toMatch(/border-gray-/)
     })
   })
 

@@ -13,6 +13,7 @@ export const INVITATION_VARIABLES: readonly string[] = [
   'event_description',
   'magic_link',
   'expiration_date',
+  'member_space_url',
 ] as const
 
 /**
@@ -58,6 +59,7 @@ const EMAIL_VARIABLE_DESCRIPTIONS: Record<string, string> = {
   login_url: "Lien de connexion à l'espace, généré automatiquement.",
   cancellation_reason: "Motif d'annulation pré-formaté (peut être vide).",
   calendar_url: "Lien vers la page de l'événement pour gérer la réservation.",
+  member_space_url: "Lien vers l'espace membre (« Mon espace »), qui ouvre Mon agenda.",
 }
 
 /**

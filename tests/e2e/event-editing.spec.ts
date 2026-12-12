@@ -187,7 +187,7 @@ test.describe('Event Editing Flow - Current Behavior', () => {
       // Should show unsaved changes dialog.
       await expect(
         page
-          .locator('[role="dialog"]')
+          .locator('[role="alertdialog"]')
           .or(page.locator('text=/non sauvegardé|unsaved/i'))
           .first()
       ).toBeVisible({ timeout: 5000 })
@@ -203,7 +203,7 @@ test.describe('Event Editing Flow - Current Behavior', () => {
       await page.locator('button[aria-label="Retour à la liste des événements"]').click()
 
       // Confirm discard in the dialog (EventFormPage Dialog: "Quitter sans sauvegarder")
-      const dialog = page.locator('[role="dialog"]')
+      const dialog = page.locator('[role="alertdialog"]')
       await expect(dialog).toBeVisible({ timeout: 5000 })
       await dialog
         .locator('button:has-text("Quitter sans sauvegarder"), button:has-text("Quitter"), button:has-text("Abandonner")')

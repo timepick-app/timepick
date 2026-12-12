@@ -2,6 +2,12 @@ import type { VariantProps } from "class-variance-authority"
 import { Typography, typographyVariants } from "@/components/ui/typography"
 import { typographyMeta } from "@/components/ui/typography.meta"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { CategoryDot, categoryColorLabels } from "@/components/ui/category-dot"
+import { categoryDotMeta } from "@/components/ui/category-dot.meta"
+import { HourBlock } from "@/components/ui/hour-block"
+import { hourBlockMeta } from "@/components/ui/hour-block.meta"
+import { HOUR_TYPE_COLORS } from "@timepick/shared"
+import { ComponentDoc } from "./_shared"
 
 type TypographyVariant = NonNullable<VariantProps<typeof typographyVariants>["variant"]>
 type TypographyColor = NonNullable<VariantProps<typeof typographyVariants>["color"]>
@@ -12,7 +18,7 @@ export function FoundationsView() {
       <header className="space-y-2">
         <Typography variant="h1">Fondations</Typography>
         <Typography variant="body" color="muted">
-          Typographie fluide : échelle, couleurs, usage et formules clamp().
+          Typographie fluide : échelle, couleurs, usage et formules clamp(). Série catégorielle et pastille.
         </Typography>
       </header>
 
@@ -218,6 +224,80 @@ Vérification:
           </div>
         </CardContent>
       </Card>
+
+      {/* Série catégorielle — CategoryDot */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Série catégorielle — CategoryDot</CardTitle>
+          <CardDescription>
+            Huit couleurs de catégorie (jetons <code className="bg-muted px-1 rounded text-xs">--category-*</code>, thèmes clair et sombre), calibrées pour tenir seules 3:1. Pastille à code, sans contour, pour les surfaces compactes et leur légende (ci-dessous, en légende) ; badge au nom complet, fond teinté, partout où le nom est écrit. Couleur personnalisée <code className="bg-muted px-1 rounded text-xs">#rrggbb</code> : encre du code calculée.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {HOUR_TYPE_COLORS.map((key, index) => (
+              <CategoryDot key={key} shape="badge" color={key} code={String.fromCharCode(65 + index)} label={categoryColorLabels[key]} />
+            ))}
+            <CategoryDot shape="badge" color="#1a237e" code="P" label="Personnalisée" />
+          </div>
+          <div className="flex flex-wrap gap-4">
+            {HOUR_TYPE_COLORS.map((key, index) => (
+              <span key={key} className="inline-flex items-center gap-2 text-sm">
+                <CategoryDot color={key} code={String.fromCharCode(65 + index)} label={categoryColorLabels[key]} decorative />
+                {categoryColorLabels[key]}
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-2 text-sm">
+              <CategoryDot color="#1a237e" code="P" label="Personnalisée #1a237e" decorative />
+              Personnalisée
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+
+      <ComponentDoc
+        meta={categoryDotMeta}
+        guidelinesDescription="Règles d'utilisation (badge dès que le nom est écrit, pastille seule sur les surfaces compactes, valeur stockée)"
+        antiPatternsDescription="Pièges à éviter (contour sombre remis, couleur ajoutée hors série)"
+        examplesDescription="Patterns d'utilisation du composant CategoryDot"
+      />
+
+      {/* Bloc d'heure — HourBlock */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Bloc d'heure — HourBlock</CardTitle>
+          <CardDescription>
+            Bloc du calendrier de Mes heures, à la couleur du type : créneau réalisé au filet plein, heure déclarée au filet en pointillés, absence neutre avec « Absent ».
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid max-w-md gap-2">
+            <HourBlock kind="booking" color="blue" className="h-7 items-center">
+              <CategoryDot color="blue" code="H" label="Heures" />
+              <span className="tabular-nums">09:00</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">Atelier photo</span>
+            </HourBlock>
+            <HourBlock kind="entry" color="amber" className="h-7 items-center">
+              <CategoryDot color="amber" code="A" label="Associatives" />
+              <span className="tabular-nums">14:00</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">Heure déclarée</span>
+            </HourBlock>
+            <HourBlock kind="absent" color="blue" className="h-7 items-center">
+              <CategoryDot color="blue" code="H" label="Heures" />
+              <span className="tabular-nums">10:00</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">Permanence accueil</span>
+              <span className="min-w-0 shrink truncate font-medium">Absent</span>
+            </HourBlock>
+          </div>
+        </CardContent>
+      </Card>
+
+      <ComponentDoc
+        meta={hourBlockMeta}
+        guidelinesDescription="Règles d'utilisation du bloc d'heure (couleur du type, origine au filet, rôle sur l'événement)"
+        antiPatternsDescription="Pièges à éviter (couleurs en CSS à part, absence par opacité)"
+        examplesDescription="Patterns d'utilisation du composant HourBlock"
+      />
     </>
   )
 }

@@ -6,6 +6,7 @@ import { createRef } from 'react'
 import type { Event, UseUpdateEventOptions } from '@/hooks/useEvents'
 import { getEventPublicUrl } from '@/hooks/useEvents'
 import { setOrgTimezone } from '@/lib/orgTime'
+import { toast } from 'sonner'
 // Toast is auto-mocked via global setup (vi.mock('sonner'))
 
 // Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
@@ -66,6 +67,14 @@ vi.mock('@/contexts/NavigationBlockerContext', () => ({
 // Tiptap/ProseMirror est inutilisable sous jsdom — cf. @/test/mockRichTextEditor.
 vi.mock('@/components/ui/rich-text-editor', () => import('@/test/mockRichTextEditor'))
 
+// Types d'heures : un seul par défaut (aucun champ rendu) ; les tests du type en posent deux.
+const hourTypesMock = vi.hoisted(() => ({
+  list: [{ id: 'hour-type-default', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }] as import('@timepick/shared').HourType[],
+  fetchReclassification: vi.fn(),
+}))
+vi.mock('@/hooks/useHourTypes', () => ({ useHourTypes: () => ({ data: hourTypesMock.list }) }))
+vi.mock('@/hooks/useHours', () => ({ useFetchReclassification: () => hourTypesMock.fetchReclassification }))
+
 describe('EventDetailsTab', () => {
   const mockEvent: Event = {
     id: '123',
@@ -74,6 +83,7 @@ describe('EventDetailsTab', () => {
     isPublished: false,
     opensAt: null,
     hasCustomInvitation: false,
+    hourTypeId: 'hour-type-default',
     periodStart: null,
     periodEnd: null,
     createdAt: '2026-01-26T10:00:00Z',
@@ -446,7 +456,7 @@ describe('EventDetailsTab', () => {
 
       await pickOpensAtHour('02')
 
-      expect(screen.getByRole('alert')).toHaveTextContent("02h30 n'existe pas le 29/03/2026 (changement d'heure)")
+      expect(screen.getByRole('alert')).toHaveTextContent("02:30 n'existe pas le 29/03/2026 (changement d'heure)")
       expect(screen.getByTestId('opensAt-input')).toHaveAttribute('aria-describedby', 'opensAt-error opensAt-hours-note')
       await act(async () => {
         expect(await ref.current?.save()).toBe(false)
@@ -502,6 +512,7 @@ describe('Event Public URL', () => {
     isPublished: false,
     opensAt: null,
     hasCustomInvitation: false,
+    hourTypeId: 'hour-type-default',
     periodStart: null,
     periodEnd: null,
     createdAt: '2026-01-26T10:00:00Z',
@@ -568,6 +579,7 @@ describe('Event Public URL', () => {
       isPublished: false,
       opensAt: null,
       hasCustomInvitation: false,
+      hourTypeId: 'hour-type-default',
       periodStart: null,
       periodEnd: null,
       createdAt: '2026-01-26T10:00:00Z',
@@ -619,5 +631,126 @@ describe('Event Public URL', () => {
     })
 
     writeTextSpy.mockRestore()
+  })
+})
+
+describe('EventDetailsTab — type d’heures (FR90, FR91)', () => {
+  const event: Event = {
+    id: 'evt-1',
+    name: 'Kermesse',
+    description: null,
+    isPublished: true,
+    opensAt: null,
+    hasCustomInvitation: false,
+    hourTypeId: 'hour-type-default',
+    createdAt: '2026-01-26T10:00:00Z',
+    updatedAt: '2026-01-26T10:00:00Z',
+  }
+  const ONE_TYPE = [{ id: 'hour-type-default', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }]
+  const TWO_TYPES = [...ONE_TYPE, { id: 'ht-asso', name: 'Associatives', code: 'A', color: 'amber' as const, isDefault: false }]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    hourTypesMock.list = TWO_TYPES
+    mockUpdateEvent.mockResolvedValue({ ...event, hourTypeId: 'ht-asso', updatedAt: '2026-01-26T12:00:00Z' })
+  })
+
+  async function changeTypeAndSave() {
+    const ref = createRef<EventDetailsTabRef>()
+    render(<EventDetailsTab ref={ref} event={event} />)
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Associatives' }))
+    let saved: boolean | undefined
+    await act(async () => {
+      saved = await ref.current?.save()
+    })
+    return saved
+  }
+
+  it('un seul type : aucun champ rendu', () => {
+    hourTypesMock.list = ONE_TYPE
+    render(<EventDetailsTab event={event} />)
+    expect(screen.queryByText("Type d'heures")).not.toBeInTheDocument()
+  })
+
+  it('deux types : le type de l’événement est sélectionné', () => {
+    render(<EventDetailsTab event={event} />)
+    expect(screen.getByRole('radiogroup', { name: "Type d'heures" })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Heures' })).toBeChecked()
+  })
+
+  it('sans heures réalisées : enregistrement direct, sans confirmation', async () => {
+    hourTypesMock.fetchReclassification.mockResolvedValue({ minutes: 0, hours: 0 })
+    expect(await changeTypeAndSave()).toBe(true)
+    expect(hourTypesMock.fetchReclassification).toHaveBeenCalledWith({ eventId: 'evt-1' })
+    expect(mockUpdateEvent).toHaveBeenCalledWith('evt-1', expect.objectContaining({ hourTypeId: 'ht-asso' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('avec heures réalisées : confirmation chiffrée, puis enregistrement', async () => {
+    hourTypesMock.fetchReclassification.mockResolvedValue({ minutes: 1080, hours: 18 })
+    expect(await changeTypeAndSave()).toBe(false)
+    expect(mockUpdateEvent).not.toHaveBeenCalled()
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Changer le type de cet événement ?' })
+    expect(dialog).toHaveTextContent("18h réalisées passeront du type Heures au type Associatives, dans tous les exercices.")
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Changer le type' }))
+
+    expect(mockUpdateEvent).toHaveBeenCalledWith('evt-1', expect.objectContaining({ hourTypeId: 'ht-asso' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
+  it('type inchangé : ni vérification ni hourTypeId envoyé', async () => {
+    const ref = createRef<EventDetailsTabRef>()
+    render(<EventDetailsTab ref={ref} event={event} />)
+    fireEvent.change(screen.getByLabelText(/nom de l'événement/i), { target: { value: 'Kermesse 2026' } })
+    await act(async () => {
+      await ref.current?.save()
+    })
+    expect(hourTypesMock.fetchReclassification).not.toHaveBeenCalled()
+    expect(mockUpdateEvent.mock.calls[0][1]).not.toHaveProperty('hourTypeId')
+  })
+
+  it('changer seulement le type rend le formulaire modifié (bouton Enregistrer actif)', async () => {
+    const onDirtyChange = vi.fn()
+    render(<EventDetailsTab event={event} onDirtyChange={onDirtyChange} />)
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Associatives' }))
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true))
+  })
+
+  it('vérification en échec : message, rien d’enregistré ; un nouvel essai repart', async () => {
+    hourTypesMock.fetchReclassification.mockRejectedValueOnce(new Error('réseau'))
+    const ref = createRef<EventDetailsTabRef>()
+    render(<EventDetailsTab ref={ref} event={event} />)
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Associatives' }))
+
+    await act(async () => {
+      expect(await ref.current!.save()).toBe(false)
+    })
+    expect(vi.mocked(toast.error)).toHaveBeenCalled()
+    expect(mockUpdateEvent).not.toHaveBeenCalled()
+
+    hourTypesMock.fetchReclassification.mockResolvedValue({ minutes: 0, hours: 0 })
+    await act(async () => {
+      expect(await ref.current!.save()).toBe(true)
+    })
+    expect(hourTypesMock.fetchReclassification).toHaveBeenCalledTimes(2)
+    expect(mockUpdateEvent).toHaveBeenCalledTimes(1)
+  })
+
+  it('deux enregistrements pendant la vérification : une seule lecture, un seul envoi', async () => {
+    const pending = Promise.withResolvers<{ minutes: number; hours: number }>()
+    hourTypesMock.fetchReclassification.mockReturnValue(pending.promise)
+    const ref = createRef<EventDetailsTabRef>()
+    render(<EventDetailsTab ref={ref} event={event} />)
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Associatives' }))
+
+    await act(async () => {
+      const first = ref.current!.save()
+      expect(await ref.current!.save()).toBe(false)
+      pending.resolve({ minutes: 0, hours: 0 })
+      expect(await first).toBe(true)
+    })
+    expect(hourTypesMock.fetchReclassification).toHaveBeenCalledTimes(1)
+    expect(mockUpdateEvent).toHaveBeenCalledTimes(1)
   })
 })

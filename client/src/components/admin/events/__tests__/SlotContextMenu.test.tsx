@@ -153,6 +153,7 @@ describe('SlotContextMenu', () => {
       updatedAt: '2026-01-01T00:00:00Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     }
 
     it('rend le menu événement pour un créneau réservé non annulé sans crasher (F9)', () => {

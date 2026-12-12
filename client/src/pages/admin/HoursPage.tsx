@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { createColumnHelper, type ColumnDef } from '@tanstack/react-table'
-import type { MemberHoursRow } from '@timepick/shared'
+import type { HourType, MemberHoursRow } from '@timepick/shared'
 import { CalendarRange } from 'lucide-react'
 import { ExportButton } from '@/components/admin/ExportButton'
+import { AddHoursSheet, MemberHoursSheet, type HoursMember } from '@/components/admin/MemberHoursSheet'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Badge } from '@/components/ui/badge'
 import { Banner, BannerDescription } from '@/components/ui/banner'
@@ -18,10 +19,11 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useExercises } from '@/hooks/useExercises'
 import { useHours } from '@/hooks/useHours'
 import { formatIsoDay } from '@/lib/datetime'
+import { hasSeveralHourTypes } from '@/lib/hourTypes'
 import { formatMinutes } from '@/lib/formatMinutes'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 
-const EXERCISES_SETTINGS_HREF = '/admin/settings?tab=exercises'
+const HOURS_SETTINGS_HREF = '/admin/settings?tab=hours'
 const EXERCISE_PARAM = 'exerciseId'
 
 const columnHelper = createColumnHelper<MemberHoursRow>()
@@ -29,52 +31,87 @@ const columnHelper = createColumnHelper<MemberHoursRow>()
 /** Chiffres tabulaires : les valeurs d'une colonne se comparent d'un coup d'œil. */
 const numericCell = 'tabular-nums'
 
-// `accessor()` et non `display()` : seul un accesseur rend la colonne triable.
-// La recherche ne porte que sur les noms (`enableGlobalFilter: false` sur les
-// nombres : taper « 1 » ne doit pas retenir chaque membre à 1 absence).
-const columns = [
-  columnHelper.accessor('firstName', {
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Prénom" />,
-    cell: ({ getValue }) => <span className="font-medium">{getValue()}</span>,
-    meta: { label: 'Prénom' },
-    enableHiding: false,
-  }),
-  // Nom absent : `undefined`, rangé en dernier dans les deux sens, comme le
-  // serveur (`NULLS LAST`) ; une chaîne vide passerait en tête en croissant.
-  columnHelper.accessor((row) => row.lastName ?? undefined, {
-    id: 'lastName',
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Nom" />,
-    cell: ({ getValue }) => getValue() ?? <span className="text-muted-foreground">—</span>,
-    meta: { label: 'Nom' },
-    sortUndefined: 'last',
-  }),
-  columnHelper.accessor('realizedSlots', {
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Créneaux réalisés" />,
-    cell: ({ getValue }) => <span className={numericCell}>{getValue()}</span>,
-    // Colonne secondaire masquée sous md : sur mobile, les heures restent visibles sans défilement.
-    meta: { label: 'Créneaux réalisés', className: 'hidden md:table-cell' },
-    enableGlobalFilter: false,
-  }),
-  // Tri sur les minutes : l'unité canonique, jamais la chaîne affichée.
-  columnHelper.accessor((row) => row.realized.minutes, {
-    id: 'realizedMinutes',
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Heures réalisées" />,
-    cell: ({ getValue }) => <span className={numericCell}>{formatMinutes(getValue())}</span>,
-    meta: { label: 'Heures réalisées' },
-    enableGlobalFilter: false,
-  }),
-  columnHelper.accessor('absences', {
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Absences" />,
-    cell: ({ getValue }) => <span className={numericCell}>{getValue()}</span>,
-    meta: { label: 'Absences' },
-    enableGlobalFilter: false,
-  }),
-  // Le helper type chaque colonne par sa valeur ; DataTable attend une liste
-  // homogène. Les cellules ne lisent que leur propre `getValue()`.
-] as Array<ColumnDef<MemberHoursRow, unknown>>
+/** Membre d'une ligne du tableau, pour le panneau de ses heures. */
+const memberOf = (row: MemberHoursRow): HoursMember => ({
+  id: row.userId,
+  name: [row.firstName, row.lastName].filter(Boolean).join(' '),
+})
 
 /**
- * Tableau des heures par membre (`/admin/heures`, FR69–FR70).
+ * Colonnes du tableau : une par type d'heures (AD-5, FR101), entre les
+ * créneaux réalisés et les absences ; avec un seul type, la seule colonne
+ * « Heures réalisées » d'avant les types (D5).
+ *
+ * `accessor()` et non `display()` : seul un accesseur rend la colonne triable.
+ * La recherche ne porte que sur les noms (`enableGlobalFilter: false` sur les
+ * nombres : taper « 1 » ne doit pas retenir chaque membre à 1 absence).
+ */
+function buildColumns(
+  hourTypes: HourType[],
+  openMember: (row: MemberHoursRow) => void,
+): Array<ColumnDef<MemberHoursRow, unknown>> {
+  const severalTypes = hasSeveralHourTypes(hourTypes)
+  // Tri sur les minutes : l'unité canonique, jamais la chaîne affichée.
+  const typeColumns = hourTypes.map((type) => {
+    const title = severalTypes ? type.name : 'Heures réalisées'
+    return columnHelper.accessor((row) => row.totals.find((t) => t.hourTypeId === type.id)?.total.minutes ?? 0, {
+      id: severalTypes ? `type-${type.id}` : 'realizedMinutes',
+      header: ({ column }) => <DataTableColumnHeader column={column} title={title} />,
+      cell: ({ getValue }) => <span className={numericCell}>{formatMinutes(getValue())}</span>,
+      meta: { label: title },
+      enableGlobalFilter: false,
+    })
+  })
+
+  return [
+    columnHelper.accessor('firstName', {
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Prénom" />,
+      // Bouton focalisable : la ligne s'ouvre au clavier (le clic sur la ligne en est le raccourci souris).
+      cell: ({ row, getValue }) => (
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto min-h-6 p-0 font-medium"
+          aria-label={`Heures de ${memberOf(row.original).name}`}
+          onClick={() => openMember(row.original)}
+        >
+          {getValue()}
+        </Button>
+      ),
+      meta: { label: 'Prénom' },
+      enableHiding: false,
+    }),
+    // Nom absent : `undefined`, rangé en dernier dans les deux sens, comme le
+    // serveur (`NULLS LAST`) ; une chaîne vide passerait en tête en croissant.
+    columnHelper.accessor((row) => row.lastName ?? undefined, {
+      id: 'lastName',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Nom" />,
+      cell: ({ getValue }) => getValue() ?? <span className="text-muted-foreground">—</span>,
+      meta: { label: 'Nom' },
+      sortUndefined: 'last',
+    }),
+    columnHelper.accessor('realizedSlots', {
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Créneaux réalisés" />,
+      cell: ({ getValue }) => <span className={numericCell}>{getValue()}</span>,
+      // Colonne secondaire masquée sous md : une colonne de moins sur mobile ; à partir de deux
+      // types, le tableau défile horizontalement dans son cadre.
+      meta: { label: 'Créneaux réalisés', className: 'hidden md:table-cell' },
+      enableGlobalFilter: false,
+    }),
+    ...typeColumns,
+    columnHelper.accessor('absences', {
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Absences" />,
+      cell: ({ getValue }) => <span className={numericCell}>{getValue()}</span>,
+      meta: { label: 'Absences' },
+      enableGlobalFilter: false,
+    }),
+    // Le helper type chaque colonne par sa valeur ; DataTable attend une liste
+    // homogène. Les cellules ne lisent que leur propre `getValue()`.
+  ] as Array<ColumnDef<MemberHoursRow, unknown>>
+}
+
+/**
+ * Tableau des heures par membre (`/admin/heures`, FR69–FR71, FR101).
  *
  * Le serveur résout l'exercice affiché (AD-9) : sans choix explicite, c'est la
  * référence ; le choix de l'admin vit dans l'URL (`?exerciseId=`) pour
@@ -89,6 +126,12 @@ export default function HoursPage() {
   const exercisesQuery = useExercises()
   const hoursQuery = useHours(requestedId)
   const exercises = useMemo(() => exercisesQuery.data ?? [], [exercisesQuery.data])
+  const hourTypes = hoursQuery.data?.hourTypes
+  const [openMember, setOpenMember] = useState<HoursMember | null>(null)
+  const [adding, setAdding] = useState(false)
+  // Repère du focus quand le panneau d'un membre sorti du tableau se ferme.
+  const addRef = useRef<HTMLButtonElement>(null)
+  const columns = useMemo(() => buildColumns(hourTypes ?? [], (row) => setOpenMember(memberOf(row))), [hourTypes])
 
   const selectExercise = (id: string) => {
     setSearchParams(
@@ -135,7 +178,7 @@ export default function HoursPage() {
         </CardHeader>
         <CardContent className="flex justify-center">
           <Button asChild>
-            <Link to={EXERCISES_SETTINGS_HREF}>Créer un exercice</Link>
+            <Link to={HOURS_SETTINGS_HREF}>Créer un exercice</Link>
           </Button>
         </CardContent>
       </Card>
@@ -160,8 +203,8 @@ export default function HoursPage() {
         <BannerDescription>
           Aucun exercice de référence n'est désigné. Choisissez un exercice ci-dessus pour afficher ses heures, ou
           désignez une référence dans{' '}
-          <Link to={EXERCISES_SETTINGS_HREF} className="font-medium underline underline-offset-4">
-            Paramètres → Exercices
+          <Link to={HOURS_SETTINGS_HREF} className="font-medium underline underline-offset-4">
+            Paramètres → Heures
           </Link>
           .
         </BannerDescription>
@@ -174,6 +217,7 @@ export default function HoursPage() {
         columns={columns}
         data={rows}
         getRowId={(row) => row.userId}
+        onRowClick={(row) => setOpenMember(memberOf(row))}
         searchPlaceholder="Rechercher un membre…"
         // L'exercice exporté est celui que le serveur a résolu pour ce
         // tableau, jamais le paramètre d'URL (absent quand la référence s'applique).
@@ -182,7 +226,7 @@ export default function HoursPage() {
         // résultat : deux causes, deux phrases.
         emptyMessage={
           rows.length === 0
-            ? 'Aucune réservation réalisée ni absence dans cet exercice.'
+            ? 'Aucune heure réalisée ni absence dans cet exercice.'
             : 'Aucun membre ne correspond à la recherche.'
         }
       />
@@ -190,11 +234,17 @@ export default function HoursPage() {
   }
 
   return (
-    <AdminLayout>
+    <AdminLayout
+      pageActions={
+        <Button ref={addRef} onClick={() => setAdding(true)}>
+          Ajouter des heures
+        </Button>
+      }
+    >
       <div className="space-y-6">
         <Typography variant="body-sm" color="muted">
-          Créneaux terminés des événements publiés, par membre. Un créneau compte dans l'exercice où il commence ; une
-          absence n'entre pas dans les heures.
+          Créneaux terminés des événements publiés et heures déclarées, par membre. Une heure compte dans l'exercice où
+          elle commence ; une absence n'entre pas dans les heures.
         </Typography>
 
         {exercises.length > 0 && !exercisesQuery.isError && (
@@ -227,6 +277,13 @@ export default function HoursPage() {
 
         {content}
       </div>
+      <MemberHoursSheet
+        member={openMember}
+        exercise={exercise}
+        onClose={() => setOpenMember(null)}
+        focusFallback={() => addRef.current}
+      />
+      <AddHoursSheet open={adding} onClose={() => setAdding(false)} />
     </AdminLayout>
   )
 }

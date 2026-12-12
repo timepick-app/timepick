@@ -158,5 +158,9 @@ describe('TimePicker', () => {
     )
     expect(onChange).toHaveBeenLastCalledWith('14:30')
     expect(screen.getByRole('button', { name: /Heure de début/ })).toHaveTextContent('14:30')
+    // Les minutes terminent la saisie : la liste se ferme, le focus revient au champ
+    // (au clavier, Tab mène ensuite au champ suivant au lieu de boucler dans les colonnes).
+    expect(screen.queryByRole('listbox', { name: 'Minutes' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Heure de début/ })).toHaveFocus()
   })
 })

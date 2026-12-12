@@ -14,6 +14,7 @@ describe('Slot Helpers', () => {
     updatedAt: '2026-01-01T00:00:00Z',
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
   }
 
   describe('getAvailabilityStatus', () => {

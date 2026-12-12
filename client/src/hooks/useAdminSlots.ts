@@ -3,6 +3,7 @@ import api from '../services/api'
 import { usePollingConfig } from './usePollingConfig'
 import { toast } from 'sonner'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import { invalidateReclassifiedHours } from '@/hooks/useHours'
 import type { AttendanceResult, AttendanceUpdate } from '@timepick/shared'
 import type { Slot } from '@/types/slot'
 
@@ -17,6 +18,8 @@ export interface CreateSlotInput {
   endTime: string
   capacity: number
   description?: string
+  /** Absent ou `null` : comme l'événement. */
+  hourTypeId?: string | null
 }
 
 /**
@@ -38,6 +41,8 @@ export interface UpdateSlotInput {
   endTime?: string
   capacity?: number
   description?: string
+  /** `null` remet « comme l'événement » ; absent = inchangé. */
+  hourTypeId?: string | null
   notifyBookings?: boolean
   onSuccess?: () => void
 }
@@ -107,6 +112,8 @@ export const useAdminSlots = (eventId: string) => {
       return { slot: responseData.data as Slot, notified: (responseData.notified ?? 0) as number, failed: (responseData.failed ?? 0) as number }
     },
     onSuccess: (_data, variables) => {
+      // Type changé : les réservations du créneau changent de type.
+      if (variables.data.hourTypeId !== undefined) invalidateReclassifiedHours(queryClient)
       queryClient.invalidateQueries({ queryKey: ['slots', eventId] })
       queryClient.invalidateQueries({ queryKey: ['invitation-eligibility', eventId] })
       // Invalidate public-slot queries so calendar updates immediately
@@ -179,8 +186,9 @@ export const useAdminSlots = (eventId: string) => {
 
   // Mutation de présence (marquer absent / rétablir). Relecture en `onSettled`,
   // succès OU échec : un 409 BOOKING_NOT_ACCOUNTABLE ou un 404 signifie que la
-  // liste affichée est périmée. Le tableau des heures et l'agenda membre
-  // changent avec la présence : leurs requêtes sont invalidées aussi.
+  // liste affichée est périmée. Le tableau des heures, le détail d'un membre et
+  // les heures du membre (Mon agenda, Mes heures) changent avec la présence :
+  // leurs requêtes sont invalidées aussi.
   //
   // Toasts en bas à GAUCHE : le marquage se fait panneau ouvert, et ce panneau
   // est ancré à droite ; à la position globale (bas droite), le toast couvrait
@@ -194,8 +202,10 @@ export const useAdminSlots = (eventId: string) => {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['slots', eventId] })
-      queryClient.invalidateQueries({ queryKey: ['admin', 'hours'] })
       queryClient.invalidateQueries({ queryKey: ['me', 'slots'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'hours'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+      queryClient.invalidateQueries({ queryKey: ['me', 'hours'] })
     },
     onSuccess: (result, { name }) => {
       if (!result.changed) {

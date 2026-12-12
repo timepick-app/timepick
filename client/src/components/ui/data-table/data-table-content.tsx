@@ -26,7 +26,20 @@ interface DataTableContentProps<TData> {
   emptyMessage?: ReactNode
   /** Active la ligne au double-clic souris (row.original). undefined = inactif. Ignoré depuis un contrôle interactif. */
   onRowActivate?: (row: TData) => void
+  /**
+   * Active la ligne au clic simple (row.original). Raccourci souris : la ligne
+   * doit aussi porter un contrôle focalisable faisant la même chose (clavier).
+   * Ignoré depuis un contrôle interactif.
+   */
+  onRowClick?: (row: TData) => void
 }
+
+/** État de tri (`column.getIsSorted()`) annoncé par l'en-tête (`aria-sort`). */
+const ARIA_SORT = { asc: "ascending", desc: "descending", false: "none" } as const
+
+/** Clic venu d'un contrôle de la ligne (case, menu, lien) : il garde son propre rôle. */
+const fromControl = (target: EventTarget) =>
+  (target as HTMLElement).closest('button, a, input, select, textarea, label, [role="checkbox"], [role="combobox"], [role="option"], [role="menuitem"]') !== null
 
 /**
  * Corps de table partagé (en-têtes + lignes) avec états erreur / chargement /
@@ -43,6 +56,7 @@ export function DataTableContent<TData>({
   onRetry,
   emptyMessage = "Aucun résultat.",
   onRowActivate,
+  onRowClick,
 }: DataTableContentProps<TData>) {
   return (
     <Table>
@@ -53,6 +67,7 @@ export function DataTableContent<TData>({
               <TableHead
                 key={header.id}
                 colSpan={header.colSpan}
+                aria-sort={header.column.getCanSort() ? ARIA_SORT[`${header.column.getIsSorted()}`] : undefined}
                 className={cn(header.column.columnDef.meta?.className)}
               >
                 {header.isPlaceholder
@@ -98,13 +113,20 @@ export function DataTableContent<TData>({
             <TableRow
               key={row.id}
               data-state={row.getIsSelected() && "selected"}
-              className={cn(onRowActivate && "cursor-cell")}
+              className={cn(onRowActivate && "cursor-cell", onRowClick && "cursor-pointer")}
               onDoubleClick={
                 onRowActivate
                   ? (event) => {
                       // Ignore le double-clic depuis un contrôle interactif (checkbox, menu).
                       if ((event.target as HTMLElement).closest('button, a')) return
                       onRowActivate(row.original)
+                    }
+                  : undefined
+              }
+              onClick={
+                onRowClick
+                  ? (event) => {
+                      if (!fromControl(event.target)) onRowClick(row.original)
                     }
                   : undefined
               }

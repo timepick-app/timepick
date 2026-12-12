@@ -28,6 +28,7 @@ function createMockSlot(overrides: Partial<Slot> = {}): Slot {
     updatedAt: now.toISOString(),
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
     ...overrides,
   }
 }
@@ -304,7 +305,7 @@ describe('StatusBanner', () => {
     })
 
     it('lit jour, « 1er », minuit et heure dans le fuseau de l’organisation', () => {
-      // 31 mars 22:00Z = 1er avril 00h00 à Paris (CEST) = 31 mars 18h00 à Toronto (EDT).
+      // 31 mars 22:00Z = 1er avril 00:00 à Paris (CEST) = 31 mars 18:00 à Toronto (EDT).
       const opensAt = '2026-03-31T22:00:00Z'
       const slots: Slot[] = [
         createMockSlot({ startTime: '2026-04-02T08:00:00Z', endTime: '2026-04-02T09:00:00Z' }),
@@ -317,7 +318,7 @@ describe('StatusBanner', () => {
       setOrgTimezone('America/Toronto')
       try {
         render(<StatusBanner slots={slots} opensAt={opensAt} />)
-        expect(screen.getByText(/Les inscriptions ouvrent le 31 mars 2026 à 18h00$/)).toBeInTheDocument()
+        expect(screen.getByText(/Les inscriptions ouvrent le 31 mars 2026 à 18:00$/)).toBeInTheDocument()
       } finally {
         setOrgTimezone('Europe/Paris')
       }
@@ -415,7 +416,7 @@ describe('StatusBanner', () => {
 
     it('handles first day of month with "1er" formatting', () => {
       const now = new Date()
-      // 1er du mois suivant, 08h30Z (09h30 ou 10h30 à Paris).
+      // 1er du mois suivant, 08:30Z (09:30 ou 10:30 à Paris).
       const firstOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 8, 30))
       const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
 

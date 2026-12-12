@@ -11,32 +11,32 @@ vi.mock('@/hooks/useMediaQuery', () => ({
 describe('MemberEventStickyHeader (Story 1.5 AC2 + Story 1.6 AC1)', () => {
   it('affiche {nom} · {période} quand periodFormatted est fourni', () => {
     render(
-      <MemberEventStickyHeader
+      <MemberEventStickyHeader onDeclareHours={() => {}}
         eventName="Fête de l'école"
         periodFormatted="2 avril 2026"
         eventReservations={[]}
       />,
     )
-    expect(screen.getByText("Fête de l'école")).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: "Fête de l'école" })).toBeInTheDocument()
     const period = screen.getByTestId('event-period')
     expect(period).toHaveTextContent('2 avril 2026')
   })
 
   it('affiche seulement le nom quand periodFormatted est null (aucun créneau actif)', () => {
     render(
-      <MemberEventStickyHeader
+      <MemberEventStickyHeader onDeclareHours={() => {}}
         eventName="Événement vide"
         periodFormatted={null}
         eventReservations={[]}
       />,
     )
-    expect(screen.getByText('Événement vide')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Événement vide' })).toBeInTheDocument()
     expect(screen.queryByTestId('event-period')).toBeNull()
   })
 
   it("ne contient aucun avatar / menu utilisateur / lien de connexion (AC2, UX-DR2)", () => {
     const { container } = render(
-      <MemberEventStickyHeader
+      <MemberEventStickyHeader onDeclareHours={() => {}}
         eventName="Événement"
         periodFormatted="Période"
         eventReservations={[]}
@@ -52,7 +52,7 @@ describe('MemberEventStickyHeader (Story 1.5 AC2 + Story 1.6 AC1)', () => {
 
   it('rend le badge « Mes réservations » (Story 1.6 AC1)', () => {
     render(
-      <MemberEventStickyHeader
+      <MemberEventStickyHeader onDeclareHours={() => {}}
         eventName="Événement"
         periodFormatted="Période"
         eventReservations={[]}
@@ -65,7 +65,7 @@ describe('MemberEventStickyHeader (Story 1.5 AC2 + Story 1.6 AC1)', () => {
 
   it('utilise z-40 (strictement sous le header mobile AppShell z-50) et sticky top-0', () => {
     const { container } = render(
-      <MemberEventStickyHeader
+      <MemberEventStickyHeader onDeclareHours={() => {}}
         eventName="Événement"
         periodFormatted="Période"
         eventReservations={[]}
@@ -81,7 +81,7 @@ describe('MemberEventStickyHeader (Story 1.5 AC2 + Story 1.6 AC1)', () => {
 
   it('rend le nom de l\'événement en <h1> (titre de page — résolution double-h1)', () => {
     render(
-      <MemberEventStickyHeader
+      <MemberEventStickyHeader onDeclareHours={() => {}}
         eventName="Fête de la lune"
         periodFormatted="Période"
         eventReservations={[]}

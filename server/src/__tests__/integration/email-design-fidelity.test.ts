@@ -86,7 +86,7 @@ const CASES: FidelityCase[] = [
       expiration_date: EXPIRATION,
       is_admin: 'false',
     },
-    hasButton: true, // « Accéder à mon espace »
+    hasButton: true, // « Me connecter »
   },
   {
     file: 'email-cancellation_confirmation-designed.html',

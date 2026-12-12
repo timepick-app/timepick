@@ -5,6 +5,8 @@ import { exerciseNotFound } from '../services/exercises.service'
 import { NotFoundError } from '../errors/NotFoundError'
 import { ValidationError } from '../errors/ValidationError'
 import { ERROR_CODES } from '@timepick/shared'
+import * as hourEntriesService from '../services/hour-entries.service'
+import * as hourTypesService from '../services/hour-types.service'
 import {
   patchMeProfileSchema,
   formatZodError
@@ -94,39 +96,46 @@ export const updateMyProfile = async (
 }
 
 /**
- * Lister les créneaux réservés du membre courant (à venir + passés paginés) et
- * ses heures réalisées sur un exercice.
- * GET /api/me/slots?cursor=<ISO>|<uuid>&exerciseId=<uuid>
+ * Lister les créneaux à venir réservés par le membre courant.
+ * GET /api/me/slots
  *
- * Curseur composite optionnel : STRING OPAQUE `"<ISO 8601 UTC>|<slot-uuid>"` du dernier
- * élément `past` de la page précédente. Absent = page 1. Format invalide → 400
- * « Curseur invalide » (AC7). `exerciseId` absent = exercice de référence, ou
- * total depuis le début sans référence ; inconnu ou mal formé → 404
- * `EXERCISE_NOT_FOUND`. 401 délégué à `requireAuth`.
+ * Les créneaux passés et les heures vivent dans `GET /api/me/hours`. 401
+ * délégué à `requireAuth`.
  */
 export const getMySlots = async (
   req: Request,
   res: Response
 ): Promise<void> => {
   try {
-    const userId = req.user!.userId
-    const cursor = parseCursor(req.query.cursor)
-    const result = await meService.getMySlots(userId, cursor, parseExerciseId(req.query.exerciseId))
+    const result = await meService.getMySlots(req.user!.userId)
     res.json({ data: result })
   } catch (err) {
-    // ValidationError = curseur invalide (AC7) → 400 explicite.
-    if (err instanceof ValidationError) {
-      res.status(400).json({ error: err.message, code: err.code })
-      return
-    }
-    if (err instanceof NotFoundError) {
-      res.status(404).json({ error: err.message, code: err.code })
-      return
-    }
     console.error('[MeSlots] Error fetching member slots:', err)
     res
       .status(500)
       .json({ error: 'Erreur lors de la récupération des créneaux' })
+  }
+}
+
+/**
+ * Heures du membre courant sur un exercice, par type (AD-5), et leurs lignes.
+ * GET /api/me/hours?exerciseId=<uuid>
+ *
+ * `exerciseId` absent = exercice de référence, ou depuis le début sans
+ * référence ; inconnu ou mal formé → 404 `EXERCISE_NOT_FOUND`. 401 délégué à
+ * `requireAuth`. Réponse `{ data: MyHours }`.
+ */
+export const getMyHours = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const result = await meService.getMyHours(req.user!.userId, parseExerciseId(req.query.exerciseId))
+    res.json({ data: result })
+  } catch (err) {
+    if (err instanceof NotFoundError) {
+      res.status(404).json({ error: err.message, code: err.code })
+      return
+    }
+    console.error('[MeHours] Error fetching member hours:', err)
+    res.status(500).json({ error: 'Erreur lors de la récupération des heures' })
   }
 }
 
@@ -167,27 +176,31 @@ export const getMyAvailableSlots = async (
   }
 }
 
+
 /**
- * Parse le curseur de pagination `?cursor=<ISO>|<uuid>` en `{ start: Date; id: string } | null`.
- *
- * - `undefined` / `null` / `''` → `null` (page 1, pas de curseur).
- * - Valeur non-string → lève `ValidationError('Curseur invalide')` (rejette `?cursor[0]=`).
- * - Format attendu : `<ISO 8601 UTC stricte>|<id non vide>`. Toute autre forme →
- *   `ValidationError('Curseur invalide')` → 400.
- *
- * Helper privé (hors export) — seul `getMySlots` l'utilise.
+ * Types d'heures, dans l'ordre `position, created_at` (AD-5) : champ Type du
+ * formulaire de déclaration, quel que soit l'exercice affiché.
+ * GET /api/me/hour-types
  */
-function parseCursor(raw: unknown): { start: Date; id: string } | null {
-  if (raw == null || raw === '') return null
-  if (typeof raw !== 'string') throw new ValidationError('Curseur invalide')
-  const pipeIdx = raw.indexOf('|')
-  if (pipeIdx === -1) throw new ValidationError('Curseur invalide')
-  const isoPart = raw.slice(0, pipeIdx)
-  const idPart = raw.slice(pipeIdx + 1)
-  if (!idPart) throw new ValidationError('Curseur invalide')
-  const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
-  if (!ISO_RE.test(isoPart)) throw new ValidationError('Curseur invalide')
-  const date = new Date(isoPart)
-  if (Number.isNaN(date.getTime())) throw new ValidationError('Curseur invalide')
-  return { start: date, id: idPart }
+export const getMyHourTypes = async (_req: Request, res: Response): Promise<void> => {
+  try {
+    res.json({ data: await hourTypesService.listTypes() })
+  } catch (err) {
+    console.error('[MeHourTypes] Error fetching hour types:', err)
+    res.status(500).json({ error: "Erreur lors de la récupération des types d'heures" })
+  }
+}
+
+/**
+ * Type et durée de la dernière heure déclarée par le membre (valeurs par
+ * défaut du formulaire), `null` sans déclaration.
+ * GET /api/me/hour-entries/last
+ */
+export const getMyLastHourEntry = async (req: Request, res: Response): Promise<void> => {
+  try {
+    res.json({ data: await hourEntriesService.getLastHourEntry(req.user!.userId) })
+  } catch (err) {
+    console.error('[MeHourEntries] Error fetching last entry:', err)
+    res.status(500).json({ error: 'Erreur lors de la récupération de la dernière déclaration' })
+  }
 }

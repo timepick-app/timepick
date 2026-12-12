@@ -139,7 +139,7 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
     <mj-text padding-bottom="8px">`,
     afterIntroBeforeSig: `</mj-text>
     <!-- INTRO:END -->
-    <mj-button href="{{magic_link}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
+    <mj-button href="{{magic_link}}" font-weight="bold" padding="20px 0">Me connecter</mj-button>
     <!-- SIG:START -->
     <mj-text color="#999999" font-size="13px" align="center" padding-top="0">`,
     after: `</mj-text>
@@ -155,6 +155,7 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
     afterIntroBeforeSig: `</mj-text>
     <!-- INTRO:END -->
     <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Gérer ma réservation</mj-button>
+    <mj-text align="center" padding-top="0" padding-bottom="16px"><a href="{{member_space_url}}" style="display:inline-block;padding:6px 0;color:#333333;text-decoration:underline">Mon espace</a></mj-text>
     <!-- SIG:START -->
     <mj-text color="#999999" font-size="13px" align="center" padding-top="0">`,
     after: `</mj-text>
@@ -169,7 +170,8 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
     <mj-text padding-bottom="8px">`,
     afterIntroBeforeSig: `</mj-text>
     <!-- INTRO:END -->
-    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
+    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Ouvrir la page de connexion</mj-button>
+    <mj-text align="center" padding-top="0" padding-bottom="16px"><a href="{{member_space_url}}" style="display:inline-block;padding:6px 0;color:#333333;text-decoration:underline">Mon espace</a></mj-text>
     <!-- SIG:START -->
     <mj-text color="#999999" font-size="13px" align="center" padding-top="0">`,
     after: `</mj-text>
@@ -184,7 +186,7 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
     <mj-text padding-bottom="8px">`,
     afterIntroBeforeSig: `</mj-text>
     <!-- INTRO:END -->
-    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
+    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Ouvrir la page de connexion</mj-button>
     <!-- SIG:START -->
     <mj-text color="#999999" font-size="13px" align="center" padding-top="0">`,
     after: `</mj-text>
@@ -199,7 +201,7 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
     <mj-text padding-bottom="8px">`,
     afterIntroBeforeSig: `</mj-text>
     <!-- INTRO:END -->
-    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
+    <mj-button href="{{member_space_url}}" font-weight="bold" padding="20px 0">Mon espace</mj-button>
     <!-- SIG:START -->
     <mj-text color="#999999" font-size="13px" align="center" padding-top="0">`,
     after: `</mj-text>
@@ -219,6 +221,7 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
     <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
     <mj-text padding-bottom="8px">{{cancellation_reason}}</mj-text>
     <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Choisir un nouveau créneau</mj-button>
+    <mj-text align="center" padding-top="0" padding-bottom="16px"><a href="{{member_space_url}}" style="display:inline-block;padding:6px 0;color:#333333;text-decoration:underline">Mon espace</a></mj-text>
     <!-- SIG:START -->
     <mj-text color="#999999" font-size="13px" padding-top="0">`,
     after: `</mj-text>
@@ -237,6 +240,7 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
     <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
     <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
     <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Voir les créneaux disponibles</mj-button>
+    <mj-text align="center" padding-top="0" padding-bottom="16px"><a href="{{member_space_url}}" style="display:inline-block;padding:6px 0;color:#333333;text-decoration:underline">Mon espace</a></mj-text>
     <!-- SIG:START -->
     <mj-text color="#999999" font-size="13px" padding-top="0">`,
     after: `</mj-text>
@@ -254,7 +258,7 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
     <mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
     <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
     <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
-    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
+    <mj-button href="{{member_space_url}}" font-weight="bold" padding="20px 0">Mon espace</mj-button>
     <!-- SIG:START -->
     <mj-text color="#999999" font-size="13px" padding-top="0">`,
     after: `</mj-text>
@@ -272,7 +276,7 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
     <mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
     <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
     <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
-    <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
+    <mj-button href="{{member_space_url}}" font-weight="bold" padding="20px 0">Mon espace</mj-button>
     <!-- SIG:START -->
     <mj-text color="#999999" font-size="13px" padding-top="0">`,
     after: `</mj-text>

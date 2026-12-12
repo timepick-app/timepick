@@ -250,6 +250,12 @@ export async function importUsersCsv(
           const setCols = Object.keys(p.set)
           if (setCols.length === 0) continue // rien à mettre à jour
           const assignments = setCols.map((c, idx) => `${c} = $${idx + 1}`)
+          // AD-9 : passage au rôle admin ⇒ token_version + 1 dans la MÊME instruction
+          // (`role` à droite = valeur avant l'UPDATE), comme l'édition d'un utilisateur.
+          const roleIdx = setCols.indexOf('role')
+          if (roleIdx !== -1) {
+            assignments.push(`token_version = token_version + CASE WHEN role <> 'admin' AND $${roleIdx + 1} = 'admin' THEN 1 ELSE 0 END`)
+          }
           const vals = [...Object.values(p.set), p.id]
           await client.query(
             `UPDATE users SET ${assignments.join(', ')} WHERE id = $${setCols.length + 1}`,

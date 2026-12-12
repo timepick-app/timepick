@@ -1,4 +1,5 @@
-import { useState, useEffect, createContext, useContext, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useRef, createContext, useContext, useCallback, type ReactNode } from 'react';
+import { isAxiosError } from 'axios';
 import type { User } from '@/types/user';
 import { initializeSessionData, clearSessionData } from './useSessionTimeout';
 import api from '@/services/api';
@@ -93,33 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     initializeSessionData(sessionTTL);
   };
 
-  const refreshSession = async (): Promise<void> => {
-    try {
-      // Utiliser api au lieu de fetch pour bénéficier de l'intercepteur
-      const response = await api.post<{ data: { token: string; expiresAt: number } }>(
-        '/auth/refresh'
-      );
-
-      const { token: newToken, expiresAt } = response.data.data;
-
-      // Mettre à jour le token et les données de session
-      // Calculer le nouveau loginTime en utilisant le TTL actuel depuis localStorage
-      const currentSessionTTL = parseInt(localStorage.getItem('sessionTTL') || String(DEFAULT_SESSION_TTL), 10);
-      const newLoginTime = expiresAt - currentSessionTTL;
-
-      localStorage.setItem(TOKEN_KEY, newToken);
-      localStorage.setItem('loginTime', newLoginTime.toString());
-
-      setToken(newToken);
-    } catch (error) {
-      console.error('Erreur lors du rafraîchissement de la session:', error);
-      // En cas d'erreur, déconnecter l'utilisateur
-      logout();
-      throw error;
-    }
-  };
-
-  const logout = () => {
+  const logout = useCallback(() => {
     setToken(null);
     setUser(null);
 
@@ -133,7 +108,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('emergencySession');
     }
-  };
+  }, []);
+
+  // Un seul renouvellement en vol (AD-9) : le StrictMode joue deux fois l'effet de
+  // MemberLayout, et un admin peut cliquer « Prolonger » pendant un renouvellement.
+  const refreshInFlight = useRef<Promise<void> | null>(null);
+
+  /**
+   * Renouvelle la session (`POST /auth/refresh`) et réécrit jeton, `loginTime` et
+   * `sessionTTL` avec la RÉPONSE — jamais déduits de `localStorage` (AD-9), sinon
+   * `useSessionTimeout` afficherait « Session expirée » sur un jeton valide.
+   * 401 ⇒ déconnexion locale (session révoquée, expirée ou plafond de 90 jours) ;
+   * toute autre erreur (réseau, serveur) laisse la session intacte. Rejette dans
+   * les deux cas, l'appelant décide d'en parler ou non.
+   */
+  const refreshSession = useCallback((): Promise<void> => {
+    if (!refreshInFlight.current) {
+      refreshInFlight.current = api
+        .post<{ data: { token: string; expiresAt: number; sessionTTL: number } }>('/auth/refresh')
+        .then((response) => {
+          const { token: newToken, expiresAt, sessionTTL } = response.data.data;
+          localStorage.setItem(TOKEN_KEY, newToken);
+          localStorage.setItem('loginTime', String(expiresAt - sessionTTL));
+          localStorage.setItem('sessionTTL', String(sessionTTL));
+          setToken(newToken);
+        })
+        .catch((error: unknown) => {
+          if (isAxiosError(error) && error.response?.status === 401) logout();
+          throw error;
+        })
+        .finally(() => {
+          refreshInFlight.current = null;
+        });
+    }
+    return refreshInFlight.current;
+  }, [logout]);
 
   // Met à jour l'utilisateur courant (contexte + localStorage) sans toucher au
   // token ni aux données de session. Utilisé après une modification de profil

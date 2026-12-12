@@ -9,7 +9,7 @@ export interface ViewToggleProps {
 
 /**
  * ViewToggle — bascule Mois / Semaine / Liste pour le calendrier
- * (public + espace membre).
+ * (public, page d'un événement membre, Mes heures). Bordure du jeton `--border`.
  *
  * Le ToggleGroup est rendu directement, sans le wrapper `useCompactMode`
  * (`overflow-hidden [contain:inline-size]`). Ce wrapper réduisait l'item flex
@@ -30,7 +30,7 @@ export function ViewToggle({ viewMode, onChange }: ViewToggleProps) {
       value={viewMode}
       onValueChange={(v) => { if (v) onChange(v as ViewMode) }}
       size="sm"
-      className="inline-flex w-fit flex-nowrap shrink-0 rounded-md border border-gray-200 p-1"
+      className="inline-flex w-fit flex-nowrap shrink-0 rounded-md border p-1"
       aria-label="Mode d'affichage"
     >
       <ToggleGroupItem

@@ -29,8 +29,9 @@ import { AddInvitesDialog } from './AddInvitesDialog'
 import { useInvitationStatus } from '@/hooks/useInvitationStatus'
 import { useInvitations } from '@/hooks/useInvitations'
 import { useInvitationEligibility } from '@/hooks/useInvitationEligibility'
-import { useAdminSlots } from '@/hooks/useAdminSlots'
 import { useRemoveEventUser } from '@/hooks/useEvents'
+
+const SEND_DISABLED_REASON_ID = 'send-invitations-disabled-reason'
 
 interface EventInvitesTabProps {
   eventId: string
@@ -47,7 +48,6 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
   const { users, isLoading, error, refetch } = useInvitationStatus(eventId)
   const { sendInvitations, isSending, resendInvitation, isResending } = useInvitations(eventId)
   const { data: eligibility, isLoading: isCheckingEligibility } = useInvitationEligibility(eventId)
-  const { slots = [] } = useAdminSlots(eventId)
   const { removeEventUser, isRemoving } = useRemoveEventUser()
 
   const [addOpen, setAddOpen] = useState(false)
@@ -69,7 +69,6 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
   const isMutating = isSending || isResending || isRemoving
 
   const showNotPublished = isPublished === false
-  const showNoSlots = slots.length === 0
   const sendDisabledReason =
     eligibility && !eligibility.canSend
       ? eligibility.errorMessage || "Impossible d'envoyer des invitations"
@@ -93,7 +92,7 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
         disabled={
           pendingIds.length === 0 || isSending || isCheckingEligibility || !!sendDisabledReason
         }
-        title={sendDisabledReason || undefined}
+        aria-describedby={sendDisabledReason ? SEND_DISABLED_REASON_ID : undefined}
         aria-label={`Envoyer une invitation aux ${pendingIds.length} invités en attente`}
       >
         <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -110,21 +109,16 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
     <div className="space-y-4">
       <EventCancellationNotificationsSection eventId={eventId} />
 
-      {(showNotPublished || showNoSlots) && (
+      {/* Sans créneau à venir, l'envoi est bloqué et son motif est dit plus bas (R11) :
+          la bannière ne parle que de la publication, sans promettre un envoi impossible. */}
+      {showNotPublished && (
         <Alert variant="warning">
           <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>
-            {showNotPublished && showNoSlots
-              ? 'Événement non publié et sans créneaux'
-              : showNotPublished
-                ? 'Événement non publié'
-                : 'Aucun créneau défini'}
-          </AlertTitle>
+          <AlertTitle>Événement non publié</AlertTitle>
           <AlertDescription>
-            Vous pouvez envoyer les invitations en avance, mais les invités ne pourront pas
-            {showNotPublished ? ' accéder à l\'événement' : ''}
-            {showNotPublished && showNoSlots ? ' ni' : ''}
-            {showNoSlots ? ' réserver de créneau' : ''} tant que ce n'est pas corrigé.
+            {sendDisabledReason
+              ? "Les invités ne pourront pas accéder à l'événement tant qu'il n'est pas publié."
+              : "Vous pouvez envoyer les invitations en avance, mais les invités ne pourront pas accéder à l'événement tant qu'il n'est pas publié."}
           </AlertDescription>
         </Alert>
       )}
@@ -142,6 +136,12 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
           </span>
         </p>
       </div>
+
+      {sendDisabledReason && (
+        <p id={SEND_DISABLED_REASON_ID} className="text-xs text-muted-foreground">
+          {sendDisabledReason}. Aucune invitation ne peut partir tant que ce n'est pas corrigé.
+        </p>
+      )}
 
       {isLoading ? (
         <div className="space-y-3">
@@ -184,7 +184,8 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
               <DataTableBulkActions table={table} entityName="invité(s)">
                 <Button
                   size="sm"
-                  disabled={isMutating}
+                  disabled={isMutating || !!sendDisabledReason}
+                  aria-describedby={sendDisabledReason ? SEND_DISABLED_REASON_ID : undefined}
                   onClick={() => {
                     sendInvitations({ userIds: ids })
                     table.resetRowSelection()
@@ -221,15 +222,16 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
             <DialogDescription>
               Vous êtes sur le point d'envoyer {pendingIds.length} invitation
               {pendingIds.length > 1 ? 's' : ''} par email.
-              {(showNotPublished || showNoSlots) && (
-                <span className="mt-2 block text-amber-600">
-                  Attention :
-                  {showNotPublished && " l'événement n'est pas encore publié."}
-                  {showNoSlots && ' aucun créneau n\'est défini.'}
-                </span>
+              {showNotPublished && (
+                <span className="mt-2 block text-amber-600">Attention : l&apos;événement n&apos;est pas encore publié.</span>
               )}
             </DialogDescription>
           </DialogHeader>
+          {sendDisabledReason && (
+            <p id={`${SEND_DISABLED_REASON_ID}-dialog`} className="text-xs text-muted-foreground">
+              {sendDisabledReason}. Aucune invitation ne peut partir tant que ce n'est pas corrigé.
+            </p>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmSendOpen(false)} disabled={isSending}>
               Annuler
@@ -239,7 +241,8 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
                 sendInvitations({ userIds: pendingIds })
                 setConfirmSendOpen(false)
               }}
-              disabled={isSending || pendingIds.length === 0}
+              disabled={isSending || pendingIds.length === 0 || !!sendDisabledReason}
+              aria-describedby={sendDisabledReason ? `${SEND_DISABLED_REASON_ID}-dialog` : undefined}
             >
               {isSending ? 'Envoi en cours...' : "Confirmer l'envoi"}
             </Button>

@@ -5,6 +5,7 @@ jest.mock('isomorphic-dompurify')
 import { describe, it, expect, jest, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { query } from '../../db'
 import { swapOrganizationLogo } from '../../services/organization.service'
 import { testServer } from '../helpers/test-server'
@@ -40,7 +41,7 @@ describe('Organization Settings API', () => {
   }
 
   function generateAdminToken(userId: string): string {
-    return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   beforeAll(async () => {
@@ -127,7 +128,7 @@ describe('Organization Settings API', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-org-user-${uniqueSuffix}@example.com`, 'Test User', 'user'],
       )
-      const userToken = jwt.sign({ userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+      const userToken = jwt.sign({ ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
       const res = await request(testServer())
         .get('/api/admin/settings/organization')

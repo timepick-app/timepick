@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { testServer } from '../helpers/test-server';
 import { query } from '../../db';
-import { generateTestMagicLinkToken } from '../helpers/auth';
+import { generateTestToken } from '../helpers/auth';
 import jwt from 'jsonwebtoken';
 import { requireAdmin } from '../../middleware/adminAuth';
 
@@ -40,7 +40,7 @@ describe('requireAdmin Middleware', () => {
    */
   async function generateValidToken(userId: string): Promise<string> {
     // Retourner le token JWT directement (le magic link complet n'est pas nécessaire pour l'auth)
-    return generateTestMagicLinkToken(userId, 3600); // 1h
+    return generateTestToken(userId); // 1h
   }
 
   describe('accès non-authentifié', () => {
@@ -217,7 +217,8 @@ describe('requireAdmin Middleware', () => {
         captured = req.user;
       });
 
-      expect(captured).toEqual({ userId: admin.id, role: 'admin' });
+      expect(captured).toMatchObject({ userId: admin.id, role: 'admin', tokenVersion: 0 });
+      expect(typeof (captured as { sessionStartedAt?: unknown }).sessionStartedAt).toBe('number');
     });
   });
 

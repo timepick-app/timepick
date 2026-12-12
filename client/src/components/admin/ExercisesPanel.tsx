@@ -6,13 +6,14 @@ import { Badge } from '@/components/ui/badge'
 import { Banner, BannerDescription } from '@/components/ui/banner'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useDeleteExercise, useExercises, useSetReferenceExercise } from '@/hooks/useExercises'
 import { formatIsoDay } from '@/lib/datetime'
@@ -126,26 +127,24 @@ export function ExercisesPanel() {
 
       <ExerciseFormDialog exercise={editing} open={formOpen} onOpenChange={setFormOpen} />
 
-      <Dialog
+      <AlertDialog
         open={deleting !== null}
         onOpenChange={(open) => {
           if (!open && !isDeleting) setDeleting(null)
         }}
       >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Supprimer l'exercice ?</DialogTitle>
-            <DialogDescription>
+        <AlertDialogContent className="sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer l'exercice ?</AlertDialogTitle>
+            <AlertDialogDescription>
               L'exercice <strong>{deleting?.name}</strong> sera supprimé. Aucune réservation ni absence n'est
               modifiée : seule cette période de comptage disparaît.
               {deleting?.isReference &&
                 " C'est l'exercice de référence : aucun autre ne sera désigné automatiquement."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleting(null)} disabled={isDeleting}>
-              Annuler
-            </Button>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Annuler</AlertDialogCancel>
             <Button
               variant="outline-destructive"
               disabled={isDeleting}
@@ -155,9 +154,9 @@ export function ExercisesPanel() {
             >
               {isDeleting ? 'Suppression...' : 'Supprimer'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   )
 }

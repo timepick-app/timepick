@@ -27,6 +27,7 @@ describe('CalendarTooltip', () => {
     description: 'Créneau du matin',
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
   }
 
   const mockTargetElement = document.createElement('div')

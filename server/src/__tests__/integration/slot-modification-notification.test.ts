@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import * as emailService from '../../services/email-send.service'
@@ -12,7 +13,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
 // ---------------------------------------------------------------------------
 
 function generateToken(userId: string, role = 'user'): string {
-  return jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: '1h' })
+  return jwt.sign({ ...sessionClaims(), userId, role }, JWT_SECRET, { expiresIn: '1h' })
 }
 
 async function createTestUser(

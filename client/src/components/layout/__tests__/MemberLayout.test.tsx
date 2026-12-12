@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ReactNode } from 'react'
 import type { MemberEvent } from '@/types/member'
@@ -11,6 +12,8 @@ const { mockAuth, mockEvents, mockLocation, captured } = vi.hoisted(() => ({
   mockAuth: {
     isAuthenticated: true,
     isLoading: false,
+    user: null as { role: 'user' | 'admin' } | null,
+    refreshSession: vi.fn<() => Promise<void>>(),
   },
   mockEvents: { data: undefined as MemberEvent[] | undefined },
   mockLocation: { pathname: '/me' },
@@ -19,6 +22,16 @@ const { mockAuth, mockEvents, mockLocation, captured } = vi.hoisted(() => ({
 
 vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => mockAuth,
+}))
+
+const { openHourEntryForm } = vi.hoisted(() => ({ openHourEntryForm: vi.fn() }))
+vi.mock('@/components/hours/HourEntryFormProvider', () => ({
+  HourEntryFormProvider: ({ children }: { children: ReactNode }) => <div data-testid="hour-entry-host">{children}</div>,
+  useHourEntryForm: () => ({ open: openHourEntryForm }),
+}))
+
+vi.mock('@/components/hours/MemberExerciseSelect', () => ({
+  MemberExerciseSelect: () => <div data-testid="exercise-select" />,
 }))
 
 vi.mock('@/hooks/useMyEvents', () => ({
@@ -56,7 +69,7 @@ const futureEvent: MemberEvent = {
   startDate: '2026-12-01T10:00:00Z',
   endDate: '2026-12-01T12:00:00Z',
   myBookingCount: 1,
-  isUpcoming: true,
+  isUpcoming: true, hourTypeId: 'ht-1',
 }
 const pastEvent: MemberEvent = {
   uuid: 'p1',
@@ -64,7 +77,7 @@ const pastEvent: MemberEvent = {
   startDate: '2026-01-01T10:00:00Z',
   endDate: '2026-01-01T12:00:00Z',
   myBookingCount: 0,
-  isUpcoming: false,
+  isUpcoming: false, hourTypeId: 'ht-1',
 }
 
 describe('MemberLayout', () => {
@@ -74,34 +87,36 @@ describe('MemberLayout', () => {
     mockAuth.isLoading = false
     mockEvents.data = undefined
     mockLocation.pathname = '/me'
+    mockAuth.user = null
+    mockAuth.refreshSession.mockReset().mockResolvedValue(undefined)
   })
 
-  it('AC4 : 0 événement → sidebar « Mon agenda » seule, aucun en-tête de section', () => {
+  it('AC4 : 0 événement → « Mon agenda » puis « Mes heures », aucun en-tête de section', () => {
     mockEvents.data = []
     render(<MemberLayout />)
 
-    const items = captured.props?.items as Array<{ id: string; label?: string; collapsible?: boolean }>
-    expect(items).toHaveLength(1)
-    expect(items[0].label).toBe('Mon agenda')
-    expect(items[0]).not.toHaveProperty('collapsible')
+    const items = captured.props?.items as Array<{ id: string; label?: string; href?: string; collapsible?: boolean }>
+    expect(items.map((item) => [item.label, item.href])).toEqual([
+      ['Mon agenda', '/me'],
+      ['Mes heures', '/me/heures'],
+    ])
+    expect(items.some((item) => 'collapsible' in item)).toBe(false)
   })
 
-  it('AC4 : cache en cours (data undefined) → sidebar « Mon agenda » seule sans crasher', () => {
+  it('AC4 : cache en cours (data undefined) → « Mon agenda » et « Mes heures » sans crasher', () => {
     mockEvents.data = undefined
     render(<MemberLayout />)
 
     const items = captured.props?.items as Array<{ label?: string }>
-    expect(items).toHaveLength(1)
-    expect(items[0].label).toBe('Mon agenda')
+    expect(items.map((item) => item.label)).toEqual(['Mon agenda', 'Mes heures'])
   })
 
-  it('AC2 : événements présents → Mon agenda + section « À venir » + section « Passés »', () => {
+  it('AC2 : événements présents → Mon agenda, Mes heures, puis « À venir » et « Passés »', () => {
     mockEvents.data = [futureEvent, pastEvent]
     render(<MemberLayout />)
 
     const items = captured.props?.items as Array<{ id: string; label: string; collapsible?: boolean; links?: unknown[] }>
-    expect(items).toHaveLength(3)
-    expect(items[0].label).toBe('Mon agenda')
+    expect(items.map((item) => item.label)).toEqual(['Mon agenda', 'Mes heures', 'À venir', 'Passés'])
     const upcoming = items.find((i) => i.id === 'me-upcoming')
     const past = items.find((i) => i.id === 'me-past')
     expect(upcoming?.label).toBe('À venir')
@@ -113,13 +128,13 @@ describe('MemberLayout', () => {
   it('D7 : tri null-safe — « À venir » startDate ASC nulls last, « Passés » startDate DESC nulls last', () => {
     mockEvents.data = [
       // À venir, fournis dans le désordre + un sans créneau actif (startDate null).
-      { uuid: 'up-late', name: 'Up tardif', startDate: '2026-12-20T10:00:00Z', endDate: null, myBookingCount: 0, isUpcoming: true },
-      { uuid: 'up-null', name: 'Up sans créneau', startDate: null, endDate: null, myBookingCount: 0, isUpcoming: true },
-      { uuid: 'up-early', name: 'Up tôt', startDate: '2026-12-01T10:00:00Z', endDate: null, myBookingCount: 0, isUpcoming: true },
+      { uuid: 'up-late', name: 'Up tardif', startDate: '2026-12-20T10:00:00Z', endDate: null, myBookingCount: 0, isUpcoming: true, hourTypeId: 'ht-1' },
+      { uuid: 'up-null', name: 'Up sans créneau', startDate: null, endDate: null, myBookingCount: 0, isUpcoming: true, hourTypeId: 'ht-1' },
+      { uuid: 'up-early', name: 'Up tôt', startDate: '2026-12-01T10:00:00Z', endDate: null, myBookingCount: 0, isUpcoming: true, hourTypeId: 'ht-1' },
       // Passés dans le désordre + un sans créneau actif.
-      { uuid: 'past-old', name: 'Passé ancien', startDate: '2026-01-01T10:00:00Z', endDate: null, myBookingCount: 0, isUpcoming: false },
-      { uuid: 'past-null', name: 'Passé sans créneau', startDate: null, endDate: null, myBookingCount: 0, isUpcoming: false },
-      { uuid: 'past-recent', name: 'Passé récent', startDate: '2026-06-01T10:00:00Z', endDate: null, myBookingCount: 0, isUpcoming: false },
+      { uuid: 'past-old', name: 'Passé ancien', startDate: '2026-01-01T10:00:00Z', endDate: null, myBookingCount: 0, isUpcoming: false, hourTypeId: 'ht-1' },
+      { uuid: 'past-null', name: 'Passé sans créneau', startDate: null, endDate: null, myBookingCount: 0, isUpcoming: false, hourTypeId: 'ht-1' },
+      { uuid: 'past-recent', name: 'Passé récent', startDate: '2026-06-01T10:00:00Z', endDate: null, myBookingCount: 0, isUpcoming: false, hourTypeId: 'ht-1' },
     ]
     render(<MemberLayout />)
 
@@ -167,15 +182,40 @@ describe('MemberLayout', () => {
     expect(captured.props?.pageTitle).toBeNull()
   })
 
-  it('FR86 : mention « Heures de … » à côté du titre de Mon agenda seulement', () => {
-    mockLocation.pathname = '/me'
-    const { unmount } = render(<MemberLayout />)
-    expect((captured.props?.pageTitleAside as { type?: unknown } | undefined)?.type).toBe(OrgHoursNote)
-    unmount()
+  it('FR86 : mention « Heures de … » à côté du titre de Mon agenda et de Mes heures seulement', () => {
+    for (const pathname of ['/me', '/me/heures']) {
+      mockLocation.pathname = pathname
+      const { unmount } = render(<MemberLayout />)
+      expect((captured.props?.pageTitleAside as { type?: unknown } | undefined)?.type).toBe(OrgHoursNote)
+      unmount()
+    }
 
     mockLocation.pathname = '/me/profile'
     render(<MemberLayout />)
     expect(captured.props?.pageTitleAside).toBeUndefined()
+  })
+
+  it('en-têtes (D5) : Mes heures = sélecteur d’exercice puis « Déclarer des heures » en dernier ; Mon agenda = « Déclarer des heures » seul', () => {
+    const actionsOf = (pathname: string) => {
+      mockLocation.pathname = pathname
+      const layout = render(<MemberLayout />)
+      const actions = render(<div data-testid="actions">{captured.props?.pageActions as ReactNode}</div>)
+      const children = [...actions.getByTestId('actions').children].map((child) => child.getAttribute('data-testid') ?? child.textContent)
+      layout.unmount()
+      actions.unmount()
+      return children
+    }
+    expect(actionsOf('/me/heures')).toEqual(['exercise-select', 'Déclarer des heures'])
+    expect(actionsOf('/me')).toEqual(['Déclarer des heures'])
+
+    // Le bouton ouvre la déclaration, sans préremplissage ; l'hôte du formulaire enveloppe la page.
+    render(<>{captured.props?.pageActions as ReactNode}</>)
+    fireEvent.click(screen.getByRole('button', { name: 'Déclarer des heures' }))
+    expect(openHourEntryForm).toHaveBeenCalledWith()
+    mockLocation.pathname = '/me/events/u1'
+    render(<MemberLayout />)
+    expect(captured.props?.pageActions).toBeUndefined()
+    expect(within(screen.getByTestId('hour-entry-host')).getByTestId('outlet')).toBeInTheDocument()
   })
 
   it('D11 guard : !isAuthenticated → Navigate vers /login?next=<encoded pathname> (shell non rendu)', () => {
@@ -203,5 +243,86 @@ describe('MemberLayout', () => {
     expect(screen.queryByTestId('outlet')).toBeNull()
     // ... et SANS redirection prématurée vers /login tant que l'auth charge.
     expect(screen.queryByTestId('navigate')).toBeNull()
+  })
+
+  // AD-9 — session glissante : décidée par le rôle, au montage et au retour sur l'onglet,
+  // quand moins de la moitié de la session reste. Seuil lu dans loginTime / sessionTTL.
+  describe('renouvellement glissant de la session membre', () => {
+    const now = () => Math.floor(Date.now() / 1000)
+    const sessionElapsed = (elapsed: number, ttl = 2_592_000) => {
+      localStorage.setItem('loginTime', String(now() - elapsed))
+      localStorage.setItem('sessionTTL', String(ttl))
+    }
+    const setVisibility = (state: DocumentVisibilityState) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    }
+
+    beforeEach(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    })
+
+    it('membre, plus de la moitié écoulée ⇒ renouvelle une fois au montage', () => {
+      mockAuth.user = { role: 'user' }
+      sessionElapsed(16 * 86400)
+      render(<MemberLayout />)
+      expect(mockAuth.refreshSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('membre sans loginTime ni sessionTTL ⇒ renouvelle (session considérée épuisée)', () => {
+      mockAuth.user = { role: 'user' }
+      render(<MemberLayout />)
+      expect(mockAuth.refreshSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('membre, moins de la moitié écoulée ⇒ aucun appel', () => {
+      mockAuth.user = { role: 'user' }
+      sessionElapsed(14 * 86400)
+      render(<MemberLayout />)
+      expect(mockAuth.refreshSession).not.toHaveBeenCalled()
+    })
+
+    it('administrateur sur /me, session presque finie ⇒ jamais renouvelé', () => {
+      mockAuth.user = { role: 'admin' }
+      sessionElapsed(7000, 7200)
+      render(<MemberLayout />)
+      setVisibility('visible')
+      expect(mockAuth.refreshSession).not.toHaveBeenCalled()
+    })
+
+    it('retour sur l’onglet : renouvelle si le seuil est franchi entre-temps, rien quand l’onglet se masque', () => {
+      mockAuth.user = { role: 'user' }
+      sessionElapsed(86400)
+      render(<MemberLayout />)
+      expect(mockAuth.refreshSession).not.toHaveBeenCalled()
+
+      sessionElapsed(20 * 86400)
+      setVisibility('hidden')
+      expect(mockAuth.refreshSession).not.toHaveBeenCalled()
+      setVisibility('visible')
+      expect(mockAuth.refreshSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('échec du renouvellement (réseau) ⇒ rien à l’écran, l’espace membre reste affiché', async () => {
+      mockAuth.user = { role: 'user' }
+      mockAuth.refreshSession.mockRejectedValue(new Error('Network Error'))
+      sessionElapsed(20 * 86400)
+      render(<MemberLayout />)
+      await act(async () => {})
+      expect(screen.getByTestId('outlet')).toBeInTheDocument()
+      expect(screen.queryByTestId('navigate')).not.toBeInTheDocument()
+    })
+
+    it('ne laisse plus d’écouteur après démontage', () => {
+      mockAuth.user = { role: 'user' }
+      sessionElapsed(86400)
+      const { unmount } = render(<StrictMode><MemberLayout /></StrictMode>)
+      unmount()
+      sessionElapsed(20 * 86400)
+      setVisibility('visible')
+      expect(mockAuth.refreshSession).not.toHaveBeenCalled()
+    })
   })
 })

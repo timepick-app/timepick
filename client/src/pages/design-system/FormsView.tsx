@@ -20,7 +20,8 @@ import { sliderMeta } from "@/components/ui/slider.meta"
 import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_HINT, IMAGE_UPLOAD_MAX_BYTES } from "@/lib/imageUpload"
 import { Search } from "lucide-react"
 import { ComponentDoc } from "./_shared"
-import { NativeSelectDemo, MembersMockDemo, DatePickerDemo, SliderDemo } from "./_demos"
+import { NativeSelectDemo, MembersMockDemo, DatePickerDemo, SliderDemo, ComboboxDemo } from "./_demos"
+import { comboboxMeta } from "@/components/ui/combobox.meta"
 
 export function FormsView() {
   const [inputEmailDemo, setInputEmailDemo] = useState("")
@@ -244,6 +245,27 @@ export function FormsView() {
         guidelinesDescription="Règles d'utilisation pour les listes déroulantes (placeholder, groupes, items désactivés, fallback responsive)"
         antiPatternsDescription="Pièges à éviter sur les listes déroulantes (select natif, item sans value, placeholder manquant, masquage d'options)"
         examplesDescription="Patterns d'utilisation du composant Select"
+      />
+
+      {/* Combobox — Exemple */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Combobox — Exemple</CardTitle>
+          <CardDescription>
+            Liste déroulante avec recherche, choix unique, pour les listes longues (fuseaux, membres, événements). Groupes, filtrage sans casse ni accents, état vide « Aucun résultat. », tailles <code className="bg-muted px-1 rounded text-xs">default</code> et <code className="bg-muted px-1 rounded text-xs">sm</code>. Le choix multiple d'une table reste le filtre à facettes de DataTable.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ComboboxDemo />
+        </CardContent>
+      </Card>
+
+      {/* Combobox — Doc cards */}
+      <ComponentDoc
+        meta={comboboxMeta}
+        guidelinesDescription="Règles d'utilisation de la liste déroulante avec recherche (label, groupes, taille)"
+        antiPatternsDescription="Pièges à éviter (copie du patron Popover + cmdk, choix multiple, liste courte)"
+        examplesDescription="Patterns d'utilisation du composant Combobox"
       />
 
       {/* Select natif (pattern HTML <select>) — rapatrié de DensityLab */}

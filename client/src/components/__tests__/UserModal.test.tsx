@@ -323,7 +323,8 @@ describe('UserModal', () => {
       render(
         <UserModal mode="create" onSave={mockOnSave} onClose={mockOnClose} currentUser={null} />
       )
-      fireEvent.click(screen.getByText('Fermer'))
+      // Bouton du pied ; la croix du panneau s'appelle aussi « Fermer ».
+      fireEvent.click(screen.getAllByRole('button', { name: 'Fermer' })[0])
       expect(mockOnClose).toHaveBeenCalled()
     })
   })

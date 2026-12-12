@@ -2,7 +2,8 @@ import { formatOrgInstant } from '../../lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { differenceInMinutes } from 'date-fns'
 import { Loader2 } from 'lucide-react'
-import { cn, formatSlotRangeCompact, isMultiDaySlot } from '../../lib/utils'
+import { cn, formatSlotRangeCompact, formatTimeRangeFrench, isMultiDaySlot } from '../../lib/utils'
+import { formatMinutes } from '../../lib/formatMinutes'
 import { Button } from '../ui/button'
 import { SlotStatusBadge } from '@/components/ui/SlotStatusBadge'
 import { isActiveBooking } from '../../types/booking'
@@ -85,9 +86,7 @@ export function MyReservationsPanel({
     return total + slotDuration
   }, 0)
 
-  const totalHours = Math.floor(totalMinutes / 60)
-  const totalMinutesRemainder = totalMinutes % 60
-  const totalTimeLabel = `${totalHours}h${totalMinutesRemainder.toString().padStart(2, '0')}`
+  const totalTimeLabel = formatMinutes(totalMinutes)
 
   // Shared reservations list content (rendered in both mobile accordion and desktop panel)
   const reservationsList = (
@@ -148,8 +147,7 @@ export function MyReservationsPanel({
                         </span>
                         <span className="text-gray-400">•</span>
                         <span>
-                          {formatOrgInstant(slot.startTime, 'HH:mm', { locale: fr })} -{' '}
-                          {formatOrgInstant(slot.endTime, 'HH:mm', { locale: fr })}
+                          {formatTimeRangeFrench(slot.startTime, slot.endTime)}
                         </span>
                       </div>
                     ) : (

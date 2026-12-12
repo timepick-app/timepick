@@ -24,6 +24,7 @@ function createMockSlot(overrides: Partial<Slot> = {}): Slot {
     updatedAt: now.toISOString(),
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
     ...overrides,
   }
 }

@@ -41,6 +41,7 @@ const defaultMockSlots: Slot[] = [
     updatedAt: new Date().toISOString(),
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
   },
   {
     id: 'slot-2',
@@ -53,6 +54,7 @@ const defaultMockSlots: Slot[] = [
     updatedAt: new Date().toISOString(),
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
   }
 ]
 
@@ -167,6 +169,7 @@ describe('SlotList', () => {
       updatedAt: new Date().toISOString(),
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     }
 
     // Override du mock pour inclure un créneau complet
@@ -189,6 +192,7 @@ describe('SlotList', () => {
       updatedAt: new Date().toISOString(),
       cancelledAt: '2026-03-10T12:00:00Z',
       cancellationReason: 'Salle indisponible',
+      hourTypeId: null,
     }
 
     it('affiche le badge « Annulé », le motif et remplace le bouton supprimer par la date', () => {

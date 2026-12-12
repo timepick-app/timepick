@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { TimezoneCombobox } from '@/components/TimezoneCombobox'
 import { announceOrgTimezoneChange } from '@/hooks/usePublicOrganization'
+import { formatMinutes } from '@/lib/formatMinutes'
 import { getOrgTimezone, timezoneLabel, utcOffsetMinutes } from '@/lib/orgTime'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import {
@@ -30,11 +31,9 @@ import {
 const SAVE_FAILED_MESSAGE =
   "L'enregistrement du fuseau horaire a échoué. Le fuseau actuel est conservé ; réessayez."
 
-/** Écart signé en heures, pour la confirmation : `−6 h`, `+5 h 30`. */
+/** Écart signé, pour la confirmation : `−6h`, `+5h30` (durée `formatMinutes`). */
 function shiftLabel(minutes: number): string {
-  const abs = Math.abs(minutes)
-  const rest = abs % 60
-  return `${minutes < 0 ? '\u2212' : '+'}${Math.floor(abs / 60)} h${rest ? ` ${String(rest).padStart(2, '0')}` : ''}`
+  return `${minutes < 0 ? '\u2212' : '+'}${formatMinutes(Math.abs(minutes))}`
 }
 
 /** « 12 créneaux et 2 exercices » ; les compteurs nuls sont omis. */

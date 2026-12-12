@@ -5,7 +5,9 @@ import {
   DayPicker,
   getDefaultClassNames,
 } from "react-day-picker"
-import { fr } from "date-fns/locale"
+// Locale de react-day-picker (et non date-fns) : elle traduit aussi les libellés
+// accessibles (« Aller au mois précédent », « Aujourd'hui, … »).
+import { fr } from "react-day-picker/locale"
 
 import { cn } from "@/lib/utils"
 import { getOrgTimezone } from "@/lib/orgTime"

@@ -89,6 +89,16 @@ vi.mock('../SessionExpiredModal', () => ({
 }))
 
 describe('AdminLayout', () => {
+  it('transmet pageActions à l’en-tête de page (AppShell)', () => {
+    render(
+      <AdminLayout pageActions={<button type="button">Ajouter des heures</button>}>
+        <div>Contenu</div>
+      </AdminLayout>
+    )
+
+    expect(screen.getAllByRole('button', { name: 'Ajouter des heures' }).length).toBeGreaterThan(0)
+  })
+
   it('should render children content', () => {
     render(
       <AdminLayout>

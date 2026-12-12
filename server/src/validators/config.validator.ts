@@ -25,6 +25,10 @@ const MAX_USER_TTL = 30 * 24 * 60 * 60 // 30 jours
 const MIN_SESSION_TTL = 5 * 60 // 5 minutes
 const MAX_SESSION_TTL = 24 * 60 * 60 // 24 heures
 
+/** Session membre (AD-9), même duplication côté client (useUpdateMagicLinkConfig.ts). */
+const MIN_MEMBER_SESSION_TTL = 24 * 60 * 60 // 1 jour
+const MAX_MEMBER_SESSION_TTL = 90 * 24 * 60 * 60 // 90 jours
+
 /**
  * Schéma de validation pour la mise à jour de l'intervalle de polling
  * - 0 pour désactiver le polling
@@ -46,7 +50,8 @@ export const updatePollingIntervalSchema = z.object({
  * Schéma de validation pour la mise à jour de la configuration des magic links
  * - adminTTL: 1min à 7j (pour les administrateurs)
  * - userTTL: 1min à 24h (pour les utilisateurs standards)
- * - sessionTTL: 5min à 24h (pour la durée de session après connexion)
+ * - sessionTTL: 5min à 24h (session administrateur après connexion)
+ * - memberSessionTTL: 1 à 90 jours (session membre, glissante)
  */
 export const updateMagicLinkConfigSchema = z.object({
   adminTTL: z.number({
@@ -66,7 +71,13 @@ export const updateMagicLinkConfigSchema = z.object({
   })
     .int("Le TTL de session doit être un nombre entier de secondes")
     .min(MIN_SESSION_TTL, `Le TTL de session doit être d'au moins ${MIN_SESSION_TTL} secondes (5 minutes)`)
-    .max(MAX_SESSION_TTL, `Le TTL de session ne peut pas dépasser ${MAX_SESSION_TTL} secondes (24 heures)`)
+    .max(MAX_SESSION_TTL, `Le TTL de session ne peut pas dépasser ${MAX_SESSION_TTL} secondes (24 heures)`),
+  memberSessionTTL: z.number({
+    error: (issue) => issue.input === undefined ? "La durée de session membre est requise" : "La durée de session membre doit être un nombre"
+  })
+    .int("La durée de session membre doit être un nombre entier de secondes")
+    .min(MIN_MEMBER_SESSION_TTL, `La session membre doit durer au moins ${MIN_MEMBER_SESSION_TTL} secondes (1 jour)`)
+    .max(MAX_MEMBER_SESSION_TTL, `La session membre ne peut pas dépasser ${MAX_MEMBER_SESSION_TTL} secondes (90 jours)`)
 })
 
 /**

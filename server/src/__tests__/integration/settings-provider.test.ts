@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { query } from '../../db'
 import * as settingsDb from '../../db/settings.db'
 import * as emailProviderDb from '../../db/email-provider.db'
@@ -49,7 +50,7 @@ describe('SMTP Settings API — dispatch provider data-driven (chantier email-pr
   }
 
   function generateAdminToken(userId: string): string {
-    return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   beforeAll(async () => {

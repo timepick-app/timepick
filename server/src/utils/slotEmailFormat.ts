@@ -1,4 +1,4 @@
-import { formatOrgDate, formatOrgTimeH, isSameOrgDay, orgSlotLastInstant } from './orgTimezone'
+import { formatOrgDate, formatOrgTime, isSameOrgDay, orgSlotLastInstant } from './orgTimezone'
 
 /**
  * Pré-format SERVEUR des variables `slot_date` / `slot_time` des e-mails de
@@ -15,14 +15,14 @@ import { formatOrgDate, formatOrgTimeH, isSameOrgDay, orgSlotLastInstant } from 
  * (« du … au … »), jamais un décompte « N jours ».
  *
  * Jours et heures sont ceux de l'organisation (`orgTimezone`), jamais ceux du
- * process : un conteneur en UTC affichait 08h00 pour un créneau de 10h00, et
- * pouvait classer « mono-jour » un créneau de 23h à 1h. Mêmes formes que
+ * process : un conteneur en UTC affichait 08:00 pour un créneau de 10:00, et
+ * pouvait classer « mono-jour » un créneau de 23:00 à 01:00. Mêmes formes que
  * `orgSlotEmailDateSql` / `orgSlotEmailTimeSql` (e-mails de présence).
  */
 
 /**
  * Variable `slot_date` de l'e-mail. Le jour de fin est le dernier jour occupé
- * (`orgSlotLastInstant`, AD-7) : un créneau 20h → 00h reste d'un seul jour.
+ * (`orgSlotLastInstant`, AD-7) : un créneau 20:00 → 00:00 reste d'un seul jour.
  * - Mono-jour : `dd/MM/yyyy` (FR12).
  * - Multi-jours : `du dd/MM/yyyy au dd/MM/yyyy` (plage complète — FR11).
  */
@@ -35,11 +35,11 @@ export function formatSlotEmailDate(start: Date, end: Date): string {
 }
 
 /**
- * Variable `slot_time` de l'e-mail : `HHhmm → HHhmm`, identique en mono et en
+ * Variable `slot_time` de l'e-mail : `HH:mm → HH:mm`, identique en mono et en
  * multi-jours. La plage de dates portée par `slot_date` lève l'ambiguïté.
- * Notation « h » française + séparateur flèche (convention du design system
- * pour les plages horaires).
+ * Notation des horaires et séparateur flèche des écrans (convention du design
+ * system pour les plages horaires).
  */
 export function formatSlotEmailTime(start: Date, end: Date): string {
-  return `${formatOrgTimeH(start)} → ${formatOrgTimeH(end)}`
+  return `${formatOrgTime(start)} → ${formatOrgTime(end)}`
 }

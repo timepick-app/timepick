@@ -23,13 +23,14 @@ import { useCompactMode } from '@/hooks/useCompactMode'
 import { useCondensedOnScroll } from '@/hooks/useCondensedOnScroll'
 import { toast } from 'sonner'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -242,27 +243,25 @@ export function EventEditPage() {
       <TooltipProvider>
         <div className="max-w-4xl space-y-6">
           {/* Dialogue de modifications non sauvegardées */}
-          <Dialog open={showUnsavedDialog} onOpenChange={setShowUnsavedDialog}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Modifications non sauvegardées</DialogTitle>
-                <DialogDescription>
+          <AlertDialog open={showUnsavedDialog} onOpenChange={setShowUnsavedDialog}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Modifications non sauvegardées</AlertDialogTitle>
+                <AlertDialogDescription>
                   Vous avez des modifications non sauvegardées. Voulez-vous vraiment quitter sans sauvegarder ?
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button variant="outline" onClick={handleCancelLeave}>
-                  Rester
-                </Button>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel onClick={handleCancelLeave}>Rester</AlertDialogCancel>
                 <Button
                   variant="outline-destructive"
                   onClick={handleConfirmLeave}
                 >
                   Quitter sans sauvegarder
                 </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           {/* Onglets */}
           <Tabs value={activeTab} onValueChange={(v) => handleTabChange(v as TabValue)}>

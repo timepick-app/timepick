@@ -145,7 +145,7 @@ export function SlotDetailDialog({
               onClick={onCancel}
               disabled={isCancelling}
             >
-              {isCancelling ? 'Annulation...' : 'Annuler'}
+              {isCancelling ? 'Annulation...' : 'Annuler ma réservation'}
             </Button>
           )}
         </DialogFooter>

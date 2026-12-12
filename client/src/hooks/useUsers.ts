@@ -43,6 +43,24 @@ export const useDeleteUser = () => {
 }
 
 /**
+ * « Déconnecter partout » (AD-9) : `POST /admin/users/:id/revoke-sessions` met fin
+ * à toutes les sessions du compte. Rien à invalider côté cache : la liste ne
+ * montre pas les sessions. Toasts ici, nom passé par l'appelant.
+ */
+export const useRevokeUserSessions = () =>
+  useMutation({
+    mutationFn: async ({ id }: { id: string; name: string }) => {
+      await api.post(`/admin/users/${id}/revoke-sessions`)
+    },
+    onSuccess: (_data, { name }) => {
+      toast.success(`Sessions de ${name} fermées sur tous ses appareils.`)
+    },
+    onError: (err, { name }) => {
+      toast.error(userFacingErrorMessage(err, `La déconnexion n'a pas abouti : les sessions de ${name} restent ouvertes. Réessayez.`))
+    },
+  })
+
+/**
  * useBulkDeleteUsers Hook
  * Suppression en masse de membres via POST /admin/users/bulk-delete.
  * Le serveur applique les garde-fous (auto-suppression, dernier admin) en mode

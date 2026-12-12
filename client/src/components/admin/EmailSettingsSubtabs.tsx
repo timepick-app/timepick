@@ -217,7 +217,7 @@ export const EmailSettingsSubtabs = ({
           {RESET_ALL_BUTTON_LABEL}
         </Button>
         <Select value={activeSubtab} onValueChange={(v) => onSubtabChange(v as EmailSubtabId)}>
-          <SelectTrigger className="w-[220px] text-foreground">
+          <SelectTrigger className="w-[220px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -1,6 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
-import api from '@/services/api'
-import { DEFAULT_SESSION_TTL } from './useMagicLinkConfig'
+import { useState, useEffect, useRef } from 'react'
 
 /**
  * Clés localStorage pour la persistance de session
@@ -23,7 +21,6 @@ export interface SessionTimeoutState {
   isExpiringSoon: boolean  // T-5min ou moins
   isCritical: boolean      // T-1min ou moins
   isExpired: boolean       // T-0
-  refreshSession: () => Promise<void>
 }
 
 /**
@@ -56,21 +53,30 @@ function calculateTimeRemaining(): number {
 }
 
 /**
- * Hook pour gérer le timeout de session avec avertissements et prolongation
+ * Moins de la moitié de la session reste-t-elle ? Seuil du renouvellement glissant
+ * de la session membre (AD-9). Données absentes = session épuisée : renouveler.
+ */
+export function isSessionPastHalf(): boolean {
+  const { ttl } = loadSessionData()
+  if (!ttl) return true
+  return calculateTimeRemaining() < ttl / 2
+}
+
+/**
+ * Hook pour gérer le timeout de session avec avertissements
  *
  * Ce hook :
  * - Calcule le temps restant basé sur loginTime et sessionTTL stockés
  * - Met à jour l'état chaque seconde
- * - Permet de prolonger la session via refreshSession
  * - Gère la persistance au rechargement de page
  *
- * @returns État du timeout de session et fonction de rafraîchissement
+ * La prolongation passe par `useAuth().refreshSession`, qui réécrit le jeton,
+ * `loginTime` et `sessionTTL` avec la réponse du serveur (AD-9).
  */
 export function useSessionTimeout(): SessionTimeoutState {
   // Init paresseux depuis localStorage : pose la bonne valeur dès le 1er rendu
   // et évite un setState dans l'effet (et le double-rendu associé).
   const [timeRemaining, setTimeRemaining] = useState<number>(() => calculateTimeRemaining())
-  const [sessionTTL] = useState<number>(() => loadSessionData().ttl || 0)
   const intervalRef = useRef<number | null>(null)
 
   // Mettre à jour le temps restant chaque seconde
@@ -86,33 +92,6 @@ export function useSessionTimeout(): SessionTimeoutState {
     }
   }, [])
 
-  // Fonction pour prolonger la session
-  const refreshSession = useCallback(async (): Promise<void> => {
-    try {
-      const response = await api.post<{ data: { token: string, expiresAt: number } }>('/auth/refresh')
-      const { token, expiresAt } = response.data.data
-
-      // Garde-fou: s'assurer que sessionTTL est valide
-      const ttlToUse = sessionTTL > 0 ? sessionTTL : DEFAULT_SESSION_TTL
-
-      // Stocker le nouveau token
-      localStorage.setItem('auth_token', token)
-
-      // Calculer et stocker le nouveau loginTime
-      // NOTE: Ce calcul suppose que le sessionTTL n'a pas changé côté serveur.
-      // Si le TTL a changé, le timer sera décalé mais restera fonctionnel.
-      const newLoginTime = expiresAt - ttlToUse
-      localStorage.setItem(LOGIN_TIME_KEY, newLoginTime.toString())
-
-      // Mettre à jour immédiatement
-      setTimeRemaining(calculateTimeRemaining())
-    } catch (error) {
-      console.error('Erreur lors du rafraîchissement de la session:', error)
-      // En cas d'erreur, on considère la session comme expirée
-      setTimeRemaining(0)
-    }
-  }, [sessionTTL])
-
   // Calculer les états dérivés
   const isExpiringSoon = timeRemaining > 0 && timeRemaining <= WARNING_THRESHOLD
   const isCritical = timeRemaining > 0 && timeRemaining <= CRITICAL_THRESHOLD
@@ -123,7 +102,6 @@ export function useSessionTimeout(): SessionTimeoutState {
     isExpiringSoon,
     isCritical,
     isExpired,
-    refreshSession
   }
 }
 

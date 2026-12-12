@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 
@@ -33,7 +34,7 @@ describe('Configuration Polling', () => {
    * Helper pour générer un token admin valide
    */
   function generateAdminToken(userId: string): string {
-    return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   // Setup: Créer un admin et générer son token avant tous les tests
@@ -82,7 +83,7 @@ describe('Configuration Polling', () => {
         [`test-config-user-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
       const userToken = jwt.sign(
-        { userId: userResult.rows[0].id, role: 'user' },
+        { ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' },
         JWT_SECRET,
         { expiresIn: '1h' }
       )
@@ -95,6 +96,35 @@ describe('Configuration Polling', () => {
 
       // Nettoyer
       await query('DELETE FROM users WHERE id = $1', [userResult.rows[0].id])
+    })
+  })
+
+  describe('GET /api/me/config/polling-interval', () => {
+    it('retourne la fréquence à un membre non-admin', async () => {
+      const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(7)}`
+      const userResult = await query(
+        `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
+        [`test-config-user-${uniqueSuffix}@example.com`, 'Test User', 'user']
+      )
+      const userToken = jwt.sign(
+        { ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' },
+        JWT_SECRET,
+        { expiresIn: '1h' }
+      )
+
+      const res = await request(testServer())
+        .get('/api/me/config/polling-interval')
+        .set('Authorization', `Bearer ${userToken}`)
+
+      expect(res.status).toBe(200)
+      expect(res.body.data.interval).toBe(30000)
+
+      await query('DELETE FROM users WHERE id = $1', [userResult.rows[0].id])
+    })
+
+    it('retourne 401 sans token', async () => {
+      const res = await request(testServer()).get('/api/me/config/polling-interval')
+      expect(res.status).toBe(401)
     })
   })
 
@@ -199,7 +229,7 @@ describe('Configuration Polling', () => {
         [`test-config-user2-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
       const userToken = jwt.sign(
-        { userId: userResult.rows[0].id, role: 'user' },
+        { ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' },
         JWT_SECRET,
         { expiresIn: '1h' }
       )
@@ -248,7 +278,7 @@ describe('Configuration Magic Link', () => {
    * Helper pour générer un token admin valide
    */
   function generateAdminToken(userId: string): string {
-    return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   // Setup: Créer un admin et générer son token avant tous les tests
@@ -261,6 +291,7 @@ describe('Configuration Magic Link', () => {
   // Nettoyer l'admin à la fin
   afterAll(async () => {
     await query("DELETE FROM users WHERE email LIKE '%test-magic-config-admin-%'")
+    await query("DELETE FROM app_config WHERE key = 'member_session_ttl'")
   })
 
   // Réinitialiser les valeurs par défaut avant chaque test
@@ -271,6 +302,8 @@ describe('Configuration Magic Link', () => {
         ('magic_link_user_ttl', '604800')
        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`
     )
+    // Clé sans valeur initiale en base (AD-9) : chaque test part de son absence.
+    await query("DELETE FROM app_config WHERE key = 'member_session_ttl'")
   })
 
   describe('GET /api/admin/config/magic-link', () => {
@@ -318,7 +351,7 @@ describe('Configuration Magic Link', () => {
         [`test-magic-config-user-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
       const userToken = jwt.sign(
-        { userId: userResult.rows[0].id, role: 'user' },
+        { ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' },
         JWT_SECRET,
         { expiresIn: '1h' }
       )
@@ -337,7 +370,7 @@ describe('Configuration Magic Link', () => {
     it('modifie la configuration des magic links', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 43200, userTTL: 900, sessionTTL: 3600 })
+        .send({ adminTTL: 43200, userTTL: 900, sessionTTL: 3600, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
@@ -361,7 +394,7 @@ describe('Configuration Magic Link', () => {
     it('accepte la valeur minimale valide pour admin (60 secondes)', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 60, userTTL: 1800, sessionTTL: 7200 })
+        .send({ adminTTL: 60, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
@@ -371,7 +404,7 @@ describe('Configuration Magic Link', () => {
     it('accepte la valeur maximale valide pour admin (7 jours)', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 604800, userTTL: 1800, sessionTTL: 7200 })
+        .send({ adminTTL: 604800, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
@@ -381,7 +414,7 @@ describe('Configuration Magic Link', () => {
     it('accepte la valeur minimale valide pour user (60 secondes)', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 60, sessionTTL: 7200 })
+        .send({ adminTTL: 86400, userTTL: 60, sessionTTL: 7200, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
@@ -391,7 +424,7 @@ describe('Configuration Magic Link', () => {
     it('accepte la valeur maximale valide pour user (30 jours)', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 2592000, sessionTTL: 7200 })
+        .send({ adminTTL: 86400, userTTL: 2592000, sessionTTL: 7200, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
@@ -401,7 +434,7 @@ describe('Configuration Magic Link', () => {
     it('accepte la valeur minimale valide pour session (5 minutes)', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 300 })
+        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 300, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
@@ -411,7 +444,7 @@ describe('Configuration Magic Link', () => {
     it('accepte la valeur maximale valide pour session (24 heures)', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 86400 })
+        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 86400, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
@@ -421,7 +454,7 @@ describe('Configuration Magic Link', () => {
     it('rejette adminTTL < 60 secondes', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 59, userTTL: 1800, sessionTTL: 7200 })
+        .send({ adminTTL: 59, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(400)
@@ -432,7 +465,7 @@ describe('Configuration Magic Link', () => {
     it('rejette adminTTL > 7 jours', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 604801, userTTL: 1800, sessionTTL: 7200 })
+        .send({ adminTTL: 604801, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(400)
@@ -443,7 +476,7 @@ describe('Configuration Magic Link', () => {
     it('rejette userTTL < 60 secondes', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 59, sessionTTL: 7200 })
+        .send({ adminTTL: 86400, userTTL: 59, sessionTTL: 7200, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(400)
@@ -454,7 +487,7 @@ describe('Configuration Magic Link', () => {
     it('rejette userTTL > 30 jours', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 2592001, sessionTTL: 7200 })
+        .send({ adminTTL: 86400, userTTL: 2592001, sessionTTL: 7200, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(400)
@@ -465,7 +498,7 @@ describe('Configuration Magic Link', () => {
     it('rejette sessionTTL < 5 minutes', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 299 })
+        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 299, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(400)
@@ -476,7 +509,7 @@ describe('Configuration Magic Link', () => {
     it('rejette sessionTTL > 24 heures', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 86401 })
+        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 86401, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(400)
@@ -487,7 +520,7 @@ describe('Configuration Magic Link', () => {
     it('retourne 401 sans token', async () => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 7200 })
+        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000 })
 
       expect(res.status).toBe(401)
     })
@@ -499,19 +532,50 @@ describe('Configuration Magic Link', () => {
         [`test-magic-config-user2-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
       const userToken = jwt.sign(
-        { userId: userResult.rows[0].id, role: 'user' },
+        { ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' },
         JWT_SECRET,
         { expiresIn: '1h' }
       )
 
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 7200 })
+        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000 })
         .set('Authorization', `Bearer ${userToken}`)
 
       expect(res.status).toBe(403)
 
       await query('DELETE FROM users WHERE id = $1', [userResult.rows[0].id])
+    })
+  })
+
+  // AD-9 — session membre : 30 jours par défaut, de 1 à 90 jours ; session admin inchangée.
+  describe('Session membre (memberSessionTTL)', () => {
+    const put = (memberSessionTTL: unknown) =>
+      request(testServer())
+        .put('/api/admin/config/magic-link')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 7200, memberSessionTTL })
+
+    it('vaut 30 jours (2 592 000 s) tant que la clé est absente', async () => {
+      const res = await request(testServer())
+        .get('/api/admin/config/magic-link')
+        .set('Authorization', `Bearer ${adminToken}`)
+      expect(res.body.data.memberSessionTTL).toBe(2592000)
+    })
+
+    it.each([86400, 7776000])('accepte la borne %i et la relit', async (ttl) => {
+      expect((await put(ttl)).status).toBe(200)
+      const res = await request(testServer())
+        .get('/api/admin/config/magic-link')
+        .set('Authorization', `Bearer ${adminToken}`)
+      expect(res.body.data.memberSessionTTL).toBe(ttl)
+      expect(res.body.data.sessionTTL).toBe(7200)
+    })
+
+    it.each([86399, 7776001, undefined])('refuse %s (400 VALIDATION_ERROR)', async (ttl) => {
+      const res = await put(ttl)
+      expect(res.status).toBe(400)
+      expect(res.body.error.code).toBe('VALIDATION_ERROR')
     })
   })
 })

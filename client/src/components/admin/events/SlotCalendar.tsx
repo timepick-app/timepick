@@ -4,7 +4,7 @@ import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import multiMonthPlugin from '@fullcalendar/multimonth'
 import interactionPlugin from '@fullcalendar/interaction'
-import frLocale from '@fullcalendar/core/locales/fr'
+import { fullCalendarFr } from '@/lib/fullCalendarLocale'
 import type { EventClickArg, EventMountArg } from '@fullcalendar/core'
 import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
@@ -64,16 +64,16 @@ function dayCellAriaLabel(dataDate: string): string {
 }
 
 /**
- * Bornes par défaut d'une création rapide : 09h00 → 10h00 du jour de
+ * Bornes par défaut d'une création rapide : 09:00 → 10:00 du jour de
  * l'organisation (AD-6). Aucun des 418 fuseaux IANA d'`Intl` ne change d'heure
- * entre 05h00 et 11h59 (relevé 2025-2027 du 2026-11-25) : lever plutôt que
+ * entre 05:00 et 11:59 (relevé 2025-2027 du 2026-11-25) : lever plutôt que
  * deviner si cela arrivait.
  */
 function quickCreateBounds(day: OrgDay): { startTime: string; endTime: string } {
   const start = orgInstantOf(day, '09:00')
   const end = orgInstantOf(day, '10:00')
   if (!start.ok || !end.ok) {
-    throw new Error(`[SlotCalendar] 09h00 ou 10h00 n'existe pas le ${day}`)
+    throw new Error(`[SlotCalendar] 09:00 ou 10:00 n'existe pas le ${day}`)
   }
   return { startTime: start.instant, endTime: end.instant }
 }
@@ -357,6 +357,7 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
       currentBookings: 0,
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }
@@ -673,7 +674,7 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
       day: t('calendar.day'),
       list: t('calendar.list')
     },
-    locale: frLocale, // French locale (imported, not string)
+    locale: fullCalendarFr, // French locale (imported, not string)
     firstDay: 1, // Monday as first day of week
     allDayText: 'Journée', // Compact all-day label (instead of "Toute la journée")
     dayHeaderContent: renderWeekDayHeader, // En-têtes Semaine partagés (tâche Drawbridge #19)
@@ -699,7 +700,7 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
         ? `<span class="tp-slot-cancelled-badge">Annulé</span>`
         : ''
       // Barre multi-jours : afficher la plage RÉELLE jour-aware (« du … au … »)
-      // pré-calculée par useEventSlots, sinon le `title` mono-jour (« 09h00-17h00
+      // pré-calculée par useEventSlots, sinon le `title` mono-jour (« 09:00 → 17:00
       // | 0/5 »). Le `title` reste inchangé : il alimente le tooltip (scope 1.4).
       const label = (eventInfo.event.extendedProps.multiDayLabel as string | undefined) ?? eventInfo.event.title
       return {
@@ -841,7 +842,7 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
         // avec le bandeau de statut (« 3 places disponibles sur 4 ») et reste de
         // toute façon visible sur la barre. Multi-jours → plage complète
         // « du … au … » (aligné sur le tooltip public ; corrige aussi le
-        // « 14h00-14h00 » trompeur du title FullCalendar) ; mono-jour → « HHhmm-HHhmm ».
+        // « 14:00 → 14:00 » trompeur du title FullCalendar) ; mono-jour → « HH:mm → HH:mm ».
         const tooltipTitle = slotToEdit
           ? isMultiDaySlot(slotToEdit.startTime, slotToEdit.endTime)
             ? formatSlotRange(slotToEdit.startTime, slotToEdit.endTime)
@@ -936,8 +937,8 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
     return (
       <div className="flex flex-col items-center justify-center py-12 px-4 bg-destructive/10 rounded-lg border border-destructive/20">
         <AlertCircle className="h-12 w-12 text-destructive mb-3" />
-        <h2 className="text-lg font-medium text-destructive-foreground mb-2">Erreur</h2>
-        <p className="text-destructive-foreground/80 text-center">{errorMessage}</p>
+        <h2 className="text-lg font-medium text-destructive mb-2">Erreur</h2>
+        <p className="text-destructive text-center">{errorMessage}</p>
       </div>
     )
   }
@@ -946,8 +947,8 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
   const errorFallback = (
     <div className="flex flex-col items-center justify-center py-12 px-4 bg-destructive/10 rounded-lg border border-destructive/20">
       <AlertCircle className="h-12 w-12 text-destructive mb-3" />
-      <h2 className="text-lg font-medium text-destructive-foreground mb-2">Erreur de calendrier</h2>
-      <p className="text-destructive-foreground/80 text-center">Le calendrier n'a pas pu être affiché. Veuillez rafraîchir la page.</p>
+      <h2 className="text-lg font-medium text-destructive mb-2">Erreur de calendrier</h2>
+      <p className="text-destructive text-center">Le calendrier n'a pas pu être affiché. Veuillez rafraîchir la page.</p>
     </div>
   )
 
@@ -968,7 +969,7 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
             <div ref={tabsToolbarRef} className="flex-1 min-w-0 overflow-hidden [contain:inline-size]">
               {tabsCompact && (
                 <Select value={view} onValueChange={(v) => setView(v as ViewMode)}>
-                  <SelectTrigger className="text-foreground">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

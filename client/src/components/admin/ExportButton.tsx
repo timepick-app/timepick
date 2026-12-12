@@ -28,7 +28,7 @@ type ExportButtonProps = {
       }
     }
   | {
-      // Heures d'un exercice : menu « Synthèse par membre » / « Détail par créneau »
+      // Heures d'un exercice : menu « Synthèse par membre » / « Détail par créneau et déclaration »
       exportType: 'hours'
       /** Exercice affiché, tel que résolu par le serveur. */
       exerciseId: string
@@ -37,7 +37,7 @@ type ExportButtonProps = {
 
 const HOURS_EXPORT_CHOICES: Array<{ format: HoursExportFormat; label: string }> = [
   { format: 'summary', label: 'Synthèse par membre' },
-  { format: 'detail', label: 'Détail par créneau' },
+  { format: 'detail', label: 'Détail par créneau et déclaration' },
 ]
 
 const EXPORT_FAILED_MESSAGE = "L'export a échoué. Aucune donnée n'a été modifiée : réessayez."

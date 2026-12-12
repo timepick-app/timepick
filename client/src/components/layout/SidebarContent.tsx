@@ -6,13 +6,14 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useNavigationBlocker } from '@/contexts/NavigationBlockerContext'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { NavUser } from './NavUser'
 
@@ -71,7 +72,7 @@ const adminSettingsSubItems: NavSubItem[] = [
   { id: 'nav-settings-email', label: "Serveur d'email", href: '/admin/settings?tab=email' },
   { id: 'nav-settings-template', label: "Modèle d'email", href: '/admin/settings?tab=email-template' },
   { id: 'nav-settings-calendar', label: 'Calendrier', href: '/admin/settings?tab=calendar' },
-  { id: 'nav-settings-exercises', label: 'Exercices', href: '/admin/settings?tab=exercises' },
+  { id: 'nav-settings-hours', label: 'Heures', href: '/admin/settings?tab=hours' },
   { id: 'nav-settings-auth', label: 'Authentification', href: '/admin/settings?tab=auth' },
 ]
 
@@ -319,24 +320,22 @@ export function SidebarContent({ onNavigate, items = adminItems, header, footer,
       )}
 
       {/* Navigation Confirmation Dialog */}
-      <Dialog open={showConfirmDialog} onOpenChange={(open) => !open && cancelAndStay()}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Modifications non sauvegardées</DialogTitle>
-            <DialogDescription>
+      <AlertDialog open={showConfirmDialog} onOpenChange={(open) => !open && cancelAndStay()}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Modifications non sauvegardées</AlertDialogTitle>
+            <AlertDialogDescription>
               Vous avez des modifications non sauvegardées. Voulez-vous vraiment quitter sans sauvegarder ?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={cancelAndStay}>
-              Rester
-            </Button>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Rester</AlertDialogCancel>
             <Button variant="outline-destructive" onClick={handleConfirmLeave}>
               Annuler et quitter
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

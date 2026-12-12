@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fr } from 'date-fns/locale'
 import {
+  addOrgYears,
   addOrgDays,
   formatOrgDay,
   formatOrgInstant,
@@ -204,7 +205,7 @@ describe('orgTime', () => {
       expect(orgInstantOf(day('2026-03-29'), '02:30')).toEqual({
         ok: false,
         reason: 'nonexistent',
-        message: "02h30 n'existe pas le 29/03/2026 (changement d'heure)",
+        message: "02:30 n'existe pas le 29/03/2026 (changement d'heure)",
       })
       // Les bornes du trou restent valides : 01h59 en hiver, 03h00 en été.
       expect(orgInstantOf(day('2026-03-29'), '01:59')).toEqual({ ok: true, instant: '2026-03-29T00:59:00.000Z' })
@@ -215,7 +216,7 @@ describe('orgTime', () => {
       setOrgTimezone('Australia/Sydney')
       expect(orgInstantOf(day('2026-10-04'), '02:30')).toMatchObject({
         ok: false,
-        message: "02h30 n'existe pas le 04/10/2026 (changement d'heure)",
+        message: "02:30 n'existe pas le 04/10/2026 (changement d'heure)",
       })
     })
 
@@ -317,6 +318,14 @@ describe('orgTime', () => {
       const browser = zone === 'Etc/GMT-14' ? 'Europe/Paris' : 'Pacific/Kiritimati'
       expect(orgHoursMention(winter, browser)).toBe(label)
     })
+  })
+})
+
+describe('addOrgYears (plancher de 10 ans des heures déclarées)', () => {
+  it('recule du même jour civil ; un 29 février devient le 28', () => {
+    expect(addOrgYears('2026-06-20' as OrgDay, -10)).toBe('2016-06-20')
+    expect(addOrgYears('2028-02-29' as OrgDay, -10)).toBe('2018-02-28')
+    expect(addOrgYears('2028-02-29' as OrgDay, -12)).toBe('2016-02-29')
   })
 })
 

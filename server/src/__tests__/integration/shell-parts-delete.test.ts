@@ -3,6 +3,7 @@ jest.mock('isomorphic-dompurify')
 
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { query } from '../../db'
 import { testServer } from '../helpers/test-server'
 import { seedShellPart } from '../../services/shell-parts.service'
@@ -30,10 +31,10 @@ describe('DELETE /api/admin/shell-parts/:ownerKind/:ownerId/:partKind', () => {
 
   beforeAll(async () => {
     const adminUserId = await createTestUserWithRole('admin')
-    adminToken = jwt.sign({ userId: adminUserId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    adminToken = jwt.sign({ ...sessionClaims(), userId: adminUserId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
 
     const regularUserId = await createTestUserWithRole('user')
-    userToken = jwt.sign({ userId: regularUserId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+    userToken = jwt.sign({ ...sessionClaims(), userId: regularUserId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
     await query(
       `INSERT INTO events (id, name, description)

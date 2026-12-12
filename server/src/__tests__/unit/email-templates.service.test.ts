@@ -237,19 +237,24 @@ describe('email-templates.service', () => {
       expect(composed).toContain('<mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Voir les créneaux disponibles</mj-button>')
     })
 
-    it.each(['role_promoted', 'role_demoted'] as const)(
-      '%s : compose régénère le bouton figé {{login_url}} + label « Accéder à mon espace »',
-      (key) => {
+    it.each([
+      ['magic_link_login', '{{magic_link}}', 'Me connecter'],
+      ['role_promoted', '{{login_url}}', 'Ouvrir la page de connexion'],
+      ['role_demoted', '{{member_space_url}}', 'Mon espace'],
+    ] as const)(
+      '%s : compose régénère le bouton figé %s, libellé propre à sa destination « %s »',
+      (key, href, label) => {
         // Garde skeleton↔seed : un seul fragment de skeleton qui dériverait du
-        // body SQL seedé (migration 026) corromprait l'email dès la première
+        // body SQL seedé (migrations 026, 052) corromprait l'email dès la première
         // édition admin (PATCH → composeSystemTemplate), sans casser le
-        // round-trip intro/sig. Cf. note SSOT migration 026.
+        // round-trip intro/sig.
         const composed = composeSystemTemplate({
           templateKey: key,
           introText: 'intro libre',
           signatureText: 'sig libre',
         })
-        expect(composed).toContain('<mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>')
+        expect(composed).toContain(`<mj-button href="${href}" font-weight="bold" padding="20px 0">${label}</mj-button>`)
+        expect(composed).not.toContain('Accéder à mon espace')
       },
     )
 

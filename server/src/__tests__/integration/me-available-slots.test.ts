@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import {
@@ -40,7 +41,7 @@ describe('GET /api/me/available-slots', () => {
   }
 
   function generateMemberToken(userId: string): string {
-    return jwt.sign({ userId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   beforeAll(async () => {

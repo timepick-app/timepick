@@ -184,6 +184,7 @@ describe('CalendarView', () => {
       updatedAt: '2026-01-01T00:00:00Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     },
     {
       id: 'slot-2',
@@ -196,6 +197,7 @@ describe('CalendarView', () => {
       updatedAt: '2026-01-01T00:00:00Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     },
     {
       id: 'slot-3',
@@ -208,6 +210,7 @@ describe('CalendarView', () => {
       updatedAt: '2026-01-01T00:00:00Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     },
   ]
 
@@ -311,6 +314,7 @@ describe('CalendarView', () => {
         currentBookings: 2,
         cancelledAt: '2026-03-10T00:00:00Z',
         cancellationReason: null,
+        hourTypeId: null,
         createdAt: '2026-01-01T00:00:00Z',
         updatedAt: '2026-01-01T00:00:00Z',
       }
@@ -344,6 +348,7 @@ describe('CalendarView', () => {
         updatedAt: '2026-01-01T00:00:00Z',
         cancelledAt: null,
         cancellationReason: null,
+        hourTypeId: null,
       }
       const labelFor = (slot: Slot, isBooked?: boolean) => {
         const el = document.createElement('div')
@@ -359,10 +364,10 @@ describe('CalendarView', () => {
       // Ni réservé ni annulé → aucun suffixe (le séparateur d'heure « - » n'est pas un tiret cadratin).
       expect(labelFor(base, false)).not.toContain('—')
       // Mono-jour : le jour de l'organisation en tête de la plage.
-      expect(labelFor(base, false)).toBe('dimanche 15 mars 2026, 10h00 → 11h00')
-      // 23:30Z le 14 mars = dimanche 15 mars 00h30 à Paris (samedi 14 mars 19h30 dans le process).
+      expect(labelFor(base, false)).toBe('dimanche 15 mars 2026, 10:00 → 11:00')
+      // 23:30Z le 14 mars = dimanche 15 mars 00:30 à Paris (samedi 14 mars 19:30 dans le process).
       const lateEvening: Slot = { ...base, startTime: '2026-03-14T23:30:00Z', endTime: '2026-03-15T00:30:00Z' }
-      expect(labelFor(lateEvening, true)).toBe('dimanche 15 mars 2026, 00h30 → 01h30 — Réservé')
+      expect(labelFor(lateEvening, true)).toBe('dimanche 15 mars 2026, 00:30 → 01:30 — Réservé')
     })
   })
 
@@ -378,6 +383,7 @@ describe('CalendarView', () => {
       updatedAt: '2026-01-01T00:00:00Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     }
 
     it('un créneau multi-jours produit allDay:true + classe fc-event--multiday', () => {
@@ -388,7 +394,7 @@ describe('CalendarView', () => {
       expect(classNames).toContain('fc-event--multiday')
       // M1 — fin EXCLUSIVE en jour de l'organisation pour couvrir le bon nombre
       // de jours (FC ignore l'heure de fin all-day). cf. getAllDayExclusiveEnd.
-      // 17 mars 17:00Z = 18h00 à Paris → dernier jour occupé le 17, fin exclusive le 18.
+      // 17 mars 17:00Z = 18:00 à Paris → dernier jour occupé le 17, fin exclusive le 18.
       expect(el).toHaveAttribute('data-start', '2026-03-15T10:00:00')
       expect(el).toHaveAttribute('data-end', '2026-03-18')
     })
@@ -420,7 +426,7 @@ describe('CalendarView', () => {
     it(
       'snap < 30 min ignoré pour un multi-jours en vue semaine (start inchangé)',
       () => {
-        // Paris CET : 22:50Z = 15 mars 23h50 ; 23:05Z = 16 mars 00h05 (à New York,
+        // Paris CET : 22:50Z = 15 mars 23:50 ; 23:05Z = 16 mars 00:05 (à New York,
         // process, les deux tombent le 15). Multi-jours dans l'organisation MAIS
         // durée 15 min < 30 → sans le garde-fou !isMultiDay, le snap s'appliquerait
         // à tort à un event all-day.
@@ -435,6 +441,7 @@ describe('CalendarView', () => {
           updatedAt: '2026-01-01T00:00:00Z',
           cancelledAt: null,
           cancellationReason: null,
+          hourTypeId: null,
         }
         render(<CalendarView slots={[shortMultiDay]} calendarViewMode="week" />)
         const el = screen.getByTestId('event-slot-short-md')
@@ -448,7 +455,7 @@ describe('CalendarView', () => {
       'snap < 30 min toujours appliqué pour un mono-jour court en vue semaine (non-régression)',
       () => {
         // Mono-jour, durée 15 min < 30 → le snap s'applique sur l'heure murale de
-        // l'organisation (10:10Z = 11h10 à Paris → 11h00), allDay reste false.
+        // l'organisation (10:10Z = 11:10 à Paris → 11:00), allDay reste false.
         const shortMonoDay: Slot = {
           id: 'slot-short-mono',
           eventId: 'event-1',
@@ -460,6 +467,7 @@ describe('CalendarView', () => {
           updatedAt: '2026-01-01T00:00:00Z',
           cancelledAt: null,
           cancellationReason: null,
+          hourTypeId: null,
         }
         render(<CalendarView slots={[shortMonoDay]} calendarViewMode="week" />)
         const el = screen.getByTestId('event-slot-short-mono')
@@ -509,6 +517,7 @@ describe('CalendarView', () => {
       updatedAt: '2026-01-01T00:00:00Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     }
 
     // Invoque le vrai handler eventDidMount sur un élément DOM neuf (comme
@@ -719,7 +728,7 @@ describe('CalendarView', () => {
       const availableContent = screen.getByTestId('event-content-available')
       expect(availableContent.textContent).toContain('2/5')
       // Format aligné admin : « HHhMM → HHhMM | inscrits/capacité » (tâches 51-52).
-      expect(availableContent.textContent).toMatch(/\d{2}h\d{2} → \d{2}h\d{2} \| 2\/5/)
+      expect(availableContent.textContent).toMatch(/\d{2}:\d{2} → \d{2}:\d{2} \| 2\/5/)
     })
 
     it('renders booked events with check-circle badge', () => {
@@ -763,14 +772,14 @@ describe('CalendarView', () => {
   })
 
   describe('Month view event content rendering', () => {
-    it('renders unified month label (plage « h » + « | » + occupation, aligné admin)', () => {
+    it('renders unified month label (plage « HH:mm » + « | » + occupation, aligné admin)', () => {
       render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
       const availableContent = screen.getByTestId('event-content-available')
       // Libellé unifié aligné sur l'admin : un seul span .tp-event-label.
       expect(availableContent.innerHTML).toContain('tp-event-content')
       expect(availableContent.innerHTML).toContain('tp-event-label')
       // Tâches 53-54 : plage « h » complète (séparateur flèche) + « | » + occupation.
-      expect(availableContent.textContent).toMatch(/\d{2}h\d{2} → \d{2}h\d{2} \| 2\/5/)
+      expect(availableContent.textContent).toMatch(/\d{2}:\d{2} → \d{2}:\d{2} \| 2\/5/)
     })
 
     it('renders check-circle badge in month view', () => {
@@ -848,6 +857,7 @@ describe('CalendarView', () => {
           updatedAt: '2026-01-01T00:00:00Z',
           cancelledAt: null,
           cancellationReason: null,
+          hourTypeId: null,
         },
       ]
       render(<CalendarView slots={mockSlots} slotRangeSource={widerSlots} />)
@@ -895,6 +905,7 @@ describe('CalendarView', () => {
           updatedAt: '2026-01-01T00:00:00Z',
           cancelledAt: null,
           cancellationReason: null,
+          hourTypeId: null,
         },
       ]
       render(<CalendarView slots={singleSlot} />)
@@ -922,6 +933,7 @@ describe('CalendarView', () => {
       updatedAt: '2026-01-01T00:00:00Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     })
 
     afterEach(() => {
@@ -930,15 +942,15 @@ describe('CalendarView', () => {
     })
 
     it("passe le fuseau nommé et un `now` fonction en heure murale de l'organisation", () => {
-      // 15 mars 23:30Z = 16 mars 00h30 à Paris, 19h30 le 15 à New York.
+      // 15 mars 23:30Z = 16 mars 00:30 à Paris, 19:30 le 15 à New York.
       vi.useFakeTimers().setSystemTime(new Date('2026-03-15T23:30:00Z'))
       render(<CalendarView slots={mockSlots} />)
       expect(screen.getByTestId('fc-time-zone')).toHaveTextContent('Europe/Paris')
       expect(screen.getByTestId('fc-now')).toHaveTextContent('2026-03-16T00:30:00')
     })
 
-    it("23h30 → 00h30 : barre sur les deux jours de l'organisation", () => {
-      // 21:30Z → 22:30Z = 23h30 → 00h30 à Paris ; 17h30 → 18h30 le même jour à New York.
+    it("23:30 → 00:30 : barre sur les deux jours de l'organisation", () => {
+      // 21:30Z → 22:30Z = 23:30 → 00:30 à Paris ; 17:30 → 18:30 le même jour à New York.
       const night = slotAt('night', '2026-06-11T21:30:00Z', '2026-06-11T22:30:00Z')
       render(<CalendarView slots={[night]} />)
       const el = screen.getByTestId('event-night')
@@ -948,7 +960,7 @@ describe('CalendarView', () => {
     })
 
     it("validRange, initialDate et « Aujourd'hui » en jours de l'organisation", () => {
-      // 30 juin 22:30Z = 1er juillet 00h30 à Paris, encore le 30 juin à New York.
+      // 30 juin 22:30Z = 1er juillet 00:30 à Paris, encore le 30 juin à New York.
       const edge = slotAt('edge', '2026-06-30T22:30:00Z', '2026-06-30T23:00:00Z')
       vi.useFakeTimers().setSystemTime(new Date('2026-06-30T23:30:00Z'))
       const { rerender } = render(<CalendarView slots={[edge]} />)
@@ -962,7 +974,7 @@ describe('CalendarView', () => {
     })
 
     it('validRange : dimanche (ISO 7) et passage de décembre à janvier', () => {
-      // Dimanche 6 décembre et jeudi 31 décembre 2026, 11h00 à Paris.
+      // Dimanche 6 décembre et jeudi 31 décembre 2026, 11:00 à Paris.
       const slots = [
         slotAt('sun', '2026-12-06T10:00:00Z', '2026-12-06T11:00:00Z'),
         slotAt('nye', '2026-12-31T10:00:00Z', '2026-12-31T11:00:00Z'),
@@ -976,7 +988,7 @@ describe('CalendarView', () => {
     })
 
     it('Toronto : un instant qui change de jour entre Paris et Toronto', () => {
-      // 12 juin 02:30Z = 04h30 le 12 à Paris, 22h30 le 11 à Toronto.
+      // 12 juin 02:30Z = 04:30 le 12 à Paris, 22:30 le 11 à Toronto.
       const late = slotAt('late', '2026-06-12T02:30:00Z', '2026-06-12T03:30:00Z')
       const { unmount } = render(<CalendarView slots={[late]} calendarViewMode="week" />)
       expect(screen.getByTestId('event-late')).toHaveAttribute('data-start', '2026-06-12T04:30:00')

@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import { invitationsService } from '../services/invitations.service'
 import { sendInvitationsSchema, formatZodError } from '../validators/invitations.validator'
 import { NotFoundError } from '../errors/NotFoundError'
+import { ConflictError } from '../errors/ConflictError'
 import { z } from 'zod'
 import { ERROR_CODES } from '@timepick/shared'
 
@@ -34,6 +35,10 @@ export const sendInvitations = async (req: Request, res: Response): Promise<void
     }
     if (error instanceof NotFoundError) {
       res.status(404).json({ error: error.message, code: error.code })
+      return
+    }
+    if (error instanceof ConflictError) {
+      res.status(409).json({ error: error.message, code: error.code })
       return
     }
     console.error('Error sending invitations:', error)
@@ -131,22 +136,16 @@ export const resendUnanswered = async (req: Request, res: Response): Promise<voi
 /**
  * Vérifie si un événement peut recevoir des invitations
  * GET /api/admin/events/:id/invitations/eligibility
+ * 200 { data: { canSend: true } } ou { data: { canSend: false, errorCode, errorMessage } }
  */
 export const checkInvitationEligibility = async (req: Request, res: Response): Promise<void> => {
   try {
     const validation = await invitationsService.validateEventForInvitations(req.params.id)
 
-    if (!validation.canSend) {
-      res.status(400).json({
-        error: {
-          code: validation.errorCode,
-          message: validation.errorMessage
-        }
-      })
-      return
-    }
-
-    res.json({ data: { canSend: true } })
+    // « Non éligible » est une réponse, pas une erreur : 200 + motif, sinon le
+    // client (requête en échec) ne voit jamais `canSend: false` et laisse le
+    // bouton « Envoyer » actif.
+    res.json({ data: validation })
   } catch (error) {
     if (error instanceof NotFoundError) {
       res.status(404).json({ error: error.message, code: error.code })

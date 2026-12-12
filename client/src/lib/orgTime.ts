@@ -204,6 +204,15 @@ export function formatOrgInstant(
 }
 
 /**
+ * Horaire affiché « 09:00 » en heure de l'organisation : seul format d'horaire
+ * des écrans (une durée s'écrit « 4h30 », voir `formatMinutes`). Les motifs
+ * composés (« d MMM HH:mm ») suivent la même notation.
+ */
+export function formatOrgTime(instant: Instant): string {
+  return formatOrgInstant(instant, 'HH:mm')
+}
+
+/**
  * Formate un jour civil de l'organisation. Le motif ne doit contenir que des
  * jetons de date : un jour n'a pas d'heure.
  */
@@ -268,6 +277,28 @@ export function orgDayOfMarker(marker: Date | string): OrgDay {
   return match[1] as OrgDay
 }
 
+/**
+ * Jour et heure murale (`HH:mm`) d'un marqueur FullCalendar (AD-5) : bornes
+ * d'une sélection de plage, à convertir ensuite par `orgInstantOf`. Même
+ * lecture que `orgDayOfMarker` : composantes UTC d'un `Date`, ou forme texte
+ * sans décalage (`HH:mm` = minuit pour un jour seul).
+ */
+export function orgDayTimeOfMarker(marker: Date | string): OrgDayTime {
+  const day = orgDayOfMarker(marker)
+  if (typeof marker !== 'string') return { day, time: marker.toISOString().slice(11, 16) }
+  return { day, time: marker.length > 10 ? marker.slice(11, 16) : '00:00' }
+}
+
+/**
+ * Même jour civil `years` années plus tard (négatif : plus tôt) ; un 29 février
+ * devient le 28 d'une année non bissextile.
+ */
+export function addOrgYears(day: OrgDay, years: number): OrgDay {
+  const [year, month, date] = day.split('-').map(Number)
+  const lastOfMonth = new Date(Date.UTC(year + years, month, 0)).getUTCDate()
+  return dayFromAnchor(Date.UTC(year + years, month - 1, Math.min(date, lastOfMonth)))
+}
+
 /** Jour civil de l'organisation aujourd'hui. */
 export function orgToday(): OrgDay {
   return orgDayOf(Date.now())
@@ -330,7 +361,7 @@ export function orgInstantOf(day: OrgDay, time: string): OrgInstantResult {
     return {
       ok: false,
       reason: 'nonexistent',
-      message: `${time.replace(':', 'h')} n'existe pas le ${formatOrgDay(day, 'dd/MM/yyyy')} (changement d'heure)`,
+      message: `${time} n'existe pas le ${formatOrgDay(day, 'dd/MM/yyyy')} (changement d'heure)`,
     }
   }
   return { ok: true, instant: new Date(Math.min(...candidates)).toISOString() }

@@ -18,3 +18,11 @@ export function frontendBaseUrl(): string {
 export function memberEventUrl(eventId: string): string {
   return `${frontendBaseUrl()}/me/events/${eventId}`
 }
+
+/**
+ * URL absolue de l'espace membre (« Mon espace », route `/me`), variable
+ * `member_space_url` de tous les e-mails (AD-10 de l'Epic 29).
+ */
+export function memberSpaceUrl(): string {
+  return `${frontendBaseUrl()}/me`
+}

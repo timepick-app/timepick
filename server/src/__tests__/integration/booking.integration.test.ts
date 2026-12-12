@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import pool from '../../db/pool'
 
@@ -32,7 +33,7 @@ describe('Booking Integration - Zero-Surbooking Protection', () => {
       RETURNING id
     `)
     adminUserId = adminResult.rows[0].id
-    adminToken = jwt.sign({ userId: adminUserId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    adminToken = jwt.sign({ ...sessionClaims(), userId: adminUserId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
 
     // Create test user 1
     const userResult = await pool.query(`
@@ -42,7 +43,7 @@ describe('Booking Integration - Zero-Surbooking Protection', () => {
       RETURNING id
     `)
     testUserId = userResult.rows[0].id
-    testUserToken = jwt.sign({ userId: testUserId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+    testUserToken = jwt.sign({ ...sessionClaims(), userId: testUserId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
     // Create test user 2 (for multi-user booking tests)
     const userResult2 = await pool.query(`
@@ -52,7 +53,7 @@ describe('Booking Integration - Zero-Surbooking Protection', () => {
       RETURNING id
     `)
     testUserId2 = userResult2.rows[0].id
-    testUserToken2 = jwt.sign({ userId: testUserId2, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+    testUserToken2 = jwt.sign({ ...sessionClaims(), userId: testUserId2, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
     // Create a test event first (required for slots FK)
     const eventResult = await pool.query(`
@@ -165,7 +166,7 @@ describe('Booking Integration - Zero-Surbooking Protection', () => {
         ON CONFLICT (event_id, user_id) DO NOTHING
       `, [testEventId, users[0].rows[0].id, users[1].rows[0].id, users[2].rows[0].id])
 
-      const userTokens = users.map(u => jwt.sign({ userId: u.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
+      const userTokens = users.map(u => jwt.sign({ ...sessionClaims(), userId: u.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
 
       // WHEN: 5 concurrent booking requests arrive simultaneously
       const bookingPromises = [

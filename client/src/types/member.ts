@@ -1,5 +1,3 @@
-import type { Exercise, HoursTotal } from '@timepick/shared'
-
 /**
  * MemberEvent — événement exposé au membre via `GET /api/me/events`.
  *
@@ -19,17 +17,18 @@ export interface MemberEvent {
   endDate: string | null
   myBookingCount: number
   isUpcoming: boolean
+  /** Type d'heures de l'événement, proposé par le formulaire de déclaration. */
+  hourTypeId: string
 }
 
 /**
- * MySlotBooking — créneau réservé par le membre, exposé via `GET /api/me/slots`.
+ * MySlotBooking — créneau à venir réservé par le membre, exposé via
+ * `GET /api/me/slots`.
  *
  * Miroir camelCase du type serveur (`server/src/services/me.service.ts`,
- * `MySlotBooking`). Statut calculé par le serveur, précédence
- * `cancelled` > `absent` > `active` : `cancelled`, le créneau a été annulé (il
- * reste visible pour information) ; `absent`, un administrateur a marqué le
- * membre absent (le créneau ne compte pas dans ses heures réalisées ; l'auteur
- * du marquage n'est jamais transmis). Aucun `any`.
+ * `MySlotBooking`). `cancelled` : le créneau a été annulé (il reste visible
+ * pour information). Les créneaux passés et les absences se lisent dans
+ * `GET /api/me/hours`. Aucun `any`.
  */
 export interface MySlotBooking {
   slotUuid: string
@@ -37,7 +36,7 @@ export interface MySlotBooking {
   eventName: string
   startTime: string
   endTime: string
-  status: 'active' | 'cancelled' | 'absent'
+  status: 'active' | 'cancelled'
 }
 
 /**
@@ -56,22 +55,9 @@ export interface MyAvailableSlot {
 }
 
 /**
- * MySlotsResponse — enveloppe de réponse `GET /api/me/slots?exerciseId=`
- * (après unwrap `data.data`). `upcoming` : tous les créneaux futurs (annulés
- * inclus), triés ASC. `past` : 20 derniers créneaux passés, tous exercices
- * confondus, triés DESC. `nextCursor` : ISO du dernier créneau passé renvoyé si
- * la page est pleine (20), sinon `null`.
- *
- * `exercise` : exercice résolu par le serveur — celui demandé, sinon la
- * référence ; `null` quand aucune référence n'est désignée, le total court
- * alors depuis le début. `totalRealized` : réservations comptables du membre
- * (créneau terminé, non annulé, événement publié) qui commencent dans cet
- * exercice, absences exclues ; à afficher via `formatMinutes(minutes)`.
+ * MySlotsResponse — enveloppe de réponse `GET /api/me/slots` (après unwrap
+ * `data.data`) : tous les créneaux futurs (annulés inclus), triés ASC.
  */
 export interface MySlotsResponse {
   upcoming: MySlotBooking[]
-  past: MySlotBooking[]
-  nextCursor: string | null
-  exercise: Exercise | null
-  totalRealized: HoursTotal
 }

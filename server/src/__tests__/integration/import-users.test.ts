@@ -99,6 +99,27 @@ describe('user-import.service', () => {
     expect(promo.rows[0].role).toBe('admin')
   })
 
+  // AD-9 — promotion par import = révocation : le jeton membre cesse d'être accepté.
+  it('promotion par import ⇒ ancien jeton membre refusé ; mise à jour sans promotion ⇒ accepté', async () => {
+    const inserted = await query(
+      `INSERT INTO users (email, first_name, role) VALUES
+        ('import-user-promo@x.fr', 'Promu', 'user'), ('import-user-stay@x.fr', 'Reste', 'user')
+       RETURNING id, email`
+    )
+    const tokenOf = (email: string) => generateTestToken(inserted.rows.find((r) => r.email === email).id)
+    const promoToken = tokenOf('import-user-promo@x.fr')
+    const stayToken = tokenOf('import-user-stay@x.fr')
+    const getMe = (token: string) => request(testServer()).get('/api/me/events').set('Authorization', `Bearer ${token}`)
+    expect((await getMe(promoToken)).status).toBe(200)
+
+    const csv = `email;first_name;role\nimport-user-promo@x.fr;Promu;admin\nimport-user-stay@x.fr;Renommé;user\n`
+    const res = await importUsersCsv(csv, { dryRun: false, sendInvitation: false, currentUserId: undefined })
+    expect(res.summary).toMatchObject({ updated: 2, errors: 0 })
+
+    expect((await getMe(promoToken)).status).toBe(401)
+    expect((await getMe(stayToken)).status).toBe(200)
+  })
+
   it("interdit à l'admin courant de changer son propre rôle", async () => {
     const me = await query("INSERT INTO users (email, first_name, role) VALUES ('import-user-self@x.fr', 'Me', 'admin') RETURNING id")
     const csv = `email;first_name;role\nimport-user-self@x.fr;Me;user\n`

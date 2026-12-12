@@ -28,6 +28,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/admin/profile': 'Profil',
   // Espace membre (Story 1.3)
   '/me': 'Mon agenda',
+  '/me/heures': 'Mes heures',
   '/me/profile': 'Profil',
 };
 

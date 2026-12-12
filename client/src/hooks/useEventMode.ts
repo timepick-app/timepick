@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { formatOrgInstant } from '../lib/orgTime'
+import { formatOrgInstant, formatOrgTime } from '../lib/orgTime'
 import { fr } from 'date-fns/locale'
 
 /**
@@ -49,7 +49,7 @@ export function useEventMode(opensAt: string | null): EventModeResult {
       : formattedDate
 
     // Formatage de l'heure uniquement si pas à minuit (heure de l'organisation)
-    const time = formatOrgInstant(opensAt, 'HH:mm', { locale: fr })
+    const time = formatOrgTime(opensAt)
     const opensAtTime = time === '00:00' ? null : time
 
     return {

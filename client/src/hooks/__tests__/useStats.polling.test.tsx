@@ -12,7 +12,7 @@ vi.mock('../../services/api', () => ({
 }))
 
 const ALL_STATS_URL = '/admin/stats'
-const POLLING_CONFIG_URL = '/admin/config/polling-interval'
+const POLLING_CONFIG_URL = '/me/config/polling-interval'
 
 // Intervalle de polling injecté + fenêtre d'attente : à 50 ms d'intervalle, 400 ms
 // laissent largement passer >= 2 refetch. Timers RÉELS (React Query v5 interagit

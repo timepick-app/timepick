@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { DatePicker } from "@/components/ui/date-picker"
@@ -17,7 +19,7 @@ import { TimePicker } from "@/components/ui/time-picker"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import type { OrgDay, OrgDayTime } from "@/lib/orgTime"
 import { Slider } from "@/components/ui/slider"
-import { ChevronDown, Download, Plus, Search, Pencil, Eye, Trash2, Calendar, GripVertical, Info, Clock, List, Settings, User, Mail, BarChart3, ChevronsUpDown, Check, MoreHorizontal, HelpCircle, Circle, Timer, CheckCircle2, CircleOff, ArrowDown, ArrowRight, ArrowUp } from "lucide-react"
+import { ChevronDown, Download, Plus, Search, Pencil, Eye, Trash2, Calendar, GripVertical, Info, Clock, List, Settings, User, Mail, BarChart3, MoreHorizontal, HelpCircle, Circle, Timer, CheckCircle2, CircleOff, ArrowDown, ArrowRight, ArrowUp } from "lucide-react"
 import type { ColumnDef } from "@tanstack/react-table"
 import { toast } from "sonner"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -344,7 +346,7 @@ export function ResponsiveTabsDemo() {
       <div ref={ref} className="overflow-hidden [contain:inline-size]">
         {compact && (
           <Select value={activeTab} onValueChange={setActiveTab}>
-            <SelectTrigger className="w-full text-foreground">
+            <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -376,72 +378,85 @@ export function ResponsiveTabsDemo() {
   )
 }
 
-const COMBO_OPTIONS = [
-  { value: "fete-ecole", label: "Fête de l'école 2026" },
-  { value: "kermesse", label: "Kermesse de printemps" },
-  { value: "spectacle", label: "Spectacle de fin d'année" },
-  { value: "reunion", label: "Réunion parents-profs" },
-  { value: "sortie", label: "Sortie pédagogique" },
+// Événements fictifs, groupés comme le champ Événement de la déclaration
+// d'heures ; volontairement accentués pour montrer le filtrage sans accents.
+const COMBO_EVENTS: ComboboxOption[] = [
+  { value: "kermesse", label: "Kermesse de printemps", group: "En cours et à venir" },
+  { value: "fete-ecole", label: "Fête de l'école 2026", group: "En cours et à venir" },
+  { value: "brocante", label: "Brocante d'été", group: "En cours et à venir" },
+  { value: "reunion", label: "Réunion des bénévoles", group: "Passés" },
+  { value: "spectacle", label: "Spectacle de fin d'année", group: "Passés" },
+  { value: "sortie", label: "Sortie pédagogique", group: "Passés" },
 ]
 
-// Combobox shadcn-admin : trigger type Select + Popover avec recherche + liste.
-export function DeferredComboboxDemo() {
-  const [open, setOpen] = useState(false)
-  const [value, setValue] = useState("")
-  const [query, setQuery] = useState("")
-  const selected = COMBO_OPTIONS.find((o) => o.value === value)
-  const filtered = COMBO_OPTIONS.filter((o) =>
-    o.label.toLowerCase().includes(query.toLowerCase())
-  )
+// Liste longue (au-delà de la hauteur de la liste) : prouve le défilement
+// à la molette et au doigt une fois la combobox ouverte dans un Dialog.
+const COMBO_MEMBERS: ComboboxOption[] = [
+  "Adeline Aubert", "Ariel Adam", "Baptiste David", "Bérénice Lefèvre", "Camille Roux",
+  "Céline Mercier", "Chloé Garnier", "Damien Faure", "Élodie Chevalier", "Émile Girard",
+  "Fanny Morel", "Gaëlle Fontaine", "Hélène Rousseau", "Inès Lambert", "Jérôme Bonnet",
+  "Joël François", "Léa Dupuis", "Loïc Martinez", "Maëlle Blanc", "Noémie Guérin",
+  "Océane Muller", "Raphaël Henry", "Séverine Perrin", "Zoé Masson",
+].map((name) => ({ value: name, label: name }))
+
+export function ComboboxDemo() {
+  const [event, setEvent] = useState("kermesse")
+  const [filterEvent, setFilterEvent] = useState("reunion")
+  const [member, setMember] = useState("")
   return (
-    <div className="space-y-1.5">
-      <Label>Événement</Label>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            role="combobox"
-            aria-expanded={open}
-            className={cn(
-              "flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm outline-none",
-              "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:ring-offset-0",
-              !selected && "text-muted-foreground"
-            )}
-          >
-            {selected ? selected.label : "Sélectionner un événement…"}
-            <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-          <div className="border-b p-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Rechercher…"
-                className="h-8 w-full rounded-sm bg-transparent pl-8 text-field outline-none placeholder:text-muted-foreground"
+    <div className="grid gap-6 sm:grid-cols-2">
+      <div className="space-y-2">
+        <Label htmlFor="ds-combobox-event">Événement — default (h-9), groupes</Label>
+        <Combobox
+          id="ds-combobox-event"
+          options={COMBO_EVENTS}
+          value={event}
+          onChange={setEvent}
+          placeholder="Choisir un événement"
+          searchLabel="Rechercher un événement"
+          aria-describedby="ds-combobox-event-help"
+        />
+        <p id="ds-combobox-event-help" className="text-xs text-muted-foreground">
+          Tapez « reunion » ou « fete » : casse et accents ignorés ; « xyz » montre l'état vide.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="ds-combobox-filter">Filtre de data-table — sm (h-8)</Label>
+        <Combobox
+          id="ds-combobox-filter"
+          size="sm"
+          options={COMBO_EVENTS}
+          value={filterEvent}
+          onChange={setFilterEvent}
+          placeholder="Tous les événements"
+          searchLabel="Rechercher un événement"
+        />
+      </div>
+      <div className="space-y-2">
+        <Typography variant="body-sm" weight="medium">Dans un Dialog</Typography>
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button variant="outline">Ouvrir le dialog</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Ajouter des heures</DialogTitle>
+              <DialogDescription>La liste est portée dans la modale : elle défile à la molette et au doigt.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="ds-combobox-member">Membre</Label>
+              <Combobox
+                id="ds-combobox-member"
+                options={COMBO_MEMBERS}
+                value={member}
+                onChange={setMember}
+                placeholder="Choisir un membre"
+                searchLabel="Rechercher un membre"
               />
             </div>
-          </div>
-          <div className="max-h-56 overflow-auto p-1">
-            {filtered.length === 0 && (
-              <p className="py-6 text-center text-sm text-muted-foreground">Aucun résultat.</p>
-            )}
-            {filtered.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                onClick={() => { setValue(o.value); setQuery(""); setOpen(false) }}
-                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
-              >
-                <Check className={cn("h-4 w-4 shrink-0", value === o.value ? "opacity-100" : "opacity-0")} />
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </PopoverContent>
-      </Popover>
+          </DialogContent>
+        </Dialog>
+      </div>
     </div>
   )
 }

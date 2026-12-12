@@ -1,11 +1,12 @@
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../ui/dialog'
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 
 /**
@@ -50,14 +51,14 @@ export function ConfirmCancelDialog({
   isCancelling = false,
 }: ConfirmCancelDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onCancel()}>
-      <DialogContent className="sm:max-w-md" data-testid="confirm-cancel-dialog">
-        <DialogHeader>
-          <DialogTitle>Confirmer l'annulation</DialogTitle>
-          <DialogDescription>
+    <AlertDialog open={open} onOpenChange={(isOpen) => !isOpen && onCancel()}>
+      <AlertDialogContent className="sm:max-w-md" data-testid="confirm-cancel-dialog">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Confirmer l'annulation</AlertDialogTitle>
+          <AlertDialogDescription>
             Êtes-vous sûr de vouloir annuler cette réservation ?
-          </DialogDescription>
-        </DialogHeader>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
 
         <div className="py-4">
           <p className="text-sm text-gray-600">
@@ -65,15 +66,10 @@ export function ConfirmCancelDialog({
           </p>
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button
-            variant="outline"
-            onClick={onCancel}
-            disabled={isCancelling}
-            data-testid="cancel-dialog-keep-button"
-          >
+        <AlertDialogFooter className="gap-2 sm:gap-0">
+          <AlertDialogCancel disabled={isCancelling} data-testid="cancel-dialog-keep-button">
             Non, garder ma réservation
-          </Button>
+          </AlertDialogCancel>
           <Button
             variant="outline-destructive"
             onClick={onConfirm}
@@ -82,8 +78,8 @@ export function ConfirmCancelDialog({
           >
             {isCancelling ? 'Annulation...' : 'Oui, annuler'}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

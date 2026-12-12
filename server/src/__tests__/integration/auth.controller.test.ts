@@ -1,5 +1,6 @@
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server';
 import pool from '../../db/pool'
 
@@ -7,7 +8,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'test_secret_for_testing';
 
 // Helper to generate admin token
 const generateAdminToken = (userId: string) => {
-  return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' });
+  return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' });
 };
 
 // Helper to create a test user

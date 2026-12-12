@@ -71,8 +71,8 @@ export function UsersDataTable({
   currentUserId,
 }: UsersDataTableProps) {
   const columns = useMemo(
-    () => getUsersColumns({ onEdit, onViewDetails, onDelete }),
-    [onEdit, onViewDetails, onDelete]
+    () => getUsersColumns({ onEdit, onViewDetails, onDelete, currentUserId }),
+    [onEdit, onViewDetails, onDelete, currentUserId]
   )
 
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})

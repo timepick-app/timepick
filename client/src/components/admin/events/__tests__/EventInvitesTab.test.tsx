@@ -5,7 +5,6 @@ import { EventInvitesTab } from '../EventInvitesTab'
 import { useInvitationStatus } from '@/hooks/useInvitationStatus'
 import { useInvitations } from '@/hooks/useInvitations'
 import { useInvitationEligibility } from '@/hooks/useInvitationEligibility'
-import { useAdminSlots } from '@/hooks/useAdminSlots'
 import { useRemoveEventUser, useSetEventUsers } from '@/hooks/useEvents'
 import type { InvitationStatusUser } from '@/types/invitation'
 import { setOrgTimezone } from '@/lib/orgTime'
@@ -16,7 +15,6 @@ setOrgTimezone('Europe/Paris')
 vi.mock('@/hooks/useInvitationStatus', () => ({ useInvitationStatus: vi.fn() }))
 vi.mock('@/hooks/useInvitations', () => ({ useInvitations: vi.fn() }))
 vi.mock('@/hooks/useInvitationEligibility', () => ({ useInvitationEligibility: vi.fn() }))
-vi.mock('@/hooks/useAdminSlots', () => ({ useAdminSlots: vi.fn() }))
 vi.mock('@/hooks/useEvents', () => ({ useRemoveEventUser: vi.fn(), useSetEventUsers: vi.fn() }))
 vi.mock('@/components/admin/EventCancellationNotificationsSection', () => ({
   EventCancellationNotificationsSection: () => null,
@@ -68,7 +66,6 @@ describe('EventInvitesTab', () => {
       isResending: false,
     })
     vi.mocked(useInvitationEligibility).mockReturnValue({ data: { canSend: true }, isLoading: false } as never)
-    vi.mocked(useAdminSlots).mockReturnValue({ slots: [{}] } as never)
     vi.mocked(useRemoveEventUser).mockReturnValue({ removeEventUser: vi.fn(), isRemoving: false })
     vi.mocked(useSetEventUsers).mockReturnValue({ setEventUsers: vi.fn(), isSetting: false })
   })
@@ -102,6 +99,26 @@ describe('EventInvitesTab', () => {
       screen.getByRole('button', { name: 'Envoyer une invitation aux 1 invités en attente' })
     ).toHaveTextContent('Envoyer (1)')
     expect(screen.getByRole('button', { name: 'Ajouter des invités' })).toHaveTextContent('Ajouter')
+  })
+
+  it('désactive « Envoyer » et relie le motif quand l\'événement n\'est pas éligible', () => {
+    vi.mocked(useInvitationEligibility).mockReturnValue({
+      data: {
+        canSend: false,
+        errorCode: 'NO_UPCOMING_SLOTS',
+        errorMessage: 'Aucun créneau à venir : ajoutez un créneau futur pour envoyer des invitations',
+      },
+      isLoading: false,
+    } as never)
+    setStatus([user({ id: 'a', invitationStatus: 'pending' })])
+    renderTab()
+
+    const send = screen.getByRole('button', { name: 'Envoyer une invitation aux 1 invités en attente' })
+    expect(send).toBeDisabled()
+    const reason = screen.getByText(/Aucun créneau à venir/)
+    expect(send).toHaveAttribute('aria-describedby', reason.id)
+    // Le motif précède le bouton dans le DOM (R11).
+    expect(reason.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('affiche un état vide avec CTA quand aucun invité', () => {

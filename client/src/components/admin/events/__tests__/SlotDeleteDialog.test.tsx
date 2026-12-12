@@ -19,7 +19,14 @@ interface ImpactResponse {
 
 /** Réponse de `GET /admin/hours/impact`. */
 const impactResponse = (minutes: number, bookings: number): ImpactResponse => ({
-  data: { data: { realized: { minutes, hours: Math.round((minutes / 60) * 100) / 100 }, bookings } },
+  data: {
+    data: {
+      hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }],
+      realized: [{ hourTypeId: 'ht-1', total: { minutes, hours: Math.round((minutes / 60) * 100) / 100 } }],
+      bookings,
+      entries: 0,
+    },
+  },
 })
 
 /** Rendu sous un QueryClient propre ; `rerender` garde le même. */
@@ -73,6 +80,7 @@ const makeSlot = (currentBookings: number): Slot => ({
   updatedAt: '2026-01-01T00:00:00.000Z',
   cancelledAt: null,
   cancellationReason: null,
+  hourTypeId: null,
 })
 
 const baseProps = {
@@ -151,7 +159,7 @@ describe('SlotDeleteDialog — avertissement d’heures réalisées (FR78)', () 
     apiGet.mockResolvedValue(impactResponse(4080, 2))
     render(<SlotDeleteDialog {...baseProps} slot={makeSlot(2)} />)
 
-    expect(await screen.findByText('68 h réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+    expect(await screen.findByText('68h')).toBeInTheDocument()
     expect(screen.getByText(/2 participations passées ne compteront plus/)).toBeInTheDocument()
     expect(apiGet).toHaveBeenCalledWith('/admin/hours/impact', { params: { slotIds: 'slot-1' } })
   })
@@ -172,12 +180,12 @@ describe('SlotDeleteDialog — avertissement d’heures réalisées (FR78)', () 
 
     const button = screen.getByRole('button', { name: 'Annuler le créneau' })
     expect(button).toBeDisabled()
-    expect(screen.getByText('Vérification des heures réalisées concernées…')).toBeInTheDocument()
+    expect(screen.getByText('Vérification des heures concernées…')).toBeInTheDocument()
     fireEvent.click(button)
     expect(onConfirm).not.toHaveBeenCalled()
 
     pending.resolve(impactResponse(210, 1))
-    expect(await screen.findByText('3 h 30 réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+    expect(await screen.findByText('3h30')).toBeInTheDocument()
     await waitFor(() => expect(button).toBeEnabled())
     expect(onConfirm).not.toHaveBeenCalled()
 
@@ -188,7 +196,7 @@ describe('SlotDeleteDialog — avertissement d’heures réalisées (FR78)', () 
   it('relit l’impact à chaque ouverture, sans présenter l’ancien chiffre comme actuel', async () => {
     apiGet.mockResolvedValueOnce(impactResponse(210, 1))
     const { rerender } = render(<SlotDeleteDialog {...baseProps} slot={makeSlot(1)} />)
-    expect(await screen.findByText('3 h 30 réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+    expect(await screen.findByText('3h30')).toBeInTheDocument()
 
     // Fermeture puis réouverture sur le même créneau : nouvelle lecture.
     rerender(<SlotDeleteDialog {...baseProps} open={false} slot={makeSlot(1)} />)
@@ -198,13 +206,13 @@ describe('SlotDeleteDialog — avertissement d’heures réalisées (FR78)', () 
 
     await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2))
     expect(screen.getByRole('button', { name: 'Annuler le créneau' })).toBeDisabled()
-    expect(screen.getByText('Vérification des heures réalisées concernées…')).toBeInTheDocument()
-    expect(screen.queryByText(/3 h 30/)).not.toBeInTheDocument()
+    expect(screen.getByText('Vérification des heures concernées…')).toBeInTheDocument()
+    expect(screen.queryByText(/3h30/)).not.toBeInTheDocument()
 
     // Relecture échouée : l'ancien chiffre reste masqué, l'échec est dit.
     pending.reject(new Error('Network Error'))
     expect(await screen.findByText(/n'ont pas pu être vérifiées/)).toBeInTheDocument()
-    expect(screen.queryByText(/3 h 30/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/3h30/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Annuler le créneau' })).toBeEnabled()
   })
 })

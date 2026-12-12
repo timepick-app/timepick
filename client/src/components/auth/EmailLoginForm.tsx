@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { AlertCircle, Clock, AlertTriangle } from 'lucide-react'
+import { AlertCircle, Clock, AlertTriangle, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Typography } from '@/components/ui/typography'
 import { Input } from '@/components/ui/input'
@@ -67,6 +67,13 @@ export function EmailLoginForm({
               <Clock className="h-4 w-4" />
               <BannerTitle>Session expirée</BannerTitle>
               <BannerDescription>Votre session a expiré. Veuillez vous reconnecter pour continuer.</BannerDescription>
+            </Banner>
+          )}
+          {reason === 'session_revoked' && (
+            <Banner variant="warning" role="status">
+              <LogOut className="h-4 w-4" />
+              <BannerTitle>Session fermée</BannerTitle>
+              <BannerDescription>Votre session a été fermée. Reconnectez-vous pour continuer.</BannerDescription>
             </Banner>
           )}
 

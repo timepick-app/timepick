@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { ERROR_CODES } from '@timepick/shared';
 
 /**
  * Type générique pour les réponses API standardisées
@@ -77,7 +78,10 @@ api.interceptors.response.use(
         localStorage.removeItem('auth_user');
         localStorage.removeItem('loginTime');
         localStorage.removeItem('sessionTTL');
-        window.location.href = '/login?reason=session_expired';
+        // Session fermée côté serveur (« Déconnecter partout », changement de rôle,
+        // compte supprimé) : motif distinct d'une expiration sur la page de connexion.
+        const revoked = error.response.data?.code === ERROR_CODES.SESSION_REVOKED;
+        window.location.href = `/login?reason=${revoked ? 'session_revoked' : 'session_expired'}`;
       }
     }
     return Promise.reject(error);

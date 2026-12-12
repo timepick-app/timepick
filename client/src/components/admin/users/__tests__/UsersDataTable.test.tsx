@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { UsersDataTable, type UsersDataTableProps } from '../UsersDataTable'
@@ -10,12 +11,13 @@ const mockMutate = vi.hoisted(() => vi.fn())
 
 vi.mock('@/hooks/useUsers', () => ({
   useBulkDeleteUsers: () => ({ mutate: mockMutate, isPending: false }),
+  useRevokeUserSessions: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 
 // Avertissement d'heures de la suppression groupée : aucune heure en jeu ici
 // (cas chiffrés dans UsersBulkActions.test).
 vi.mock('@/services/api', () => ({
-  default: { get: vi.fn(async () => ({ data: { data: { realized: { minutes: 0, hours: 0 }, bookings: 0 } } })) },
+  default: { get: vi.fn(async () => ({ data: { data: { hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }], realized: [{ hourTypeId: 'ht-1', total: { minutes: 0, hours: 0 } }], bookings: 0, entries: 0 } } })) },
 }))
 
 import api from '@/services/api'
@@ -266,5 +268,22 @@ describe('UsersDataTable', () => {
     await waitFor(() => {
       expect(screen.queryByRole('toolbar', { name: 'Actions groupées' })).not.toBeInTheDocument()
     })
+  })
+
+  // AD-9 : « Déconnecter partout » absent de la ligne de l'administrateur connecté,
+  // présent sur les autres — vérifié à travers le tableau (currentUserId → colonnes).
+  it('« Déconnecter partout » : absent sur sa propre ligne, présent sur une autre', async () => {
+    const user = userEvent.setup()
+    renderTable({ currentUserId: 'u2' })
+    const menuOf = (email: string) =>
+      within(screen.getByText(email).closest('tr')!).getByRole('button', { name: 'Actions du membre' })
+
+    await user.click(menuOf('bob@example.com'))
+    expect(await screen.findByRole('menuitem', { name: 'Détails' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Déconnecter partout' })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    await user.click(menuOf('alice@example.com'))
+    expect(await screen.findByRole('menuitem', { name: 'Déconnecter partout' })).toBeInTheDocument()
   })
 })

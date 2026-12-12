@@ -9,6 +9,8 @@ import { getStaticTitle, isAdminEventEditRoute } from '@/config/pageTitle'
 
 interface AdminLayoutProps {
   children: React.ReactNode
+  /** Actions de l'en-tête de page (D5), CTA principal en dernier (R2). */
+  pageActions?: React.ReactNode
 }
 
 /**
@@ -19,10 +21,11 @@ interface AdminLayoutProps {
  * (sidebar desktop, tiroir mobile, grille, titres `<main>`) est délégué à
  * `<AppShell>`. Le toast et la modale d'expiration restent frères d'`AppShell`.
  *
- * Signature `{ children }` inchangée (D1) : les 6 pages admin et leurs mocks
- * continuent de cibler `@/components/layout/AdminLayout`.
+ * Props : `children` et `pageActions`, facultatif (actions de l'en-tête de
+ * page, transmises à `AppShell`) ; une page qui ne passe que `children` et
+ * les mocks `{ children }` restent valides.
  */
-export function AdminLayout({ children }: AdminLayoutProps) {
+export function AdminLayout({ children, pageActions }: AdminLayoutProps) {
   const [showWarningToast, setShowWarningToast] = useState(false)
   const [warningDismissed, setWarningDismissed] = useState(false)
   const location = useLocation()
@@ -61,6 +64,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     <>
       <AppShell
         pageTitle={pageTitle}
+        pageActions={pageActions}
       >
         {children}
       </AppShell>

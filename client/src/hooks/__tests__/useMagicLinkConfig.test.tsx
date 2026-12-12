@@ -38,6 +38,7 @@ describe('useMagicLinkConfig', () => {
             adminTTL: 86400,
             userTTL: 604800,
             sessionTTL: 7200,
+            memberSessionTTL: 2592000,
           },
         },
       })
@@ -50,6 +51,7 @@ describe('useMagicLinkConfig', () => {
         adminTTL: 86400,
         userTTL: 604800,
         sessionTTL: 7200,
+        memberSessionTTL: 2592000,
       })
 
       expect(api.get).toHaveBeenCalledWith('/admin/config/magic-link')
@@ -64,6 +66,7 @@ describe('useMagicLinkConfig', () => {
         adminTTL: 86400,
         userTTL: 604800,
         sessionTTL: DEFAULT_SESSION_TTL, // 7200
+        memberSessionTTL: 2592000, // 30 jours (AD-9)
       })
     })
 
@@ -102,6 +105,7 @@ describe('useUpdateMagicLinkConfig', () => {
             adminTTL: 43200,
             userTTL: 900,
             sessionTTL: 3600,
+            memberSessionTTL: 2592000,
           },
         },
       })
@@ -112,6 +116,7 @@ describe('useUpdateMagicLinkConfig', () => {
         adminTTL: 43200,
         userTTL: 900,
         sessionTTL: 3600,
+        memberSessionTTL: 2592000,
       })
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true))
@@ -120,6 +125,7 @@ describe('useUpdateMagicLinkConfig', () => {
         adminTTL: 43200,
         userTTL: 900,
         sessionTTL: 3600,
+        memberSessionTTL: 2592000,
       })
     })
 
@@ -132,6 +138,7 @@ describe('useUpdateMagicLinkConfig', () => {
             adminTTL: 86400,
             userTTL: 604800,
             sessionTTL: 7200,
+            memberSessionTTL: 2592000,
           },
         },
       })
@@ -142,6 +149,7 @@ describe('useUpdateMagicLinkConfig', () => {
         adminTTL: 86400,
         userTTL: 604800,
         sessionTTL: 7200,
+        memberSessionTTL: 2592000,
       })
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true))
@@ -166,6 +174,7 @@ describe('useUpdateMagicLinkConfig', () => {
         adminTTL: 86400,
         userTTL: 604800,
         sessionTTL: 7200,
+        memberSessionTTL: 2592000,
       })
 
       await waitFor(() => expect(result.current.isError).toBe(true))

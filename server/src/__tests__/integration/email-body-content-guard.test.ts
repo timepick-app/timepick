@@ -4,6 +4,7 @@ jest.mock('isomorphic-dompurify')
 
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { query } from '../../db'
 import { testServer } from '../helpers/test-server'
 import { startTestTransaction, rollbackTestTransaction } from '../helpers/transaction'
@@ -51,7 +52,7 @@ describe('Garde de contenu du corps d\u2019e-mail (écriture)', () => {
       `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
       [`test-body-guard-admin-${suffix}@example.com`, 'Test Admin', 'admin'],
     )
-    adminToken = jwt.sign({ userId: rows[0].id, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    adminToken = jwt.sign({ ...sessionClaims(), userId: rows[0].id, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   })
 
   afterAll(async () => {

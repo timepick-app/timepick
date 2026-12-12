@@ -164,6 +164,9 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
 
   // État pour le dialog de confirmation d'annulation (Story 6.6)
   const [showCancelConfirm, setShowCancelConfirm] = useState(false)
+  // La confirmation REMPLACE le dialogue du créneau (jamais deux voiles) : si elle
+  // en vient, annuler la confirmation rouvre le dialogue du créneau.
+  const [cancelFromDetail, setCancelFromDetail] = useState(false)
 
   // Helper pour vérifier si l'utilisateur a réservé un créneau
   const hasUserBookedSlot = (slotId: string): boolean => {
@@ -249,6 +252,8 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
 
   // Handler pour cliquer sur le bouton "Annuler" (Story 6.6)
   const handleCancelClick = () => {
+    setCancelFromDetail(true)
+    setIsDetailOpen(false)
     setShowCancelConfirm(true)
   }
 
@@ -257,6 +262,7 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
     if (selectedSlot) {
       await cancelReservation(selectedSlot.id)
       setShowCancelConfirm(false)
+      setCancelFromDetail(false)
       setIsDetailOpen(false)
     }
   }
@@ -264,10 +270,15 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
   // Handler pour annuler la dialog de confirmation (Story 6.6)
   const handleCloseCancelDialog = () => {
     setShowCancelConfirm(false)
+    if (cancelFromDetail) {
+      setCancelFromDetail(false)
+      setIsDetailOpen(true)
+    }
   }
 
   // Handler pour annuler une réservation (depuis PublicSlotList ou le header membre)
   const handleCancelFromPanel = async (slotId: string) => {
+    setCancelFromDetail(false)
     setShowCancelConfirm(true)
     // Pré-sélectionner le slot pour confirmation
     const slot = slots.find((s) => s.id === slotId)

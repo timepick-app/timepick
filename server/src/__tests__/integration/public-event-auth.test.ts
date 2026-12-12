@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 
@@ -9,7 +10,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
  * Helper pour générer un token valide
  */
 function generateToken(userId: string, role: string = 'user'): string {
-  return jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: '1h' })
+  return jwt.sign({ ...sessionClaims(), userId, role }, JWT_SECRET, { expiresIn: '1h' })
 }
 
 describe('Public Event Access API with Authorization', () => {
@@ -135,6 +136,19 @@ describe('Public Event Access API with Authorization', () => {
 
       expect(res.status).toBe(403)
       expect(res.body.error).toMatch(/autorisé/i)
+    })
+
+    // AD-9 : un lien magique présenté en Bearer n'est pas une session. Avec une
+    // session, ce même compte (non invité) reçoit 403 ; avec son lien, il est anonyme.
+    it('lien magique en Bearer ⇒ traité en anonyme (200, canReserve false), pas comme le compte', async () => {
+      const { generateMagicLink } = await import('../../services/auth.service')
+      const { link } = await generateMagicLink({ userId: otherUserId, ttl: 3600 })
+      const res = await request(testServer())
+        .get(`/api/public/events/${testEventUuid}`)
+        .set('Authorization', `Bearer ${new URL(link).searchParams.get('token')}`)
+
+      expect(res.status).toBe(200)
+      expect(res.body.data).toHaveProperty('canReserve', false)
     })
 
     it('retourne 200 (preview) pour un admin sur un événement non publié (brouillon) — F-001', async () => {

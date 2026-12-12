@@ -20,6 +20,7 @@ import { SetupRedirect } from './components/SetupRedirect';
 import { AdminGuard } from './components/AdminGuard';
 import { MemberLayout } from './components/layout/MemberLayout';
 import { MemberAgendaPage } from './pages/member/MemberAgendaPage';
+import { MemberHoursPage } from './pages/member/MemberHoursPage';
 import { MemberEventPage } from './pages/member/MemberEventPage';
 import { ProfileContent } from './components/profile/ProfileContent';
 import { DesignSystemLayout } from './pages/design-system/DesignSystemLayout';
@@ -32,6 +33,7 @@ import { DataView } from './pages/design-system/DataView';
 import { ChartsView } from './pages/design-system/ChartsView';
 import { PrototypesView } from './pages/design-system/PrototypesView';
 import { ListDirectionsView } from './pages/design-system/ListDirectionsView';
+import { HoursPrototypeApp } from './pages/design-system/HoursPrototypeApp';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 function App() {
@@ -73,6 +75,7 @@ function App() {
               {/* Espace membre connecté (Story 1.3) */}
               <Route path="/me" element={<MemberLayout />}>
                 <Route index element={<MemberAgendaPage />} />
+                <Route path="heures" element={<MemberHoursPage />} />
                 <Route path="events/:uuid" element={<MemberEventPage />} />
                 <Route path="profile" element={<ProfileContent />} />
               </Route>
@@ -85,6 +88,7 @@ function App() {
                   prod builds, so Vite drops these routes and tree-shakes the page
                   modules (side-effect-free) out of the bundle. */}
               {import.meta.env.DEV && (
+                <>
                 <Route path="/design-system" element={<DesignSystemLayout />}>
                   <Route index element={<Navigate to="foundations" replace />} />
                   <Route path="foundations" element={<FoundationsView />} />
@@ -97,12 +101,24 @@ function App() {
                   <Route path="prototypes" element={<PrototypesView />} />
                   <Route path="list-directions" element={<ListDirectionsView />} />
                 </Route>
+                {/* Maquette cliquable des heures déclarées : hors DesignSystemLayout (pleine fenêtre, vrais paliers responsives). */}
+                <Route path="/design-system/maquette-heures/*" element={<HoursPrototypeApp />} />
+                </>
               )}
             </Routes>
             </AuthProvider>
           </ErrorBoundary>
         </BrowserRouter>
-        <Toaster position="bottom-right" richColors theme="light" closeButton />
+        {/* En haut au centre : ne recouvre ni le pied d'un panneau latéral ni les boutons d'un dialogue.
+            Sous 600 px, décalé sous l'en-tête collant (69 px) pour laisser « Ouvrir le menu » cliquable. */}
+        <Toaster
+          position="top-center"
+          mobileOffset={{ top: 80 }}
+          richColors
+          theme="light"
+          closeButton
+          toastOptions={{ closeButtonAriaLabel: 'Fermer la notification' }}
+        />
       </NavigationBlockerProvider>
       </OrgTimezoneProvider>
     </QueryProvider>

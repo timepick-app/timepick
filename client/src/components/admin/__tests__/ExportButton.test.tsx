@@ -230,7 +230,7 @@ describe('ExportButton', () => {
 
     it.each([
       ['Synthèse par membre', 'summary'],
-      ['Détail par créneau', 'detail'],
+      ['Détail par créneau et déclaration', 'detail'],
     ])("« %s » demande l'export %s de l'exercice reçu", async (label, format) => {
       mockApiSuccess()
       const user = await openMenu()
@@ -251,7 +251,7 @@ describe('ExportButton', () => {
 
       expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
         'Synthèse par membre',
-        'Détail par créneau',
+        'Détail par créneau et déclaration',
       ])
     })
 
@@ -261,7 +261,7 @@ describe('ExportButton', () => {
       )
       const user = await openMenu()
 
-      await user.click(screen.getByRole('menuitem', { name: 'Détail par créneau' }))
+      await user.click(screen.getByRole('menuitem', { name: 'Détail par créneau et déclaration' }))
 
       await waitFor(() => {
         expect(toast.error).toHaveBeenCalledWith("Cet exercice n'existe plus.")

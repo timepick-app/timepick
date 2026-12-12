@@ -3,8 +3,8 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import type { Exercise } from '@timepick/shared'
-import type { MyAvailableSlot, MySlotBooking, MySlotsResponse } from '@/types/member'
+import type { Exercise, HourType, MyHours } from '@timepick/shared'
+import type { MyAvailableSlot, MySlotBooking } from '@/types/member'
 import { MemberAgendaPage } from '../MemberAgendaPage'
 
 // sonner est mocké globalement (src/test/setup.ts) — NE PAS ré-mocker ici.
@@ -16,7 +16,7 @@ beforeAll(() => {
   }
 })
 
-// Les vrais hooks (`useMySlots`, `useMyExercises`, `useMyAvailableSlots`)
+// Les vrais hooks (`useMySlots`, `useMyHours`, `useMyExercises`, `useMyAvailableSlots`)
 // tournent : seule la couche HTTP est simulée, pour que la forme des requêtes
 // soit vérifiée elle aussi.
 vi.mock('@/services/api', () => ({ default: { get: vi.fn() } }))
@@ -56,22 +56,6 @@ const UPCOMING: MySlotBooking[] = [
   booking({ slotUuid: 'up-1', eventName: 'Atelier photo' }),
   booking({ slotUuid: 'up-2', eventName: 'Stage vidéo', status: 'cancelled' }),
 ]
-const PAST: MySlotBooking[] = [
-  booking({
-    slotUuid: 'past-1',
-    eventName: 'Permanence accueil',
-    startTime: '2026-01-10T09:00:00.000Z',
-    endTime: '2026-01-10T12:30:00.000Z',
-    status: 'absent',
-  }),
-  booking({
-    slotUuid: 'past-2',
-    eventName: 'Rangement local',
-    startTime: '2025-10-04T08:00:00.000Z',
-    endTime: '2025-10-04T10:30:00.000Z',
-  }),
-]
-
 const AVAILABLE: MyAvailableSlot[] = [
   {
     slotUuid: 'avail-1',
@@ -88,30 +72,53 @@ const hoursTotal = (minutes: number) => ({ minutes, hours: Math.round((minutes /
 /** Total par exercice demandé ; `reference` = sans `exerciseId`. */
 const MINUTES: Record<string, number> = { 'x-2526': 2250, 'x-t1': 150, 'all-time': 2670 }
 
+const hourType = (o: Partial<HourType> & { id: string; name: string; code: string }): HourType => ({
+  color: 'blue',
+  isDefault: false,
+  ...o,
+})
+const ASSOCIATIVES = hourType({ id: 't-a', name: 'Associatives', code: 'A', isDefault: true })
+const FORMATION = hourType({ id: 't-f', name: 'Formation', code: 'F', color: 'teal' })
+
 // ── Serveur simulé ────────────────────────────────────────────────────────────
 
-type SlotsResult = MySlotsResponse | { status: number; code: string }
+type HoursResult = MyHours | { status: number; code: string }
 
 let exercisesResponse: Exercise[]
 let availableResponse: MyAvailableSlot[]
 /** Réponse de `GET /me/events` : seule sa longueur compte ici (vide ⇒ bandeau). */
 let eventsResponse: unknown[]
-/** Réponse de `GET /me/slots` ; une promesse permet de tenir une requête en attente. */
-let slotsResponse: (exerciseId: string | undefined) => SlotsResult | Promise<SlotsResult>
+let hourTypesResponse: HourType[]
+/** Réponse de `GET /me/slots`. */
+let slotsResponse: () => { upcoming: MySlotBooking[] } | { status: number; code: string }
+/** Réponse de `GET /me/hours` ; une promesse permet de tenir une requête en attente. */
+let hoursResponse: (exerciseId: string | undefined) => HoursResult | Promise<HoursResult>
 
-/** Réponse par défaut : l'exercice demandé, sinon la référence, sinon depuis le début. */
-function resolveSlots(exerciseId: string | undefined): SlotsResult {
+/**
+ * Réponse par défaut de `/me/hours` : l'exercice demandé, sinon la référence,
+ * sinon depuis le début ; premier type = `MINUTES`, les suivants 1h.
+ */
+function resolveHours(exerciseId: string | undefined): HoursResult {
   const resolved = exerciseId
     ? exercisesResponse.find((item) => item.id === exerciseId)
     : (exercisesResponse.find((item) => item.isReference) ?? null)
   if (resolved === undefined) return { status: 404, code: 'EXERCISE_NOT_FOUND' }
   return {
-    upcoming: UPCOMING,
-    past: PAST,
-    nextCursor: null,
     exercise: resolved,
-    totalRealized: hoursTotal(MINUTES[resolved?.id ?? 'all-time']),
+    hourTypes: hourTypesResponse,
+    totals: hourTypesResponse.map((type, index) => ({
+      hourTypeId: type.id,
+      total: hoursTotal(index === 0 ? MINUTES[resolved?.id ?? 'all-time'] : 60),
+    })),
+    items: [],
   }
+}
+
+function fail(result: { status: number; code: string }): never {
+  throw Object.assign(new Error('Request failed'), {
+    isAxiosError: true,
+    response: { status: result.status, data: { error: 'Erreur', code: result.code } },
+  })
 }
 
 function mockServer() {
@@ -120,21 +127,19 @@ function mockServer() {
     if (url === '/me/events') return { data: { data: eventsResponse } }
     if (url === '/me/available-slots') return { data: { data: availableResponse } }
     if (url === '/me/slots') {
-      const result = await slotsResponse(config?.params?.exerciseId)
-      if ('status' in result) {
-        throw Object.assign(new Error('Request failed'), {
-          isAxiosError: true,
-          response: { status: result.status, data: { error: 'Erreur', code: result.code } },
-        })
-      }
-      return { data: { data: result } }
+      const result = slotsResponse()
+      return 'status' in result ? fail(result) : { data: { data: result } }
+    }
+    if (url === '/me/hours') {
+      const result = await hoursResponse(config?.params?.exerciseId)
+      return 'status' in result ? fail(result) : { data: { data: result } }
     }
     throw new Error(`URL inattendue : ${url}`)
   })
 }
 
 function renderPage(url = '/me') {
-  // `useMySlots` fixe son propre `retry` (500 réessayé) : délai nul pour que
+  // `useMySlots` / `useMyHours` fixent leur propre `retry` (500 réessayé) : délai nul pour que
   // l'état d'erreur arrive sans attendre la temporisation réelle.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })
   return render(
@@ -146,10 +151,10 @@ function renderPage(url = '/me') {
   )
 }
 
-/** `exerciseId` de chaque appel `GET /me/slots`, dans l'ordre (`undefined` = sans paramètre). */
-function slotsRequests() {
+/** `exerciseId` de chaque appel `GET /me/hours`, dans l'ordre (`undefined` = sans paramètre). */
+function hoursRequests() {
   return apiGet.mock.calls
-    .filter(([url]) => url === '/me/slots')
+    .filter(([url]) => url === '/me/hours')
     .map(([, config]) => (config as { params?: { exerciseId?: string } } | undefined)?.params?.exerciseId)
 }
 
@@ -165,40 +170,44 @@ beforeEach(() => {
   eventsResponse = [{ uuid: 'evt-1', name: 'Atelier photo' }]
   authUser.role = 'user'
   availableResponse = AVAILABLE
-  slotsResponse = resolveSlots
+  hourTypesResponse = [ASSOCIATIVES]
+  slotsResponse = () => ({ upcoming: UPCOMING })
+  hoursResponse = resolveHours
   mockServer()
 })
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('MemberAgendaPage', () => {
-  it('affiche les quatre cartes', async () => {
+  it('affiche trois cartes ; « Mes créneaux passés » a déménagé dans Mes heures', async () => {
     renderPage()
 
-    for (const title of ['Mes prochains créneaux', 'Heures réalisées', 'Prochainement sans réservation', 'Mes créneaux passés']) {
+    for (const title of ['Mes prochains créneaux', 'Mes heures', 'Prochainement sans réservation']) {
       expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument()
     }
+    expect(screen.queryByRole('heading', { name: 'Mes créneaux passés' })).not.toBeInTheDocument()
+    expect(within(card('Mes heures')).getByRole('link', { name: 'Voir le détail' })).toHaveAttribute('href', '/me/heures')
   })
 
-  describe('heures réalisées par exercice', () => {
-    it("sans choix, affiche le total de l'exercice de référence au format « 37 h 30 »", async () => {
+  describe('mes heures par exercice', () => {
+    it("sans choix, affiche le total de l'exercice de référence au format « 37h30 »", async () => {
       renderPage()
 
-      const hours = card('Heures réalisées')
-      expect(await within(hours).findByText('37 h 30')).toBeInTheDocument()
+      const hours = card('Mes heures')
+      expect(await within(hours).findByText('37h30')).toBeInTheDocument()
       expect(within(hours).getByText('Du 01/09/2025 au 31/08/2026')).toBeInTheDocument()
       expect(within(hours).getByRole('combobox', { name: 'Exercice' })).toHaveTextContent('2025-2026 (référence)')
       // Le serveur résout la référence : aucun identifiant n'est envoyé.
-      expect(slotsRequests()).toEqual([undefined])
+      expect(hoursRequests()).toEqual([undefined])
     })
 
     it('change d’exercice : le total suit, les listes restent affichées', async () => {
       const user = userEvent.setup()
-      const quarterSlots = Promise.withResolvers<SlotsResult>()
-      slotsResponse = (id) => (id === 'x-t1' ? quarterSlots.promise : resolveSlots(id))
+      const quarterHours = Promise.withResolvers<HoursResult>()
+      hoursResponse = (id) => (id === 'x-t1' ? quarterHours.promise : resolveHours(id))
       renderPage()
-      const hours = card('Heures réalisées')
-      await within(hours).findByText('37 h 30')
+      const hours = card('Mes heures')
+      await within(hours).findByText('37h30')
 
       await user.click(within(hours).getByRole('combobox', { name: 'Exercice' }))
       await user.click(await screen.findByRole('option', { name: 'T1 2025-2026' }))
@@ -208,21 +217,21 @@ describe('MemberAgendaPage', () => {
       await waitFor(() =>
         expect(within(hours).getByRole('combobox', { name: 'Exercice' })).toHaveTextContent('T1 2025-2026'),
       )
-      expect(within(hours).queryByText('37 h 30')).not.toBeInTheDocument()
+      expect(within(hours).queryByText('37h30')).not.toBeInTheDocument()
       expect(hours.querySelector('.animate-pulse')).not.toBeNull()
       expect(within(card('Mes prochains créneaux')).getByText('Atelier photo')).toBeInTheDocument()
 
-      quarterSlots.resolve(resolveSlots('x-t1'))
-      expect(await within(hours).findByText('2 h 30')).toBeInTheDocument()
+      quarterHours.resolve(resolveHours('x-t1'))
+      expect(await within(hours).findByText('2h30')).toBeInTheDocument()
       expect(within(hours).getByText('Du 01/09/2025 au 31/12/2025')).toBeInTheDocument()
-      expect(slotsRequests()).toEqual([undefined, 'x-t1'])
+      expect(hoursRequests()).toEqual([undefined, 'x-t1'])
     })
 
     it("lit l'exercice choisi dans l'URL", async () => {
       renderPage('/me?exerciseId=x-t1')
 
-      expect(await within(card('Heures réalisées')).findByText('2 h 30')).toBeInTheDocument()
-      expect(slotsRequests()).toEqual(['x-t1'])
+      expect(await within(card('Mes heures')).findByText('2h30')).toBeInTheDocument()
+      expect(hoursRequests()).toEqual(['x-t1'])
     })
 
     it('sans référence : total depuis le début, proposé aussi dans le sélecteur', async () => {
@@ -230,8 +239,8 @@ describe('MemberAgendaPage', () => {
       const user = userEvent.setup()
       renderPage()
 
-      const hours = card('Heures réalisées')
-      expect(await within(hours).findByText('44 h 30')).toBeInTheDocument()
+      const hours = card('Mes heures')
+      expect(await within(hours).findByText('44h30')).toBeInTheDocument()
       const select = within(hours).getByRole('combobox', { name: 'Exercice' })
       await waitFor(() => expect(select).toHaveTextContent('Depuis le début'))
       expect(within(hours).getAllByText('Depuis le début').length).toBeGreaterThan(0)
@@ -239,20 +248,20 @@ describe('MemberAgendaPage', () => {
       // Choisir un exercice puis revenir au total depuis le début.
       await user.click(select)
       await user.click(await screen.findByRole('option', { name: '2025-2026' }))
-      expect(await within(hours).findByText('37 h 30')).toBeInTheDocument()
+      expect(await within(hours).findByText('37h30')).toBeInTheDocument()
       await user.click(select)
       await user.click(await screen.findByRole('option', { name: 'Depuis le début' }))
-      expect(await within(hours).findByText('44 h 30')).toBeInTheDocument()
-      // Le retour au total depuis le début est servi par le cache de la première lecture.
-      expect(slotsRequests()).toEqual([undefined, 'x-2526'])
+      expect(await within(hours).findByText('44h30')).toBeInTheDocument()
+      // Le retour au total depuis le début s'affiche depuis le cache de la première lecture, relue en arrière-plan.
+      expect(hoursRequests()).toEqual([undefined, 'x-2526', undefined])
     })
 
     it('sans aucun exercice : total depuis le début, aucun sélecteur', async () => {
       exercisesResponse = []
       renderPage()
 
-      const hours = card('Heures réalisées')
-      expect(await within(hours).findByText('44 h 30')).toBeInTheDocument()
+      const hours = card('Mes heures')
+      expect(await within(hours).findByText('44h30')).toBeInTheDocument()
       expect(within(hours).getByText('Depuis le début')).toBeInTheDocument()
       expect(within(hours).queryByRole('combobox')).not.toBeInTheDocument()
     })
@@ -260,9 +269,9 @@ describe('MemberAgendaPage', () => {
     it("exercice de l'URL supprimé entre-temps : retour à la référence, sans message d'erreur", async () => {
       renderPage('/me?exerciseId=x-supprime')
 
-      const hours = card('Heures réalisées')
-      expect(await within(hours).findByText('37 h 30')).toBeInTheDocument()
-      expect(slotsRequests()).toEqual(['x-supprime', undefined])
+      const hours = card('Mes heures')
+      expect(await within(hours).findByText('37h30')).toBeInTheDocument()
+      expect(hoursRequests()).toEqual(['x-supprime', undefined])
       expect(screen.queryByText(/Impossible de charger/)).not.toBeInTheDocument()
       // La liste des exercices est relue : le sélecteur ne propose plus l'exercice disparu.
       await waitFor(() => expect(apiGet.mock.calls.filter(([url]) => url === '/me/exercises')).toHaveLength(2))
@@ -271,31 +280,46 @@ describe('MemberAgendaPage', () => {
     it('« ?exerciseId= » vide vaut absent : une seule lecture, celle de la référence', async () => {
       renderPage('/me?exerciseId=')
 
-      expect(await within(card('Heures réalisées')).findByText('37 h 30')).toBeInTheDocument()
-      expect(slotsRequests()).toEqual([undefined])
+      expect(await within(card('Mes heures')).findByText('37h30')).toBeInTheDocument()
+      expect(hoursRequests()).toEqual([undefined])
     })
 
-    it('affiche « 0 h » quand rien n’est réalisé', async () => {
-      slotsResponse = (id) => ({ ...(resolveSlots(id) as MySlotsResponse), totalRealized: hoursTotal(0) })
+    it('affiche « 0h » quand rien n’est réalisé', async () => {
+      hoursResponse = (id) => ({ ...(resolveHours(id) as MyHours), totals: [{ hourTypeId: 't-a', total: hoursTotal(0) }] })
       renderPage()
 
-      expect(await within(card('Heures réalisées')).findByText('0 h')).toBeInTheDocument()
+      expect(await within(card('Mes heures')).findByText('0h')).toBeInTheDocument()
+    })
+
+    it('un seul type : le grand chiffre, sans nom de type (P2)', async () => {
+      renderPage()
+
+      const hours = card('Mes heures')
+      expect(await within(hours).findByText('37h30')).toBeInTheDocument()
+      expect(within(hours).queryByText('Associatives')).not.toBeInTheDocument()
+    })
+
+    it('deux types : une ligne par type, zéros compris, jamais de total tous types', async () => {
+      hourTypesResponse = [ASSOCIATIVES, FORMATION]
+      hoursResponse = (id) => {
+        const result = resolveHours(id) as MyHours
+        return { ...result, totals: [result.totals[0], { hourTypeId: 't-f', total: hoursTotal(0) }] }
+      }
+      renderPage()
+
+      const hours = card('Mes heures')
+      const rows = (await within(hours).findAllByRole('term')).map((term) => [
+        term.textContent,
+        term.nextElementSibling?.textContent,
+      ])
+      expect(rows).toEqual([
+        ['Associatives', '37h30'],
+        ['Formation', '0h'],
+      ])
     })
   })
 
   describe('créneaux', () => {
-    it('signale un créneau passé marqué absent par « Absent », sans auteur', async () => {
-      renderPage()
-
-      const past = card('Mes créneaux passés')
-      const absentRow = (await within(past).findByText('Permanence accueil')).closest('li') as HTMLElement
-      expect(within(absentRow).getByText('Absent')).toBeInTheDocument()
-      expect(within(absentRow).getByText('10 janv. 2026')).toBeInTheDocument()
-      const presentRow = within(past).getByText('Rangement local').closest('li') as HTMLElement
-      expect(within(presentRow).queryByText('Absent')).not.toBeInTheDocument()
-      expect(within(past).getByText(/Un créneau marqué « Absent » ne compte pas/)).toBeInTheDocument()
-    })
-
     it('signale un créneau annulé par « Annulé »', async () => {
       renderPage()
 
@@ -305,12 +329,11 @@ describe('MemberAgendaPage', () => {
     })
 
     it('états vides', async () => {
-      slotsResponse = (id) => ({ ...(resolveSlots(id) as MySlotsResponse), upcoming: [], past: [] })
+      slotsResponse = () => ({ upcoming: [] })
       availableResponse = []
       renderPage()
 
       expect(await screen.findByText('Aucun créneau à venir.')).toBeInTheDocument()
-      expect(screen.getByText('Aucun créneau passé.')).toBeInTheDocument()
       expect(await screen.findByText('Aucun créneau disponible pour le moment.')).toBeInTheDocument()
     })
 
@@ -323,11 +346,11 @@ describe('MemberAgendaPage', () => {
 
     it("affiche un message d'erreur quand le chargement échoue", async () => {
       slotsResponse = () => ({ status: 500, code: 'INTERNAL_ERROR' })
+      hoursResponse = () => ({ status: 500, code: 'INTERNAL_ERROR' })
       renderPage()
 
       expect(await screen.findByText('Impossible de charger vos créneaux. Réessayez plus tard.')).toBeInTheDocument()
-      expect(screen.getByText('Impossible de charger les heures réalisées. Réessayez plus tard.')).toBeInTheDocument()
-      expect(screen.getByText('Impossible de charger vos créneaux passés. Réessayez plus tard.')).toBeInTheDocument()
+      expect(await screen.findByText('Impossible de charger vos heures. Réessayez plus tard.')).toBeInTheDocument()
       // Erreur ≠ vide.
       expect(screen.queryByText('Aucun créneau à venir.')).not.toBeInTheDocument()
     })

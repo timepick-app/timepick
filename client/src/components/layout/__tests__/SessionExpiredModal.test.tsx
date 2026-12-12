@@ -16,7 +16,7 @@ describe('SessionExpiredModal', () => {
   it('redirects to /login?reason=session_expired when X close button is clicked', async () => {
     const user = userEvent.setup()
     render(<SessionExpiredModal open />)
-    await user.click(screen.getByRole('button', { name: /close/i }))
+    await user.click(screen.getByRole('button', { name: /fermer/i }))
     expect(window.location.href).toBe('/login?reason=session_expired')
     expect(localStorage.getItem('auth_token')).toBeNull()
     expect(localStorage.getItem('auth_user')).toBeNull()

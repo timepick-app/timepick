@@ -45,6 +45,12 @@ vi.mock('@/hooks/useMediaQuery', () => ({
   useMediaQuery: vi.fn(() => false),
 }))
 
+// Types d'heures : un seul par défaut (aucun champ rendu).
+const hourTypesMock = vi.hoisted(() => ({
+  list: [{ id: 'ht-default', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }] as import('@timepick/shared').HourType[],
+}))
+vi.mock('@/hooks/useHourTypes', () => ({ useHourTypes: () => ({ data: hourTypesMock.list }) }))
+
 // --- Tests ---
 
 describe('CreateEventSheet', () => {
@@ -212,5 +218,25 @@ describe('CreateEventSheet', () => {
     } finally {
       setOrgTimezone('Europe/Paris')
     }
+  })
+})
+
+describe('CreateEventSheet — type d’heures (FR90)', () => {
+  it('deux types : crée l’événement avec le type choisi', async () => {
+    hourTypesMock.list = [
+      { id: 'ht-default', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true },
+      { id: 'ht-asso', name: 'Associatives', code: 'A', color: 'amber' as const, isDefault: false },
+    ]
+    const user = userEvent.setup()
+    mockCreateEvent.mockResolvedValue({ id: 'event-9', name: 'Kermesse' })
+    render(<CreateEventSheet open={true} onOpenChange={vi.fn()} />)
+
+    await user.type(screen.getByLabelText(/Nom/i), 'Kermesse')
+    await user.click(screen.getByRole('radio', { name: 'Associatives' }))
+    await user.click(screen.getByRole('button', { name: 'Créer' }))
+
+    await waitFor(() =>
+      expect(mockCreateEvent).toHaveBeenCalledWith(expect.objectContaining({ name: 'Kermesse', hourTypeId: 'ht-asso' })),
+    )
   })
 })

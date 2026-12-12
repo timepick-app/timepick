@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, act, within } from '@testing-library/react'
+import { render, screen, waitFor, act, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { EventForm } from '../EventForm'
 import type { EventFormRef } from '../EventForm'
@@ -7,6 +7,11 @@ import { setOrgTimezone } from '@/lib/orgTime'
 
 // Tiptap/ProseMirror est inutilisable sous jsdom — cf. @/test/mockRichTextEditor.
 vi.mock('@/components/ui/rich-text-editor', () => import('@/test/mockRichTextEditor'))
+
+// Types d'heures : un seul par défaut (aucun champ rendu) ; les tests du type en posent deux.
+const ONE_TYPE = [{ id: 'ht-default', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }]
+const hourTypesMock = vi.hoisted(() => ({ list: [] as import('@timepick/shared').HourType[] }))
+vi.mock('@/hooks/useHourTypes', () => ({ useHourTypes: () => ({ data: hourTypesMock.list }) }))
 
 // Process en America/New_York (vitest.config.ts) : organisation posée explicitement.
 setOrgTimezone('Europe/Paris')
@@ -18,6 +23,7 @@ describe('EventForm', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    hourTypesMock.list = ONE_TYPE
   })
 
   afterEach(() => {
@@ -311,7 +317,7 @@ describe('EventForm', () => {
     await user.click(screen.getByTestId('opensAt-input'))
     await user.click(within(screen.getByRole('listbox', { name: 'Heures' })).getByRole('option', { name: '02' }))
 
-    expect(screen.getByRole('alert')).toHaveTextContent("02h30 n'existe pas le 29/03/2026 (changement d'heure)")
+    expect(screen.getByRole('alert')).toHaveTextContent("02:30 n'existe pas le 29/03/2026 (changement d'heure)")
     expect(screen.getByTestId('opensAt-input')).toHaveAttribute('aria-describedby', 'opensAt-error opensAt-hours-note')
     let submitted: unknown
     act(() => {
@@ -353,4 +359,33 @@ describe('EventForm', () => {
     // Callback should be called to clear external error
     expect(onClearNameError).toHaveBeenCalled()
   })
+})
+
+describe('EventForm — type d’heures (FR90)', () => {
+  const TWO_TYPES = [...ONE_TYPE, { id: 'ht-asso', name: 'Associatives', code: 'A', color: 'amber' as const, isDefault: false }]
+
+  it('un seul type : aucun champ, aucun type envoyé (défaut posé par le serveur)', () => {
+    hourTypesMock.list = ONE_TYPE
+    const ref = { current: null as EventFormRef | null }
+    render(<EventForm ref={ref} />)
+    expect(screen.queryByText("Type d'heures")).not.toBeInTheDocument()
+    fireName('Kermesse')
+    expect(ref.current?.submit()).not.toHaveProperty('hourTypeId')
+  })
+
+  it('deux types : le défaut est présélectionné et envoyé ; un autre choix le remplace', async () => {
+    hourTypesMock.list = TWO_TYPES
+    const ref = { current: null as EventFormRef | null }
+    render(<EventForm ref={ref} />)
+    expect(screen.getByRole('radio', { name: 'Heures' })).toBeChecked()
+    fireName('Kermesse')
+    expect(ref.current?.submit()).toMatchObject({ hourTypeId: 'ht-default' })
+
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Associatives' }))
+    expect(ref.current?.submit()).toMatchObject({ hourTypeId: 'ht-asso' })
+  })
+
+  function fireName(name: string) {
+    fireEvent.change(screen.getByLabelText(/Nom/i), { target: { value: name } })
+  }
 })

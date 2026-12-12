@@ -12,6 +12,20 @@ import { ToggleSwitch } from '@/components/admin/ToggleSwitch'
 import { useUpdateEvent, type Event, getEventPublicUrl } from '@/hooks/useEvents'
 import type { UseUpdateEventOptions } from '@/hooks/useEvents'
 import { isRichTextEmpty, normalizeStoredDescription } from '@/lib/richText'
+import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { HourTypeField } from '@/components/hours/HourTypeField'
+import { useHourTypes } from '@/hooks/useHourTypes'
+import { useFetchReclassification } from '@/hooks/useHours'
+import { reclassificationMessage } from '@/lib/hourTypes'
 
 /**
  * Props pour EventDetailsTab
@@ -59,7 +73,8 @@ function initializeFormData(event: Event): EventFormData {
     name: event.name.trim(),
     description: normalizeStoredDescription(event.description),
     // Jour + heure de l'organisation (AD-6) ; non touché, il n'est pas renvoyé.
-    opensAt: event.opensAt ? orgDayTimeOf(event.opensAt) : null
+    opensAt: event.opensAt ? orgDayTimeOf(event.opensAt) : null,
+    hourTypeId: event.hourTypeId
   }
 }
 
@@ -76,6 +91,15 @@ interface EventFormData {
   name: string
   description: string
   opensAt: OrgDayTime | null  // Single source of truth - null means OFF, value means ON
+  hourTypeId: string
+}
+
+/** Corps envoyé : champs non touchés (date d'ouverture, type) omis. */
+interface EventUpdateData {
+  name: string
+  description: string | null
+  opensAt?: string | null
+  hourTypeId?: string
 }
 
 /**
@@ -126,7 +150,15 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
     const isDirtyState =
       formData.name !== originalData.name ||
       formData.description !== originalData.description ||
-      opensAtChanged
+      opensAtChanged ||
+      formData.hourTypeId !== originalData.hourTypeId
+
+    const { data: hourTypes = [] } = useHourTypes()
+    const fetchReclassification = useFetchReclassification()
+    // Changement de type qui reclasse des heures réalisées : enregistrement en
+    // attente de confirmation (FR91), avec l'annonce chiffrée.
+    const [pendingTypeChange, setPendingTypeChange] = useState<{ data: EventUpdateData; message: string } | null>(null)
+    const checkingHoursRef = useRef(false)
 
     // Clé serveur (`id-updatedAt`) attendue de NOTRE sauvegarde, posée par handleSave
     // une fois la mutation résolue. Un échec n'en pose aucune, un refetch tiers en
@@ -237,6 +269,25 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
       }
     }, [event.id])
 
+    /** Envoie la mise à jour ; `false` en cas d'échec (le hook a déjà toasté). */
+    const persist = useCallback(async (updateData: EventUpdateData): Promise<boolean> => {
+      try {
+        const saved = await updateEvent(event.id, updateData)
+        savedKeyRef.current = `${saved.id}-${saved.updatedAt}`
+
+        // IMPORTANT: Ne PAS mettre à jour originalData ici
+        // Laisser le useEffect avec eventKey gérer la mise à jour quand l'event sera rechargé
+        // Cela évite une race condition où originalData est mis à jour avant le rechargement
+
+        // Note: onSaved() sera appelé automatiquement par le callback onSuccess
+        // quand la mutation réussira et que l'event sera rechargé depuis l'API
+        return true
+      } catch (error) {
+        console.error('[EventDetailsTab] Save failed:', error)
+        return false
+      }
+    }, [event.id, updateEvent])
+
     /**
      * Handler Sauvegarder : envoyer les modifications via mutation
      * Story 18.6: Exposé via ref pour être appelé depuis le footer de EventFormPage
@@ -256,7 +307,7 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
       }
 
       // Construire l'objet de données - n'inclure opensAt que s'il a changé
-      const updateData: { name: string; description: string | null; opensAt?: string | null } = {
+      const updateData: EventUpdateData = {
         name: formData.name.trim(),
         description: isRichTextEmpty(formData.description) ? null : formData.description,
       }
@@ -267,22 +318,41 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
         updateData.opensAt = opensAtResult?.ok ? opensAtResult.instant : null
       }
 
-      try {
-        const saved = await updateEvent(event.id, updateData)
-        savedKeyRef.current = `${saved.id}-${saved.updatedAt}`
-
-        // IMPORTANT: Ne PAS mettre à jour originalData ici
-        // Laisser le useEffect avec eventKey gérer la mise à jour quand l'event sera rechargé
-        // Cela évite une race condition où originalData est mis à jour avant le rechargement
-
-        // Note: onSaved() sera appelé automatiquement par le callback onSuccess
-        // quand la mutation réussira et que l'event sera rechargé depuis l'API
-        return true
-      } catch (error) {
-        console.error('[EventDetailsTab] Save failed:', error)
-        return false
+      // Type changé : s'il reclasse des heures réalisées, confirmation chiffrée
+      // avant d'enregistrer ; sinon, enregistrement direct.
+      if (formData.hourTypeId !== originalData.hourTypeId) {
+        // Double clic pendant la vérification : une seule lecture, un seul enregistrement.
+        if (checkingHoursRef.current) return false
+        checkingHoursRef.current = true
+        updateData.hourTypeId = formData.hourTypeId
+        let minutes: number
+        try {
+          minutes = (
+            await fetchReclassification({ eventId: event.id }).finally(() => {
+              checkingHoursRef.current = false
+            })
+          ).minutes
+        } catch (error) {
+          toast.error(
+            userFacingErrorMessage(
+              error,
+              "La vérification des heures concernées a échoué. Rien n'a été enregistré, vos modifications sont toujours à l'écran : réessayez."
+            )
+          )
+          return false
+        }
+        if (minutes > 0) {
+          const nameOf = (id: string) => hourTypes.find((type) => type.id === id)?.name ?? 'un type supprimé'
+          setPendingTypeChange({
+            data: updateData,
+            message: reclassificationMessage(minutes, nameOf(originalData.hourTypeId), nameOf(formData.hourTypeId)),
+          })
+          return false
+        }
       }
-    }, [event.id, formData, opensAtChanged, opensAtResult, updateEvent])
+
+      return persist(updateData)
+    }, [event.id, formData, originalData.hourTypeId, opensAtChanged, opensAtResult, fetchReclassification, hourTypes, persist])
 
     /**
      * Handler Annuler : réinitialiser le formulaire aux valeurs originales
@@ -290,6 +360,7 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
      */
     const handleCancel = useCallback(() => {
       setFormData(originalData)
+      setPendingTypeChange(null)
       setNameError(null)
       onDirtyChange?.(false)
     }, [originalData, onDirtyChange])
@@ -343,6 +414,18 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
             maxLength={FIELD_MAX_LENGTHS.DESCRIPTION}
             disabled={isUpdating}
             resizable
+          />
+        </div>
+
+        <div className="mb-4">
+          <HourTypeField
+            idPrefix="event-edit"
+            types={hourTypes}
+            value={formData.hourTypeId}
+            onChange={(next) => {
+              if (next !== null) setFormData((prev) => ({ ...prev, hourTypeId: next }))
+            }}
+            disabled={isUpdating}
           />
         </div>
 
@@ -440,6 +523,28 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
         </div>
 
         {/* Story 18.6: Boutons supprimés - gérés par EventFormPage footer */}
+
+        <AlertDialog open={pendingTypeChange !== null} onOpenChange={(open) => { if (!open && !isUpdating) setPendingTypeChange(null) }}>
+          <AlertDialogContent className="sm:max-w-md">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Changer le type de cet événement ?</AlertDialogTitle>
+              <AlertDialogDescription>{pendingTypeChange?.message}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isUpdating}>Retour</AlertDialogCancel>
+              <Button
+                onClick={async () => {
+                  if (!pendingTypeChange) return
+                  const saved = await persist(pendingTypeChange.data)
+                  if (saved) setPendingTypeChange(null)
+                }}
+                disabled={isUpdating}
+              >
+                Changer le type
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     )
   }

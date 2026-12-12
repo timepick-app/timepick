@@ -84,7 +84,7 @@ timepick/
 │   │   ├── middleware/     # Auth, rate limiting…
 │   │   ├── validators/     # Schémas Zod
 │   │   ├── db/             # Accès DB, advisory locks
-│   │   ├── migrations/     # Migrations SQL (001→047)
+│   │   ├── migrations/     # Migrations SQL (001→053)
 │   │   ├── config/         # Constantes (identité email…)
 │   │   ├── migrate.ts      # Runner de migrations
 │   │   └── index.ts
@@ -317,7 +317,7 @@ Toutes les réponses de succès utilisent l'enveloppe `{ "data": … }`. Exemple
 
 ### Système de migrations
 
-Les migrations SQL sont numérotées de `001` à `047` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
+Les migrations SQL sont numérotées de `001` à `053` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
 
 ```bash
 cd server
@@ -329,9 +329,9 @@ npm run migrate   # applique les migrations non encore exécutées
 | Table | Rôle |
 |---|---|
 | `users` | Comptes utilisateurs (`email`, `first_name`, `last_name`, `phone`, `role`, `profession`, `informations`, token magic link) |
-| `events` | Événements (`name`, `description`, `is_published`, `opens_at`, date de fin, `invitation_mjml`) |
+| `events` | Événements (`name`, `description`, `is_published`, `opens_at`, date de fin, `hour_type_id`, `invitation_mjml`) |
 | `event_users` | Rattachement `user` ↔ événement (accès membre) |
-| `slots` | Créneaux (`event_id`, `start_time`, `end_time`, `capacity`, `cancelled_at` — soft delete) |
+| `slots` | Créneaux (`event_id`, `start_time`, `end_time`, `capacity`, `hour_type_id` facultatif, `cancelled_at` — soft delete) |
 | `bookings` | Réservations (`slot_id`, `user_id` — unicité par couple ; `cancellation_notified_at`) |
 | `invitations` | Suivi des invitations (statut `sent`/`clicked`/`failed`, `send_count`, unicité `event_id`+`user_id`) |
 | `app_config` | Configuration applicative (intervalle de polling, TTL magic link/session, métadonnées organisation) |
@@ -340,6 +340,8 @@ npm run migrate   # applique les migrations non encore exécutées
 | `email_brand_settings` | Identité visuelle des emails (logo, couleurs, police) |
 | `admin_recovery_codes` | Codes de secours hachés bcrypt |
 | `recovery_audit_log` | Journal d'audit des utilisations de codes de secours |
+| `hour_types` | Types d'heures (`code` court, `color` ; au moins un, exactement un par défaut) |
+| `hour_entries` | Heures déclarées hors créneau (membre, type, événement facultatif, début et fin, commentaire, trace d'auteur) |
 | `schema_migrations` | Suivi des migrations appliquées |
 
 Pour le détail des migrations (DDL, ordre, historique), voir [`https://docs.timepick.app/reference/modele-de-donnees.html`](https://docs.timepick.app/reference/modele-de-donnees.html).

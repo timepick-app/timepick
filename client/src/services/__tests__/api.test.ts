@@ -50,6 +50,20 @@ describe('api — intercepteur de réponse 401', () => {
     expect(window.location.href).toBe('/login?reason=session_expired')
   })
 
+  it('401 SESSION_REVOKED (session fermée côté serveur) → motif « session_revoked », pas « expirée »', async () => {
+    localStorage.setItem('auth_token', 'tok')
+    const rejected = getRejectedHandler()
+    const error = {
+      response: { status: 401, data: { error: 'Session révoquée', code: 'SESSION_REVOKED' } },
+      config: { url: '/me/hours' },
+    }
+
+    await expect(rejected(error)).rejects.toEqual(error)
+
+    expect(localStorage.getItem('auth_token')).toBeNull()
+    expect(window.location.href).toBe('/login?reason=session_revoked')
+  })
+
   it('401 sur une url /auth/refresh (token présent) → PAS de redirect, token conservé', async () => {
     localStorage.setItem('auth_token', 'tok')
 

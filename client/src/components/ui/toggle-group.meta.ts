@@ -9,7 +9,7 @@ export const toggleGroupMeta: ComponentMeta = {
     {
       name: 'default',
       description: 'Style minimal sans bordure individuelle, fond transparent — pour groupes embarqués dans un conteneur stylé',
-      whenToUse: "Choix par défaut pour les barres de mode où le ToggleGroup parent porte sa propre bordure et son padding (sélecteur calendrier/liste dans `SlotCalendar`, mois/semaine/liste dans `ViewToggle`, onglets de sections dans `Settings`). Préférer `default` à `outline` dès que tu fournis un `className=\"rounded-md border border-gray-200 p-1\"` sur le ToggleGroup — sinon les bordures s'empilent visuellement.",
+      whenToUse: "Choix par défaut pour les barres de mode où le ToggleGroup parent porte sa propre bordure et son padding (sélecteur calendrier/liste dans `SlotCalendar`, mois/semaine/liste dans `ViewToggle`, onglets de sections dans `Settings`). Préférer `default` à `outline` dès que tu fournis un `className=\"rounded-md border p-1\"` sur le ToggleGroup — sinon les bordures s'empilent visuellement.",
     },
     {
       name: 'outline',
@@ -113,7 +113,7 @@ export const toggleGroupMeta: ComponentMeta = {
   type="single"
   value={viewMode}
   onValueChange={(v) => { if (v) setViewMode(v) }}
-  className="rounded-md border border-gray-200 p-1"
+  className="rounded-md border p-1"
   aria-label="Mode d'affichage"
 >
   <ToggleGroupItem value="calendar" aria-label="Vue calendrier" className="gap-1.5">
@@ -135,7 +135,7 @@ export const toggleGroupMeta: ComponentMeta = {
     value={viewMode}
     onValueChange={(v) => { if (v) setViewMode(v) }}
     size="sm"
-    className="inline-flex w-fit flex-nowrap shrink-0 rounded-md border border-gray-200 p-1"
+    className="inline-flex w-fit flex-nowrap shrink-0 rounded-md border p-1"
     aria-label="Mode d'affichage"
   >
     <ToggleGroupItem value="month" aria-label="Vue mois" className="shrink-0 gap-1.5">Mois</ToggleGroupItem>
@@ -156,7 +156,7 @@ const { ref, compact } = useCompactMode<HTMLDivElement>({ contentSelector: '[dat
     type="single"
     value={activeSection}
     onValueChange={(v) => { if (v) setActiveSection(v) }}
-    className="inline-flex rounded-md border border-gray-200 p-1 flex-nowrap"
+    className="inline-flex rounded-md border p-1 flex-nowrap"
     aria-label="Sections"
     data-measure
   >

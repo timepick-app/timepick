@@ -84,9 +84,9 @@ test.describe('Logout — révocation serveur (F-085)', () => {
         },
         {
           timeout: 5000,
-          message: 'le jeton capturé avant le clic devait être révoqué (401 SESSION_INVALID)',
+          message: 'le jeton capturé avant le clic devait être révoqué (401 SESSION_REVOKED)',
         }
       )
-      .toEqual({ status: 401, code: 'SESSION_INVALID' })
+      .toEqual({ status: 401, code: 'SESSION_REVOKED' })
   })
 })

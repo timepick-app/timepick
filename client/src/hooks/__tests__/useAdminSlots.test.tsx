@@ -139,6 +139,30 @@ describe('useAdminSlots Hook', () => {
       const predicate = getInvalidatePredicate(predicateCalls)
       expect(predicate({ queryKey: ['public-slots', 'any-uuid'] })).toBe(true)
     })
+
+    it('changement de type d’heures : invalide les heures reclassées ; sans type, rien de plus', async () => {
+      mockApiPut.mockResolvedValue({ data: { data: { id: 'slot-123' }, notified: 0, failed: 0 } })
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const keys = () =>
+        invalidateSpy.mock.calls.map((call) => (call[0] as { queryKey?: unknown[] } | undefined)?.queryKey).filter(Boolean)
+      const { result } = renderHook(() => useAdminSlots(testEventId), { wrapper: createWrapper() })
+
+      await act(async () => {
+        result.current.updateSlot('slot-123', { capacity: 8 })
+      })
+      await waitFor(() => expect(mockApiPut).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(result.current.isUpdating).toBe(false))
+      expect(keys()).not.toContainEqual(['admin', 'hours'])
+
+      await act(async () => {
+        result.current.updateSlot('slot-123', { hourTypeId: null })
+      })
+      await waitFor(() =>
+        expect(keys()).toEqual(
+          expect.arrayContaining([['admin', 'hours'], ['admin', 'users'], ['me', 'hours'], ['admin', 'hour-types']]),
+        ),
+      )
+    })
   })
 
   describe('deleteSlotMutation', () => {
@@ -213,6 +237,10 @@ describe('useAdminSlots Hook', () => {
     it('[P0] enregistre la présence puis invalide créneaux, tableau des heures et agenda membre', async () => {
       const put = Promise.withResolvers<unknown>()
       mockApiPut.mockReturnValueOnce(put.promise)
+      // Requêtes réelles des surfaces qui affichent la présence (amendement de l'Epic 29) :
+      // agenda et heures du membre, détail d'un membre dans le panneau admin.
+      const dependents = [['me', 'slots'], ['me', 'hours', 'reference'], ['admin', 'users', 'u1', 'hours', 'reference']]
+      for (const key of dependents) queryClient.setQueryData(key, { seeded: true })
       const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
       const { result } = renderHook(() => useAdminSlots(testEventId), { wrapper: createWrapper() })
       expect(result.current.attendancePendingBookingId).toBeNull()
@@ -229,8 +257,9 @@ describe('useAdminSlots Hook', () => {
       await waitFor(() => expect(result.current.attendancePendingBookingId).toBeNull())
       expect(mockApiPut).toHaveBeenCalledWith('/admin/bookings/b1/attendance', { absent: true })
       expect(invalidatedKeys(invalidateSpy)).toEqual(
-        expect.arrayContaining([['slots', testEventId], ['admin', 'hours'], ['me', 'slots']]),
+        expect.arrayContaining([['slots', testEventId], ['admin', 'hours'], ['admin', 'users'], ['me', 'hours'], ['me', 'slots']]),
       )
+      for (const key of dependents) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
     })
 
     it('[P1] annonce l’absence de changement quand l’état était déjà celui demandé', async () => {
@@ -257,6 +286,22 @@ describe('useAdminSlots Hook', () => {
 
       await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith(message, expect.anything()))
       expect(invalidatedKeys(invalidateSpy)).toEqual(expect.arrayContaining([['slots', testEventId]]))
+    })
+  })
+
+  describe('création : début passé', () => {
+    it('affiche le motif serveur SLOT_START_IN_PAST, pas la phrase générique', async () => {
+      const message = 'Le début du créneau est déjà passé. Choisissez une heure à venir ; votre saisie est conservée.'
+      mockApiPost.mockRejectedValueOnce({
+        response: { status: 400, data: { error: message, code: 'SLOT_START_IN_PAST' } },
+      })
+      const { result } = renderHook(() => useAdminSlots(testEventId), { wrapper: createWrapper() })
+
+      act(() => {
+        result.current.createSlot({ startTime: '2020-01-01T09:00:00Z', endTime: '2020-01-01T10:00:00Z', capacity: 1 })
+      })
+
+      await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith(message))
     })
   })
 })

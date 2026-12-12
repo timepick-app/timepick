@@ -8,6 +8,48 @@ if (!JWT_SECRET) {
   throw new Error('JWT_SECRET environment variable is required in production');
 }
 
+/**
+ * Plafond absolu d'une session (AD-9) : 90 jours après la connexion par lien
+ * (`sat`). Le renouvellement recopie `sat` ; au-delà, un nouveau lien est requis.
+ */
+export const SESSION_MAX_AGE = 90 * 24 * 60 * 60;
+
+/**
+ * Claims d'un jeton de SESSION. `kind: 'session'` est la seule marque acceptée par
+ * `requireAuth` / `optionalAuth` : un lien magique, même valide, n'en porte pas.
+ * `sat` = heure (secondes) de la connexion par lien qui a ouvert la session.
+ */
+export interface SessionTokenClaims {
+  kind: 'session';
+  userId: string;
+  role: string;
+  tv: number;
+  sat: number;
+  /** Connexion de secours (recovery.controller). */
+  sessionType?: 'emergency';
+}
+
+export function isSessionTokenClaims(value: unknown): value is SessionTokenClaims {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return v.kind === 'session' && typeof v.userId === 'string' && typeof v.sat === 'number';
+}
+
+/**
+ * Seul émetteur de jetons de session. La durée demandée est bornée par le
+ * plafond `sat + SESSION_MAX_AGE` : `sessionTTL` renvoyé = durée réelle du jeton.
+ */
+export function signSessionToken(
+  claims: Omit<SessionTokenClaims, 'kind'>,
+  ttl: number,
+): { token: string; sessionTTL: number; expiresAt: number } {
+  const now = Math.floor(Date.now() / 1000);
+  const sessionTTL = Math.min(ttl, claims.sat + SESSION_MAX_AGE - now);
+  const expiresAt = now + sessionTTL;
+  const token = jwt.sign({ ...claims, kind: 'session', iat: now, exp: expiresAt }, JWT_SECRET);
+  return { token, sessionTTL, expiresAt };
+}
+
 interface GenerateMagicLinkOptions {
   userId: string;
   eventId?: string;

@@ -37,7 +37,7 @@ const mockUser: UserWithBookings = {
       slotId: 's1',
       eventId: 'event-1',
       eventName: 'Fête de la musique',
-      // 15 janvier 09h00 → 10h00 à Paris (CET, UTC+1).
+      // 15 janvier 09:00 → 10:00 à Paris (CET, UTC+1).
       startTime: '2026-01-15T08:00:00Z',
       endTime: '2026-01-15T09:00:00Z',
       createdAt: '2026-01-10T00:00:00Z'
@@ -205,8 +205,8 @@ describe('UserDetailsModal', () => {
       render(<UserDetailsModal userId="123" onClose={mockOnClose} />)
 
       await waitFor(() => {
-        expect(screen.getByText(/15 janv\. · 09h00 → 10h00/)).toBeInTheDocument()
-        expect(screen.getByText(/20 janv\. · 14h00 → 15h00/)).toBeInTheDocument()
+        expect(screen.getByText(/15 janv\. · 09:00 → 10:00/)).toBeInTheDocument()
+        expect(screen.getByText(/20 janv\. · 14:00 → 15:00/)).toBeInTheDocument()
       })
     })
 
@@ -229,7 +229,7 @@ describe('UserDetailsModal', () => {
             slotId: 'smd',
             eventId: 'event-9',
             eventName: 'Nuit blanche',
-            // 17 juin 22h00 → 18 juin 05h00 à Paris (CEST, UTC+2).
+            // 17 juin 22:00 → 18 juin 05:00 à Paris (CEST, UTC+2).
             startTime: '2026-06-17T20:00:00Z',
             endTime: '2026-06-18T03:00:00Z',
             createdAt: '2026-06-01T00:00:00Z'
@@ -241,7 +241,7 @@ describe('UserDetailsModal', () => {
       render(<UserDetailsModal userId="123" onClose={mockOnClose} />)
 
       await waitFor(() => {
-        expect(screen.getByText(/17 juin 22h00 → 18 juin 05h00/)).toBeInTheDocument()
+        expect(screen.getByText(/17 juin 22:00 → 18 juin 05:00/)).toBeInTheDocument()
       })
     })
 
@@ -341,7 +341,7 @@ describe('UserDetailsModal', () => {
     it('le bouton de fermeture intégré est présent', () => {
       render(<UserDetailsModal userId="123" onClose={mockOnClose} />)
 
-      expect(screen.getByText('Close')).toBeInTheDocument()
+      expect(screen.getByText('Fermer')).toBeInTheDocument()
     })
   })
 })

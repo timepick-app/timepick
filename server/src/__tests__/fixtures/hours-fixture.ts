@@ -1,7 +1,8 @@
 import { query } from '../../db'
 
 /**
- * Jeu de test partagé « Heures & présences » : vue `accountable_bookings`,
+ * Jeu de test partagé « Heures & présences » puis « Types d'heures et heures
+ * déclarées » : vues `accountable_bookings` et `accountable_hours`,
  * tableau des heures, exports, Mon agenda. Une seule source pour que tous les
  * totaux d'une surface à l'autre se comparent sur les mêmes données.
  *
@@ -33,6 +34,8 @@ export type FixtureSlot =
   | 'firstDayNext'
   | 'ongoing'
   | 'upcoming'
+export type FixtureHourType = 'default' | 'training'
+export type FixtureEntry = 'nextDay' | 'lastDay2330' | 'draftAttached' | 'byAdmin' | 'modifiedByAdmin' | 'byAdminThenSelf'
 
 interface ExerciseSpec {
   name: string
@@ -59,6 +62,8 @@ interface SlotSpec {
   start: string
   end: string
   cancelledAt?: string
+  /** Type propre au créneau ; absent = comme l'événement (type par défaut). */
+  hourType?: FixtureHourType
 }
 
 /**
@@ -84,8 +89,9 @@ const SLOTS: Record<FixtureSlot, SlotSpec> = {
   // 14/03/2026 08:00 → 15/03/2026 18:00 Paris (2040) : multi-jours.
   multiDay: { event: 'published', start: `'2026-03-14T07:00:00Z'`, end: `'2026-03-15T17:00:00Z'` },
   // 20/05/2026 18:00 → 19:40 Paris (100) : 100 min ne tombent pas sur un
-  // dixième d'heure — rend observable la règle d'arrondi des totaux.
-  evening: { event: 'published', start: `'2026-05-20T16:00:00Z'`, end: `'2026-05-20T17:40:00Z'` },
+  // dixième d'heure — rend observable la règle d'arrondi des totaux. Seul
+  // créneau typé autrement que son événement (« training »).
+  evening: { event: 'published', start: `'2026-05-20T16:00:00Z'`, end: `'2026-05-20T17:40:00Z'`, hourType: 'training' },
   // 31/08/2026 23:30 → 01/09/2026 00:30 Paris (60) : dernier jour de y2526,
   // passe minuit — reste dans y2526.
   lastDay2330: { event: 'published', start: `'2026-08-31T21:30:00Z'`, end: `'2026-08-31T22:30:00Z'` },
@@ -152,14 +158,6 @@ export const EXPECTED_BY_EXERCISE: Record<FixtureExercise, Partial<Record<Fixtur
   y2627: { alice: { realizedSlots: 1, minutes: 120, absences: 0 } },
 }
 
-/** Minutes réalisées depuis le début, tous exercices confondus (Mon agenda sans référence). */
-export const EXPECTED_ALL_TIME_MINUTES: Record<FixtureUser, number> = {
-  alice: 300 + 150 + 2040 + 60 + 120,
-  bruno: 150 + 2040 + 100,
-  chloe: 0,
-  denis: 0,
-}
-
 /** Réservations comptables attendues dans la vue, absences comprises. */
 export const EXPECTED_ACCOUNTABLE: Array<[FixtureUser, FixtureSlot]> = [
   ['alice', 'straddle'],
@@ -174,14 +172,136 @@ export const EXPECTED_ACCOUNTABLE: Array<[FixtureUser, FixtureSlot]> = [
   ['chloe', 'absence'],
 ]
 
+interface EntrySpec {
+  user: FixtureUser
+  hourType: FixtureHourType
+  event: 'published' | 'draft' | null
+  start: string
+  end: string
+  createdBy: FixtureUser
+  updatedBy: FixtureUser
+  /** Modifiée après création : `updated_at` = `created_at` + 1 jour. */
+  modified?: boolean
+  comment?: string
+}
+
+/**
+ * Heures déclarées du jeu, insérées directement (aucun contrôle de
+ * chevauchement ici : elles n'en ont pas). Durées en minutes entre parenthèses.
+ */
+const ENTRIES: Record<FixtureEntry, EntrySpec> = {
+  // 20/03/2026 22:00 → 21/03/2026 01:00 Paris (180) : finit le lendemain, sans événement.
+  nextDay: {
+    user: 'alice', hourType: 'training', event: null,
+    start: '2026-03-20T21:00:00Z', end: '2026-03-21T00:00:00Z', createdBy: 'alice', updatedBy: 'alice',
+  },
+  // 31/08/2026 23:30 → 01/09/2026 00:15 Paris (45) : dernier jour de y2526, y reste.
+  lastDay2330: {
+    user: 'chloe', hourType: 'default', event: null,
+    start: '2026-08-31T21:30:00Z', end: '2026-08-31T22:15:00Z', createdBy: 'chloe', updatedBy: 'chloe',
+  },
+  // 21/02/2026 10:00 → 12:00 Paris (120) : rattachée à l'événement non publié, compte quand même.
+  draftAttached: {
+    user: 'alice', hourType: 'default', event: 'draft',
+    start: '2026-02-21T09:00:00Z', end: '2026-02-21T11:00:00Z', createdBy: 'alice', updatedBy: 'alice',
+  },
+  // 15/11/2025 14:00 → 16:30 Paris (150) : ajoutée par bruno (admin) pour denis.
+  byAdmin: {
+    user: 'denis', hourType: 'training', event: 'published',
+    start: '2025-11-15T13:00:00Z', end: '2025-11-15T15:30:00Z', createdBy: 'bruno', updatedBy: 'bruno',
+  },
+  // 05/10/2024 09:00 → 10:00 Paris (60) : déclarée par alice, modifiée ensuite par bruno.
+  modifiedByAdmin: {
+    user: 'alice', hourType: 'training', event: null,
+    start: '2024-10-05T07:00:00Z', end: '2024-10-05T08:00:00Z', createdBy: 'alice', updatedBy: 'bruno', modified: true,
+  },
+  // 11/04/2026 10:00 → 11:00 Paris (60) : ajoutée par bruno pour denis, puis
+  // modifiée en dernier par denis lui-même — aucune trace d'administrateur.
+  byAdminThenSelf: {
+    user: 'denis', hourType: 'default', event: null,
+    start: '2026-04-11T08:00:00Z', end: '2026-04-11T09:00:00Z', createdBy: 'bruno', updatedBy: 'denis', modified: true,
+    comment: 'Rangement de la salle ; « clés » rendues',
+  },
+}
+
+/** Minutes non absentes par type d'heures (réservations et heures déclarées). */
+export type MinutesByType = Record<FixtureHourType, number>
+
+/**
+ * Totaux par type attendus dans `accountable_hours`, par exercice ; un membre
+ * absent de la table vaut 0 pour chaque type.
+ */
+export const EXPECTED_BY_TYPE: Record<FixtureExercise, Partial<Record<FixtureUser, MinutesByType>>> = {
+  y2425: { alice: { default: 300, training: 60 } },
+  y2526: {
+    alice: { default: 150 + 2040 + 60 + 120, training: 180 },
+    bruno: { default: 150 + 2040, training: 100 },
+    chloe: { default: 45, training: 0 },
+    denis: { default: 60, training: 150 },
+  },
+  t1: {
+    alice: { default: 150, training: 0 },
+    bruno: { default: 150, training: 0 },
+    denis: { default: 0, training: 150 },
+  },
+  y2627: { alice: { default: 120, training: 0 } },
+}
+
+/** Totaux par type depuis le début (tous exercices). */
+export const EXPECTED_ALL_TIME_BY_TYPE: Record<FixtureUser, MinutesByType> = {
+  alice: { default: 300 + 150 + 2040 + 60 + 120 + 120, training: 180 + 60 },
+  bruno: { default: 150 + 2040, training: 100 },
+  chloe: { default: 45, training: 0 },
+  denis: { default: 60, training: 150 },
+}
+
+/** Nombre d'heures déclarées par membre. */
+export const EXPECTED_ENTRIES: Record<FixtureUser, number> = { alice: 3, bruno: 0, chloe: 1, denis: 2 }
+
 export interface HoursFixture {
   users: Record<FixtureUser, string>
   exercises: Record<FixtureExercise, string>
   events: { published: string; draft: string }
   slots: Record<FixtureSlot, string>
+  hourTypes: Record<FixtureHourType, string>
+  entries: Record<FixtureEntry, string>
   /** Identifiant de la réservation de `user` sur `slot` ; lève si elle n'existe pas. */
   bookingId(user: FixtureUser, slot: FixtureSlot): string
 }
+
+/** Ligne attendue du tableau des heures (story 29.3b) : par type, réservations et heures déclarées. */
+export interface TableRowExpectation {
+  realizedSlots: number
+  absences: number
+  byType: MinutesByType
+}
+
+/**
+ * Lignes attendues du tableau, par exercice : membres ayant une réservation
+ * comptable (absences comprises, `EXPECTED_BY_EXERCISE`) OU une heure
+ * déclarée (`EXPECTED_BY_TYPE`) dans l'exercice (FR101). `EXPECTED_BY_EXERCISE`
+ * reste la vérité de `accountable_bookings`.
+ */
+export const EXPECTED_TABLE = Object.fromEntries(
+  (Object.keys(EXPECTED_BY_EXERCISE) as FixtureExercise[]).map((exercise) => {
+    const users = new Set([
+      ...Object.keys(EXPECTED_BY_EXERCISE[exercise]),
+      ...Object.keys(EXPECTED_BY_TYPE[exercise]),
+    ]) as Set<FixtureUser>
+    const rows = [...users].map((user) => {
+      const bookings = EXPECTED_BY_EXERCISE[exercise][user]
+      return [
+        user,
+        {
+          realizedSlots: bookings?.realizedSlots ?? 0,
+          absences: bookings?.absences ?? 0,
+          byType: EXPECTED_BY_TYPE[exercise][user] ?? { default: 0, training: 0 },
+        },
+      ]
+    })
+    return [exercise, Object.fromEntries(rows)]
+  }),
+) as Record<FixtureExercise, Partial<Record<FixtureUser, TableRowExpectation>>>
 
 async function insertId(sql: string, params: unknown[] = []): Promise<string> {
   const result = await query<{ id: string }>(sql, params)
@@ -208,12 +328,42 @@ export async function seedHoursFixture(): Promise<HoursFixture> {
     ]),
   }
 
+  const hourTypes: Record<FixtureHourType, string> = {
+    default: (await query<{ id: string }>('SELECT default_hour_type_id() AS id')).rows[0].id,
+    training: await insertId(
+      `INSERT INTO hour_types (name, code, color, position)
+       VALUES ($1, (SELECT c FROM (SELECT chr(a) || chr(b) AS c FROM generate_series(65, 90) a, generate_series(65, 90) b) x WHERE NOT EXISTS (SELECT 1 FROM hour_types WHERE lower(code) = lower(x.c)) LIMIT 1), 'amber',
+               (SELECT COALESCE(MAX(position), -1) + 1 FROM hour_types)) RETURNING id`,
+      [`Formation fixture ${suffix}`],
+    ),
+  }
+
   const slots = {} as Record<FixtureSlot, string>
   for (const [key, spec] of Object.entries(SLOTS) as Array<[FixtureSlot, SlotSpec]>) {
     slots[key] = await insertId(
-      `INSERT INTO slots (event_id, start_time, end_time, capacity, cancelled_at)
-       VALUES ($1, ${spec.start}, ${spec.end}, 5, ${spec.cancelledAt ?? 'NULL'}) RETURNING id`,
-      [events[spec.event]],
+      `INSERT INTO slots (event_id, start_time, end_time, capacity, cancelled_at, hour_type_id)
+       VALUES ($1, ${spec.start}, ${spec.end}, 5, ${spec.cancelledAt ?? 'NULL'}, $2) RETURNING id`,
+      [events[spec.event], spec.hourType ? hourTypes[spec.hourType] : null],
+    )
+  }
+
+  const entries = {} as Record<FixtureEntry, string>
+  for (const [key, spec] of Object.entries(ENTRIES) as Array<[FixtureEntry, EntrySpec]>) {
+    entries[key] = await insertId(
+      `INSERT INTO hour_entries
+         (user_id, hour_type_id, event_id, start_time, end_time, created_by, updated_by, created_at, updated_at, comment)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW() + ($8::int * INTERVAL '1 day'), $9) RETURNING id`,
+      [
+        users[spec.user],
+        hourTypes[spec.hourType],
+        spec.event ? events[spec.event] : null,
+        spec.start,
+        spec.end,
+        users[spec.createdBy],
+        users[spec.updatedBy],
+        spec.modified ? 1 : 0,
+        spec.comment ?? null,
+      ],
     )
   }
 
@@ -248,5 +398,5 @@ export async function seedHoursFixture(): Promise<HoursFixture> {
     )
   }
 
-  return { users, exercises, events, slots, bookingId }
+  return { users, exercises, events, slots, hourTypes, entries, bookingId }
 }

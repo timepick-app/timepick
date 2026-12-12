@@ -27,6 +27,7 @@ const createMockSlot = (
     updatedAt: '2026-02-20T00:00:00Z',
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
   }
 }
 

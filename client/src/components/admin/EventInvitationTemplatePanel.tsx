@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Banner, BannerDescription } from '@/components/ui/banner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Typography } from '@/components/ui/typography'
+import { EmailVariablesHelp } from './EmailVariablesHelp'
 import { MjmlEditorOverlay } from './email-editor/MjmlEditorOverlay'
 import { EmailCompatibilityWarningCard } from './email-editor/EmailCompatibilityWarningCard'
 import { EmailEditorScreenRequirement } from './email-editor/EmailEditorScreenRequirement'
@@ -33,6 +34,7 @@ import { useEditorContext } from '@/hooks/useEditorContext'
 import { useEventDetails } from '@/hooks/useEvents'
 import {
   INVITATION_VARIABLES,
+  INVITATION_VARIABLE_HELP,
   findMissingCriticalVariables,
 } from '@/lib/email-template-constants'
 import { canDeviceDisplayEmailEditor } from '@/lib/email-editor-capability'
@@ -212,6 +214,12 @@ export const EventInvitationTemplatePanel = ({ eventId }: Props) => {
                 title="Aperçu email invitation pour cet événement"
                 data-testid="event-invitation-preview-iframe"
                 className="block w-full h-[min(70vh,640px)] rounded-md border focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-0"
+              />
+              {/* Même aide que le modèle par défaut (Paramètres › E-mails) :
+                  les variables valent aussi pour la surcharge d'événement. */}
+              <EmailVariablesHelp
+                variables={INVITATION_VARIABLE_HELP}
+                data-testid="event-invitation-template-variables"
               />
             </>
           )}

@@ -1,6 +1,7 @@
 import { describe, it, expect, jest, beforeEach, afterEach, afterAll } from '@jest/globals'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { ERROR_CODES, LEGACY_TIMEZONE_IDS, currentTimezoneId } from '@timepick/shared'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
@@ -28,7 +29,7 @@ async function insertUser(role: 'admin' | 'user'): Promise<{ id: string; token: 
     [`${EMAIL_PREFIX}${role}-${suffix}@example.com`, 'Fuseau', role],
   )
   const id = result.rows[0].id
-  return { id, token: jwt.sign({ userId: id, role }, JWT_SECRET, { expiresIn: '1h' }) }
+  return { id, token: jwt.sign({ ...sessionClaims(), userId: id, role }, JWT_SECRET, { expiresIn: '1h' }) }
 }
 
 async function storedTimezone(): Promise<string | undefined> {
@@ -265,7 +266,7 @@ describe('Fuseau — routes admin', () => {
     const eventId = event.rows[0].id
     try {
       await query(`INSERT INTO event_users (event_id, user_id) VALUES ($1, $2)`, [eventId, member.id])
-      // 15/01/2027 15:00Z → 17:00Z : 10h00 → 12h00 à Toronto (UTC−5), 16h00 → 18h00 à Paris.
+      // 15/01/2027 15:00Z → 17:00Z : 10:00 → 12:00 à Toronto (UTC−5), 16:00 → 18:00 à Paris.
       const slot = await query<{ id: string }>(
         `INSERT INTO slots (event_id, start_time, end_time, capacity)
          VALUES ($1, '2027-01-15T15:00:00Z', '2027-01-15T17:00:00Z', 2) RETURNING id`,
@@ -284,11 +285,11 @@ describe('Fuseau — routes admin', () => {
         .send({ slotId: slot.rows[0].id })
       expect(booking.status).toBe(201)
 
-      expect(await sent).toMatchObject({ slotDate: '15/01/2027', slotTime: '10h00 → 12h00' })
+      expect(await sent).toMatchObject({ slotDate: '15/01/2027', slotTime: '10:00 → 12:00' })
       // Corps remis au transport : l'heure de l'organisation, jamais la mention
       // d'interface FR86 (« Heures de Toronto »), réservée aux écrans.
       const { text, html } = await mail
-      expect(text).toContain('10h00 → 12h00')
+      expect(text).toContain('10:00 → 12:00')
       expect(`${text}\n${html}`).not.toContain('Heures de Toronto')
     } finally {
       await query(`DELETE FROM bookings WHERE slot_id IN (SELECT id FROM slots WHERE event_id = $1)`, [eventId])

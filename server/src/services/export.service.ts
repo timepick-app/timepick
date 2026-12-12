@@ -2,7 +2,9 @@ import { query } from '../db'
 import { NotFoundError } from '../errors/NotFoundError'
 import { ERROR_CODES, type HoursExportFormat } from '@timepick/shared'
 import * as hoursService from './hours.service'
-import type { BookingHoursDbRow, MemberHoursDbRow } from './hours.service'
+import type { DetailHoursDbRow, MemberHoursDbRow } from './hours.service'
+import * as hourTypesService from './hour-types.service'
+import type { HourTypeRow } from './hour-types.service'
 import { formatOrgDateTime, formatOrgTime, orgTodayIso } from '../utils/orgTimezone'
 
 /**
@@ -290,10 +292,15 @@ export const exportService = {
    * référence ni identifiant, il n'y a rien à exporter : même code, message
    * propre (le client ne propose l'export que pour un exercice affiché).
    *
-   * - `summary` : la requête du tableau, une ligne par membre ;
-   * - `detail` : une ligne par réservation comptable, Présent ou Absent.
+   * - `summary` : la requête du tableau, une ligne par membre, minutes et
+   *   heures par type d'heures ;
+   * - `detail` : une ligne par réservation comptable (Présent ou Absent) et
+   *   par heure déclarée.
    *
-   * Ni e-mail ni auteur de marquage (AD-8). Nom de fichier :
+   * Avec un seul type, aucune ventilation (D5) : la synthèse garde ses
+   * colonnes « Heures réalisées », le détail n'a pas de colonne Type.
+   *
+   * Ni e-mail ni auteur (AD-8). Nom de fichier :
    * `heures_<synthese|detail>_<exercice>_<AAAA-MM-JJ>.csv`, date du jour en
    * heure de l'organisation.
    */
@@ -306,10 +313,13 @@ export const exportService = {
       )
     }
 
+    const hourTypes = await hourTypesService.listTypes()
+    // Règle D5 / AD-5, écrite une fois : avec un seul type, aucune ventilation.
+    const severalTypes = hourTypes.length >= 2
     const csvContent =
       exportFormat === 'summary'
-        ? this.generateHoursSummaryCSV(exercise.name, await hoursService.getMemberHours(exercise))
-        : this.generateHoursDetailCSV(exercise.name, await hoursService.getBookingHours(exercise))
+        ? this.generateHoursSummaryCSV(exercise.name, hourTypes, severalTypes, await hoursService.getMemberHours(exercise))
+        : this.generateHoursDetailCSV(exercise.name, severalTypes, await hoursService.getDetailHours(exercise))
 
     const kind = exportFormat === 'summary' ? 'synthese' : 'detail'
     const filename = `heures_${kind}_${filenameSlug(exercise.name, 'exercice')}_${orgTodayIso()}.csv`
@@ -319,16 +329,27 @@ export const exportService = {
 
   /**
    * Synthèse par membre : les chiffres du tableau des heures, minutes et
-   * heures décimales.
+   * heures décimales par type, dans l'ordre des types (AD-5) ; jamais de
+   * total tous types confondus. Le nom d'un type, saisi par un administrateur,
+   * passe par `textCell()` jusque dans l'en-tête.
+   *
+   * Types et totaux viennent de deux lectures : chaque cellule est rangée sous
+   * son type par identifiant, jamais par position. Un type créé entre les deux
+   * vaut 0 ; un type supprimé entre-temps n'a pas de colonne.
    */
-  generateHoursSummaryCSV(exerciseName: string, rows: MemberHoursDbRow[]): string {
+  generateHoursSummaryCSV(
+    exerciseName: string,
+    hourTypes: HourTypeRow[],
+    severalTypes: boolean,
+    rows: MemberHoursDbRow[],
+  ): string {
+    const typeLabels = severalTypes ? hourTypes.map((type) => type.name) : ['Heures réalisées']
     const headers = [
       'Exercice',
       'Prénom',
       'Nom',
       'Créneaux réalisés',
-      'Heures réalisées (minutes)',
-      'Heures réalisées (heures)',
+      ...typeLabels.flatMap((label) => [textCell(`${label} (minutes)`), textCell(`${label} (heures)`)]),
       'Absences',
     ]
 
@@ -338,8 +359,10 @@ export const exportService = {
         textCell(row.first_name),
         textCell(row.last_name || ''),
         String(row.realized_slots),
-        String(row.realized.minutes),
-        formatDecimalHours(row.realized.hours),
+        ...hourTypes.flatMap((type) => {
+          const total = row.totals.find((t) => t.hour_type_id === type.id)?.total ?? { minutes: 0, hours: 0 }
+          return [String(total.minutes), formatDecimalHours(total.hours)]
+        }),
         String(row.absences),
       ].join(CSV_DELIMITER),
     )
@@ -348,21 +371,25 @@ export const exportService = {
   },
 
   /**
-   * Détail par réservation comptable. Une absence garde la durée du créneau,
-   * avec le statut « Absent » : la somme des minutes « Présent » d'un membre
-   * égale ses heures réalisées.
+   * Détail : une ligne par réservation comptable et par heure déclarée. Une
+   * absence garde la durée du créneau, avec le statut « Absent » ; une heure
+   * déclarée n'a pas de présence. Pour chaque type, la somme des minutes des
+   * lignes non absentes d'un membre égale sa synthèse.
    */
-  generateHoursDetailCSV(exerciseName: string, rows: BookingHoursDbRow[]): string {
+  generateHoursDetailCSV(exerciseName: string, severalTypes: boolean, rows: DetailHoursDbRow[]): string {
     const headers = [
       'Exercice',
       'Prénom',
       'Nom',
+      'Origine',
+      ...(severalTypes ? ['Type'] : []),
       'Événement',
       'Début',
       'Fin',
       'Durée (minutes)',
       'Durée (heures)',
       'Présence',
+      'Commentaire',
     ]
 
     const lines = rows.map((row) =>
@@ -370,12 +397,15 @@ export const exportService = {
         textCell(exerciseName),
         textCell(row.first_name),
         textCell(row.last_name || ''),
-        textCell(row.event_name),
+        row.source === 'booking' ? 'Créneau' : 'Déclaration',
+        ...(severalTypes ? [textCell(row.hour_type_name)] : []),
+        textCell(row.event_name ?? ''),
         row.starts_at,
         row.ends_at,
         String(row.duration_minutes),
         formatDecimalHours(row.duration_hours),
-        row.is_absent ? 'Absent' : 'Présent',
+        row.source === 'entry' ? '' : row.is_absent ? 'Absent' : 'Présent',
+        textCell(row.comment ?? ''),
       ].join(CSV_DELIMITER),
     )
 
@@ -408,7 +438,8 @@ function formatDecimalHours(hours: number): string {
 }
 
 /**
- * Champ texte saisi par un utilisateur (nom, prénom, événement, exercice) dans
+ * Champ texte saisi par un utilisateur (nom, prénom, événement, exercice, type
+ * d'heures, commentaire) dans
  * un export d'heures : un tableur peut interpréter comme formule une valeur
  * commençant par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot
  * (injection CSV). Une apostrophe en tête la fait lire comme du texte.

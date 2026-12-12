@@ -18,7 +18,9 @@ export const createEventSchema = z.object({
     .min(1, 'Le nom est requis')
     .max(200, 'Le nom ne peut pas dépasser 200 caractères'),
   description: z.string().max(20000, 'Description trop longue').transform(sanitizeRichText).optional(),
-  opensAt: opensAtInstant.nullable().optional()
+  opensAt: opensAtInstant.nullable().optional(),
+  // Absent : type par défaut (DEFAULT de la colonne). Inconnu : 404 au service.
+  hourTypeId: z.uuid('Type d\'heures invalide').optional()
 })
 
 /**
@@ -34,7 +36,8 @@ export const updateEventSchema = z.object({
     .optional(),
   description: z.string().max(20000, 'Description trop longue').transform(sanitizeRichText).nullable().optional(),
   isPublished: z.boolean().optional(),
-  opensAt: opensAtInstant.nullable().optional()
+  opensAt: opensAtInstant.nullable().optional(),
+  hourTypeId: z.uuid('Type d\'heures invalide').optional()
 })
 
 /**

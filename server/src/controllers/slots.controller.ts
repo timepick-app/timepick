@@ -19,6 +19,10 @@ export const slotsController = {
     } catch (error: any) {
       if (error.name === 'ZodError') {
         res.status(400).json({ error: error.issues[0].message, code: ERROR_CODES.VALIDATION_ERROR })
+      } else if (error.name === 'ValidationError') {
+        res.status(400).json({ error: error.message, code: error.code })
+      } else if (error.name === 'NotFoundError') {
+        res.status(404).json({ error: error.message, code: error.code })
       } else {
         console.error('Error creating slot:', error)
         res.status(500).json({ error: 'Erreur lors de la création du créneau' })

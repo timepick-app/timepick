@@ -84,7 +84,7 @@ describe('sendSlotCancellationEmail', () => {
       userLastName: 'Dupont',
       eventName: "Fête de l'école",
       slotDate: '15/06/2026',
-      slotTime: '14h00 → 16h00',
+      slotTime: '14:00 → 16:00',
       eventId: 'evt-uuid-123',
     })
 
@@ -96,7 +96,7 @@ describe('sendSlotCancellationEmail', () => {
           event_name: "Fête de l'école",
           user_first_name: 'Jean',
           slot_date: '15/06/2026',
-          slot_time: '14h00 → 16h00',
+          slot_time: '14:00 → 16:00',
           cancellation_reason: '',
           calendar_url: expect.stringContaining('/events/evt-uuid-123'),
         }),
@@ -211,7 +211,7 @@ describe('sendUnregistrationEmail', () => {
       eventName: "Fête de l'école",
       eventId: 'event-uuid-123',
       slotDate: '15/06/2026',
-      slotTime: '14h00 → 16h00',
+      slotTime: '14:00 → 16:00',
     })
 
     expect(sent).toBe(true)
@@ -222,7 +222,7 @@ describe('sendUnregistrationEmail', () => {
           event_name: "Fête de l'école",
           user_first_name: 'Jean',
           slot_date: '15/06/2026',
-          slot_time: '14h00 → 16h00',
+          slot_time: '14:00 → 16:00',
           calendar_url: expect.stringContaining('/events/event-uuid-123'),
         }),
       })
@@ -285,7 +285,7 @@ describe('sendAttendanceEmail', () => {
     userLastName: 'Dupont',
     eventName: 'Kermesse',
     slotDate: '04/10/2025',
-    slotTime: '10h00 → 12h30',
+    slotTime: '10:00 → 12:30',
   }
 
   it.each<[boolean, string, string]>([
@@ -302,8 +302,7 @@ describe('sendAttendanceEmail', () => {
         user_full_name: 'Jean Dupont',
         event_name: 'Kermesse',
         slot_date: '04/10/2025',
-        slot_time: '10h00 → 12h30',
-        login_url: expect.stringMatching(/\/login$/),
+        slot_time: '10:00 → 12:30',
       }),
     })
     expect(mockSendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'membre@example.com', subject }))
@@ -524,7 +523,7 @@ describe('wired functions — renderEmail contracts', () => {
       expect(mockRenderEmail).toHaveBeenNthCalledWith(
         call,
         expect.objectContaining({
-          variables: expect.objectContaining({ expiration_date: '1 janvier 2027 à 00h59' }),
+          variables: expect.objectContaining({ expiration_date: '1 janvier 2027 à 00:59' }),
         }),
       )
     }
@@ -552,7 +551,7 @@ describe('wired functions — renderEmail contracts', () => {
     expect(mockRenderSetupAdminEmail).toHaveBeenCalledTimes(1)
     const vars = mockRenderSetupAdminEmail.mock.calls[0][0]
     expect(vars.magic_link).toContain('ctx=admin')
-    expect(vars.expiration_date).toBe('28 juillet 2026 à 14h30')
+    expect(vars.expiration_date).toBe('28 juillet 2026 à 14:30')
     expect(vars.user_first_name).toBe('Camille')
     expect(vars.user_full_name).toBe('Camille Martin')
     expect(mockSendMail).toHaveBeenCalledWith(
@@ -609,7 +608,7 @@ describe('wired functions — renderEmail contracts', () => {
           event_name: 'Fête',
           event_description: 'Une belle fête',
           magic_link: 'http://magic',
-          expiration_date: '1 janvier 2027 à 00h59',
+          expiration_date: '1 janvier 2027 à 00:59',
         }),
       })
     )
@@ -635,7 +634,7 @@ describe('wired functions — renderEmail contracts', () => {
       eventId: 'event-uuid-1',
       eventName: 'Kermesse',
       slotDate: '25/06/2026',
-      slotTime: '14h00 → 16h00',
+      slotTime: '14:00 → 16:00',
     })
     expect(sent).toBe(true)
     expect(mockRenderEmail).toHaveBeenCalledWith(
@@ -645,7 +644,7 @@ describe('wired functions — renderEmail contracts', () => {
           event_name: 'Kermesse',
           user_first_name: 'Marie',
           slot_date: '25/06/2026',
-          slot_time: '14h00 → 16h00',
+          slot_time: '14:00 → 16:00',
           calendar_url: expect.stringContaining('/events/'),
         }),
       })
@@ -898,12 +897,12 @@ describe('buildPreviewVariables', () => {
     expect((vars.expiration_date ?? '').length).toBeGreaterThan(0)
   })
 
-  it('créneau de démo : en journée, sur un seul jour, même ouvert à 23h30 heure de Paris', () => {
+  it('créneau de démo : en journée, sur un seul jour, même ouvert à 23:30 heure de Paris', () => {
     const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(new Date('2026-06-11T21:30:00Z').getTime())
     try {
       const vars = buildPreviewVariables()
       expect(vars.slot_date).toBe('18/06/2026')
-      expect(vars.slot_time).toBe('14h00 → 16h00')
+      expect(vars.slot_time).toBe('14:00 → 16:00')
     } finally {
       nowSpy.mockRestore()
     }

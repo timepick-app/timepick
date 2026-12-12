@@ -11,6 +11,7 @@
 
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import {
   initializeTestTransactions,
@@ -36,7 +37,7 @@ describe('POC - Transaction Rollback Isolation v2', () => {
       ON CONFLICT (email) DO UPDATE SET role = 'admin'
       RETURNING id
     `, ['poc-transaction-admin@test.com', 'POC Admin'])
-    adminToken = jwt.sign({ userId: result.rows[0].id, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    adminToken = jwt.sign({ ...sessionClaims(), userId: result.rows[0].id, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   })
 
   afterAll(async () => {

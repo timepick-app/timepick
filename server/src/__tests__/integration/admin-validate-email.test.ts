@@ -13,7 +13,7 @@ jest.mock('dns', () => ({
 
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
-import { generateTestMagicLinkToken } from '../helpers/auth'
+import { generateTestToken } from '../helpers/auth'
 import { _resetMxCacheForTests } from '../../services/emailValidator.service'
 
 const EMAIL_TAG = 'test-validate-email'
@@ -53,7 +53,7 @@ describe('GET /api/admin/users/validate-email', () => {
 
     it('returns 403 when caller is not admin', async () => {
       const user = await createTestUser('user')
-      const token = generateTestMagicLinkToken(user.id)
+      const token = generateTestToken(user.id)
       const res = await request(testServer())
         .get('/api/admin/users/validate-email')
         .set('Authorization', `Bearer ${token}`)
@@ -67,7 +67,7 @@ describe('GET /api/admin/users/validate-email', () => {
 
     beforeEach(async () => {
       const admin = await createTestUser('admin')
-      adminToken = generateTestMagicLinkToken(admin.id)
+      adminToken = generateTestToken(admin.id)
     })
 
     it('returns 400 with INVALID_FORMAT when the email regex fails', async () => {

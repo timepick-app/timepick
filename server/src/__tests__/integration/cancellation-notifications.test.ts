@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 
 // Email mocké (non négociable — pas de vrais envois Mailpit en test). On
 // préserve les autres exports (getTransportStatus, etc. consommés par app.ts)
@@ -28,7 +29,7 @@ const mockSend = sendSlotCancellationEmail as jest.MockedFunction<typeof sendSlo
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
 const token = (userId: string, role = 'user') =>
-  jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: '1h' })
+  jwt.sign({ ...sessionClaims(), userId, role }, JWT_SECRET, { expiresIn: '1h' })
 
 async function insertCancelledBookedSlot(
   eventId: string,
@@ -104,7 +105,7 @@ describe('Notifications d\'annulation en attente — routes admin', () => {
     )
     eventBId = eventB.rows[0].id
 
-    // Instant fixe : 22h30 → 00h30 heure de Paris (hiver), sur deux jours civils.
+    // Instant fixe : 22:30 → 00:30 heure de Paris (hiver), sur deux jours civils.
     const a = await insertCancelledBookedSlot(eventAId, aliceId, new Date('2027-01-15T21:30:00Z'), 'Reporté <A>')
     aliceBookingId = a.bookingId
     const b = await insertCancelledBookedSlot(eventBId, bobId, 48, 'Annulé')
@@ -185,7 +186,7 @@ describe('Notifications d\'annulation en attente — routes admin', () => {
         userFirstName: 'CN Alice',
         cancellationReason: 'Reporté <A>',
         slotDate: 'du 15/01/2027 au 16/01/2027',
-        slotTime: '22h30 → 00h30',
+        slotTime: '22:30 → 00:30',
       })
     )
 

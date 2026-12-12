@@ -25,6 +25,8 @@ export interface Event {
   isPublished: boolean
   opensAt: string | null
   hasCustomInvitation: boolean
+  /** Type d'heures de l'événement, toujours renseigné (défaut à la création). */
+  hourTypeId: string
   createdAt: string
   updatedAt: string
   periodStart?: string | null
@@ -36,6 +38,8 @@ export interface CreateEventInput {
   name: string
   description?: string
   opensAt?: string | null
+  /** Absent : type par défaut. */
+  hourTypeId?: string
 }
 
 /** Wire body : PATCH /api/admin/events/:id. */
@@ -44,4 +48,5 @@ export interface UpdateEventInput {
   description?: string | null
   isPublished?: boolean
   opensAt?: string | null
+  hourTypeId?: string
 }

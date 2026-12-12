@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { query } from '../../db'
 import * as settingsDb from '../../db/settings.db'
 import nodemailer from 'nodemailer'
@@ -40,7 +41,7 @@ describe('SMTP Settings API', () => {
   }
 
   function generateAdminToken(userId: string): string {
-    return jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   beforeAll(async () => {
@@ -295,7 +296,7 @@ describe('SMTP Settings API', () => {
         [`test-settings-user-${uniqueSuffix}@example.com`, 'Test User', 'user']
       )
       const userToken = jwt.sign(
-        { userId: userResult.rows[0].id, role: 'user' },
+        { ...sessionClaims(), userId: userResult.rows[0].id, role: 'user' },
         JWT_SECRET,
         { expiresIn: '1h' }
       )

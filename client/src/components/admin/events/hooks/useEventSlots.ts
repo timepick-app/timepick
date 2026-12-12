@@ -109,7 +109,7 @@ export const useEventSlots = (eventId: string) => {
           description: slot.description,
           cancelledAt: slot.cancelledAt ?? null,
           // Plage réelle (jours + heures) pour la barre multi-jours, en forme
-          // COMPACTE (« 13 juin 14h00 → 15 juin 14h00 ») : la cellule est étroite
+          // COMPACTE (« 13 juin 14:00 → 15 juin 14:00 ») : la cellule est étroite
           // et la forme longue « du … au … » déborde en ellipsis. La forme longue
           // reste au survol (tooltip). Occupation inscrits/capacité en suffixe.
           multiDayLabel: isMultiDay

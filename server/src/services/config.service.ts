@@ -13,20 +13,23 @@ export interface PollingConfig {
 const DEFAULT_POLLING_INTERVAL = 30000
 
 /**
- * Type pour la configuration des magic links (exposé via l'API)
+ * Type pour la configuration des magic links et des sessions (exposé via l'API)
  */
 export interface MagicLinkConfig {
   adminTTL: number    // secondes
   userTTL: number     // secondes
-  sessionTTL: number  // secondes - durée de la session APRÈS connexion
+  sessionTTL: number  // secondes - session ADMINISTRATEUR après connexion
+  memberSessionTTL: number // secondes - session MEMBRE, glissante (AD-9)
 }
 
 /**
- * Valeurs par défaut pour les magic links
+ * Valeurs par défaut
  */
 const DEFAULT_ADMIN_TTL = 24 * 60 * 60            // 86400 secondes = 24 heures
 const DEFAULT_USER_TTL = 7 * 24 * 60 * 60         // 604800 secondes = 7 jours
 const DEFAULT_SESSION_TTL = 2 * 60 * 60           // 7200 secondes = 2 heures
+// Pas de valeur initiale en base : clé absente = cette valeur (écrite au premier enregistrement).
+const DEFAULT_MEMBER_SESSION_TTL = 30 * 24 * 60 * 60 // 2592000 secondes = 30 jours
 
 /**
  * Service de gestion de la configuration application
@@ -76,18 +79,18 @@ export const configService = {
   },
 
   /**
-   * Récupérer la configuration des magic links
-   * @returns La configuration des TTL pour admin, user et session
+   * Récupérer la configuration des magic links et des sessions
    */
   async getMagicLinkConfig(): Promise<MagicLinkConfig> {
     const result = await query(
-      `SELECT key, value FROM app_config WHERE key IN ('magic_link_admin_ttl', 'magic_link_user_ttl', 'session_ttl')`
+      `SELECT key, value FROM app_config WHERE key IN ('magic_link_admin_ttl', 'magic_link_user_ttl', 'session_ttl', 'member_session_ttl')`
     )
 
     const config: MagicLinkConfig = {
       adminTTL: DEFAULT_ADMIN_TTL,
       userTTL: DEFAULT_USER_TTL,
       sessionTTL: DEFAULT_SESSION_TTL,
+      memberSessionTTL: DEFAULT_MEMBER_SESSION_TTL,
     }
 
     for (const row of result.rows) {
@@ -103,6 +106,9 @@ export const configService = {
           case 'session_ttl':
             config.sessionTTL = value
             break
+          case 'member_session_ttl':
+            config.memberSessionTTL = value
+            break
         }
       }
     }
@@ -111,48 +117,37 @@ export const configService = {
   },
 
   /**
-   * Récupérer uniquement le TTL de session
-   * @returns Le TTL de session en secondes
+   * Durée de session selon le rôle (AD-9) : `session_ttl` pour un administrateur,
+   * `member_session_ttl` pour un membre. Seule source de la durée d'un jeton de
+   * session (connexion par lien, renouvellement, connexion de secours).
    */
-  async getSessionTTL(): Promise<number> {
+  async getSessionTTLFor(role: string): Promise<number> {
+    const isAdmin = role === 'admin'
     const result = await query(
-      `SELECT value FROM app_config WHERE key = 'session_ttl'`
+      `SELECT value FROM app_config WHERE key = $1`,
+      [isAdmin ? 'session_ttl' : 'member_session_ttl']
     )
-
-    // Si pas de config, utiliser la valeur par défaut
-    if (result.rows.length === 0) {
-      return DEFAULT_SESSION_TTL
-    }
-
-    const ttl = parseInt(result.rows[0].value, 10)
-
-    // Si la valeur est invalide, retourner la valeur par défaut
-    if (isNaN(ttl)) {
-      return DEFAULT_SESSION_TTL
-    }
-
+    const ttl = parseInt(result.rows[0]?.value ?? '', 10)
+    if (isNaN(ttl)) return isAdmin ? DEFAULT_SESSION_TTL : DEFAULT_MEMBER_SESSION_TTL
     return ttl
   },
 
   /**
-   * Mettre à jour la configuration des magic links
-   * @param adminTTL - TTL pour les admins en secondes
-   * @param userTTL - TTL pour les utilisateurs en secondes
-   * @param sessionTTL - TTL de session après connexion en secondes
-   * @returns La configuration mise à jour
+   * Mettre à jour la configuration des magic links et des sessions
    * @note La validation des limites est faite par le validator Zod dans le controller
    */
-  async updateMagicLinkConfig(adminTTL: number, userTTL: number, sessionTTL: number): Promise<MagicLinkConfig> {
-    // Upsert pour chaque valeur
+  async updateMagicLinkConfig(config: MagicLinkConfig): Promise<MagicLinkConfig> {
+    const { adminTTL, userTTL, sessionTTL, memberSessionTTL } = config
     await query(
       `INSERT INTO app_config (key, value) VALUES
         ('magic_link_admin_ttl', $1),
         ('magic_link_user_ttl', $2),
-        ('session_ttl', $3)
+        ('session_ttl', $3),
+        ('member_session_ttl', $4)
        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
-      [adminTTL.toString(), userTTL.toString(), sessionTTL.toString()]
+      [adminTTL.toString(), userTTL.toString(), sessionTTL.toString(), memberSessionTTL.toString()]
     )
 
-    return { adminTTL, userTTL, sessionTTL }
+    return { adminTTL, userTTL, sessionTTL, memberSessionTTL }
   }
 }

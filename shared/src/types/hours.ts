@@ -30,6 +30,58 @@ export interface ExerciseInput {
 }
 
 /**
+ * Série catégorielle du Design System (AD-12) : clés des 8 couleurs par
+ * défaut d'un type d'heures, dans l'ordre de proposition. Liste unique :
+ * recopiée dans le `CHECK` de `hour_types.color` (un test compare les deux),
+ * clés des variantes de la pastille côté client.
+ */
+export const HOUR_TYPE_COLORS = ['blue', 'amber', 'green', 'rose', 'violet', 'teal', 'orange', 'slate'] as const
+export type HourTypeColorKey = (typeof HOUR_TYPE_COLORS)[number]
+
+/** Couleur d'un type : une clé de la série, ou une couleur personnalisée `#rrggbb` (minuscules). */
+export type HourTypeColor = HourTypeColorKey | `#${string}`
+
+/**
+ * Type d'heures : catégorie dans laquelle les heures sont comptées. Au moins
+ * un type existe toujours, exactement un est le type par défaut.
+ */
+export interface HourType {
+  id: string
+  name: string
+  /** Code court de la pastille : 1 ou 2 lettres ou chiffres, unique sans casse. */
+  code: string
+  color: HourTypeColor
+  /** Type reçu par tout événement créé sans type explicite. */
+  isDefault: boolean
+}
+
+/** Corps de `POST /api/admin/hour-types` et `PUT /api/admin/hour-types/:id`. */
+export interface HourTypeInput {
+  /** 1 à 60 caractères après élagage, unique sans casse ni espaces de bord. */
+  name: string
+  /** Élagué, `/^[\p{L}\p{N}]{1,2}$/u`, unique sans casse. */
+  code: string
+  /** Clé de `HOUR_TYPE_COLORS` ou `#rrggbb` (majuscules acceptées, stockée en minuscules). */
+  color: string
+}
+
+/**
+ * Volumes portés par un type (`GET /api/admin/hour-types/:id/usage`) : ce que
+ * sa suppression réaffecterait au remplaçant. `slots` ne compte que les
+ * créneaux ayant leur propre type ; `entries`, les heures déclarées.
+ */
+export interface HourTypeUsage {
+  events: number
+  slots: number
+  entries: number
+}
+
+/** Ligne de `GET /api/admin/hour-types` : le type et ses volumes. */
+export interface AdminHourType extends HourType {
+  usage: HourTypeUsage
+}
+
+/**
  * Total d'heures réalisées. L'unité canonique est la minute entière : tout total
  * est une somme de `duration_minutes` (vue `accountable_bookings`). `hours` en
  * dérive côté serveur, `ROUND(minutes / 60.0, 2)` — jamais l'inverse, pour que
@@ -43,17 +95,22 @@ export interface HoursTotal {
 
 /**
  * Ligne du tableau des heures (`GET /api/admin/hours`) : un membre ou un
- * administrateur ayant au moins une réservation comptable dans l'exercice,
- * absences comprises — un membre qui n'a que des absences y figure à 0 h.
+ * administrateur ayant au moins une réservation comptable (absences comprises)
+ * ou une heure déclarée dans l'exercice — un membre qui n'a que des absences y
+ * figure à 0 h.
  */
 export interface MemberHoursRow {
   userId: string
   firstName: string
   lastName: string | null
-  /** Réservations comptables non absentes. */
+  /** Réservations comptables non absentes, tous types. */
   realizedSlots: number
-  /** Somme de leurs durées. */
-  realized: HoursTotal
+  /**
+   * Heures réalisées par type (AD-5) : réservations non absentes et heures
+   * déclarées, un élément par type existant, zéros compris, dans l'ordre de
+   * `HoursTable.hourTypes`.
+   */
+  totals: HoursTypeTotal[]
   /** Réservations comptables marquées absentes. */
   absences: number
 }
@@ -65,13 +122,14 @@ export interface MemberHoursRow {
  */
 export interface HoursTable {
   exercise: Exercise | null
+  hourTypes: HourType[]
   rows: MemberHoursRow[]
 }
 
 /**
  * Formats de `GET /api/admin/hours/export?format=` : `summary`, une ligne par
- * membre (mêmes chiffres que le tableau) ; `detail`, une ligne par réservation
- * comptable de l'exercice.
+ * membre (mêmes chiffres que le tableau, par type) ; `detail`, une ligne par
+ * réservation comptable et par heure déclarée de l'exercice.
  */
 export const HOURS_EXPORT_FORMATS = ['summary', 'detail'] as const
 export type HoursExportFormat = (typeof HOURS_EXPORT_FORMATS)[number]
@@ -101,13 +159,149 @@ export const HOURS_IMPACT_TARGETS = ['userIds', 'eventIds', 'slotIds'] as const
 export type HoursImpactTarget = (typeof HOURS_IMPACT_TARGETS)[number]
 
 /**
- * Réponse de `GET /api/admin/hours/impact` : heures réalisées qu'une
- * suppression ferait disparaître, tous exercices confondus. Réservations
- * comptables non absentes des cibles ; un identifiant inconnu ne compte pour
+ * Total d'un type d'heures (AD-5). Toute réponse portant des totaux en donne
+ * un par type existant, zéros compris, dans l'ordre des types (`position`,
+ * puis création), avec la liste `hourTypes` dans la même réponse. Jamais de
+ * somme inter-types.
+ */
+export interface HoursTypeTotal {
+  hourTypeId: string
+  total: HoursTotal
+}
+
+/**
+ * Réponse de `GET /api/admin/hours/impact` : heures qu'une suppression ferait
+ * disparaître, par type, tous exercices confondus (vue `accountable_hours`).
+ * Membres : réservations comptables non absentes ET heures déclarées (supprimées
+ * avec le compte). Événements et créneaux : réservations seulement (les heures
+ * déclarées rattachées sont conservées). Un identifiant inconnu ne compte pour
  * rien.
  */
 export interface HoursImpact {
-  realized: HoursTotal
-  /** Nombre de ces réservations. */
+  hourTypes: HourType[]
+  realized: HoursTypeTotal[]
+  /** Nombre de réservations comptées. */
   bookings: number
+  /** Nombre d'heures déclarées comptées ; toujours 0 pour un événement ou un créneau. */
+  entries: number
+}
+
+/**
+ * Trace d'une écriture d'administrateur sur une heure déclarée, côté membre
+ * (AD-8) : jamais l'identité de l'auteur. `created` : ajoutée par un autre
+ * que le membre et jamais modifiée ; `modified` : dernière modification par
+ * un autre que le membre. Un auteur supprimé compte comme « autre ».
+ */
+export interface ChangedByAdmin {
+  at: string
+  kind: 'created' | 'modified'
+}
+
+/** Champs communs d'une ligne de `GET /api/me/hours`. Instants ISO. */
+interface MyHoursItemBase {
+  id: string
+  hourTypeId: string
+  startTime: string
+  endTime: string
+  durationMinutes: number
+}
+
+/** Créneau comptable du membre (absences comprises) ; `id` = réservation. */
+export interface MyHoursBookingItem extends MyHoursItemBase {
+  source: 'booking'
+  eventId: string
+  eventName: string
+  isAbsent: boolean
+}
+
+/** Heure déclarée du membre ; `id` = heure déclarée. */
+export interface MyHoursEntryItem extends MyHoursItemBase {
+  source: 'entry'
+  /** `null` : aucun événement, ou événement supprimé depuis. */
+  eventId: string | null
+  eventName: string | null
+  comment: string | null
+  changedByAdmin: ChangedByAdmin | null
+}
+
+export type MyHoursItem = MyHoursBookingItem | MyHoursEntryItem
+
+/**
+ * Réponse de `GET /api/me/hours?exerciseId=` : exercice résolu (référence par
+ * défaut ; `null` sans référence, tout est alors compté depuis le début),
+ * totaux par type (AD-5) et lignes, du plus récent au plus ancien.
+ */
+export interface MyHours {
+  exercise: Exercise | null
+  hourTypes: HourType[]
+  totals: HoursTypeTotal[]
+  items: MyHoursItem[]
+}
+
+/**
+ * Dernière écriture d'une heure déclarée, côté admin (AD-8) : l'auteur est
+ * nommé ; `by: null` = compte supprimé depuis. `created` : jamais modifiée
+ * depuis sa création.
+ */
+export interface HourEntryLastChange {
+  kind: 'created' | 'modified'
+  at: string
+  by: { firstName: string; lastName: string | null } | null
+}
+
+/** Heure déclarée d'un membre vue par un administrateur (`GET /api/admin/users/:id/hours`). */
+export interface AdminHoursEntryItem extends Omit<MyHoursEntryItem, 'changedByAdmin'> {
+  lastChange: HourEntryLastChange
+}
+
+export type AdminHoursItem = MyHoursBookingItem | AdminHoursEntryItem
+
+/**
+ * Réponse de `GET /api/admin/users/:id/hours?exerciseId=` : même résolution
+ * d'exercice et mêmes totaux que `GET /api/me/hours` (NFR-HD1), lignes du plus
+ * récent au plus ancien, auteurs nommés.
+ */
+export interface AdminMemberHours {
+  exercise: Exercise | null
+  hourTypes: HourType[]
+  totals: HoursTypeTotal[]
+  items: AdminHoursItem[]
+}
+
+/**
+ * Corps de `POST /api/me/hour-entries` (AD-6). Le propriétaire n'en fait
+ * jamais partie : c'est le membre connecté (ou, côté admin, le membre de
+ * l'URL). Instants ISO à décalage explicite ; la règle « fin ≤ début ⇒
+ * lendemain » est appliquée par le client avant l'envoi.
+ */
+export interface HourEntryInput {
+  hourTypeId: string
+  /** `null` : aucun événement. */
+  eventId: string | null
+  startTime: string
+  endTime: string
+  /** 500 caractères au plus ; vide ou absent ⇒ `null`. */
+  comment?: string | null
+}
+
+/**
+ * Heure en conflit d'un refus `409 HOUR_ENTRY_OVERLAP` (`details`) : la
+ * première, par début, des heures déclarées et des créneaux du membre qui
+ * chevauchent la saisie.
+ */
+export interface HourEntryConflict {
+  startTime: string
+  endTime: string
+  eventName: string | null
+  source: 'booking' | 'entry'
+}
+
+/**
+ * Réponse de `GET /api/me/hour-entries/last` : type et durée de la dernière
+ * heure déclarée par le membre lui-même (valeurs par défaut du formulaire),
+ * `null` s'il n'en a jamais déclaré.
+ */
+export interface LastHourEntry {
+  hourTypeId: string
+  durationMinutes: number
 }

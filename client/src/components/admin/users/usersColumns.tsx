@@ -11,6 +11,8 @@ interface UsersColumnsHandlers {
   onEdit: (user: User) => void
   onViewDetails: (userId: string) => void
   onDelete: (user: User) => void
+  /** Administrateur connecté : sa ligne n'offre pas « Déconnecter partout ». */
+  currentUserId?: string
 }
 
 /**
@@ -22,6 +24,7 @@ export function getUsersColumns({
   onEdit,
   onViewDetails,
   onDelete,
+  currentUserId,
 }: UsersColumnsHandlers): ColumnDef<User>[] {
   return [
     {
@@ -102,6 +105,7 @@ export function getUsersColumns({
       cell: ({ row }) => (
         <UsersRowActions
           user={row.original}
+          isCurrentUser={row.original.id === currentUserId}
           onEdit={onEdit}
           onViewDetails={onViewDetails}
           onDelete={onDelete}

@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import {
@@ -37,7 +38,7 @@ describe('GET /api/me/events', () => {
   }
 
   function generateMemberToken(userId: string): string {
-    return jwt.sign({ userId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+    return jwt.sign({ ...sessionClaims(), userId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
   }
 
   beforeAll(async () => {
@@ -137,7 +138,7 @@ describe('GET /api/me/events', () => {
     })
 
     it('401 avec un token expiré', async () => {
-      const expiredToken = jwt.sign({ userId: memberUserId, role: 'user' }, JWT_SECRET, {
+      const expiredToken = jwt.sign({ ...sessionClaims(), userId: memberUserId, role: 'user' }, JWT_SECRET, {
         expiresIn: '-1h',
       })
       const res = await request(testServer())

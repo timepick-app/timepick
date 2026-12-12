@@ -24,7 +24,14 @@ interface ImpactResponse {
 
 /** Réponse de `GET /admin/hours/impact`. */
 const impactResponse = (minutes: number, bookings: number): ImpactResponse => ({
-  data: { data: { realized: { minutes, hours: Math.round((minutes / 60) * 100) / 100 }, bookings } },
+  data: {
+    data: {
+      hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }],
+      realized: [{ hourTypeId: 'ht-1', total: { minutes, hours: Math.round((minutes / 60) * 100) / 100 } }],
+      bookings,
+      entries: 0,
+    },
+  },
 })
 
 const user = (id: string, role: User['role'] = 'user'): User => ({
@@ -82,7 +89,7 @@ describe('UsersBulkActions — avertissement d’heures réalisées (FR78)', () 
 
     const dialog = await openDialog()
 
-    expect(await within(dialog).findByText('38 h 10 réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+    expect(await within(dialog).findByText('38h10')).toBeInTheDocument()
     expect(within(dialog).getByText(/3 participations passées ne compteront plus/)).toBeInTheDocument()
     expect(apiGet).toHaveBeenCalledWith('/admin/hours/impact', { params: { userIds: 'u1,u2' } })
   })
@@ -105,12 +112,12 @@ describe('UsersBulkActions — avertissement d’heures réalisées (FR78)', () 
     const dialog = await openDialog()
     const confirm = within(dialog).getByRole('button', { name: 'Supprimer' })
     expect(confirm).toBeDisabled()
-    expect(within(dialog).getByText('Vérification des heures réalisées concernées…')).toBeInTheDocument()
+    expect(within(dialog).getByText('Vérification des heures concernées…')).toBeInTheDocument()
     fireEvent.click(confirm)
     expect(mockMutate).not.toHaveBeenCalled()
 
     pending.resolve(impactResponse(45, 1))
-    expect(await within(dialog).findByText('0 h 45 réalisée disparaîtra des exercices concernés')).toBeInTheDocument()
+    expect(await within(dialog).findByText('0h45')).toBeInTheDocument()
     await waitFor(() => expect(confirm).toBeEnabled())
     expect(mockMutate).not.toHaveBeenCalled()
 

@@ -1,11 +1,12 @@
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { AlertTriangle } from 'lucide-react'
 import type { Event } from '@/hooks/useEvents'
@@ -64,21 +65,21 @@ export function EventDeleteDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-destructive">
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
+      <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2 text-destructive">
             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
             Supprimer l'événement
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             {event ? (
               <>Êtes-vous sûr de vouloir supprimer l'événement <strong>{event.name}</strong> ?</>
             ) : (
               <>Êtes-vous sûr de vouloir supprimer cet événement ?</>
             )}
-          </DialogDescription>
-        </DialogHeader>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
 
         <div className="py-4 space-y-3">
           <p className="text-sm text-muted-foreground">
@@ -99,15 +100,8 @@ export function EventDeleteDialog({
           <HoursImpactWarning {...hoursImpact} />
         </div>
 
-        <DialogFooter className="flex-col-reverse sm:flex-row gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={isDeleting}
-          >
-            Fermer
-          </Button>
+        <AlertDialogFooter className="flex-col-reverse sm:flex-row gap-3">
+          <AlertDialogCancel disabled={isDeleting}>Fermer</AlertDialogCancel>
           <Button
             type="button"
             variant="outline-destructive"
@@ -116,8 +110,8 @@ export function EventDeleteDialog({
           >
             {isDeleting ? 'Suppression...' : 'Supprimer'}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

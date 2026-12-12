@@ -2,6 +2,7 @@ import { query } from '../db'
 import { generateMagicLink } from './auth.service'
 import { sendEventInvitation, loadSubjectOverrides } from './email.service'
 import { NotFoundError } from '../errors/NotFoundError'
+import { ConflictError } from '../errors/ConflictError'
 import { EmailDeliveryError } from '../errors/EmailDeliveryError'
 import { configService } from './config.service'
 import { ERROR_CODES } from '@timepick/shared'
@@ -205,6 +206,14 @@ async function dispatchInvitations(
   return results
 }
 
+const NOT_SENDABLE_PREFIX = "Aucune invitation n'est partie : "
+const NOT_SENDABLE_MESSAGES: Record<string, string> = {
+  NO_SLOTS: `${NOT_SENDABLE_PREFIX}cet événement n'a aucun créneau. Ajoutez un créneau à venir, puis renvoyez les invitations.`,
+  NO_UPCOMING_SLOTS: `${NOT_SENDABLE_PREFIX}cet événement n'a aucun créneau à venir. Ajoutez un créneau futur, puis renvoyez les invitations.`,
+  EVENT_ENDED: `${NOT_SENDABLE_PREFIX}cet événement est terminé. Les invitations ne peuvent plus partir.`,
+}
+const NOT_SENDABLE_FALLBACK_MESSAGE = `${NOT_SENDABLE_PREFIX}cet événement ne peut pas recevoir d'invitations pour le moment.`
+
 /**
  * Service de gestion des invitations
  * Gère l'envoi de magic links aux utilisateurs sélectionnés pour un événement
@@ -244,13 +253,9 @@ export const invitationsService = {
     const unauthorizedUserIds = userIds.filter(id => !authorizedUserIds.has(id))
 
     // 4. Calculer le TTL fixe pour cet événement (un seul calcul avant la boucle)
+    // Lève ConflictError(INVITATIONS_NOT_SENDABLE) si l'événement ne peut pas
+    // recevoir d'invitations : rien n'est parti.
     const ttlResult = await this.calculateInvitationTTL(eventId)
-
-    if (!ttlResult) {
-      // Event cannot receive invitations (no slots or past event)
-      // This should be caught by frontend, but backend validates too
-      throw new Error('Impossible d\'envoyer des invitations pour cet événement (aucun créneau ou événement terminé)')
-    }
 
     console.log(`[invitations] TTL fixe pour l'événement ${eventId} : ${ttlResult.ttl}s, expire le ${ttlResult.expiresAt.toISOString()}`)
 
@@ -540,7 +545,9 @@ export const invitationsService = {
   }> {
     const result = await query(
       `SELECT e."end",
-              (SELECT COUNT(*) FROM slots WHERE event_id = e.id) as slot_count
+              (SELECT COUNT(*) FROM slots WHERE event_id = e.id) as slot_count,
+              (SELECT COUNT(*) FROM slots
+                WHERE event_id = e.id AND cancelled_at IS NULL AND end_time > NOW()) as upcoming_slot_count
        FROM events e
        WHERE id = $1`,
       [eventId]
@@ -562,6 +569,15 @@ export const invitationsService = {
       }
     }
 
+    // Tous les créneaux sont terminés ou annulés : personne ne pourrait réserver.
+    if (parseInt(eventData.upcoming_slot_count, 10) === 0) {
+      return {
+        canSend: false,
+        errorCode: 'NO_UPCOMING_SLOTS',
+        errorMessage: 'Aucun créneau à venir : ajoutez un créneau futur pour envoyer des invitations'
+      }
+    }
+
     // Event ended - block invitations
     if (eventData.end) {
       const eventEnd = new Date(eventData.end)
@@ -580,15 +596,18 @@ export const invitationsService = {
 
   /**
    * Calcule le TTL fixe pour une invitation
-   * Retourne null si l'événement ne peut pas recevoir d'invitations (EVENT_ENDED / NO_SLOTS)
    * @param eventId - UUID de l'événement
-   * @returns TTL result with ttl (seconds) and expiresAt date, or null if blocked
+   * @returns TTL (secondes) et date d'expiration
+   * @throws ConflictError (INVITATIONS_NOT_SENDABLE) si l'événement ne peut pas recevoir
+   *   d'invitations (NO_SLOTS / NO_UPCOMING_SLOTS / EVENT_ENDED)
    */
-  async calculateInvitationTTL(eventId: string): Promise<{ ttl: number; expiresAt: Date } | null> {
-    // First validate event can receive invitations
+  async calculateInvitationTTL(eventId: string): Promise<{ ttl: number; expiresAt: Date }> {
     const validation = await this.validateEventForInvitations(eventId)
     if (!validation.canSend) {
-      return null
+      throw new ConflictError(
+        NOT_SENDABLE_MESSAGES[validation.errorCode ?? ''] ?? NOT_SENDABLE_FALLBACK_MESSAGE,
+        ERROR_CODES.INVITATIONS_NOT_SENDABLE,
+      )
     }
 
     // TTL fixe basé sur la configuration (userTTL)

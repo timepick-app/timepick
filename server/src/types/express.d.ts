@@ -13,6 +13,10 @@ declare global {
       user?: {
         userId: string
         role: string
+        /** `tv` du jeton présenté (déjà égal à `users.token_version` au contrôle). */
+        tokenVersion: number
+        /** `sat` du jeton : heure de la connexion par lien (AD-9). */
+        sessionStartedAt: number
       }
     }
   }

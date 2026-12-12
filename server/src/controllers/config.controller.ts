@@ -5,7 +5,8 @@ import { updatePollingIntervalSchema, updateMagicLinkConfigSchema, formatApiErro
 
 /**
  * Récupérer la configuration de polling
- * GET /api/admin/config/polling-interval
+ * GET /api/admin/config/polling-interval et GET /api/me/config/polling-interval
+ * (lecture seule, tout membre authentifié)
  *
  * Retourne l'intervalle de polling configuré en millisecondes.
  * La valeur par défaut est 30000 (30 secondes).
@@ -56,7 +57,8 @@ export const updatePollingInterval = async (req: Request, res: Response): Promis
  * Retourne les durées de validité des magic links en secondes.
  * - adminTTL: pour les administrateurs (défaut: 86400 = 24h)
  * - userTTL: pour les utilisateurs standards (défaut: 604800 = 7 jours)
- * - sessionTTL: pour la durée de session après connexion (défaut: 7200 = 2h)
+ * - sessionTTL: session administrateur après connexion (défaut: 7200 = 2h)
+ * - memberSessionTTL: session membre, glissante (défaut: 2592000 = 30 jours)
  */
 export const getMagicLinkConfig = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -76,13 +78,15 @@ export const getMagicLinkConfig = async (req: Request, res: Response): Promise<v
  * Valeurs acceptées (en secondes):
  * - adminTTL: 60 à 604800 (1min à 7j)
  * - userTTL: 60 à 2592000 (1min à 30 jours)
- * - sessionTTL: 300 à 86400 (5min à 24h)
+ * - sessionTTL: 300 à 86400 (5min à 24h, session administrateur)
+ * - memberSessionTTL: 86400 à 7776000 (1 à 90 jours, session membre)
  *
  * Body:
  * {
  *   "adminTTL": number,
  *   "userTTL": number,
- *   "sessionTTL": number
+ *   "sessionTTL": number,
+ *   "memberSessionTTL": number
  * }
  */
 export const updateMagicLinkConfig = async (req: Request, res: Response): Promise<void> => {
@@ -90,11 +94,7 @@ export const updateMagicLinkConfig = async (req: Request, res: Response): Promis
     // Validation avec Zod
     const validatedData = updateMagicLinkConfigSchema.parse(req.body)
 
-    const config = await configService.updateMagicLinkConfig(
-      validatedData.adminTTL,
-      validatedData.userTTL,
-      validatedData.sessionTTL
-    )
+    const config = await configService.updateMagicLinkConfig(validatedData)
     res.json({ data: config })
   } catch (error) {
     const validationError = formatApiError(error, 'Erreur lors de la mise à jour de la configuration')

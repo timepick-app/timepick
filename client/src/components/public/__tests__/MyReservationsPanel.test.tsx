@@ -101,7 +101,7 @@ describe('MyReservationsPanel — variante compact (Story 1.6 / C1)', () => {
   })
 
   it('affiche le récap « N créneau(x) · Xh »', () => {
-    // activeBooking = 12:00→14:00 = 120 min = 2h00
+    // activeBooking = 12:00→14:00 = 120 min = 2h
     render(
       <MyReservationsPanel
         variant="compact"
@@ -109,7 +109,7 @@ describe('MyReservationsPanel — variante compact (Story 1.6 / C1)', () => {
         onCancel={vi.fn()}
       />,
     )
-    expect(screen.getByText(/1 créneau · 2h00/)).toBeInTheDocument()
+    expect(screen.getByText(/1 créneau · 2h/)).toBeInTheDocument()
   })
 
   it('le bouton « Annuler » appelle onCancel(slotId)', async () => {
@@ -128,7 +128,7 @@ describe('MyReservationsPanel — variante compact (Story 1.6 / C1)', () => {
   })
 
   it('le récap exclut les annulés (compte + durée) et affiche « N annulé(s) »', () => {
-    // activeBooking (12:00→14:00 = 2h00) + cancelledBooking (annulé → exclu des totaux)
+    // activeBooking (12:00→14:00 = 2h) + cancelledBooking (annulé → exclu des totaux)
     render(
       <MyReservationsPanel
         variant="compact"
@@ -136,8 +136,8 @@ describe('MyReservationsPanel — variante compact (Story 1.6 / C1)', () => {
         onCancel={vi.fn()}
       />,
     )
-    // Récap gauche : 1 créneau actif · 2h00 (l'annulé n'est PAS compté)
-    expect(screen.getByText(/1 créneau · 2h00/)).toBeInTheDocument()
+    // Récap gauche : 1 créneau actif · 2h (l'annulé n'est PAS compté)
+    expect(screen.getByText(/1 créneau · 2h/)).toBeInTheDocument()
     // Récap droite : 1 annulé
     expect(screen.getByText(/1 annulé/)).toBeInTheDocument()
   })

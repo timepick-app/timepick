@@ -1,6 +1,7 @@
 import { setImmediate as flushCallbacks } from 'timers/promises'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import type { AdminRosterEntry, AttendanceResult, HoursTable, Slot } from '@timepick/shared'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
@@ -11,6 +12,7 @@ import {
   seedHoursFixture,
   ABSENCES_MARKED_AT,
   EXPECTED_BY_EXERCISE,
+  EXPECTED_TABLE,
   type FixtureSlot,
   type FixtureUser,
   type HoursFixture,
@@ -31,7 +33,7 @@ describe('Présence des inscrits — marquage admin', () => {
   /** Second administrateur, auteur des actions de ce fichier (bruno est l'auteur du jeu). */
   let carole: string
 
-  const sign = (userId: string, role: 'admin' | 'user') => jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: '1h' })
+  const sign = (userId: string, role: 'admin' | 'user') => jwt.sign({ ...sessionClaims(), userId, role }, JWT_SECRET, { expiresIn: '1h' })
   const tokenFor = (user: FixtureUser) => sign(fx.users[user], user === 'bruno' ? 'admin' : 'user')
 
   const putAttendance = (bookingId: string, body: unknown, token = sign(carole, 'admin')) =>
@@ -53,14 +55,20 @@ describe('Présence des inscrits — marquage admin', () => {
     return result.rows[0].now.toISOString()
   }
 
+  /** Ligne d'alice dans le tableau 2025-2026 ; ses réservations y sont toutes du type par défaut. */
   async function aliceY2526() {
     const res = await request(testServer())
       .get('/api/admin/hours')
       .query({ exerciseId: fx.exercises.y2526 })
       .set('Authorization', `Bearer ${tokenFor('bruno')}`)
     const row = (res.body.data as HoursTable).rows.find((r) => r.userId === fx.users.alice)
-    return { realizedSlots: row?.realizedSlots, minutes: row?.realized.minutes, absences: row?.absences }
+    const minutes = row?.totals.find((t) => t.hourTypeId === fx.hourTypes.default)?.total.minutes
+    return { realizedSlots: row?.realizedSlots, minutes, absences: row?.absences }
   }
+
+  /** Minutes du type par défaut d'alice hors réservations (ses heures déclarées), déduites du jeu. */
+  const ALICE_Y2526_DEFAULT_ENTRIES =
+    EXPECTED_TABLE.y2526.alice!.byType.default - EXPECTED_BY_EXERCISE.y2526.alice!.minutes
 
   /**
    * L'envoi réel est remplacé partout dans ce bloc : il part hors de la
@@ -100,7 +108,7 @@ describe('Présence des inscrits — marquage admin', () => {
       const expected = EXPECTED_BY_EXERCISE.y2526.alice!
       expect(await aliceY2526()).toEqual({
         realizedSlots: expected.realizedSlots - 1,
-        minutes: expected.minutes - 150,
+        minutes: expected.minutes + ALICE_Y2526_DEFAULT_ENTRIES - 150,
         absences: expected.absences + 1,
       })
     })
@@ -116,7 +124,7 @@ describe('Présence des inscrits — marquage admin', () => {
       const expected = EXPECTED_BY_EXERCISE.y2526.alice!
       expect(await aliceY2526()).toEqual({
         realizedSlots: expected.realizedSlots + 1,
-        minutes: expected.minutes + 210,
+        minutes: expected.minutes + ALICE_Y2526_DEFAULT_ENTRIES + 210,
         absences: expected.absences - 1,
       })
     })
@@ -223,7 +231,7 @@ describe('Présence des inscrits — marquage admin', () => {
         userLastName: 'Fixture',
         eventName: await publishedEventName(),
         slotDate: '04/10/2025',
-        slotTime: '10h00 → 12h30',
+        slotTime: '10:00 → 12:30',
       })
     })
 
@@ -237,14 +245,14 @@ describe('Présence des inscrits — marquage admin', () => {
           absent: false,
           userEmail: await recipientOf('chloe'),
           slotDate: '10/01/2026',
-          slotTime: '10h00 → 13h30',
+          slotTime: '10:00 → 13:30',
         }),
       )
     })
 
     it.each([
-      ['23h30 le dernier jour, passe minuit', 'lastDay2330', 'du 31/08/2026 au 01/09/2026', '23h30 → 00h30'],
-      ['multi-jours', 'multiDay', 'du 14/03/2026 au 15/03/2026', '08h00 → 18h00'],
+      ['23:30 le dernier jour, passe minuit', 'lastDay2330', 'du 31/08/2026 au 01/09/2026', '23:30 → 00:30'],
+      ['multi-jours', 'multiDay', 'du 14/03/2026 au 15/03/2026', '08:00 → 18:00'],
     ] as Array<[string, FixtureSlot, string, string]>)(
       'créneau %s : dates en heure de Paris quel que soit le fuseau de la session',
       async (_label, slot, slotDate, slotTime) => {
@@ -358,7 +366,7 @@ describe('Présence des inscrits — marquage admin', () => {
     })
   })
 
-  describe('non-fuite vers la surface membre (GET /api/slots, GET /api/me/slots)', () => {
+  describe('non-fuite vers la surface membre (GET /api/slots, GET /api/me/hours)', () => {
     it("ne contient ni présence, ni auteur, ni roster — même pour l'inscrit absent", async () => {
       await query('INSERT INTO event_users (event_id, user_id) VALUES ($1, $2)', [fx.events.published, fx.users.alice])
 
@@ -378,15 +386,16 @@ describe('Présence des inscrits — marquage admin', () => {
       }
     })
 
-    it("Mon agenda montre l'absence au membre, jamais son auteur ni le roster", async () => {
-      const res = await request(testServer()).get('/api/me/slots').set('Authorization', `Bearer ${tokenFor('alice')}`)
+    it("Mes heures montre l'absence au membre, jamais son auteur ni le roster", async () => {
+      // Exercice de référence y2526 : la réservation absente (janvier 2026) y figure.
+      const res = await request(testServer()).get('/api/me/hours').set('Authorization', `Bearer ${tokenFor('alice')}`)
 
       expect(res.status).toBe(200)
-      // Le membre voit sa propre absence (FR73) : seul ce statut sort.
-      const absence = (res.body.data.past as Array<{ slotUuid: string; status: string }>).find(
-        (b) => b.slotUuid === fx.slots.absence,
+      // Le membre voit sa propre absence (FR73) : seul `isAbsent` sort, sur sa ligne.
+      const absence = (res.body.data.items as Array<{ id: string; source: string; isAbsent?: boolean }>).find(
+        (item) => item.source === 'booking' && item.id === fx.bookingId('alice', 'absence'),
       )
-      expect(absence?.status).toBe('absent')
+      expect(absence?.isAbsent).toBe(true)
       const serialized = JSON.stringify(res.body)
       for (const key of [
         'roster',
@@ -394,9 +403,7 @@ describe('Présence des inscrits — marquage admin', () => {
         'attendance_changed_by',
         'attendanceChangedAt',
         'attendance_changed_at',
-        'isAbsent',
         'isAccountable',
-        'bookingId',
       ]) {
         expect(serialized).not.toContain(key)
       }

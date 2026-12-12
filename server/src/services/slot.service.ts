@@ -2,6 +2,7 @@ import { query, withTransaction } from '../db'
 import type { CreateSlotInput, UpdateSlotInput } from '../validators/slot.validator'
 import { NotFoundError } from '../errors/NotFoundError'
 import { ConflictError } from '../errors/ConflictError'
+import { ValidationError } from '../errors/ValidationError'
 import { sendSlotCancellationEmail, sendSlotModificationEmail } from './email.service'
 import { computeSlotDiff } from '../utils/slot-diff'
 import { formatSlotEmailDate, formatSlotEmailTime } from '../utils/slotEmailFormat'
@@ -9,6 +10,13 @@ import { formatFullName } from '../utils/nameUtils'
 import { ADMIN_ROSTER_AGG_FRAGMENT, VOLUNTEERS_AGG_FRAGMENT } from '../utils/slotSql'
 import { ERROR_CODES } from '@timepick/shared'
 import type { Slot } from '@timepick/shared'
+import { hourTypeNotFound, isUnknownHourType } from './hour-types.service'
+
+/** Type d'heures inconnu à l'écriture d'un créneau ⇒ 404 `HOUR_TYPE_NOT_FOUND`. */
+function rethrowUnknownHourType(error: unknown): never {
+  if (isUnknownHourType(error)) throw hourTypeNotFound()
+  throw error
+}
 
 // Slot : forme wire unifiée (source unique @timepick/shared). Historiquement
 // défini localement. Conservé comme ré-export pour préserver les importateurs
@@ -75,6 +83,7 @@ interface SlotRow {
   updated_at: Date
   cancelled_at: Date | null
   cancellation_reason: string | null
+  hour_type_id: string | null
 }
 
 /** Row verrouillée par `updateSlot` : l'état « terminé » est lu sur l'horloge de la base. */
@@ -100,12 +109,19 @@ export const slotService = {
    * @returns Le créneau créé
    */
   async createSlot(data: CreateSlotInput): Promise<Slot> {
+    if (data.startTime <= new Date()) {
+      throw new ValidationError(
+        'Ce créneau commence dans le passé : choisissez un début à venir. Votre saisie est conservée.',
+        ERROR_CODES.SLOT_START_IN_PAST,
+      )
+    }
+    // `hourTypeId` absent ou `null` : comme l'événement.
     const result = await query(
-      `INSERT INTO slots (event_id, start_time, end_time, capacity, description)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO slots (event_id, start_time, end_time, capacity, description, hour_type_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [data.eventId, data.startTime, data.endTime, data.capacity, data.description || null]
-    )
+      [data.eventId, data.startTime, data.endTime, data.capacity, data.description || null, data.hourTypeId ?? null]
+    ).catch(rethrowUnknownHourType)
     return result.rows[0] as Slot
   },
 
@@ -160,6 +176,7 @@ export const slotService = {
               s.description,
               s.cancelled_at,
               s.cancellation_reason,
+              s.hour_type_id,
               s.created_at,
               s.updated_at,
               (SELECT COUNT(*) FROM bookings b WHERE b.slot_id = s.id)::int as current_bookings,
@@ -261,6 +278,9 @@ export const slotService = {
       if (data.endTime !== undefined) { updates.push(`end_time = $${paramIndex++}`); values.push(data.endTime) }
       if (data.capacity !== undefined) { updates.push(`capacity = $${paramIndex++}`); values.push(data.capacity) }
       if (data.description !== undefined) { updates.push(`description = $${paramIndex++}`); values.push(data.description) }
+      // Type seul : jamais de notification (`computeSlotDiff` ne le surveille pas) ;
+      // permis sur un créneau terminé, c'est un reclassement, pas un déplacement.
+      if (data.hourTypeId !== undefined) { updates.push(`hour_type_id = $${paramIndex++}`); values.push(data.hourTypeId) }
 
       if (updates.length === 0) throw new Error('Aucun champ à mettre à jour')
 
@@ -268,7 +288,7 @@ export const slotService = {
       const updRes = await client.query<SlotRow>(
         `UPDATE slots SET ${updates.join(', ')} WHERE id = $${paramIndex} RETURNING *`,
         values
-      )
+      ).catch(rethrowUnknownHourType)
       const afterRow = updRes.rows[0]
 
       // Diff calculé sur les rows DB (snake_case) — pas sur le payload d'entrée.

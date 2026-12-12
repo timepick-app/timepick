@@ -20,7 +20,15 @@
     --muted-foreground: 240 3.8% 46.1%;
     --accent: 240 4.8% 95.9%;
     --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
+    /* --destructive : red-700 (#b91c1c). L'ancien défaut shadcn red-500
+     * (#ef4444) tombait à 3,76:1 sur blanc pour les messages d'erreur de
+     * champ (text-xs). red-600 (#dc2626, 4,83:1 sur blanc) ne suffisait pas
+     * sur les encarts teintés du jeton (bg-destructive/10 : 4,14:1). red-700 :
+     * 6,47:1 sur blanc, 5,46:1 sur bg-destructive/10, 6,20:1 pour
+     * --destructive-foreground sur le jeton (boutons destructifs), 6,47:1
+     * pour le blanc de la pastille « aujourd'hui » du calendrier. Calculé par
+     * components/ui/__tests__/destructiveContrast.test.ts. */
+    --destructive: 0 73.7% 41.8%;
     --destructive-foreground: 0 0% 98%;
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
@@ -54,6 +62,23 @@
     --slot-partial-foreground: 0 0% 100%;
     --slot-full: 9.2 17.3% 55.9%;          /* terracotta */
     --slot-full-foreground: 0 0% 100%;
+
+    /* Série catégorielle (story 29.4b, AD-12) : couleurs par défaut des types
+     * d'heures, documentées par ui/category-dot.meta.ts. Code en
+     * --category-foreground (encre). Luminance calibrée à ≈ 0,215 (teinte et
+     * saturation d'origine, luminosité ajustée) : la couleur pleine tient seule
+     * 3:1 sur la carte (≈ 3,96:1) et sur sa propre teinte à 15 % (≈ 3,3:1), le
+     * code à l'encre 4,5:1 (≈ 5,0:1) — la pastille se passe de contour.
+     * Contrastes CALCULÉS par components/ui/__tests__/categoryColorContrast.test.ts. */
+    --category-blue: 214.6 60% 54.6%;
+    --category-amber: 39.1 66.7% 39%;
+    --category-green: 142.9 34.7% 41.4%;
+    --category-rose: 343.1 59.1% 57.8%;
+    --category-violet: 256 49.5% 62.6%;
+    --category-teal: 180 45.2% 37.9%;
+    --category-orange: 22.4 70.8% 46.6%;
+    --category-slate: 212.5 10.1% 51%;
+    --category-foreground: 240 10% 3.9%;
 
     /* ==========================================================================
      * TYPOGRAPHY SCALE - Fluid using clamp()
@@ -162,6 +187,18 @@
     --slot-partial-foreground: 0 0% 100%;
     --slot-full: 9 32% 34%;
     --slot-full-foreground: 0 0% 100%;
+
+    /* Série catégorielle — thème sombre : mêmes teintes, saturation réduite,
+     * même luminance calibrée (≈ 0,215) ; le code reste à l'encre. */
+    --category-blue: 214.6 51% 54.3%;
+    --category-amber: 39.1 56.7% 40.5%;
+    --category-green: 142.9 29.5% 42.6%;
+    --category-rose: 343.1 50.2% 57.5%;
+    --category-violet: 256 42.1% 61.2%;
+    --category-teal: 180 38.4% 39.5%;
+    --category-orange: 22.4 60.2% 47.7%;
+    --category-slate: 212.5 8.6% 50.9%;
+    --category-foreground: 240 10% 3.9%;
   }
 }
 
@@ -744,10 +781,21 @@
   max-width: 100%;
 }
 
-/* Past Slot Visual Treatment (commun public ↔ admin, daygrid ET timegrid) */
-.slot-past {
-  opacity: 0.45;
-  transition: opacity 0.2s ease-in-out;
+/* Créneau passé (commun public ↔ admin, daygrid ET timegrid) : seul le FOND
+   est atténué, par un voile de la carte à 60 % peint au-dessus de la couleur
+   de fond (background-image), sous le texte ; le texte passe à l'encre.
+   Avant : opacité 0,45 sur tout l'événement, texte blanc perçu à 1,65:1 sur
+   #d5c6c4 (smoke run de l'Epic 29). Encre sur le fond voilé le plus sombre
+   (terracotta --slot-full) : 9,9:1, calculé par
+   components/ui/__tests__/slotPastContrast.test.ts. Un créneau annulé garde
+   son propre rendu gris. */
+.tp-calendar .fc-event.slot-past:not(.slot-cancelled) {
+  background-image: linear-gradient(hsl(var(--card) / 0.6), hsl(var(--card) / 0.6));
+  color: hsl(var(--foreground));
+  --fc-event-text-color: hsl(var(--foreground));
+}
+.tp-calendar .fc-event.slot-past:not(.slot-cancelled) .fc-event-booked-badge {
+  color: hsl(var(--foreground));
 }
 
 /* Toolbar partagée public ↔ admin : .tp-calendar (commun aux deux calendriers).
@@ -879,6 +927,121 @@
 .tp-calendar .fc-event.fc-event--multiday.slot-cancelled {
   background-color: #f3f4f6 !important; /* gray-100 */
   border-color: #d1d5db !important; /* gray-300 */
+}
+
+/* ============================================================================
+   Calendrier de Mes heures (HoursCalendar) — `.tp-calendar.tp-hours-calendar`
+   ----------------------------------------------------------------------------
+   Le passé y est le contenu : l'atténuation globale des jours passés et le
+   fond blanc forcé des jours futurs (illisible en thème sombre) sont
+   neutralisés ici seulement ; les jours après aujourd'hui sont ombrés.
+   Les blocs sont peints par la primitive `HourBlock` (ui/hour-block.tsx,
+   couleur du type) : l'élément de l'événement FullCalendar reste ici
+   transparent et sans bordure ; seules des règles de structure subsistent.
+   ============================================================================ */
+.tp-hours-calendar {
+  /* Un bloc d'une heure tient pastille, titre et horaire (vue semaine). */
+  --fc-hour-height: 2.75rem;
+}
+/* En-tête collant des jours : fond de la carte, pas le blanc par défaut de
+   FullCalendar (illisible en thème sombre). */
+.tp-hours-calendar .fc {
+  --fc-page-bg-color: hsl(var(--card));
+}
+.tp-hours-calendar .fc .fc-daygrid-day.fc-day-past {
+  opacity: 1;
+  background-color: transparent;
+}
+.tp-hours-calendar .fc .fc-daygrid-day.fc-day-past .fc-daygrid-day-number {
+  color: hsl(var(--foreground));
+}
+.tp-hours-calendar .fc .fc-daygrid-day.fc-day-future {
+  background-color: hsl(var(--muted) / 0.4);
+}
+.tp-hours-calendar .fc .fc-daygrid-day.fc-day-future .fc-daygrid-day-number {
+  color: hsl(var(--muted-foreground));
+}
+/* Jours du mois voisin : FullCalendar les estompe (opacité 0,3, soit 1,46:1
+   à 2,04:1 calculés) ; ici un jour passé du mois voisin se déclare au clic
+   comme les autres, son numéro garde la couleur des jours de sa catégorie. */
+.tp-hours-calendar .fc .fc-day-other .fc-daygrid-day-top {
+  opacity: 1;
+}
+/* « +N en plus » : cible de 24 px au moins (WCAG 2.5.8), 17,6 px sinon ;
+   coupé sur des points de suspension dans une cellule étroite (390 px). */
+.tp-hours-calendar .fc .fc-daygrid-more-link {
+  display: inline-block;
+  max-width: 100%;
+  min-height: 1.5rem;
+  line-height: 1.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.tp-hours-calendar .fc .fc-day-disabled {
+  background-color: hsl(var(--muted) / 0.4);
+}
+/* Déclaration (story 29.6) : un jour passé ou d'aujourd'hui s'ouvre au clic
+   (mois) ou au glissement (semaine) ; un jour futur ne réagit pas. */
+.tp-hours-calendar .fc :is(.fc-daygrid-day, .fc-timegrid-col):is(.fc-day-past, .fc-day-today) {
+  cursor: pointer;
+}
+.tp-hours-calendar .fc :is(.fc-daygrid-day, .fc-timegrid-col).fc-day-future {
+  cursor: default;
+}
+/* Sous `sm`, seule la grille défile horizontalement : la barre de navigation
+   (précédent, suivant, aujourd'hui, titre) reste entière à l'écran, comme sur
+   les calendriers public et admin (bloc « Phase 3 » plus haut). */
+@media (max-width: 639.98px) {
+  .tp-hours-calendar .fc-view-harness {
+    overflow-x: auto;
+  }
+  .tp-hours-calendar .fc-timeGridWeek-view {
+    min-width: 38rem;
+  }
+  /* 6 rem par jour : pastille, heure de début et début du titre tiennent dans le bloc. */
+  .tp-hours-calendar .fc-dayGridMonth-view {
+    min-width: 42rem;
+  }
+  /* Vue semaine : la colonne des heures reste à l'écran pendant le défilement
+     horizontal. Le défilement vertical de FullCalendar (.fc-scroller) étant
+     le conteneur le plus proche, `position: sticky` n'y suit pas la grille :
+     la colonne est décalée de `--tp-axis-x` (défilement de la grille, posé
+     par HoursCalendar), au-dessus des blocs. */
+  .tp-hours-calendar .fc-col-header .fc-timegrid-axis,
+  .tp-hours-calendar .fc-timegrid-slot-label {
+    position: relative;
+    z-index: 4;
+    transform: translateX(var(--tp-axis-x, 0px));
+    background-color: hsl(var(--card));
+  }
+  /* Sans cela, la table des heures (z-index 1 chez FullCalendar) enferme ses
+     libellés sous les blocs (z-index 3) ; ses lignes restent sous les colonnes. */
+  .tp-hours-calendar .fc-timegrid-slots {
+    z-index: auto;
+  }
+}
+.tp-hours-calendar.tp-hours-week .fc-toolbar-title {
+  text-transform: none;
+}
+/* Élément de l'événement : transparent et sans bordure, `HourBlock` le remplit. */
+.tp-hours-calendar .fc .fc-event.tp-hours-item {
+  cursor: pointer;
+  border-width: 0;
+}
+.tp-hours-calendar .fc .fc-event.tp-hours-item .fc-event-main {
+  padding: 0;
+  height: 100%;
+  min-width: 0;
+}
+/* Cible de 24 px au moins (WCAG 2.5.8) en vue mois et dans le panneau du jour. */
+.tp-hours-calendar .fc .fc-daygrid-event.tp-hours-item {
+  min-height: 1.5rem;
+  display: flex;
+}
+.tp-hours-calendar .fc .fc-daygrid-event.tp-hours-item .fc-event-main {
+  flex: 1 1 auto;
 }
 
 /* Email POC — variable chip styling (TipTap Mention extension) */

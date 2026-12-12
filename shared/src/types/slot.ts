@@ -66,6 +66,8 @@ export interface Slot {
   roster?: AdminRosterEntry[] | null
   cancelledAt: string | null
   cancellationReason: string | null
+  /** Type d'heures propre au créneau ; `null` = comme l'événement. */
+  hourTypeId: string | null
   createdAt: string
   updatedAt: string
 }

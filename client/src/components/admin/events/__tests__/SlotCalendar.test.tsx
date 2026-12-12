@@ -38,6 +38,7 @@ const mockSlots: Slot[] = [
     updatedAt: '2026-01-26T00:00:00.000Z',
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
   },
   {
     id: 'slot-2',
@@ -50,6 +51,7 @@ const mockSlots: Slot[] = [
     updatedAt: '2026-01-26T00:00:00.000Z',
     cancelledAt: null,
     cancellationReason: null,
+    hourTypeId: null,
   },
 ]
 
@@ -610,6 +612,7 @@ describe('SlotCalendar', () => {
         updatedAt: '2026-01-26T00:00:00.000Z',
         cancelledAt: null,
         cancellationReason: null,
+        hourTypeId: null,
       }
 
       const editSlot: Slot = {
@@ -623,6 +626,7 @@ describe('SlotCalendar', () => {
         updatedAt: '2026-01-26T00:00:00.000Z',
         cancelledAt: null,
         cancellationReason: null,
+        hourTypeId: null,
       }
 
       expect(createSlot.id).toBe('new')
@@ -1361,6 +1365,7 @@ describe('SlotCalendar', () => {
       updatedAt: '2026-01-01T00:00:00.000Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     })
 
     // Assertion robuste en jsdom : on s'appuie sur les cellules [data-date] de la

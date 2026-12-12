@@ -16,6 +16,13 @@ describe('ConfirmCancelDialog', () => {
     expect(screen.getByText(/êtes-vous sûr de vouloir annuler/i)).toBeVisible()
   })
 
+  it('est exposé en alertdialog nommé par son titre et décrit par son texte', () => {
+    render(<ConfirmCancelDialog {...defaultProps} />)
+
+    const dialog = screen.getByRole('alertdialog', { name: "Confirmer l'annulation" })
+    expect(dialog).toHaveAccessibleDescription(/êtes-vous sûr de vouloir annuler/i)
+  })
+
   it('affiche le message informatif sur la libération de place', () => {
     render(<ConfirmCancelDialog {...defaultProps} />)
 

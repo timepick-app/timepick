@@ -7,6 +7,8 @@ import type { AdminRosterEntry } from '@timepick/shared'
 import type { Slot } from '@/types/slot'
 import * as useAdminSlotsModule from '../../../hooks/useAdminSlots'
 import * as useInvitationStatusModule from '../../../hooks/useInvitationStatus'
+import { toast } from 'sonner'
+import api from '@/services/api'
 import { orgDayOf, setOrgTimezone } from '@/lib/orgTime'
 
 // Process en America/New_York (vitest.config.ts) : organisation posée
@@ -24,10 +26,19 @@ vi.mock('../../../hooks/useInvitationStatus', () => ({
   useInvitationStatus: vi.fn(),
 }))
 
+// Types d'heures : un seul par défaut (aucun champ rendu) ; les tests du type en posent deux.
+// Le lecteur de reclassement reste réel : son contrat d'API (URL, paramètre,
+// enveloppe `data.data`) est vérifié par `api.get` dans les tests du type.
+const hourTypesMock = vi.hoisted(() => ({
+  list: [{ id: 'ht-default', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }] as import('@timepick/shared').HourType[],
+}))
+vi.mock('@/hooks/useHourTypes', () => ({ useHourTypes: () => ({ data: hourTypesMock.list }) }))
+vi.mock('@/hooks/useEvents', () => ({ useEventDetails: () => ({ data: { id: 'event-456', hourTypeId: 'ht-default' } }) }))
+
 // Avertissement d'heures du dialogue de suppression : aucune heure en jeu ici
 // (cas chiffrés dans SlotDeleteDialog.test).
 vi.mock('@/services/api', () => ({
-  default: { get: vi.fn(async () => ({ data: { data: { realized: { minutes: 0, hours: 0 }, bookings: 0 } } })) },
+  default: { get: vi.fn(async () => ({ data: { data: { hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }], realized: [{ hourTypeId: 'ht-1', total: { minutes: 0, hours: 0 } }], bookings: 0, entries: 0 } } })) },
 }))
 
 // Mock SheetShell : évite la chaîne d'import @/components/ui/sheet non résolue en test
@@ -72,6 +83,7 @@ const mockSlot: Slot = {
   updatedAt: '2026-01-19T10:00:00Z',
   cancelledAt: null,
   cancellationReason: null,
+  hourTypeId: null,
 }
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -402,6 +414,36 @@ describe('SlotEditDialog', () => {
 
       const submitButton = screen.getByRole('button', { name: 'Créer' })
       expect(submitButton).toBeInTheDocument()
+    })
+
+    it('création : un début passé bloque « Créer » avec son motif relié', () => {
+      render(
+        <SlotEditDialog slot={{ ...mockSlot, id: 'new', currentBookings: 0 }} open onOpenChange={vi.fn()} />,
+        { wrapper }
+      )
+      const submit = screen.getByRole('button', { name: 'Créer' })
+      expect(submit).toBeDisabled()
+      expect(submit).toHaveAttribute('aria-describedby', expect.stringContaining('edit-start-past'))
+      expect(screen.getByText(/Le début est déjà passé/)).toBeInTheDocument()
+    })
+
+    it('création : le sélecteur de date refuse les jours passés ; en modification ils restent choisissables', async () => {
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      const pastIso = new Date(Date.now() - 2 * 86_400_000).toISOString()
+      const pastDay = orgDayOf(pastIso)
+      const base = { ...mockSlot, startTime: pastIso, endTime: new Date(Date.now() - 86_400_000).toISOString(), currentBookings: 0 }
+      const dayButton = () => screen.queryByRole('grid') && (within(screen.getByRole('grid')).getByText(String(Number(pastDay.slice(8)))).closest('button') as HTMLButtonElement)
+
+      const { unmount } = render(<SlotEditDialog slot={{ ...base, id: 'new' }} open onOpenChange={vi.fn()} />, { wrapper })
+      await user.click(screen.getByLabelText(/Date et heure de début/))
+      await waitFor(() => expect(dayButton()).toBeTruthy())
+      expect(dayButton()).toBeDisabled()
+      unmount()
+
+      render(<SlotEditDialog slot={base} open onOpenChange={vi.fn()} />, { wrapper })
+      await user.click(screen.getByLabelText(/Date et heure de début/))
+      await waitFor(() => expect(dayButton()).toBeTruthy())
+      expect(dayButton()).toBeEnabled()
     })
 
     it('devrait avoir un bouton "Créer" en mode création', () => {
@@ -772,8 +814,8 @@ describe('SlotEditDialog', () => {
       const newSlot: Slot = {
         ...mockSlot,
         id: 'new',
-        startTime: '2026-03-15T09:00:00Z',
-        endTime: '2026-03-15T11:00:00Z',
+        startTime: '2099-03-15T09:00:00Z',
+        endTime: '2099-03-15T11:00:00Z',
         currentBookings: 0,
       }
 
@@ -790,8 +832,8 @@ describe('SlotEditDialog', () => {
       const payload = createSlotAsyncMock.mock.calls[0][0] as { startTime: string; endTime: string }
       expect(Date.parse(payload.endTime)).toBeGreaterThan(Date.parse(payload.startTime))
       // Jours de l'organisation distincts : 15 et 17 mars à Paris.
-      expect(orgDayOf(payload.startTime)).toBe('2026-03-15')
-      expect(orgDayOf(payload.endTime)).toBe('2026-03-17')
+      expect(orgDayOf(payload.startTime)).toBe('2099-03-15')
+      expect(orgDayOf(payload.endTime)).toBe('2099-03-17')
     })
 
     it('bloque l\'enregistrement et marque le champ de fin en erreur si fin < début', async () => {
@@ -941,6 +983,20 @@ describe('SlotEditDialog', () => {
       expect(sw).toHaveAttribute('aria-checked', 'true')
     })
 
+    it('accorde le libellé : 1 inscrit / 2 inscrits', () => {
+      const { unmount } = render(
+        <SlotEditDialog slot={{ ...mockSlot, currentBookings: 1 }} open onOpenChange={vi.fn()} />,
+        { wrapper }
+      )
+      expect(screen.getByRole('switch', { name: "Notifier l'inscrit" })).toBeInTheDocument()
+      unmount()
+      render(
+        <SlotEditDialog slot={{ ...mockSlot, currentBookings: 2 }} open onOpenChange={vi.fn()} />,
+        { wrapper }
+      )
+      expect(screen.getByRole('switch', { name: 'Notifier les 2 inscrits' })).toBeInTheDocument()
+    })
+
     it('mode création (id="new") → Switch absent', () => {
       render(
         <SlotEditDialog
@@ -1031,7 +1087,7 @@ describe('SlotEditDialog', () => {
       expect(startField).toHaveTextContent('29 mars 2026 à 02:30')
       expect(startField).toHaveAttribute('aria-invalid', 'true')
       expect(startField).toHaveAttribute('aria-describedby', 'edit-start-error edit-hours-note')
-      expect(screen.getByRole('alert')).toHaveTextContent("02h30 n'existe pas le 29/03/2026 (changement d'heure)")
+      expect(screen.getByRole('alert')).toHaveTextContent("02:30 n'existe pas le 29/03/2026 (changement d'heure)")
       // Aucun badge ni recalage deviné sur une heure qui n'existe pas.
       expect(screen.queryByText(/Fin ajustée automatiquement/)).not.toBeInTheDocument()
 
@@ -1139,5 +1195,158 @@ describe('SlotEditDialog', () => {
         setOrgTimezone('Europe/Paris')
       }
     })
+  })
+})
+
+describe('SlotEditDialog — type d’heures (FR90, FR91)', () => {
+  const updateSlot = vi.fn()
+  const createSlotAsync = vi.fn().mockResolvedValue(undefined)
+  // Créneau terminé, réservé, qui suit l'événement (« Heures »).
+  const endedSlot: Slot = { ...mockSlot, hourTypeId: null }
+  const IMPACT = { data: { data: { hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }], realized: [{ hourTypeId: 'ht-1', total: { minutes: 0, hours: 0 } }], bookings: 0, entries: 0 } } }
+
+  /** Réponse de `GET /admin/hours/reclassification` ; les autres lectures restent l'impact nul. */
+  function reclassificationReturns(minutes: number | Error) {
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url !== '/admin/hours/reclassification') return IMPACT
+      if (minutes instanceof Error) throw minutes
+      return { data: { data: { minutes, hours: minutes / 60 } } }
+    })
+  }
+  const reclassificationCalls = () =>
+    vi.mocked(api.get).mock.calls.filter(([url]) => url === '/admin/hours/reclassification')
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    reclassificationReturns(0)
+    hourTypesMock.list = [
+      { id: 'ht-default', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true },
+      { id: 'ht-asso', name: 'Associatives', code: 'A', color: 'amber' as const, isDefault: false },
+    ]
+    vi.mocked(useAdminSlotsModule.useAdminSlots).mockReturnValue({
+      updateSlot,
+      isUpdating: false,
+      slots: [],
+      createSlotAsync,
+      isCreating: false,
+      deleteSlotAsync: vi.fn(),
+      isDeleting: false,
+    } as unknown as ReturnType<typeof useAdminSlotsModule.useAdminSlots>)
+    vi.mocked(useInvitationStatusModule.useInvitationStatus).mockReturnValue({ users: [] } as never)
+  })
+
+  it('un seul type : aucun champ rendu', () => {
+    hourTypesMock.list = [{ id: 'ht-default', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }]
+    render(<SlotEditDialog slot={endedSlot} open onOpenChange={vi.fn()} />, { wrapper })
+    expect(screen.queryByText("Type d'heures")).not.toBeInTheDocument()
+  })
+
+  it('« Comme l’événement (Heures) » en première option, sélectionnée par défaut', () => {
+    render(<SlotEditDialog slot={endedSlot} open onOpenChange={vi.fn()} />, { wrapper })
+    const radios = within(screen.getByRole('radiogroup', { name: "Type d'heures" })).getAllByRole('radio')
+    expect(radios[0]).toHaveAccessibleName("Comme l'événement (Heures)")
+    expect(radios[0]).toBeChecked()
+  })
+
+  it('création : le type choisi est envoyé ; laissé sur « comme l’événement », null', async () => {
+    const newSlot: Slot = { ...mockSlot, id: 'new', currentBookings: 0, hourTypeId: null, startTime: '2099-03-15T09:00:00Z', endTime: '2099-03-15T11:00:00Z' }
+    const user = userEvent.setup()
+    const { unmount } = render(<SlotEditDialog slot={newSlot} open onOpenChange={vi.fn()} />, { wrapper })
+    await user.click(screen.getByRole('radio', { name: 'Associatives' }))
+    await user.click(screen.getByRole('button', { name: 'Créer' }))
+    expect(createSlotAsync).toHaveBeenLastCalledWith(expect.objectContaining({ hourTypeId: 'ht-asso' }))
+    unmount()
+
+    render(<SlotEditDialog slot={newSlot} open onOpenChange={vi.fn()} />, { wrapper })
+    await user.click(screen.getByRole('button', { name: 'Créer' }))
+    expect(createSlotAsync).toHaveBeenLastCalledWith(expect.objectContaining({ hourTypeId: null }))
+    expect(reclassificationCalls()).toHaveLength(0)
+  })
+
+  it('avec heures réalisées : une confirmation centrée s’ouvre, puis enregistre le type', async () => {
+    reclassificationReturns(240)
+    const user = userEvent.setup()
+    render(<SlotEditDialog slot={endedSlot} open onOpenChange={vi.fn()} />, { wrapper })
+
+    await user.click(screen.getByRole('radio', { name: 'Associatives' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    const confirm = await screen.findByRole('alertdialog')
+    expect(within(confirm).getByText('Changer le type de ce créneau ?')).toBeInTheDocument()
+    expect(screen.getByText("4h réalisées passeront du type Heures au type Associatives, dans tous les exercices.")).toBeInTheDocument()
+    expect(screen.queryByText('Vos autres modifications seront enregistrées en même temps.')).not.toBeInTheDocument()
+    expect(reclassificationCalls()).toEqual([['/admin/hours/reclassification', { params: { slotId: 'slot-123' } }]])
+    expect(updateSlot).not.toHaveBeenCalled()
+
+    await user.click(within(confirm).getByRole('button', { name: 'Changer le type' }))
+    expect(updateSlot).toHaveBeenCalledWith('slot-123', expect.objectContaining({ hourTypeId: 'ht-asso' }))
+  })
+
+  it('Retour ferme la confirmation sans perdre la saisie ni quitter le Sheet', async () => {
+    reclassificationReturns(240)
+    const user = userEvent.setup()
+    render(<SlotEditDialog slot={endedSlot} open onOpenChange={vi.fn()} />, { wrapper })
+
+    fireEvent.change(screen.getByLabelText(/Capacité/), { target: { value: '6' } })
+    await user.click(screen.getByRole('radio', { name: 'Associatives' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    const confirm = await screen.findByRole('alertdialog')
+    await user.click(within(confirm).getByRole('button', { name: 'Retour' }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(screen.getByText('Modifier le créneau')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Capacité/)).toHaveValue(6)
+    expect(screen.getByRole('radio', { name: 'Associatives' })).toBeChecked()
+    expect(updateSlot).not.toHaveBeenCalled()
+  })
+
+  it('type et capacité changés ensemble : la confirmation annonce les autres modifications', async () => {
+    reclassificationReturns(240)
+    const user = userEvent.setup()
+    render(<SlotEditDialog slot={endedSlot} open onOpenChange={vi.fn()} />, { wrapper })
+
+    fireEvent.change(screen.getByLabelText(/Capacité/), { target: { value: '6' } })
+    await user.click(screen.getByRole('radio', { name: 'Associatives' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    const confirm = await screen.findByRole('alertdialog')
+    expect(within(confirm).getByText('Vos autres modifications seront enregistrées en même temps.')).toBeInTheDocument()
+  })
+
+  it('sans heures réalisées : enregistrement direct', async () => {
+    const user = userEvent.setup()
+    render(<SlotEditDialog slot={endedSlot} open onOpenChange={vi.fn()} />, { wrapper })
+
+    await user.click(screen.getByRole('radio', { name: 'Associatives' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() =>
+      expect(updateSlot).toHaveBeenCalledWith('slot-123', expect.objectContaining({ hourTypeId: 'ht-asso' })),
+    )
+    expect(screen.queryByText('Changer le type de ce créneau ?')).not.toBeInTheDocument()
+  })
+
+  it('vérification en échec : message, rien d’enregistré, formulaire de nouveau soumettable', async () => {
+    reclassificationReturns(new Error('réseau'))
+    const user = userEvent.setup()
+    render(<SlotEditDialog slot={endedSlot} open onOpenChange={vi.fn()} />, { wrapper })
+
+    await user.click(screen.getByRole('radio', { name: 'Associatives' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled())
+    expect(updateSlot).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled()
+  })
+
+  it('type propre identique à celui de l’événement remis à « comme l’événement » : null envoyé, aucune vérification', async () => {
+    const user = userEvent.setup()
+    render(<SlotEditDialog slot={{ ...endedSlot, hourTypeId: 'ht-default' }} open onOpenChange={vi.fn()} />, { wrapper })
+
+    await user.click(screen.getByRole('radio', { name: "Comme l'événement (Heures)" }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    expect(reclassificationCalls()).toHaveLength(0)
+    expect(updateSlot).toHaveBeenCalledWith('slot-123', expect.objectContaining({ hourTypeId: null }))
   })
 })

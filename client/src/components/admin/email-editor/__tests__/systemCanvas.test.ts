@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { SystemTemplateKey } from '@/lib/email-system-template-constants'
+import {
+  SYSTEM_TEMPLATE_VARIABLES,
+  type SystemTemplateKey,
+} from '@/lib/email-system-template-constants'
 import {
   composeSystemCanvasBody,
   extractSystemZones,
@@ -33,7 +36,7 @@ const EXPECTED_CTA_HREF: Record<ButtonKey, string> = {
   reservation_confirmation: '{{calendar_url}}',
   account_created: '{{login_url}}',
   role_promoted: '{{login_url}}',
-  role_demoted: '{{login_url}}',
+  role_demoted: '{{member_space_url}}',
 }
 
 describe('systemCanvas — composeSystemCanvasBody', () => {
@@ -61,6 +64,22 @@ describe('systemCanvas — composeSystemCanvasBody', () => {
     const body = composeSystemCanvasBody(key, 'Bonjour', 'À bientôt')
     // CTA d'affichage : href verbatim par clé.
     expect(body).toContain(`href="${EXPECTED_CTA_HREF[key]}"`)
+  })
+
+  // AD-10 : tout modèle adressé aux membres mène à l'espace membre ; la
+  // connexion et la promotion (adressée à un nouvel admin) en sont exclues.
+  it.each(KEYS)('%s — lien vers l’espace membre selon AD-10', (key) => {
+    const body = composeSystemCanvasBody(key, 'Bonjour', 'À bientôt')
+    const excluded = key === 'magic_link_login' || key === 'role_promoted'
+    expect(body.includes('href="{{member_space_url}}"')).toBe(!excluded)
+  })
+
+  // Le panneau « Variables disponibles » et la palette de l'éditeur doivent
+  // annoncer chaque variable que le bloc figé fait réellement partir.
+  it.each(KEYS)('%s — toute variable du bloc figé figure dans la liste de l’éditeur', (key) => {
+    const body = composeSystemCanvasBody(key, '', '')
+    const tokens = [...body.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1])
+    expect(tokens.filter((t) => !SYSTEM_TEMPLATE_VARIABLES[key].includes(t))).toEqual([])
   })
 
   it('cancellation_confirmation — milieu figé = bloc détails + CTA « Choisir un nouveau créneau »', () => {
@@ -93,7 +112,7 @@ describe('systemCanvas — composeSystemCanvasBody', () => {
       expect(body).toContain('{{slot_date}}')
       expect(body).toContain('{{slot_time}}')
       expect(body).not.toContain('{{cancellation_reason}}')
-      expect(body).toContain('href="{{login_url}}"')
+      expect(body).toContain('href="{{member_space_url}}"')
     },
   )
 

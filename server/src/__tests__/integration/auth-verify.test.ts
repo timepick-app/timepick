@@ -156,7 +156,8 @@ describe('POST /api/auth/verify - Magic Link Verification', () => {
     });
 
     it('crée un nouveau token de session avec expiration différente du magic link', async () => {
-      const user = await createTestUser();
+      // Administrateur : sa durée de session est `session_ttl` (AD-9).
+      const user = await createTestUser({ role: 'admin' });
 
       // Configurer un sessionTTL de 1 heure en base pour ce test
       // Use query (not testQuery) because app_config needs to be visible to API calls
@@ -184,6 +185,35 @@ describe('POST /api/auth/verify - Magic Link Verification', () => {
       // Le token de session doit avoir une expiration plus courte (1h configuré vs 3h du magic link de test)
       expect(sessionDecoded.exp).toBeLessThan(magicLinkDecoded.exp);
       expect(sessionDecoded.exp).toBeGreaterThan(Math.floor(Date.now() / 1000) + 3000); // Au moins 50 minutes dans le futur
+    });
+  });
+
+  // AD-9 — durée par rôle ; le jeton émis est une session (kind + sat).
+  describe('Durée de session par rôle (AD-9)', () => {
+    afterEach(async () => {
+      await query("DELETE FROM app_config WHERE key = 'member_session_ttl'");
+    });
+
+    it.each([
+      ['user', 1209600],
+      ['admin', 3600],
+    ])('rôle %s ⇒ session de %i s, kind session, sat = heure de connexion', async (role, expected) => {
+      await query(
+        `INSERT INTO app_config (key, value) VALUES ('session_ttl', '3600'), ('member_session_ttl', '1209600')
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`
+      );
+      const user = await createTestUser({ role });
+      const before = Math.floor(Date.now() / 1000);
+      const res = await request(testServer())
+        .post('/api/auth/verify')
+        .send({ token: await createTestToken(user.id) });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.sessionTTL).toBe(expected);
+      const decoded = jwt.decode(res.body.data.token) as { exp: number; iat: number; kind: string; sat: number };
+      expect(decoded.kind).toBe('session');
+      expect(decoded.exp - decoded.iat).toBe(expected);
+      expect(decoded.sat).toBeGreaterThanOrEqual(before);
     });
   });
 

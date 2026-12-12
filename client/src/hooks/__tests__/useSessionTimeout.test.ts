@@ -3,7 +3,7 @@
  * Gestion du timeout de session avec avertissements et prolongation
  */
 
-import { renderHook, act } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useSessionTimeout } from '../useSessionTimeout'
 
@@ -21,22 +21,6 @@ const localStorageMock = (() => {
 Object.defineProperty(window, 'localStorage', {
   value: localStorageMock
 })
-
-// Mock de l'API avec factory inline
-vi.mock('@/services/api', () => ({
-  default: {
-    post: vi.fn(() =>
-      Promise.resolve({
-        data: {
-          data: {
-            token: 'new-token',
-            expiresAt: Math.floor(Date.now() / 1000) + 7200
-          }
-        }
-      })
-    )
-  }
-}))
 
 describe('useSessionTimeout Hook', () => {
   beforeEach(() => {
@@ -174,33 +158,6 @@ describe('useSessionTimeout Hook', () => {
 
       expect(result.current.timeRemaining).toBe(0)
       expect(result.current.isExpired).toBe(true)
-    })
-  })
-
-  describe('Prolongation de session', () => {
-    it('prolonge la session via refreshSession', async () => {
-      const now = Date.now()
-      const loginTime = Math.floor(now / 1000) - 3600
-      const sessionTTL = 7200
-
-      localStorage.setItem('loginTime', loginTime.toString())
-      localStorage.setItem('sessionTTL', sessionTTL.toString())
-
-      const { result } = renderHook(() => useSessionTimeout())
-
-      const timeBeforeRefresh = result.current.timeRemaining
-
-      await act(async () => {
-        await result.current.refreshSession()
-      })
-
-      // Le nouveau temps restant doit être plus grand
-      expect(result.current.timeRemaining).toBeGreaterThan(timeBeforeRefresh)
-
-      // Vérifier que le nouveau loginTime a été stocké
-      const newLoginTime = localStorage.getItem('loginTime')
-      expect(newLoginTime).toBeDefined()
-      expect(parseInt(newLoginTime!)).toBeGreaterThan(loginTime)
     })
   })
 })

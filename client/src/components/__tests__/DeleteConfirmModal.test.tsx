@@ -19,7 +19,14 @@ interface ImpactResponse {
 
 /** Réponse de `GET /admin/hours/impact`. */
 const impactResponse = (minutes: number, bookings: number): ImpactResponse => ({
-  data: { data: { realized: { minutes, hours: Math.round((minutes / 60) * 100) / 100 }, bookings } },
+  data: {
+    data: {
+      hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }],
+      realized: [{ hourTypeId: 'ht-1', total: { minutes, hours: Math.round((minutes / 60) * 100) / 100 } }],
+      bookings,
+      entries: 0,
+    },
+  },
 })
 
 function render(ui: ReactElement) {
@@ -187,7 +194,7 @@ describe('DeleteConfirmModal', () => {
       apiGet.mockResolvedValue(impactResponse(750, 5))
       render(<DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />)
 
-      expect(await screen.findByText('12 h 30 réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+      expect(await screen.findByText('12h30')).toBeInTheDocument()
       expect(
         screen.getByText('5 participations passées ne compteront plus dans le tableau des heures, les exports et Mon agenda.'),
       ).toBeInTheDocument()
@@ -210,12 +217,12 @@ describe('DeleteConfirmModal', () => {
 
       const button = screen.getByRole('button', { name: 'Supprimer' })
       expect(button).toBeDisabled()
-      expect(screen.getByText('Vérification des heures réalisées concernées…')).toBeInTheDocument()
+      expect(screen.getByText('Vérification des heures concernées…')).toBeInTheDocument()
       fireEvent.click(button)
       expect(mockOnConfirm).not.toHaveBeenCalled()
 
       pending.resolve(impactResponse(60, 1))
-      expect(await screen.findByText('1 h réalisée disparaîtra des exercices concernés')).toBeInTheDocument()
+      expect(await screen.findByText('1h')).toBeInTheDocument()
       expect(
         screen.getByText('1 participation passée ne comptera plus dans le tableau des heures, les exports et Mon agenda.'),
       ).toBeInTheDocument()

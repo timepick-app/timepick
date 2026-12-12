@@ -432,7 +432,9 @@ export const sendRoleChangedEmail = async (
   const templateKey = direction === 'promoted' ? 'role_promoted' : 'role_demoted'
   // Promotion : lien auto-login (magic-link admin, TTL existant) si fourni, sinon
   // repli sur /login — avec ctx=admin dans les deux cas (cf. withAdminCtx).
-  // Rétrogradation : /login nu (l'ex-admin redevient membre, pas de token).
+  // Rétrogradation : /login nu (l'ex-admin redevient membre, pas de token). Le
+  // bouton d'usine mène à {{member_space_url}} ; login_url reste fourni pour une
+  // accroche ou une signature personnalisée qui l'aurait déjà employé.
   const loginUrl = direction === 'promoted'
     ? withAdminCtx(magicLink ?? `${appUrl}/login`)
     : `${appUrl}/login`
@@ -792,9 +794,9 @@ export interface AttendanceEmailData {
 
 /**
  * Informe le membre d'une absence enregistrée à son nom, ou de son annulation.
- * Le bouton mène à son espace membre, où se lit son total d'heures : la
- * connexion simple, jamais le contexte administrateur, même si l'inscrit est
- * un administrateur (ce sont ses heures de membre qui changent).
+ * Le bouton mène à son espace membre (`member_space_url`, posé au rendu), où
+ * se lit son total d'heures : jamais le contexte administrateur, même si
+ * l'inscrit est un administrateur (ce sont ses heures de membre qui changent).
  *
  * @returns true si envoyé, false sinon (échec journalisé, jamais levé pour un
  *   rendu ou un transport en échec).
@@ -808,6 +810,8 @@ export const sendAttendanceEmail = async (data: AttendanceEmailData): Promise<bo
     event_name: eventName,
     slot_date: slotDate,
     slot_time: slotTime,
+    // Plus employé par le bouton d'usine ({{member_space_url}}), mais proposé
+    // jusqu'à 29.10 : une accroche ou une signature personnalisée peut le contenir.
     login_url: `${frontendBaseUrl()}/login`,
   }
 

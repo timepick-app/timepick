@@ -1,6 +1,20 @@
-import { useQuery } from '@tanstack/react-query'
-import type { HoursImpact, HoursImpactTarget, HoursTable } from '@timepick/shared'
+import { useCallback } from 'react'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import type { AxiosError } from 'axios'
+import {
+  ERROR_CODES,
+  type AdminHoursItem,
+  type AdminMemberHours,
+  type HourEntryInput,
+  type HoursImpact,
+  type HoursImpactTarget,
+  type HoursTable,
+  type HoursTotal,
+  type LastHourEntry,
+} from '@timepick/shared'
 import api, { type ApiResponse } from '@/services/api'
+import { invalidateAfterHourWrite, type HourEntrySource } from '@/hooks/useMyHours'
+import type { MemberEvent } from '@/types/member'
 
 /**
  * Tableau des heures par membre. `exerciseId` absent : le serveur résout
@@ -70,4 +84,120 @@ export function useHoursImpact(target: HoursImpactTarget, ids: string[], enabled
     isChecking,
     isError,
   }
+}
+
+/** Cible d'un changement de type d'heures : un événement ou un créneau. */
+type ReclassificationTarget = { eventId: string } | { slotId: string }
+
+/**
+ * Lecteur des heures réalisées qu'un changement de type reclasserait (FR91),
+ * appelé au moment d'enregistrer : le chiffre est toujours relu
+ * (`staleTime: 0`), une absence marquée ou un créneau terminé depuis
+ * l'ouverture le changent. Un événement ne compte que ses créneaux sans type
+ * propre : c'est le serveur qui le décide.
+ */
+export function useFetchReclassification(): (target: ReclassificationTarget) => Promise<HoursTotal> {
+  const queryClient = useQueryClient()
+  return useCallback(
+    (target) =>
+      queryClient.fetchQuery<HoursTotal>({
+        queryKey: ['admin', 'hours', 'reclassification', target],
+        queryFn: async () => {
+          const { data } = await api.get<ApiResponse<HoursTotal>>('/admin/hours/reclassification', { params: target })
+          return data.data
+        },
+        staleTime: 0,
+        retry: false,
+      }),
+    [queryClient],
+  )
+}
+
+/**
+ * Après un changement de type d'un événement ou d'un créneau (reclassement,
+ * spine « Requêtes TanStack ») : totaux admin, détails membres (préfixe),
+ * heures du membre, et volumes de la carte « Types d'heures ».
+ */
+export function invalidateReclassifiedHours(queryClient: QueryClient): void {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'hours'] })
+  queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+  queryClient.invalidateQueries({ queryKey: ['me', 'hours'] })
+  queryClient.invalidateQueries({ queryKey: ['admin', 'hour-types'] })
+}
+
+/**
+ * Heures d'un membre vues par l'admin (panneau du membre, FR99) :
+ * `GET /api/admin/users/:id/hours?exerciseId=`. Clé
+ * `['admin', 'users', id, 'hours', exerciseId]`, invalidée par préfixe après
+ * toute écriture d'heure, un marquage de présence ou un reclassement.
+ * `staleTime: 0` pour la même raison que le tableau.
+ */
+export function useMemberHoursDetail(memberId: string, exerciseId?: string) {
+  return useQuery<AdminMemberHours>({
+    queryKey: ['admin', 'users', memberId, 'hours', exerciseId ?? 'reference'],
+    queryFn: async () => {
+      const { data } = await api.get<ApiResponse<AdminMemberHours>>(`/admin/users/${memberId}/hours`, {
+        params: exerciseId ? { exerciseId } : undefined,
+      })
+      return data.data
+    },
+    staleTime: 0,
+  })
+}
+
+/**
+ * Source du formulaire de déclaration pour un membre dont l'admin gère les
+ * heures (FR99, FR100) : ses événements (`/admin/users/:id/events`), sa
+ * dernière déclaration, écriture par les routes admin. `member: null` (ajout
+ * depuis l'en-tête, membre pas encore choisi) : rien n'est lu.
+ */
+export function useMemberHourEntrySource(member: { id: string; name: string } | null): HourEntrySource {
+  const queryClient = useQueryClient()
+  const id = member?.id ?? null
+  const eventsKey = ['admin', 'users', id, 'events']
+  const { data: events = [] } = useQuery<MemberEvent[]>({
+    queryKey: eventsKey,
+    queryFn: async () => (await api.get<ApiResponse<MemberEvent[]>>(`/admin/users/${id}/events`)).data.data,
+    enabled: id !== null,
+  })
+  const { data: last } = useQuery<LastHourEntry | null>({
+    queryKey: ['admin', 'users', id, 'hour-entries', 'last'],
+    queryFn: async () => (await api.get<ApiResponse<LastHourEntry | null>>(`/admin/users/${id}/hour-entries/last`)).data.data,
+    enabled: id !== null,
+  })
+  const create = useMutation({
+    mutationFn: async (input: HourEntryInput) =>
+      (await api.post<ApiResponse<AdminHoursItem>>(`/admin/users/${id}/hour-entries`, input)).data.data,
+    onSuccess: () => invalidateAfterHourWrite(queryClient),
+  })
+  const update = useMutation({
+    mutationFn: async ({ entryId, input }: { entryId: string; input: HourEntryInput }) =>
+      (await api.put<ApiResponse<AdminHoursItem>>(`/admin/hour-entries/${entryId}`, input)).data.data,
+    onSuccess: () => invalidateAfterHourWrite(queryClient),
+    // Heure supprimée entre-temps : elle doit disparaître du panneau.
+    onError: (error) => {
+      if ((error as AxiosError<{ code?: string }>).response?.data?.code === ERROR_CODES.HOUR_ENTRY_NOT_FOUND) {
+        invalidateAfterHourWrite(queryClient)
+      }
+    },
+  })
+  return {
+    events: id === null ? [] : events,
+    last: id === null ? undefined : last,
+    eventsKey,
+    ownerName: member?.name ?? null,
+    save: (input, entryId) => (entryId ? update.mutateAsync({ entryId, input }) : create.mutateAsync(input)),
+    pending: create.isPending || update.isPending,
+  }
+}
+
+/** Supprimer l'heure déclarée d'un membre (route admin) ; relit quelle que soit l'issue. */
+export function useDeleteMemberHourEntry() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (entryId: string): Promise<void> => {
+      await api.delete(`/admin/hour-entries/${entryId}`)
+    },
+    onSettled: () => invalidateAfterHourWrite(queryClient),
+  })
 }

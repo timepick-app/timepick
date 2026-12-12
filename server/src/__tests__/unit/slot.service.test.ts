@@ -41,11 +41,21 @@ describe('slotService', () => {
   })
 
   describe('createSlot', () => {
+    it('[P0] refuse un début dans le passé avec SLOT_START_IN_PAST, sans écrire', async () => {
+      await expect(slotService.createSlot({
+        eventId: 'event-123',
+        startTime: new Date(Date.now() - 3600_000),
+        endTime: new Date(Date.now() + 3600_000),
+        capacity: 5,
+      })).rejects.toMatchObject({ statusCode: 400, code: 'SLOT_START_IN_PAST' })
+      expect(mockQuery).not.toHaveBeenCalled()
+    })
+
     it('[P0] crée un créneau avec des données valides', async () => {
       const slotData = {
         eventId: 'event-123',
-        startTime: new Date('2026-06-15T09:00:00.000Z'),
-        endTime: new Date('2026-06-15T11:00:00.000Z'),
+        startTime: new Date('2099-06-15T09:00:00.000Z'),
+        endTime: new Date('2099-06-15T11:00:00.000Z'),
         capacity: 5
       }
       const mockSlot = {
@@ -63,10 +73,10 @@ describe('slotService', () => {
       const result = await slotService.createSlot(slotData)
 
       expect(mockQuery).toHaveBeenCalledWith(
-        `INSERT INTO slots (event_id, start_time, end_time, capacity, description)
-       VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO slots (event_id, start_time, end_time, capacity, description, hour_type_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-        [slotData.eventId, slotData.startTime, slotData.endTime, slotData.capacity, null]
+        [slotData.eventId, slotData.startTime, slotData.endTime, slotData.capacity, null, null]
       )
       expect(result).toEqual(mockSlot)
     })
@@ -74,8 +84,8 @@ describe('slotService', () => {
     it('[P1] retourne le créneau créé avec tous les champs', async () => {
       const slotData = {
         eventId: 'event-123',
-        startTime: new Date('2026-06-15T09:00:00.000Z'),
-        endTime: new Date('2026-06-15T11:00:00.000Z'),
+        startTime: new Date('2099-06-15T09:00:00.000Z'),
+        endTime: new Date('2099-06-15T11:00:00.000Z'),
         capacity: 10
       }
       const mockSlot = {
@@ -247,6 +257,8 @@ describe('slotService', () => {
       const sql = mockQuery.mock.calls[0][0] as string
       expect(sql).toContain('s.cancelled_at')
       expect(sql).toContain('s.cancellation_reason')
+      // Contrat `Slot` : le type propre du créneau figure aussi sur la liste publique.
+      expect(sql).toContain('s.hour_type_id')
       expect(sql).toMatch(/b3\.user_id = \$2/)
     })
   })

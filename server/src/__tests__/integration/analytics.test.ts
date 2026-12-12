@@ -2,10 +2,11 @@ import request from 'supertest'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
 const token = (userId: string, role = 'admin') =>
-  jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: '1h' })
+  jwt.sign({ ...sessionClaims(), userId, role }, JWT_SECRET, { expiresIn: '1h' })
 
 async function seedAdmin(): Promise<string> {
   const r = await query(

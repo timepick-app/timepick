@@ -1,20 +1,29 @@
 import { describe, it, expect } from 'vitest'
 import {
-  INVITATION_VARIABLES,
+  INVITATION_VARIABLE_HELP,
   INVITATION_CRITICAL_VARIABLES,
   findMissingCriticalVariables,
 } from '../email-template-constants'
+import { SYSTEM_TEMPLATE_VARIABLE_HELP } from '../email-system-template-constants'
 
 describe('email-template-constants', () => {
-  describe('INVITATION_VARIABLES', () => {
-    it('exposes the five canonical invitation tokens in PRD order', () => {
-      expect(INVITATION_VARIABLES).toEqual([
-        'user_first_name',
-        'event_name',
-        'event_description',
-        'magic_link',
-        'expiration_date',
-      ])
+  describe('« Variables disponibles »', () => {
+    // Le panneau affiche chaque variable avec sa description : une variable
+    // listée sans entrée au registre apparaîtrait sans explication.
+    it.each([
+      ['invitation', INVITATION_VARIABLE_HELP],
+      ...Object.entries(SYSTEM_TEMPLATE_VARIABLE_HELP),
+    ])('%s — chaque variable listée a une description', (_key, help) => {
+      expect(help.filter((v) => v.description === '').map((v) => v.name)).toEqual([])
+    })
+
+    // AD-10 : `member_space_url` est fournie à tous les modèles ; le panneau
+    // et la palette de chaque éditeur doivent donc la proposer.
+    it.each([
+      ['invitation', INVITATION_VARIABLE_HELP],
+      ...Object.entries(SYSTEM_TEMPLATE_VARIABLE_HELP),
+    ])('%s — propose {{member_space_url}}', (_key, help) => {
+      expect(help.map((v) => v.name)).toContain('member_space_url')
     })
   })
 

@@ -1,7 +1,7 @@
 import request from 'supertest'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
-import { generateTestMagicLinkToken } from '../helpers/auth'
+import { generateTestToken } from '../helpers/auth'
 import * as secretBootstrap from '../../utils/secret-bootstrap'
 
 const KNOWN_KEY = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2'
@@ -33,7 +33,7 @@ describe('Admin encryption-key endpoints - Integration Tests', () => {
 
     it('returns 200 with source + fingerprint (never the key) for an authenticated admin', async () => {
       const adminId = await createAdmin()
-      const token = generateTestMagicLinkToken(adminId)
+      const token = generateTestToken(adminId)
 
       const res = await request(testServer())
         .get('/api/admin/encryption-key')
@@ -51,7 +51,7 @@ describe('Admin encryption-key endpoints - Integration Tests', () => {
         `INSERT INTO users (email, first_name, role) VALUES ($1, $2, $3) RETURNING id`,
         [`test-admin-encryption-key-${uniqueSuffix}@example.com`, 'User', 'user'],
       )
-      const token = generateTestMagicLinkToken(result.rows[0].id)
+      const token = generateTestToken(result.rows[0].id)
 
       const res = await request(testServer())
         .get('/api/admin/encryption-key')
@@ -69,7 +69,7 @@ describe('Admin encryption-key endpoints - Integration Tests', () => {
 
     it('returns 403 KEY_ENV_MANAGED when source is env', async () => {
       const adminId = await createAdmin()
-      const token = generateTestMagicLinkToken(adminId)
+      const token = generateTestToken(adminId)
       jest.spyOn(secretBootstrap, 'getEncryptionKeySource').mockReturnValue('env')
 
       const res = await request(testServer())
@@ -82,7 +82,7 @@ describe('Admin encryption-key endpoints - Integration Tests', () => {
 
     it('returns 200 with the raw key equal to process.env.ENCRYPTION_KEY when source is file', async () => {
       const adminId = await createAdmin()
-      const token = generateTestMagicLinkToken(adminId)
+      const token = generateTestToken(adminId)
       process.env.ENCRYPTION_KEY = KNOWN_KEY
       jest.spyOn(secretBootstrap, 'getEncryptionKeySource').mockReturnValue('file')
 

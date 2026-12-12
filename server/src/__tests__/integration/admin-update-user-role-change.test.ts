@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import pool from '../../db/pool'
 import * as emailService from '../../services/email-send.service'
@@ -17,7 +18,7 @@ import { configService } from '../../services/config.service'
  */
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
-const tokenFor = (userId: string) => jwt.sign({ userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+const tokenFor = (userId: string) => jwt.sign({ ...sessionClaims(), userId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
 
 describe('updateUser — effets de bord du changement de rôle', () => {
   // Admin « gardien » : reste admin pour que adminCount >= 2 et que la garde
@@ -47,7 +48,7 @@ describe('updateUser — effets de bord du changement de rôle', () => {
     jest.spyOn(recoveryService, 'generateAndStoreCodes').mockResolvedValue(['AAAA-1111'])
     jest.spyOn(recoveryService, 'invalidateRecoveryCodes').mockResolvedValue(undefined)
     jest.spyOn(emailService, 'sendRoleChangedEmail').mockResolvedValue(true)
-    jest.spyOn(configService, 'getMagicLinkConfig').mockResolvedValue({ adminTTL: 86400, userTTL: 604800, sessionTTL: 7200 })
+    jest.spyOn(configService, 'getMagicLinkConfig').mockResolvedValue({ adminTTL: 86400, userTTL: 604800, sessionTTL: 7200, memberSessionTTL: 2592000 })
     jest.spyOn(authService, 'generateMagicLink').mockResolvedValue({ link: 'https://test.local/magic-token', expirationDate: new Date() })
   })
 
@@ -171,5 +172,29 @@ describe('updateUser — effets de bord du changement de rôle', () => {
     const res = await put(targetId, guardToken, { role: 'user', sendRoleNotification: true })
     expect(res.status).toBe(200)
     expect(authService.generateMagicLink).not.toHaveBeenCalled()
+  })
+
+  // AD-9 — promotion = révocation : le jeton membre (long) cesse d'être accepté.
+  describe('AD-9 — token_version à la promotion', () => {
+    const memberToken = (id: string) =>
+      jwt.sign({ ...sessionClaims(), userId: id, role: 'user', tv: 0 }, JWT_SECRET, { expiresIn: '1h' })
+    const getMe = (token: string) =>
+      request(testServer()).get('/api/me/events').set('Authorization', `Bearer ${token}`)
+
+    it('promotion par édition ⇒ l’ancien jeton membre est refusé', async () => {
+      targetId = await makeTarget('user')
+      const token = memberToken(targetId)
+      expect((await getMe(token)).status).toBe(200)
+
+      expect((await put(targetId, guardToken, { role: 'admin' })).status).toBe(200)
+      expect((await getMe(token)).status).toBe(401)
+    })
+
+    it('édition sans promotion (nom, rôle inchangé) ⇒ le jeton reste accepté', async () => {
+      targetId = await makeTarget('user')
+      const token = memberToken(targetId)
+      expect((await put(targetId, guardToken, { first_name: 'Renommé', role: 'user' })).status).toBe(200)
+      expect((await getMe(token)).status).toBe(200)
+    })
   })
 })

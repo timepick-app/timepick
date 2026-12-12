@@ -19,10 +19,12 @@ export interface AppShellProps {
   header?: ReactNode
   /** Pied sidebar (profil + version). */
   footer?: ReactNode
-  /** Titre de page rendu dans `<main>` (desktop + mobile h1, exclusifs par breakpoint). */
+  /** Titre de page rendu en `<h1>` dans `<main>`. */
   pageTitle?: ReactNode
   /** Élément placé à côté du titre de page, hors du `<h1>` (ex. mention « Heures de … »). */
   pageTitleAside?: ReactNode
+  /** Actions de l'en-tête de page, à droite du titre (dérogation D5) ; le CTA principal en dernier enfant (R2). */
+  pageActions?: ReactNode
   /** Contenu rendu en tête de `<main>`, au-dessus du titre (ex. bannière
    *  contextuelle de l'appelant). Reste dans la colonne de contenu paddée. */
   contentTop?: ReactNode
@@ -48,7 +50,7 @@ export interface AppShellProps {
  * est rendu deux fois : dans le tiroir mobile (avec fermeture sur navigation) et
  * dans l'aside desktop (sans rappel).
  */
-export function AppShell({ items, header, footer, pageTitle, pageTitleAside, contentTop, children, onMobileNavigate, profilePath, shell }: AppShellProps) {
+export function AppShell({ items, header, footer, pageTitle, pageTitleAside, pageActions, contentTop, children, onMobileNavigate, profilePath, shell }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const handleMobileNavigate = () => {
@@ -90,31 +92,18 @@ export function AppShell({ items, header, footer, pageTitle, pageTitleAside, con
         {/* Main Content */}
         <main className="p-4 lg:p-6 min-w-0">
           {contentTop}
-          {/* Desktop Header */}
+          {/* En-tête de page (D5) : titre et mention à gauche, actions à droite ;
+              empilés sous `sm`. Un seul <h1>, rendu une fois pour toutes les largeurs. */}
           {pageTitle && (
-            <header className="hidden lg:flex items-center justify-between mb-6">
-              {pageTitleAside ? (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <Typography variant="h1">{pageTitle}</Typography>
-                  {pageTitleAside}
-                </div>
-              ) : (
-                <Typography variant="h1">{pageTitle}</Typography>
-              )}
-            </header>
-          )}
-
-          {/* Titre mobile : <h1> réel, exclusif du <h1> desktop par breakpoint
-              (lg:hidden vs hidden lg:flex) — un seul h1 visible par viewport (a11y). */}
-          {pageTitle && (
-            pageTitleAside ? (
-              <div className="lg:hidden mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <header className="mb-4 lg:mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <Typography variant="h1">{pageTitle}</Typography>
                 {pageTitleAside}
               </div>
-            ) : (
-              <Typography variant="h1" className="lg:hidden mb-4">{pageTitle}</Typography>
-            )
+              {pageActions && (
+                <div className="flex flex-wrap justify-end gap-2 empty:hidden max-sm:[&>*]:flex-1">{pageActions}</div>
+              )}
+            </header>
           )}
 
           {children}

@@ -1,7 +1,7 @@
 import { ERROR_CODES } from '@timepick/shared';
 import { Request, Response } from 'express';
 import { query } from '../db';
-import { consumeMagicLinkToken, generateMagicLink, persistMagicLinkToken } from '../services/auth.service';
+import { consumeMagicLinkToken, generateMagicLink, persistMagicLinkToken, SESSION_MAX_AGE, signSessionToken } from '../services/auth.service';
 import { configService } from '../services/config.service';
 import { sendAdminMagicLinkEmail, sendUserMagicLinkEmail } from '../services/email.service';
 import { requestMagicLinkSchema, verifyMagicLinkSchema } from '../validators/auth.validator';
@@ -358,20 +358,12 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
 
     const user = userResult.rows[0];
 
-    // Récupérer le TTL de session depuis la configuration
-    // NOTE: Ce changement n'affecte que les NOUVELLES sessions créées après ce moment.
-    // Les sessions existantes continuent avec leur expiration originale. C'est le
-    // comportement attendu (AC7) - la configuration s'applique immédiatement aux
-    // nouvelles connexions, mais ne déconnecte pas les utilisateurs déjà connectés.
-    const sessionTTL = await configService.getSessionTTL();
-
-    // Créer un nouveau token de session avec expiration dynamique
-    const sessionPayload: { userId: string; role: string; tv: number } = {
-      userId: user.id,
-      role: user.role,
-      tv: user.token_version,
-    };
-    const sessionToken = jwt.sign(sessionPayload, JWT_SECRET, { expiresIn: sessionTTL });
+    // Durée selon le rôle (AD-9). Un changement de réglage ne vaut que pour les
+    // sessions ouvertes ou renouvelées ensuite.
+    const { token: sessionToken, sessionTTL } = signSessionToken(
+      { userId: user.id, role: user.role, tv: user.token_version, sat: Math.floor(Date.now() / 1000) },
+      await configService.getSessionTTLFor(user.role),
+    );
 
     // Construire la réponse
     const responseData: {
@@ -436,70 +428,42 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
 
 /**
  * POST /api/auth/refresh
- * Rafraîchit une session active (prolonge le token)
+ * Renouvelle une session (AD-9) : nouveau jeton à la durée du rôle, `sat` recopié
+ * tel quel. Au-delà de `sat` + 90 jours ⇒ 401 : un nouveau lien est nécessaire.
  *
- * @security Nécessite un token JWT valide (non expiré)
- *
- * Flow:
- * 1. Vérifie que le token actuel est valide (non expiré)
- * 2. Génère un nouveau token avec le même TTL configuré
- * 3. Retourne le nouveau token et sa timestamp d'expiration
+ * Rôle et `token_version` sont lus dans UNE requête, conditionnée par la version du
+ * jeton présenté : une promotion survenue après le middleware (qui incrémente la
+ * version) fait échouer le renouvellement au lieu d'émettre un jeton membre valable.
  */
 export const refreshSession = async (req: Request, res: Response): Promise<void> => {
   try {
-    // L'utilisateur est déjà vérifié par le middleware requireAuth
-    // req.user est disponible grâce au middleware
-    const userId = req.user?.userId;
-    const role = req.user?.role;
+    const { userId, tokenVersion, sessionStartedAt } = req.user!;
 
-    if (!userId || !role) {
+    if (Math.floor(Date.now() / 1000) - sessionStartedAt >= SESSION_MAX_AGE) {
       res.status(401).json({
-        error: {
-          code: ERROR_CODES.INVALID_TOKEN,
-          message: 'Token invalide.',
-        },
+        error: { code: ERROR_CODES.SESSION_INVALID, message: 'Session ouverte il y a plus de 90 jours : reconnexion par lien requise.' },
       });
       return;
     }
 
-    // Vérifier que l'utilisateur existe toujours
-    const userResult = await query(
-      'SELECT id, role, token_version FROM users WHERE id = $1',
-      [userId]
+    const userResult = await query<{ role: string }>(
+      'SELECT role FROM users WHERE id = $1 AND token_version = $2',
+      [userId, tokenVersion]
     );
 
     if (userResult.rows.length === 0) {
       res.status(401).json({
-        error: {
-          code: ERROR_CODES.USER_NOT_FOUND,
-          message: 'Utilisateur non trouvé.',
-        },
+        error: { code: ERROR_CODES.SESSION_REVOKED, message: 'Session révoquée ou utilisateur supprimé.' },
       });
       return;
     }
 
-    // Récupérer le TTL de session depuis la configuration
-    const sessionTTL = await configService.getSessionTTL();
-    const now = Math.floor(Date.now() / 1000);
-
-    // Générer un nouveau token de session avec un iat pour garantir l'unicité. `tv` reprend
-    // la version courante (F-085) : le refresh ne fait PAS tourner la version — seul un
-    // logout explicite le fait — donc l'ancien ET le nouveau token restent valides jusqu'à
-    // leur expiration naturelle tant qu'aucun logout n'a eu lieu entre-temps.
-    const sessionPayload = {
-      userId,
-      role,
-      tv: userResult.rows[0].token_version,
-      iat: now, // Ajouter iat pour garantir un token différent à chaque appel
-    };
-
-    const newToken = jwt.sign(sessionPayload, JWT_SECRET, { expiresIn: sessionTTL });
-    res.status(200).json({
-      data: {
-        token: newToken,
-        expiresAt: now + sessionTTL,
-      },
-    });
+    const role = userResult.rows[0].role;
+    const { token, sessionTTL, expiresAt } = signSessionToken(
+      { userId, role, tv: tokenVersion, sat: sessionStartedAt },
+      await configService.getSessionTTLFor(role),
+    );
+    res.status(200).json({ data: { token, expiresAt, sessionTTL } });
   } catch (error) {
     console.error('Error refreshing session:', error);
     res.status(500).json({

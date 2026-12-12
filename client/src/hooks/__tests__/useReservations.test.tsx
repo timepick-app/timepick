@@ -69,6 +69,10 @@ describe('useReservations Hook', () => {
       expect(mockApiPost).toHaveBeenCalledWith('/public/reservations', {
         slotId: 'slot-123',
       })
+      // Un seul toast pour une réservation.
+      expect(mockToast.success).toHaveBeenCalledTimes(1)
+      expect(mockToast.success).toHaveBeenCalledWith('✓ Réservation confirmée')
+      expect(mockToast.info).not.toHaveBeenCalled()
     })
 
     it('[P1] devrait gérer l\'erreur créneau complet (409)', async () => {
@@ -242,6 +246,35 @@ describe('useReservations Hook', () => {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['slots'] })
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['public-slots'] })
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['reservations'] })
+    })
+  })
+
+  describe('annulation réussie : un seul toast', () => {
+    it.each([
+      ['useCancelReservation', () => useCancelReservation(), 'booking-123'],
+      ['useCancelReservationBySlot', () => useCancelReservationBySlot(), 'slot-123'],
+    ] as const)('%s émet un unique toast, y compris après le délai de l\'ancien second toast', async (_name, hook, id) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        mockApiDelete.mockResolvedValueOnce({ data: { message: 'Réservation annulée' } })
+        const { result } = renderHook(hook, { wrapper: createWrapper() })
+
+        await act(async () => {
+          result.current.mutate(id)
+        })
+        await waitFor(() => expect(result.current.isSuccess).toBe(true))
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(3000)
+        })
+
+        expect(mockToast.success).toHaveBeenCalledTimes(1)
+        expect(mockToast.success).toHaveBeenCalledWith(
+          'Votre place est libérée. Vous pouvez réserver un autre créneau.',
+        )
+        expect(mockToast.info).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 

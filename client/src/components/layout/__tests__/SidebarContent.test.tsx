@@ -108,10 +108,9 @@ describe('SidebarContent', () => {
       'href',
       '/admin/settings?tab=email-template',
     )
-    expect(screen.getByText('Exercices').closest('a')).toHaveAttribute(
-      'href',
-      '/admin/settings?tab=exercises',
-    )
+    expect(
+      screen.getAllByRole('link', { name: 'Heures' }).map((link) => link.getAttribute('href')),
+    ).toContain('/admin/settings?tab=hours')
     expect(screen.getByText('Authentification').closest('a')).toHaveAttribute(
       'href',
       '/admin/settings?tab=auth',

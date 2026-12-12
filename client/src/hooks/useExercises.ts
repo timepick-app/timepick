@@ -17,7 +17,7 @@ function invalidateExerciseReaders(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: EXERCISES_KEY }),
     queryClient.invalidateQueries({ queryKey: MY_EXERCISES_KEY }),
-    queryClient.invalidateQueries({ queryKey: ['me', 'slots'] }),
+    queryClient.invalidateQueries({ queryKey: ['me', 'hours'] }),
   ])
 }
 

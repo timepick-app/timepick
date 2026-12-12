@@ -7,6 +7,9 @@ import { Label } from '@/components/ui/label'
 import { ToggleSwitch } from '@/components/admin/ToggleSwitch'
 import { FIELD_MAX_LENGTHS } from '@/components/admin/events/EventDetailsTab'
 import { isRichTextEmpty } from '@/lib/richText'
+import { HourTypeField } from '@/components/hours/HourTypeField'
+import { useHourTypes } from '@/hooks/useHourTypes'
+import { hasSeveralHourTypes } from '@/lib/hourTypes'
 
 /**
  * Props pour EventForm
@@ -48,6 +51,8 @@ interface EventFormSubmission {
   name: string
   description: string
   opensAt: string | null
+  /** Type choisi ; absent avec un seul type (le serveur pose le défaut). */
+  hourTypeId?: string
 }
 
 /**
@@ -92,6 +97,11 @@ export const EventForm = forwardRef<EventFormRef, EventFormProps>(
 
     // L'erreur affichée est soit l'erreur externe (serveur), soit l'erreur locale (validation)
     const nameError = externalNameError || localNameError
+
+    // Type d'heures : le défaut est présélectionné tant que l'administrateur n'a rien choisi.
+    const { data: hourTypes = [] } = useHourTypes()
+    const [chosenHourTypeId, setChosenHourTypeId] = useState<string | null>(null)
+    const hourTypeId = chosenHourTypeId ?? hourTypes.find((type) => type.isDefault)?.id ?? null
 
     // Derived state: toggle Date d'ouverture is ON when opensAt has a value
     const isScheduled = !!formData.opensAt
@@ -172,8 +182,10 @@ export const EventForm = forwardRef<EventFormRef, EventFormProps>(
         // Normaliser l'éditeur vide (ex: <p></p>) en chaîne vide avant soumission
         description: isRichTextEmpty(formData.description) ? '' : formData.description,
         opensAt: opensAtResult?.ok ? opensAtResult.instant : null,
+        // Valeur affichée envoyée telle quelle : le type vu est le type enregistré.
+        ...(hasSeveralHourTypes(hourTypes) && hourTypeId ? { hourTypeId } : {}),
       }
-    }, [validate, formData, opensAtResult])
+    }, [validate, formData, opensAtResult, hourTypes, hourTypeId])
 
     /**
      * Retourne les données actuelles du formulaire
@@ -229,6 +241,14 @@ export const EventForm = forwardRef<EventFormRef, EventFormProps>(
             resizable
           />
         </div>
+
+        <HourTypeField
+          idPrefix="event-create"
+          types={hourTypes}
+          value={hourTypeId}
+          onChange={(next) => setChosenHourTypeId(next)}
+          disabled={isSubmitting}
+        />
 
         {/* Champ Date d'ouverture des inscriptions - Story 18.2 */}
         <div className="space-y-3">

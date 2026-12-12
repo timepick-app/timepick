@@ -131,7 +131,7 @@ describe('ExerciseFormDialog', () => {
         expect.arrayContaining([
           ['admin', 'exercises'],
           ['me', 'exercises'],
-          ['me', 'slots'],
+          ['me', 'hours'],
         ]),
       ),
     )

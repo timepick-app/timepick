@@ -106,11 +106,11 @@ describe('bucketize', () => {
     expect(cumulative[cumulative.length - 1]).toBe(ts.length)
   })
 
-  it('un instant UTC est (été) tombe dans le bucket heure Paris attendu (14 h)', () => {
+  it('un instant UTC est (été) tombe dans le bucket heure Paris attendu (14:00)', () => {
     const buckets = bucketize([JUN12_1430_PARIS], 'hour')
     expect(buckets).toHaveLength(1)
     expect(buckets[0].key).toBe(Date.UTC(2026, 5, 12, 14))
-    expect(buckets[0].label).toMatch(/14\s*h/)
+    expect(buckets[0].label).toMatch(/14:00/)
   })
 
   it('semaine : ancre chaque bucket au lundi local', () => {
@@ -316,16 +316,16 @@ describe('toNaiveLocal', () => {
 })
 
 describe('formatage horaire (h sans espace)', () => {
-  it("tenmin : axe '14h10' ; complet '12 juin, 14h10'", () => {
+  it("tenmin : axe '14:10' ; complet '12 juin, 14:10'", () => {
     const k = Date.UTC(2026, 5, 12, 14, 10) // naïf-local 14:10 le 12 juin
-    expect(formatAxisTick(k, 'tenmin')).toBe('14h10')
-    expect(formatFull(k, 'tenmin')).toMatch(/^12\s+juin, 14h10$/)
+    expect(formatAxisTick(k, 'tenmin')).toBe('14:10')
+    expect(formatFull(k, 'tenmin')).toMatch(/^12\s+juin, 14:10$/)
   })
 
-  it("hour : axe '14h' ; complet '12 juin, 14h'", () => {
-    const k = Date.UTC(2026, 5, 12, 14, 0) // naïf-local 14h le 12 juin
-    expect(formatAxisTick(k, 'hour')).toBe('14h')
-    expect(formatFull(k, 'hour')).toMatch(/^12\s+juin, 14h$/)
+  it("hour : axe '14:00' ; complet '12 juin, 14:00'", () => {
+    const k = Date.UTC(2026, 5, 12, 14, 0) // naïf-local 14:00 le 12 juin
+    expect(formatAxisTick(k, 'hour')).toBe('14:00')
+    expect(formatFull(k, 'hour')).toMatch(/^12\s+juin, 14:00$/)
   })
 })
 
@@ -335,8 +335,8 @@ describe('formatWindowLabel', () => {
     expect(formatWindowLabel(Date.UTC(2026, 5, 22), Date.UTC(2026, 5, 23), 'hour')).toBe('lundi 22 juin')
   })
 
-  it("tenmin-gran (fenêtre ~1 h) → '22 juin, 14h–15h'", () => {
-    expect(formatWindowLabel(Date.UTC(2026, 5, 22, 14), Date.UTC(2026, 5, 22, 15), 'tenmin')).toBe('22 juin, 14h–15h')
+  it("tenmin-gran (fenêtre ~1 h) → '22 juin, 14:00–15:00'", () => {
+    expect(formatWindowLabel(Date.UTC(2026, 5, 22, 14), Date.UTC(2026, 5, 22, 15), 'tenmin')).toBe('22 juin, 14:00–15:00')
   })
 
   it("day-gran multi-jours, même mois → '15 – 21 juin'", () => {

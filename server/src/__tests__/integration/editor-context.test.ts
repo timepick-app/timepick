@@ -3,6 +3,7 @@ jest.mock('isomorphic-dompurify')
 
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { query } from '../../db'
 import { testServer } from '../helpers/test-server'
 import { seedShellPart } from '../../services/shell-parts.service'
@@ -29,7 +30,7 @@ describe('GET /api/admin/editor-context', () => {
 
   beforeAll(async () => {
     const adminUserId = await createTestAdmin()
-    adminToken = jwt.sign({ userId: adminUserId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    adminToken = jwt.sign({ ...sessionClaims(), userId: adminUserId, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
 
     await query(
       `INSERT INTO events (id, name, description)

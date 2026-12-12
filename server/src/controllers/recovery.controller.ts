@@ -1,20 +1,15 @@
 import { Request, Response } from 'express'
-import jwt from 'jsonwebtoken'
 import bcrypt from 'bcrypt'
 import { z } from 'zod'
 import { ERROR_CODES } from '@timepick/shared'
 import { query } from '../db'
 import { configService } from '../services/config.service'
+import { signSessionToken } from '../services/auth.service'
 import {
   BCRYPT_COST,
   RECOVERY_CODES_PER_BATCH,
   generateAndStoreCodes,
 } from '../services/recovery.service'
-
-const JWT_SECRET = process.env.JWT_SECRET!
-if (!JWT_SECRET) {
-  throw new Error('JWT_SECRET environment variable is required')
-}
 
 // Pre-computed padding hash. Generated synchronously at module load so the
 // constant-time compare loop on /emergency-login never has to hash-on-demand.
@@ -207,7 +202,7 @@ export async function constantTimeCompare(
   return matchIdx
 }
 
-// Fallback session TTL used when configService.getSessionTTL() throws. Keeps
+// Fallback session TTL used when configService.getSessionTTLFor('admin') throws. Keeps
 // the happy-path response shape identical to failure paths so a transient DB
 // outage doesn't create a status-code oracle on valid codes.
 const SESSION_TTL_FALLBACK_SECONDS = 2 * 60 * 60
@@ -222,9 +217,9 @@ export const emergencyLogin = async (req: Request, res: Response): Promise<void>
   // same failure mode and no timing/status oracle leaks from a config outage.
   let sessionTtl = SESSION_TTL_FALLBACK_SECONDS
   try {
-    sessionTtl = await configService.getSessionTTL()
+    sessionTtl = await configService.getSessionTTLFor('admin')
   } catch (ttlErr) {
-    console.error('[RecoveryController] getSessionTTL failed, using fallback:', ttlErr)
+    console.error('[RecoveryController] getSessionTTLFor failed, using fallback:', ttlErr)
   }
 
   try {
@@ -337,10 +332,10 @@ export const emergencyLogin = async (req: Request, res: Response): Promise<void>
     // 8. Issue emergency session JWT — `tv` (F-085) par parité avec les autres émetteurs
     // de token de session (auth.controller.ts) : sans lui, requireAuth le rejetterait
     // dès qu'un logout aurait fait tourner token_version.
-    const token = jwt.sign(
-      { userId: admin.id, role: 'admin', sessionType: 'emergency', tv: admin.token_version },
-      JWT_SECRET,
-      { expiresIn: sessionTtl }
+    // `kind: 'session'` + `sat` (AD-9) via le seul émetteur de jetons de session.
+    const { token } = signSessionToken(
+      { userId: admin.id, role: 'admin', sessionType: 'emergency', tv: admin.token_version, sat: Math.floor(Date.now() / 1000) },
+      sessionTtl,
     )
 
     // 9. Audit success (best-effort)

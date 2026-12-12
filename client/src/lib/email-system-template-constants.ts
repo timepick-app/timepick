@@ -27,7 +27,7 @@ export const SYSTEM_TEMPLATE_VARIABLES: Record<
   SystemTemplateKey,
   readonly string[]
 > = {
-  magic_link_login: ['user_first_name', 'user_last_name', 'user_full_name', 'magic_link', 'expiration_date'],
+  magic_link_login: ['user_first_name', 'user_last_name', 'user_full_name', 'magic_link', 'expiration_date', 'member_space_url'],
   reservation_confirmation: [
     'user_first_name',
     'user_last_name',
@@ -36,14 +36,15 @@ export const SYSTEM_TEMPLATE_VARIABLES: Record<
     'slot_date',
     'slot_time',
     'calendar_url',
+    'member_space_url',
   ],
-  account_created: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url'],
-  cancellation_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'cancellation_reason', 'calendar_url'],
-  role_promoted: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url'],
-  role_demoted: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url'],
-  unregistration_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'calendar_url'],
-  attendance_absent: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'login_url'],
-  attendance_restored: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'login_url'],
+  account_created: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url', 'member_space_url'],
+  cancellation_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'cancellation_reason', 'calendar_url', 'member_space_url'],
+  role_promoted: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url', 'member_space_url'],
+  role_demoted: ['user_first_name', 'user_last_name', 'user_full_name', 'member_space_url'],
+  unregistration_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'calendar_url', 'member_space_url'],
+  attendance_absent: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'member_space_url'],
+  attendance_restored: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'member_space_url'],
 } as const
 
 export const SYSTEM_TEMPLATE_CRITICAL_VARIABLES: Record<

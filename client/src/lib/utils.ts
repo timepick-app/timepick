@@ -2,7 +2,8 @@ import { clsx, type ClassValue } from 'clsx'
 import { extendTailwindMerge } from 'tailwind-merge'
 import { differenceInMinutes } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { addOrgDays, formatOrgDay, formatOrgInstant, orgDaysBetween, orgSlotDays, type OrgDay } from './orgTime'
+import { formatMinutes } from './formatMinutes'
+import { addOrgDays, formatOrgDay, formatOrgInstant, formatOrgTime, orgDaysBetween, orgSlotDays, type OrgDay } from './orgTime'
 
 /**
  * Custom tailwind-merge with extended class groups
@@ -85,14 +86,14 @@ export const cn = (...inputs: ClassValue[]) => {
 }
 
 /**
- * Formate une plage horaire au format français compact (ex: "22h00 → 23h00 | 0/3")
- * Utilise le séparateur 'h' à la française au lieu des deux-points
+ * Formate une plage horaire compacte (ex: "22:00 → 23:00 | 0/3"), horaires
+ * en notation `formatOrgTime`.
  *
  * @param startTime - Date de début ISO 8601
  * @param endTime - Date de fin ISO 8601
  * @param currentBookings - Nombre de réservations actuelles (optionnel)
  * @param capacity - Capacité totale (optionnel)
- * @returns Chaîne formatée (ex: "22h00 → 23h00 | 0/3" ou "22h00 → 23h00" sans capacité)
+ * @returns Chaîne formatée (ex: "22:00 → 23:00 | 0/3" ou "22:00 → 23:00" sans capacité)
  */
 export function formatTimeRangeFrench(
   startTime: string,
@@ -100,7 +101,7 @@ export function formatTimeRangeFrench(
   currentBookings?: number,
   capacity?: number
 ): string {
-  const timeRange = `${formatOrgInstant(startTime, 'HH\'h\'mm', { locale: fr })} → ${formatOrgInstant(endTime, 'HH\'h\'mm', { locale: fr })}`
+  const timeRange = `${formatOrgTime(startTime)} → ${formatOrgTime(endTime)}`
 
   if (currentBookings !== undefined && capacity !== undefined) {
     return `${timeRange} | ${currentBookings}/${capacity}`
@@ -112,7 +113,7 @@ export function formatTimeRangeFrench(
 /**
  * Vérifie si un créneau est dans le passé
  * Un créneau est considéré comme passé quand l'heure actuelle est après l'heure de DÉBUT du créneau
- * Ex: Un créneau de 22h00-23h00 est passé à 22h01
+ * Ex: Un créneau de 22:00-23:00 est passé à 22:01
  *
  * @param slot - Le créneau à vérifier
  * @returns true si le créneau est dans le passé, false sinon
@@ -121,31 +122,6 @@ export function isSlotPast(slot: { startTime: string }): boolean {
   const slotStart = new Date(slot.startTime)
   const now = new Date()
   return slotStart < now
-}
-
-/**
- * Formate une durée en heures et minutes au format français
- * Affiche toujours les heures, même pour les durées inférieures à 1 heure
- *
- * @param startTime - Date de début ISO 8601
- * @param endTime - Date de fin ISO 8601
- * @returns Durée formatée (ex: "2h00", "1h30", "0h15")
- *
- * Exemples:
- * - 2h00 → 2 heures
- * - 1h30 → 1 heure 30 minutes
- * - 0h15 → 15 minutes (toujours affiché en format heures)
- */
-function formatDurationFrench(startTime: string, endTime: string): string {
-  const start = new Date(startTime)
-  const end = new Date(endTime)
-  const totalMinutes = differenceInMinutes(end, start)
-
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-
-  // Toujours afficher les heures, avec minutes sur 2 chiffres
-  return `${hours}h${minutes.toString().padStart(2, '0')}`
 }
 
 /**
@@ -215,7 +191,7 @@ export function formatPeriodCompact(periodStart: string | null, periodEnd: strin
  * Indique si un créneau s'étend sur plusieurs jours civils de l'organisation.
  *
  * Compare le premier et le dernier jour occupés (`orgSlotDays`, AD-7) : une fin
- * à 00h00 pile n'occupe pas le lendemain (20h → 00h reste d'un seul jour).
+ * à 00:00 pile n'occupe pas le lendemain (20:00 → 00:00 reste d'un seul jour).
  * Ne JAMAIS comparer des jours UTC bruts (`.toISOString().slice(0,10)`).
  *
  * @param startISO - Instant de début (ISO 8601 à décalage)
@@ -231,44 +207,44 @@ export function isMultiDaySlot(startISO: string, endISO: string): boolean {
  * Formateur canonique de plage de créneau (source unique, réutilisée par le
  * formulaire, le tooltip, la fenêtre d'inscription et les e-mails).
  *
- * - Même jour → format compact « 09h00 → 11h00 » (cohérent avec
- *   `formatTimeRangeFrench`, locale fr).
- * - Multi-jours → format long « du <jour d MMM HHhmm> au <jour d MMM HHhmm> ».
+ * - Même jour → format compact « 09:00 → 11:00 » (cohérent avec
+ *   `formatTimeRangeFrench`).
+ * - Multi-jours → format long « du <jour d MMM HH:mm> au <jour d MMM HH:mm> ».
  *
  * @param startISO - Instant de début (ISO 8601 à décalage)
  * @param endISO - Instant de fin (ISO 8601 à décalage)
  */
 export function formatSlotRange(startISO: string, endISO: string): string {
   if (!isMultiDaySlot(startISO, endISO)) {
-    return `${formatOrgInstant(startISO, 'HH\'h\'mm', { locale: fr })} → ${formatOrgInstant(endISO, 'HH\'h\'mm', { locale: fr })}`
+    return formatTimeRangeFrench(startISO, endISO)
   }
 
-  const longFormat = 'eee d MMM HH\'h\'mm'
+  const longFormat = 'eee d MMM HH:mm'
   return `du ${formatOrgInstant(startISO, longFormat, { locale: fr })} au ${formatOrgInstant(endISO, longFormat, { locale: fr })}`
 }
 
 /**
  * Variante COMPACTE de `formatSlotRange`, dédiée à la **barre de calendrier**
  * multi-jours où la largeur de cellule est contrainte : la forme longue
- * « du <jour de semaine> d MMM HHhmm au … » déborde systématiquement et finit
+ * « du <jour de semaine> d MMM HH:mm au … » déborde systématiquement et finit
  * en ellipsis. On retire le jour de semaine et le « du … au … » au profit d'une
- * flèche : « 13 juin 14h00 → 15 juin 14h00 ». La forme longue (jours de semaine
+ * flèche : « 13 juin 14:00 → 15 juin 14:00 ». La forme longue (jours de semaine
  * inclus) reste portée par le tooltip / les cartes / les dialogues, qui ne sont
  * pas contraints en largeur — d'où un formateur dédié plutôt qu'une mutation du
  * canonique `formatSlotRange`.
  *
- * - Même jour → identique à `formatSlotRange` (« 09h00 → 11h00 »).
- * - Multi-jours → « d MMM HHhmm → d MMM HHhmm » (sans jour de semaine).
+ * - Même jour → identique à `formatSlotRange` (« 09:00 → 11:00 »).
+ * - Multi-jours → « d MMM HH:mm → d MMM HH:mm » (sans jour de semaine).
  *
  * @param startISO - Instant de début (ISO 8601 à décalage)
  * @param endISO - Instant de fin (ISO 8601 à décalage)
  */
 export function formatSlotRangeCompact(startISO: string, endISO: string): string {
   if (!isMultiDaySlot(startISO, endISO)) {
-    return `${formatOrgInstant(startISO, 'HH\'h\'mm', { locale: fr })} → ${formatOrgInstant(endISO, 'HH\'h\'mm', { locale: fr })}`
+    return formatTimeRangeFrench(startISO, endISO)
   }
 
-  const compactFormat = 'd MMM HH\'h\'mm'
+  const compactFormat = 'd MMM HH:mm'
   return `${formatOrgInstant(startISO, compactFormat, { locale: fr })} → ${formatOrgInstant(endISO, compactFormat, { locale: fr })}`
 }
 
@@ -289,8 +265,7 @@ export function getAllDayExclusiveEnd(startISO: string, endISO: string): OrgDay 
 /**
  * Libellé de durée multi-jours-aware.
  *
- * - Même jour → durée horaire compacte (réutilise `formatDurationFrench`,
- *   ex. « 2h30 »).
+ * - Même jour → durée `formatMinutes` (ex. « 2h30 », « 2h »).
  * - Multi-jours → nombre de jours occupés de l'organisation **inclusifs**
  *   « N jours » (ex. 15→17 mars = « 3 jours » ; AD-7, fin à minuit exclue).
  *
@@ -300,7 +275,7 @@ export function getAllDayExclusiveEnd(startISO: string, endISO: string): OrgDay 
 export function formatSlotDuration(startISO: string, endISO: string): string {
   const { first, last } = orgSlotDays(startISO, endISO)
   if (first === last) {
-    return formatDurationFrench(startISO, endISO)
+    return formatMinutes(differenceInMinutes(new Date(endISO), new Date(startISO)))
   }
   return `${orgDaysBetween(first, last) + 1} jours`
 }

@@ -41,6 +41,7 @@ describe('useEventSlots', () => {
       updatedAt: '2026-01-20T10:00:00.000Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     },
     {
       id: 'slot-2',
@@ -54,6 +55,7 @@ describe('useEventSlots', () => {
       updatedAt: '2026-01-20T10:00:00.000Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     },
     {
       id: 'slot-3',
@@ -67,6 +69,7 @@ describe('useEventSlots', () => {
       updatedAt: '2026-01-20T10:00:00.000Z',
       cancelledAt: null,
       cancellationReason: null,
+      hourTypeId: null,
     }
   ]
 
@@ -189,9 +192,9 @@ describe('useEventSlots', () => {
       const titles = result.current.events.map(e => e.title)
 
       // Expected format: "HHhMM → HHhMM | X/Y" (French format with 'h' separator + arrow)
-      expect(titles[0]).toMatch(/\d{2}h\d{2} → \d{2}h\d{2} \| 0\/5/)
+      expect(titles[0]).toMatch(/\d{2}:\d{2} → \d{2}:\d{2} \| 0\/5/)
       // Check that times are present (may vary by timezone)
-      expect(titles[0]).toMatch(/\d{2}h\d{2}/)
+      expect(titles[0]).toMatch(/\d{2}:\d{2}/)
     })
 
     it('should set status to "available" for slots with no bookings', () => {
@@ -327,6 +330,7 @@ describe('useEventSlots', () => {
         updatedAt: '2026-01-20T10:00:00.000Z',
         cancelledAt: null,
         cancellationReason: null,
+        hourTypeId: null,
       }
       mockUseAdminSlots.mockReturnValue({
         slots: [multiDay],
@@ -392,6 +396,7 @@ describe('useEventSlots', () => {
           updatedAt: '2026-01-20T10:00:00.000Z',
           cancelledAt: null,
           cancellationReason: null,
+          hourTypeId: null,
         }
         mockUseAdminSlots.mockReturnValue({
           slots: [utcTrap],
@@ -429,6 +434,7 @@ describe('useEventSlots', () => {
           updatedAt: '2026-01-20T10:00:00.000Z',
           cancelledAt: null,
           cancellationReason: null,
+          hourTypeId: null,
         }
         mockUseAdminSlots.mockReturnValue({
           slots: [multiDay],
@@ -524,6 +530,7 @@ describe('useEventSlots', () => {
         updatedAt: '2026-01-20T10:00:00.000Z',
         cancelledAt: null,
         cancellationReason: null,
+        hourTypeId: null,
       }
 
       mockUseAdminSlots.mockReturnValue({
@@ -555,7 +562,7 @@ describe('useEventSlots', () => {
 
       // Title must contain hours in French "h" separator format (HHhMM → HHhMM | X/Y)
       const title = result.current.events[0].title
-      expect(title).toMatch(/\d{2}h\d{2} → \d{2}h\d{2}/)
+      expect(title).toMatch(/\d{2}:\d{2} → \d{2}:\d{2}/)
     })
   })
 })

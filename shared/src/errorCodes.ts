@@ -46,6 +46,16 @@ export const ERROR_CODES = {
    * voir son état actuel. »
    */
   BOOKING_NOT_ACCOUNTABLE: 'BOOKING_NOT_ACCOUNTABLE',
+  /**
+   * Création d'un créneau dont le début est dans le passé : refusée, la saisie
+   * reste à l'écran. La modification d'un créneau existant n'est pas concernée.
+   */
+  SLOT_START_IN_PAST: 'SLOT_START_IN_PAST',
+  /**
+   * Envoi d'invitations refusé : l'événement n'a aucun créneau, aucun créneau
+   * à venir, ou est terminé. Rien n'est parti ; le message dit quoi ajouter.
+   */
+  INVITATIONS_NOT_SENDABLE: 'INVITATIONS_NOT_SENDABLE',
   /** Créneau annulé par un admin : plus modifiable. */
   SLOT_CANCELLED: 'SLOT_CANCELLED',
   /** Annulation demandée sur un créneau déjà annulé. */
@@ -56,6 +66,12 @@ export const ERROR_CODES = {
   BOOKING_NOT_OPEN: 'BOOKING_NOT_OPEN',
   /** Défaut de `ConflictError` quand l'appelant n'a pas nommé son conflit. */
   CONFLICT: 'CONFLICT',
+  /**
+   * Heure déclarée chevauchant une autre heure du membre (heure déclarée ou
+   * créneau réalisé). `details` porte l'heure en conflit (`HourEntryConflict`) :
+   * le client l'affiche sous les champs Début et Fin.
+   */
+  HOUR_ENTRY_OVERLAP: 'HOUR_ENTRY_OVERLAP',
 
   // --- Ressources absentes --------------------------------------------------
   /**
@@ -74,6 +90,13 @@ export const ERROR_CODES = {
   USER_NOT_FOUND: 'USER_NOT_FOUND',
   /** Exercice (heures & présences) supprimé entre-temps ou identifiant inconnu. */
   EXERCISE_NOT_FOUND: 'EXERCISE_NOT_FOUND',
+  /** Type d'heures supprimé entre-temps ou identifiant inconnu (remplaçant compris). */
+  HOUR_TYPE_NOT_FOUND: 'HOUR_TYPE_NOT_FOUND',
+  /**
+   * Heure déclarée supprimée entre-temps, inconnue, d'un autre membre ou
+   * d'identifiant mal formé (jamais distingués : on ne révèle pas la ligne d'un autre).
+   */
+  HOUR_ENTRY_NOT_FOUND: 'HOUR_ENTRY_NOT_FOUND',
   /** Utilisateur non rattaché à l'événement visé (`event_users`). */
   USER_NOT_INVITED: 'USER_NOT_INVITED',
   TEMPLATE_NOT_FOUND: 'TEMPLATE_NOT_FOUND',
@@ -100,6 +123,15 @@ export const ERROR_CODES = {
    * par la redirection vers `/login?reason=session_expired`.
    */
   SESSION_INVALID: 'SESSION_INVALID',
+  /**
+   * La session a été fermée côté serveur alors que le jeton est encore
+   * valable : « Déconnecter partout », changement de rôle (version de jeton
+   * incrémentée) ou compte supprimé. Comme `SESSION_INVALID`, jamais en liste
+   * blanche : il ne sert qu'à choisir le motif de la page de connexion
+   * (`/login?reason=session_revoked`, « Votre session a été fermée »), distinct
+   * d'une expiration.
+   */
+  SESSION_REVOKED: 'SESSION_REVOKED',
   /** Session valide, mais la route exige le rôle admin. */
   ADMIN_ONLY: 'ADMIN_ONLY',
   /** Membre authentifié qui n'est pas invité sur cet événement. */
@@ -126,6 +158,16 @@ export const ERROR_CODES = {
   EVENT_NAME_TAKEN: 'EVENT_NAME_TAKEN',
   /** Événement sans nom : la publication est refusée tant qu'il n'en a pas. */
   EVENT_NAME_REQUIRED: 'EVENT_NAME_REQUIRED',
+  /** Nom de type d'heures déjà pris (casse et espaces de bord ignorés). */
+  HOUR_TYPE_NAME_TAKEN: 'HOUR_TYPE_NAME_TAKEN',
+  /** Code court de type d'heures déjà pris (casse et espaces de bord ignorés). */
+  HOUR_TYPE_CODE_TAKEN: 'HOUR_TYPE_CODE_TAKEN',
+  /** Suppression d'un type utilisé sans type de remplacement. */
+  HOUR_TYPE_IN_USE: 'HOUR_TYPE_IN_USE',
+  /** Suppression du type par défaut, même inutilisé, sans type de remplacement. */
+  HOUR_TYPE_DEFAULT_NEEDS_REPLACEMENT: 'HOUR_TYPE_DEFAULT_NEEDS_REPLACEMENT',
+  /** Suppression du dernier type d'heures : il en faut au moins un. */
+  HOUR_TYPE_LAST: 'HOUR_TYPE_LAST',
 
   // --- Requête refusée à cause de ce qu'elle contient -----------------------
   /** Corps de mise à jour sans aucun champ modifiable. */
@@ -156,6 +198,15 @@ export const ERROR_CODES = {
    * proposé par TimePick. Choisissez-en un dans la liste. »
    */
   TIMEZONE_NOT_ALLOWED: 'TIMEZONE_NOT_ALLOWED',
+  /** Heure déclarée dont la fin n'est pas encore passée : on déclare des heures faites. */
+  HOUR_ENTRY_NOT_ENDED: 'HOUR_ENTRY_NOT_ENDED',
+  /** Heure déclarée commençant plus de 10 ans dans le passé (faute de frappe probable). */
+  HOUR_ENTRY_TOO_OLD: 'HOUR_ENTRY_TOO_OLD',
+  /**
+   * Événement rattaché à une heure déclarée qui n'est pas publié, ou où le
+   * membre n'est pas invité (inconnu compris).
+   */
+  EVENT_NOT_ATTACHABLE: 'EVENT_NOT_ATTACHABLE',
 
   // --- Débit ----------------------------------------------------------------
   /** Message dynamique (« patienter N secondes »), non reproductible côté client. */

@@ -317,3 +317,157 @@ describe('Migration 006 — Email Refactoring (E1.S1)', () => {
     })
   })
 })
+
+// Migration 053 — libellés par destination et lien « Mon espace » stylé (D6).
+// Inverse exact, pour reconstruire l'état d'avant 053 depuis l'état courant.
+const OLD_LINK_STYLE = 'style="display:inline-block;padding:6px 0">Mon espace</a>'
+const NEW_LINK_STYLE = 'style="display:inline-block;padding:6px 0;color:#333333;text-decoration:underline">Mon espace</a>'
+const BUTTONS_053 = [
+  ['{{magic_link}}', 'Me connecter'],
+  ['{{member_space_url}}', 'Mon espace'],
+  ['{{login_url}}', 'Ouvrir la page de connexion'],
+] as const
+const button = (href: string, label: string) => `<mj-button href="${href}" font-weight="bold" padding="20px 0">${label}</mj-button>`
+const before053 = (body: string) =>
+  BUTTONS_053.reduce(
+    (acc, [href, label]) => acc.split(button(href, label)).join(button(href, 'Accéder à mon espace')),
+    body.split(NEW_LINK_STYLE).join(OLD_LINK_STYLE),
+  )
+
+// Migration 052 — lien « Mon espace » (story 29.10, AD-10). La base de test a
+// déjà joué 052 puis 053 : on reconstruit l'état d'avant 052 (053 défaite, lien
+// retiré, boutons rendus à {{login_url}}), on personnalise quelques lignes,
+// puis on rejoue le SQL ; le résultat attendu est l'état d'avant 053.
+describe('Migration 052 — lien « Mon espace » dans les e-mails membres', () => {
+  const MIGRATION_052_SQL = fs.readFileSync(
+    path.resolve(__dirname, '../../migrations/052_member_space_link.sql'),
+    'utf8',
+  )
+  const LINK = '<mj-text align="center" padding-top="0" padding-bottom="16px"><a href="{{member_space_url}}" style="display:inline-block;padding:6px 0">Mon espace</a></mj-text>'
+  const before052 = (body: string) =>
+    body
+      .split(`\n    ${LINK}`).join('')
+      .split(LINK).join('')
+      .split('<mj-button href="{{member_space_url}}"').join('<mj-button href="{{login_url}}"')
+
+  type Row = { template_key: string; body_mjml: string; default_body_mjml: string; subject: string | null }
+  let snapshot: Row[] = []
+  const byKey = (rows: Row[]) => Object.fromEntries(rows.map((r) => [r.template_key, r]))
+  const readRows = async () =>
+    byKey((await query<Row>(`SELECT template_key, body_mjml, default_body_mjml, subject FROM email_templates`)).rows)
+
+  beforeAll(async () => {
+    snapshot = (await query<Row>(`SELECT template_key, body_mjml, default_body_mjml, subject FROM email_templates`)).rows
+  })
+
+  afterAll(async () => {
+    for (const r of snapshot) {
+      await query(
+        `UPDATE email_templates SET body_mjml = $2, default_body_mjml = $3, subject = $4 WHERE template_key = $1`,
+        [r.template_key, r.body_mjml, r.default_body_mjml, r.subject],
+      )
+    }
+  })
+
+  it("met à jour les modèles d'usine, préserve les personnalisations et ne touche ni la connexion ni la promotion", async () => {
+    const pre053 = snapshot.map((r) => ({ ...r, body_mjml: before053(r.body_mjml), default_body_mjml: before053(r.default_body_mjml) }))
+    const factory = byKey(pre053)
+    for (const r of pre053) {
+      const pre = before052(r.default_body_mjml)
+      await query(
+        `UPDATE email_templates SET body_mjml = $2, default_body_mjml = $2, subject = NULL WHERE template_key = $1`,
+        [r.template_key, pre],
+      )
+    }
+    const customInvitation = before052(factory.invitation.default_body_mjml).replace('Bonjour', 'Salut')
+    await query(`UPDATE email_templates SET body_mjml = $1 WHERE template_key = 'invitation'`, [customInvitation])
+    const customIntro = (body: string) => body.replace(/(<!-- INTRO:START -->\s*<mj-text[^>]*>)[\s\S]*?(<\/mj-text>)/, '$1Accroche maison$2')
+    await query(`UPDATE email_templates SET body_mjml = $1 WHERE template_key = 'cancellation_confirmation'`, [
+      customIntro(before052(factory.cancellation_confirmation.default_body_mjml)),
+    ])
+    await query(`UPDATE email_templates SET subject = 'Objet maison' WHERE template_key = 'reservation_confirmation'`)
+
+    await query(MIGRATION_052_SQL)
+    // Rejouée : aucun lien en double (la restauration des tests la rejoue).
+    await query(MIGRATION_052_SQL)
+    const after = await readRows()
+
+    // Versions d'usine : toutes égales au contenu d'usine d'avant 053.
+    for (const r of pre053) {
+      expect({ key: r.template_key, def: after[r.template_key].default_body_mjml }).toEqual({ key: r.template_key, def: r.default_body_mjml })
+    }
+    // Corps encore d'usine (objet seul personnalisé compris) : migrés.
+    for (const key of ['reservation_confirmation', 'account_created', 'unregistration_confirmation', 'slot_modification', 'role_demoted', 'attendance_absent', 'attendance_restored']) {
+      expect({ key, body: after[key].body_mjml }).toEqual({ key, body: factory[key].default_body_mjml })
+      expect(after[key].body_mjml).toContain('href="{{member_space_url}}"')
+    }
+    expect(after.reservation_confirmation.subject).toBe('Objet maison')
+    // Invitation personnalisée : intacte.
+    expect(after.invitation.body_mjml).toBe(customInvitation)
+    // Modèle système personnalisé : accroche conservée, partie figée migrée.
+    expect(after.cancellation_confirmation.body_mjml).toBe(customIntro(factory.cancellation_confirmation.default_body_mjml))
+    // Exclus : identiques et sans lien vers l'espace.
+    for (const key of ['magic_link_login', 'role_promoted']) {
+      expect(after[key].body_mjml).toBe(factory[key].default_body_mjml)
+      expect(after[key].body_mjml).not.toContain('member_space_url')
+    }
+  })
+})
+
+describe('Migration 053 — un libellé par destination, lien « Mon espace » à l’encre', () => {
+  const MIGRATION_053_SQL = fs.readFileSync(
+    path.resolve(__dirname, '../../migrations/053_email_link_labels.sql'),
+    'utf8',
+  )
+  type Row = { template_key: string; body_mjml: string; default_body_mjml: string }
+  let snapshot: Row[] = []
+  const byKey = (rows: Row[]) => Object.fromEntries(rows.map((r) => [r.template_key, r]))
+
+  beforeAll(async () => {
+    snapshot = (await query<Row>(`SELECT template_key, body_mjml, default_body_mjml FROM email_templates`)).rows
+  })
+
+  afterAll(async () => {
+    for (const r of snapshot) {
+      await query(`UPDATE email_templates SET body_mjml = $2, default_body_mjml = $3 WHERE template_key = $1`, [
+        r.template_key,
+        r.body_mjml,
+        r.default_body_mjml,
+      ])
+    }
+  })
+
+  it("renomme les boutons selon leur destination, stylise le lien, respecte les corps libres personnalisés", async () => {
+    const factory = byKey(snapshot)
+    for (const r of snapshot) {
+      const pre = before053(r.default_body_mjml)
+      await query(`UPDATE email_templates SET body_mjml = $2, default_body_mjml = $2 WHERE template_key = $1`, [r.template_key, pre])
+    }
+    // Invitation personnalisée (corps libre) : jamais modifiée.
+    const customInvitation = before053(factory.invitation.default_body_mjml).replace('Bonjour', 'Salut')
+    await query(`UPDATE email_templates SET body_mjml = $1 WHERE template_key = 'invitation'`, [customInvitation])
+    // Modèle système à accroche personnalisée : partie figée migrée, accroche conservée.
+    const customIntro = (body: string) => body.replace(/(<!-- INTRO:START -->\s*<mj-text[^>]*>)[\s\S]*?(<\/mj-text>)/, '$1Accroche maison$2')
+    await query(`UPDATE email_templates SET body_mjml = $1 WHERE template_key = 'attendance_absent'`, [
+      customIntro(before053(factory.attendance_absent.default_body_mjml)),
+    ])
+
+    await query(MIGRATION_053_SQL)
+    await query(MIGRATION_053_SQL) // idempotente
+    const after = byKey((await query<Row>(`SELECT template_key, body_mjml, default_body_mjml FROM email_templates`)).rows)
+
+    for (const r of snapshot) {
+      expect({ key: r.template_key, def: after[r.template_key].default_body_mjml }).toEqual({ key: r.template_key, def: r.default_body_mjml })
+      expect(after[r.template_key].default_body_mjml).not.toContain('Accéder à mon espace')
+    }
+    for (const key of Object.keys(factory).filter((k) => !['invitation', 'attendance_absent'].includes(k))) {
+      expect({ key, body: after[key].body_mjml }).toEqual({ key, body: factory[key].default_body_mjml })
+    }
+    expect(after.invitation.body_mjml).toBe(customInvitation)
+    expect(after.attendance_absent.body_mjml).toBe(customIntro(factory.attendance_absent.default_body_mjml))
+    expect(after.magic_link_login.body_mjml).toContain(button('{{magic_link}}', 'Me connecter'))
+    expect(after.role_promoted.body_mjml).toContain(button('{{login_url}}', 'Ouvrir la page de connexion'))
+    expect(after.role_demoted.body_mjml).toContain(button('{{member_space_url}}', 'Mon espace'))
+    expect(after.reservation_confirmation.body_mjml).toContain(NEW_LINK_STYLE)
+  })
+})

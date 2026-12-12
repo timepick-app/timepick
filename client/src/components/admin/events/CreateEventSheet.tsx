@@ -47,6 +47,7 @@ export function CreateEventSheet({ open, onOpenChange }: CreateEventSheetProps) 
         description: data.description,
         // Instant ISO produit par EventForm (`orgInstantOf`, fuseau de l'organisation).
         opensAt: data.opensAt,
+        hourTypeId: data.hourTypeId,
       })
     } catch (err) {
       const error = err as ApiErrorEnvelope

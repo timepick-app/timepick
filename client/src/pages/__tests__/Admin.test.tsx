@@ -72,7 +72,7 @@ vi.mock('@/components/admin/dashboard/EventList', () => ({
 
 const ev = (o: Partial<Event> = {}): Event => ({
   id: 'e1', name: 'Test', description: null, isPublished: true, opensAt: null,
-  hasCustomInvitation: false, createdAt: '2026-01-01', updatedAt: '2026-01-01',
+  hasCustomInvitation: false, hourTypeId: 'hour-type-default', createdAt: '2026-01-01', updatedAt: '2026-01-01',
   periodStart: null, periodEnd: null, ...o,
 })
 const st = (o: Partial<EventStats> = {}): EventStats => ({

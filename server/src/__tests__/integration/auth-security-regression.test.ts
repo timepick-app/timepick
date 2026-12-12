@@ -13,6 +13,7 @@
  */
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import { sessionClaims } from '../helpers/auth'
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,7 +38,7 @@ const createTestUser = async (overrides: { email?: string; role?: string } = {})
 
 const sessionToken = (userId: string, role: string, tv: number, expOffset = 7200) =>
   jwt.sign(
-    { userId, role, tv, exp: Math.floor(Date.now() / 1000) + expOffset },
+    { ...sessionClaims(), userId, role, tv, exp: Math.floor(Date.now() / 1000) + expOffset },
     JWT_SECRET
   );
 
@@ -239,7 +240,8 @@ describe('Régression sécurité — session auth (pentest timepick-local)', () 
         .post('/api/auth/refresh')
         .set('Authorization', `Bearer ${oldToken}`);
       expect(afterOld.status).toBe(401);
-      expect(afterOld.body.code).toBe('SESSION_INVALID');
+      // Session fermée côté serveur, jeton encore valable : motif distinct d'une expiration.
+      expect(afterOld.body.code).toBe('SESSION_REVOKED');
 
       // Un login frais (tv à jour, lu en DB après logout) fonctionne
       const dbRow = await pool.query('SELECT token_version FROM users WHERE id = $1', [user.id]);
@@ -266,7 +268,31 @@ describe('Régression sécurité — session auth (pentest timepick-local)', () 
         .set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(401);
+      expect(res.body.code).toBe('SESSION_REVOKED');
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // AD-9 — seul un jeton de session (kind: 'session') ouvre une route protégée.
+  // -------------------------------------------------------------------------
+  describe('AD-9 — lien magique présenté comme session', () => {
+    it('un lien magique non consommé en Bearer sur /api/me/events ⇒ 401', async () => {
+      const user = await createTestUser();
+      const { generateMagicLink } = await import('../../services/auth.service');
+      const { link } = await generateMagicLink({ userId: user.id, ttl: 3600 });
+      const token = new URL(link).searchParams.get('token')!;
+
+      const res = await request(testServer()).get('/api/me/events').set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(401);
       expect(res.body.code).toBe('SESSION_INVALID');
+    });
+
+    it('le même compte avec un jeton de session ⇒ 200 (le refus tient au type de jeton)', async () => {
+      const user = await createTestUser();
+      const res = await request(testServer())
+        .get('/api/me/events')
+        .set('Authorization', `Bearer ${sessionToken(user.id, user.role, user.token_version)}`);
+      expect(res.status).toBe(200);
     });
   });
 });

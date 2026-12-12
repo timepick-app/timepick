@@ -137,9 +137,9 @@ function enumerateKeys(minKey: number, maxKey: number, granularity: Granularity)
 function labelFor(key: number, granularity: Granularity): string {
   switch (granularity) {
     case 'tenmin':
-      return tenminLabel(key) // "14h10"
+      return tenminLabel(key) // "14:10"
     case 'hour':
-      return hourLabel(key) // "14h"
+      return hourLabel(key) // "14:00"
     case 'day':
       return dayLabel(key) // "ven. 12"
     case 'week':
@@ -152,9 +152,9 @@ function labelFor(key: number, granularity: Granularity): string {
 function fullLabelFor(key: number, granularity: Granularity): string {
   switch (granularity) {
     case 'tenmin':
-      return `${dayMonth(key)}, ${tenminLabel(key)}` // "12 juin, 14h10"
+      return `${dayMonth(key)}, ${tenminLabel(key)}` // "12 juin, 14:10"
     case 'hour':
-      return `${dayMonth(key)}, ${hourLabel(key)}` // "12 juin, 14h"
+      return `${dayMonth(key)}, ${hourLabel(key)}` // "12 juin, 14:00"
     case 'day':
       return dayFull(key) // "vendredi 12 juin"
     case 'week':
@@ -246,15 +246,15 @@ function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n)
 }
 
-/** "14h10" pour une clé naïve-local (10 min). */
+/** "14:10" pour une clé naïve-local (10 min) — notation des horaires de l'app. */
 function tenminLabel(key: number): string {
   const d = new Date(key)
-  return `${pad2(d.getUTCHours())}h${pad2(d.getUTCMinutes())}`
+  return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`
 }
 
-/** "14h" pour une clé naïve-local (heure pleine). */
+/** "14:00" pour une clé naïve-local (heure pleine). */
 function hourLabel(key: number): string {
-  return `${pad2(new Date(key).getUTCHours())}h`
+  return `${pad2(new Date(key).getUTCHours())}:00`
 }
 
 // --- Modèle fenêtre / preset / granularité (contrat « Lib client ») ----------
@@ -571,12 +571,12 @@ export function ticksForWindow(from: number, to: number, granularity: Granularit
   return all.filter((_, i) => i % stride === 0)
 }
 
-/** Libellé d'axe court FR pour une position naïve-local (ex. '14h10', '14h', 'lun. 22'). */
+/** Libellé d'axe court FR pour une position naïve-local (ex. '14:10', '14:00', 'lun. 22'). */
 export function formatAxisTick(naiveMs: number, granularity: Granularity): string {
   return labelFor(floorNaiveKey(naiveMs, granularity), granularity)
 }
 
-/** Libellé complet FR pour une position naïve-local (ex. '12 juin, 14h10'). */
+/** Libellé complet FR pour une position naïve-local (ex. '12 juin, 14:10'). */
 export function formatFull(naiveMs: number, granularity: Granularity): string {
   return fullLabelFor(floorNaiveKey(naiveMs, granularity), granularity)
 }
@@ -604,7 +604,7 @@ export function bucketDurationLabel(granularity: Granularity): string {
 /**
  * UN libellé humain pour la fenêtre visible (affiché une seule fois sous le
  * brush). La granularité correspond à la largeur de la fenêtre (cf.
- * `granularityForSpan`) : tenmin (~1 h) → « 22 juin, 14h–15h » ; hour (~1 j) →
+ * `granularityForSpan`) : tenmin (~1 h) → « 22 juin, 14:00–15:00 » ; hour (~1 j) →
  * « lundi 22 juin » ; day/week/month (multi-jours) → « 15 – 21 juin ».
  */
 export function formatWindowLabel(from: number, to: number, granularity: Granularity): string {

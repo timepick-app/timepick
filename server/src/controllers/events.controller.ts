@@ -36,6 +36,10 @@ export const createEvent = async (req: Request, res: Response): Promise<void> =>
       res.status(400).json({ error: formatZodError(error), code: ERROR_CODES.VALIDATION_ERROR })
       return
     }
+    if (error instanceof NotFoundError) {
+      res.status(404).json({ error: error.message, code: error.code })
+      return
+    }
     // Détecter la violation de contrainte unique (nom d'événement dupliqué)
     if (isUniqueConstraintError(error)) {
       res.status(409).json({ error: 'Un événement avec ce nom existe déjà. Choisissez un autre nom.', code: ERROR_CODES.EVENT_NAME_TAKEN })

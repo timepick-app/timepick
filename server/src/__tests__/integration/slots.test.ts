@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import * as emailService from '../../services/email-send.service'
@@ -12,7 +13,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
  * Helper pour générer un token valide
  */
 function generateToken(userId: string, role: string = 'user'): string {
-  return jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: '1h' })
+  return jwt.sign({ ...sessionClaims(), userId, role }, JWT_SECRET, { expiresIn: '1h' })
 }
 
 /**
@@ -195,7 +196,7 @@ describe('Slots API - Integration Tests', () => {
       expect(res.status).toBe(403)
     })
 
-    it('retourne 400 si date dans le passé', async () => {
+    it('retourne 400 SLOT_START_IN_PAST si le début est dans le passé', async () => {
       const yesterday = new Date()
       yesterday.setDate(yesterday.getDate() - 1)
 
@@ -209,7 +210,10 @@ describe('Slots API - Integration Tests', () => {
         })
 
       expect(res.status).toBe(400)
-      expect(res.body.error).toMatch(/futur/i)
+      expect(res.body.code).toBe('SLOT_START_IN_PAST')
+      expect(res.body.error).toMatch(/commence dans le passé/)
+      const created = await query('SELECT 1 FROM slots WHERE event_id = $1 AND start_time = $2', [eventId, yesterday])
+      expect(created.rowCount).toBe(0)
     })
 
     it.each([

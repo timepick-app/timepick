@@ -1,5 +1,6 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import pool from '../../db/pool'
 import * as emailService from '../../services/email-send.service'
@@ -50,7 +51,7 @@ describe('Booking authorization regressions (F-002, F-020, F-021)', () => {
       ON CONFLICT (email) DO UPDATE SET role = 'admin'
       RETURNING id
     `)
-    adminToken = jwt.sign({ userId: admin.rows[0].id, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
+    adminToken = jwt.sign({ ...sessionClaims(), userId: admin.rows[0].id, role: 'admin' }, JWT_SECRET, { expiresIn: '1h' })
 
     const member = await pool.query(`
       INSERT INTO users (email, first_name, role)
@@ -59,7 +60,7 @@ describe('Booking authorization regressions (F-002, F-020, F-021)', () => {
       RETURNING id
     `)
     memberUserId = member.rows[0].id
-    memberToken = jwt.sign({ userId: memberUserId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+    memberToken = jwt.sign({ ...sessionClaims(), userId: memberUserId, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
     const outsider = await pool.query(`
       INSERT INTO users (email, first_name, role)
@@ -67,7 +68,7 @@ describe('Booking authorization regressions (F-002, F-020, F-021)', () => {
       ON CONFLICT (email) DO UPDATE SET role = 'user'
       RETURNING id
     `)
-    outsiderToken = jwt.sign({ userId: outsider.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
+    outsiderToken = jwt.sign({ ...sessionClaims(), userId: outsider.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' })
 
     // F-021 (volet dépublication) : membre légitime (event_users), event dépublié.
     const draftEvent = await pool.query(`

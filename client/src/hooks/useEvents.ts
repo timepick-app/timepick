@@ -3,6 +3,7 @@ import api from '../services/api'
 import { toast } from 'sonner'
 import type { User } from '@/types/user'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import { invalidateReclassifiedHours } from '@/hooks/useHours'
 
 import type { Event, CreateEventInput, UpdateEventInput } from '@/types/event'
 export type { Event, CreateEventInput, UpdateEventInput }
@@ -75,7 +76,9 @@ export const useUpdateEvent = (options?: UseUpdateEventOptions) => {
       const { data: responseData } = await api.put(`/admin/events/${eventId}`, data)
       return responseData.data as Event
     },
-    onSuccess: (updatedEvent) => {
+    onSuccess: (updatedEvent, { data }) => {
+      // Type changé : les réservations des créneaux qui le suivent changent de type.
+      if (data.hourTypeId !== undefined) invalidateReclassifiedHours(queryClient)
       // Invalider la liste des événements
       queryClient.invalidateQueries({ queryKey: ['events'] })
       // Invalider les détails de l'événement pour que EventFormPage reçoive les nouvelles valeurs

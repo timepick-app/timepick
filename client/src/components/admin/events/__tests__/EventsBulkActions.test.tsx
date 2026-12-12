@@ -24,7 +24,14 @@ interface ImpactResponse {
 
 /** Réponse de `GET /admin/hours/impact`. */
 const impactResponse = (minutes: number, bookings: number): ImpactResponse => ({
-  data: { data: { realized: { minutes, hours: Math.round((minutes / 60) * 100) / 100 }, bookings } },
+  data: {
+    data: {
+      hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }],
+      realized: [{ hourTypeId: 'ht-1', total: { minutes, hours: Math.round((minutes / 60) * 100) / 100 } }],
+      bookings,
+      entries: 0,
+    },
+  },
 })
 
 const event = (id: string): EventTableRow => ({
@@ -34,6 +41,7 @@ const event = (id: string): EventTableRow => ({
   isPublished: true,
   opensAt: null,
   hasCustomInvitation: false,
+  hourTypeId: 'hour-type-default',
   periodStart: null,
   periodEnd: null,
   createdAt: '2026-01-01T00:00:00Z',
@@ -86,7 +94,7 @@ describe('EventsBulkActions — avertissement d’heures réalisées (FR78)', ()
 
     const dialog = await openDialog()
 
-    expect(await within(dialog).findByText('82 h 40 réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+    expect(await within(dialog).findByText('82h40')).toBeInTheDocument()
     expect(within(dialog).getByText(/8 participations passées ne compteront plus/)).toBeInTheDocument()
     expect(apiGet).toHaveBeenCalledWith('/admin/hours/impact', { params: { eventIds: 'e1,e2' } })
   })
@@ -109,12 +117,12 @@ describe('EventsBulkActions — avertissement d’heures réalisées (FR78)', ()
     const dialog = await openDialog()
     const confirm = within(dialog).getByRole('button', { name: 'Supprimer' })
     expect(confirm).toBeDisabled()
-    expect(within(dialog).getByText('Vérification des heures réalisées concernées…')).toBeInTheDocument()
+    expect(within(dialog).getByText('Vérification des heures concernées…')).toBeInTheDocument()
     fireEvent.click(confirm)
     expect(mockMutate).not.toHaveBeenCalled()
 
     pending.resolve(impactResponse(300, 1))
-    expect(await within(dialog).findByText('5 h réalisées disparaîtront des exercices concernés')).toBeInTheDocument()
+    expect(await within(dialog).findByText('5h')).toBeInTheDocument()
     await waitFor(() => expect(confirm).toBeEnabled())
     expect(mockMutate).not.toHaveBeenCalled()
 

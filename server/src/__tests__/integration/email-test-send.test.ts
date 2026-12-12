@@ -13,6 +13,7 @@ jest.mock('../../services/email.service', () => {
 
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { sessionClaims } from '../helpers/auth'
 import { query } from '../../db'
 import * as queryMod from '../../db/query'
 import { testServer } from '../helpers/test-server'
@@ -39,7 +40,7 @@ describe('Email test-send API', () => {
       [adminEmail, 'Test Admin', 'admin'],
     )
     adminUserId = userResult.rows[0].id
-    adminToken = jwt.sign({ userId: adminUserId, role: 'admin' }, JWT_SECRET, {
+    adminToken = jwt.sign({ ...sessionClaims(), userId: adminUserId, role: 'admin' }, JWT_SECRET, {
       expiresIn: '1h',
     })
 
