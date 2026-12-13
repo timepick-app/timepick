@@ -9,6 +9,11 @@ export const textareaMeta: ComponentMeta = {
   sizes: [],
   guidelines: [
     {
+      rule: "Signaler une erreur de validation par `aria-invalid` (et `aria-describedby` vers le message `role=\"alert\"`) : la bordure passe en `border-destructive` et l'anneau de focus en `ring-destructive`, sans classe ajoutée à la main",
+      correct: '<Textarea id="x" aria-invalid={!!error} aria-describedby={error ? "x-error" : undefined} />\n{error && <p id="x-error" role="alert" className="text-xs text-destructive">{error}</p>}',
+      wrong: '<Textarea id="x" className={error ? "border-red-500" : ""} /> // couleur brute, rien pour les lecteurs d\'écran',
+    },
+    {
       rule: "Toujours associer un `<Label htmlFor=\"...\">` à chaque `<Textarea id=\"...\">` (a11y, click-to-focus, lecteurs d'écran)",
       correct:
         '<Label htmlFor="event-description">Description</Label>\n<Textarea id="event-description" value={...} onChange={...} />',

@@ -15,7 +15,6 @@ import { useDeleteMemberHourEntry, useMemberHourEntrySource, useMemberHoursDetai
 import { useMyHourTypes } from '@/hooks/useMyHours'
 import { useUsers } from '@/hooks/useUsers'
 import { hourEntryRemovalText } from '@/lib/hourTypes'
-import { orgToday, type OrgDay } from '@/lib/orgTime'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 
 /** Membre dont l'administrateur gère les heures. */
@@ -205,8 +204,6 @@ function ListView({
   hidden: boolean
 }) {
   const data = detail.data
-  // Exercice futur : une heure ajoutée (fin passée) tomberait dans un autre exercice, hors de ce panneau.
-  const notStarted = exercise !== null && (exercise.startsOn as OrgDay) > orgToday()
   let content: React.ReactNode
   if (detail.isPending) {
     content = (
@@ -225,7 +222,7 @@ function ListView({
   } else if (data.items.length === 0) {
     content = (
       <Typography variant="body" color="muted">
-        {notStarted ? "Cet exercice n'a pas encore commencé : aucune heure n'y est comptée pour l'instant." : 'Aucune heure sur cet exercice.'}
+        Aucune heure sur cet exercice.
       </Typography>
     )
   } else {
@@ -254,19 +251,8 @@ function ListView({
         </SheetHeader>
       )}
       <div className={BODY_CLASS}>{content}</div>
-      {/* Motif du blocage : frère qui précède le pied (R11). */}
-      {notStarted && (
-        <p id="member-hours-add-reason" className="text-xs text-muted-foreground">
-          Cet exercice n&apos;a pas encore commencé : on n&apos;y ajoute pas d&apos;heures faites.
-        </p>
-      )}
       <SheetFooter className="max-sm:[&>button]:flex-1">
-        <Button
-          ref={addRef}
-          onClick={() => show({ kind: 'form' })}
-          disabled={notStarted}
-          aria-describedby={notStarted ? 'member-hours-add-reason' : undefined}
-        >
+        <Button ref={addRef} onClick={() => show({ kind: 'form' })}>
           Ajouter des heures
         </Button>
       </SheetFooter>

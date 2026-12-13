@@ -727,7 +727,7 @@ describe('CalendarView', () => {
       render(<CalendarView slots={mockSlots} calendarViewMode="week" />)
       const availableContent = screen.getByTestId('event-content-available')
       expect(availableContent.textContent).toContain('2/5')
-      // Format aligné admin : « HHhMM → HHhMM | inscrits/capacité » (tâches 51-52).
+      // Format aligné admin : « HH:MM → HH:MM | inscrits/capacité » (tâches 51-52).
       expect(availableContent.textContent).toMatch(/\d{2}:\d{2} → \d{2}:\d{2} \| 2\/5/)
     })
 

@@ -425,6 +425,9 @@ describe('SlotEditDialog', () => {
       expect(submit).toBeDisabled()
       expect(submit).toHaveAttribute('aria-describedby', expect.stringContaining('edit-start-past'))
       expect(screen.getByText(/Le début est déjà passé/)).toBeInTheDocument()
+      // Le champ lui-même porte l'erreur, et le motif est annoncé.
+      expect(screen.getByLabelText('Date et heure de début')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('alert')).toHaveTextContent(/Le début est déjà passé/)
     })
 
     it('création : le sélecteur de date refuse les jours passés ; en modification ils restent choisissables', async () => {

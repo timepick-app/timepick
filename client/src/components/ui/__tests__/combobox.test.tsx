@@ -129,6 +129,24 @@ describe('Combobox', () => {
     expect(screen.getByRole('group', { name: 'Passés' })).toBeInTheDocument()
   })
 
+  it('garde l’ordre d’origine des groupes pendant la recherche, même si le meilleur résultat est dans le dernier', async () => {
+    const user = userEvent.setup()
+    render(
+      <Harness
+        options={[
+          { value: 'a', label: 'Ancien gala', group: 'En cours et à venir' },
+          { value: 'c', label: 'Gala de l’an dernier', group: 'Passés' },
+        ]}
+      />
+    )
+    // « ga » : le meilleur rang (préfixe) est dans « Passés », le dernier groupe.
+    await user.type(await openWith(user), 'ga')
+    await waitFor(() => expect(optionNames()).toEqual(['Ancien gala', 'Gala de l’an dernier']))
+    const upcoming = screen.getByRole('group', { name: 'En cours et à venir' })
+    const past = screen.getByRole('group', { name: 'Passés' })
+    expect(upcoming.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('annonce « Aucun résultat. » quand rien ne correspond, ou le texte fourni', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<Harness />)

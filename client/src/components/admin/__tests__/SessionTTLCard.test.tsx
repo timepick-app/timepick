@@ -43,6 +43,7 @@ describe('SessionTTLCard', () => {
     ['0', 'La session membre doit durer entre 1 et 90 jours pour enregistrer.'],
     ['91', 'La session membre doit durer entre 1 et 90 jours pour enregistrer.'],
     ['', 'Saisissez un nombre entier pour la session membre.'],
+    ['1.5', 'Saisissez un nombre entier pour la session membre.'],
   ])('session membre « %s » jours ⇒ bouton bloqué, motif affiché avant lui et rattaché', async (value, reason) => {
     renderCard()
     await waitFor(() => expect(memberField()).toHaveValue(14))
@@ -59,6 +60,7 @@ describe('SessionTTLCard', () => {
     ['0', 'La durée doit être comprise entre 1 et 90 jours.'],
     ['91', 'La durée doit être comprise entre 1 et 90 jours.'],
     ['', 'Saisissez un nombre entier.'],
+    ['1.5', 'Saisissez un nombre entier.'],
   ])('session membre « %s » ⇒ champ aria-invalid, message sous le champ et relié (E1)', async (value, message) => {
     renderCard()
     await waitFor(() => expect(memberField()).toHaveValue(14))

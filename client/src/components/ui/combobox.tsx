@@ -138,7 +138,13 @@ export function Combobox({
       .filter(({ rank }) => rank !== -1)
       // Tri stable : à rang égal, l'ordre de la liste est conservé.
       .sort((a, b) => a.rank - b.rank)
+    // Ordre des groupes = celui de la liste d'origine, jamais celui du classement.
     const byGroup = new Map<string, ComboboxOption[]>()
+    const matching = new Set(ranked.map(({ option }) => option.group ?? ""))
+    for (const option of options) {
+      const key = option.group ?? ""
+      if (matching.has(key) && !byGroup.has(key)) byGroup.set(key, [])
+    }
     for (const { option } of ranked) {
       const key = option.group ?? ""
       const items = byGroup.get(key)

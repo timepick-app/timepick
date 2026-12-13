@@ -110,8 +110,8 @@ export const ERROR_CODES = {
    */
   UNAUTHORIZED: 'UNAUTHORIZED',
   /**
-   * La session ne tient plus : en-tête absent, jeton expiré ou illisible,
-   * utilisateur disparu. C'est le verdict du **middleware** d'authentification,
+   * La session ne tient plus : en-tête absent, jeton expiré ou illisible.
+   * (Utilisateur supprimé, version de jeton périmée : voir `SESSION_REVOKED`.) C'est le verdict du **middleware** d'authentification,
    * pas d'un contrôleur — ses messages (« Token expiré », « Token invalide »)
    * sont écrits pour un journal, jamais pour un écran.
    *

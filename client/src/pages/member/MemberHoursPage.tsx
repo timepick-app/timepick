@@ -66,6 +66,7 @@ export function MemberHoursPage() {
   const [eventFilter, setEventFilter] = useState(ALL)
   const [typeFilter, setTypeFilter] = useState(ALL)
 
+  const notStarted = Boolean(data?.exercise && (data.exercise.startsOn as OrgDay) > orgToday())
   const items = useMemo(() => data?.items ?? [], [data])
   const events = useMemo(() => eventOptions(items), [items])
   const hourTypes = data?.hourTypes ?? []
@@ -119,20 +120,19 @@ export function MemberHoursPage() {
             <Skeleton className="h-96 w-full" />
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center gap-4 py-8">
-              {/* Exercice pas encore commencé : une déclaration (fin passée) ne peut pas y tomber, pas de bouton inopérant. */}
-              {data.exercise && (data.exercise.startsOn as OrgDay) > orgToday() ? (
-                <Typography variant="body" color="muted" className="text-center">
-                  Cet exercice n&apos;a pas encore commencé : aucune heure ne peut y être déclarée pour l&apos;instant.
+              <Typography variant="body" color="muted">
+                Aucune heure sur cet exercice.
+              </Typography>
+              {/* Exercice pas encore commencé : une déclaration (datée d'aujourd'hui) n'y compterait pas,
+                  donc pas de second bouton ; « Déclarer des heures » de l'en-tête reste l'action. */}
+              {notStarted ? (
+                <Typography variant="body-sm" color="muted" className="text-center">
+                  Cet exercice n'a pas encore commencé : aucune heure n'y est encore comptée.
                 </Typography>
               ) : (
-                <>
-                  <Typography variant="body" color="muted">
-                    Aucune heure sur cet exercice.
-                  </Typography>
-                  <Button variant="outline" onClick={() => openHourEntryForm()}>
-                    Déclarer des heures
-                  </Button>
-                </>
+                <Button variant="outline" onClick={() => openHourEntryForm()}>
+                  Déclarer des heures
+                </Button>
               )}
             </div>
           ) : (

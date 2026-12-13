@@ -29,7 +29,7 @@ const CANCELLED_CLASS_NAMES = ['bg-gray-100', 'border-gray-300', 'text-gray-500'
 interface SlotClassNameOptions {
   /** Créneau annulé (soft-delete) — prime sur le statut de disponibilité. */
   isCancelled?: boolean
-  /** Créneau passé — ajoute le modificateur `slot-past` (opacité réduite). */
+  /** Créneau passé — ajoute le modificateur `slot-past` (fond voilé, texte à pleine opacité). */
   isPast?: boolean
 }
 

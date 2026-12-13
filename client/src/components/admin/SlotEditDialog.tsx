@@ -505,12 +505,12 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
                   disabled={cancelled}
                   compact
                   aria-label="Date et heure de début"
-                  aria-invalid={!!startError || undefined}
+                  aria-invalid={!!startError || startInPast || undefined}
                   aria-describedby={[startError && 'edit-start-error', startInPast && 'edit-start-past', hoursNoteId].filter(Boolean).join(' ') || undefined}
-                  className={cn(startError && 'border-destructive focus-visible:ring-destructive')}
+                  className={cn((startError || startInPast) && 'border-destructive focus-visible:ring-destructive')}
                 />
                 {startInPast && (
-                  <p id="edit-start-past" className="text-xs text-destructive">
+                  <p id="edit-start-past" role="alert" className="text-xs text-destructive">
                     Le début est déjà passé : choisissez une heure à venir.
                   </p>
                 )}

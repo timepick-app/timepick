@@ -12,6 +12,11 @@ export const inputMeta: ComponentMeta = {
   ],
   guidelines: [
     {
+      rule: "Signaler une erreur de validation par `aria-invalid` (et `aria-describedby` vers le message `role=\"alert\"`) : la bordure passe en `border-destructive` et l'anneau de focus en `ring-destructive`, sans classe ajoutée à la main",
+      correct: '<Input id="x" aria-invalid={!!error} aria-describedby={error ? "x-error" : undefined} />\n{error && <p id="x-error" role="alert" className="text-xs text-destructive">{error}</p>}',
+      wrong: '<Input id="x" className={error ? "border-red-500" : ""} /> // couleur brute, rien pour les lecteurs d\'écran',
+    },
+    {
       rule: 'Toujours associer un `<Label htmlFor="...">` à chaque `<Input id="...">` (a11y, click-to-focus, lecteurs d\'écran)',
       correct:
         '<Label htmlFor="smtp-host">Hôte SMTP</Label>\n<Input id="smtp-host" type="text" value={...} onChange={...} />',

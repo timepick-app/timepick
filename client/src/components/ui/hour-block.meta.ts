@@ -6,9 +6,9 @@ export const hourBlockMeta: ComponentMeta = {
   summary:
     "Bloc d'une heure dans le calendrier de Mes heures, rendu dans l'élément de l'événement FullCalendar (`eventContent`) qui garde le rôle, le focus et le clic. Couleur **du type**, jamais une couleur fixe : fond teinté du type (15 % de sa couleur sur la carte, la même teinte que le badge de type de `CategoryDot`) et filet gauche de 3 px de la couleur du type — **plein** pour un créneau réalisé, **en pointillés** pour une heure déclarée. Une absence est neutre : fond `--muted` à 50 %, texte `--muted-foreground`, filet gris plein, mention « Absent » écrite par l'appelant, aucune opacité sur le texte. Le contenu (pastille à code en multi-types, horaire, titre, « Absent ») est fourni par l'appelant ; le bloc remplit la hauteur de l'événement. Contrastes calculés (texte ≥ 4,5:1 sur chaque fond, filet ≥ 3:1 sur la carte et sur la teinte) par `__tests__/categoryColorContrast.test.ts`.",
   variants: [
-    { name: 'booking', description: 'Créneau réalisé : teinte du type, filet gauche plein de la couleur du type', cssHint: 'border-l-[3px] border-solid' },
-    { name: 'entry', description: 'Heure déclarée : même teinte, filet gauche en pointillés', cssHint: 'border-l-[3px] border-dashed' },
-    { name: 'absent', description: 'Absence : fond `--muted` à 50 %, texte `--muted-foreground`, filet gris plein', cssHint: 'bg-muted/50 text-muted-foreground' },
+    { name: 'booking', description: 'Créneau réalisé : teinte du type, filet gauche plein de la couleur du type', whenToUse: "Vue Mes heures : créneau réellement réalisé (réservation effectuée), dont l'origine est un créneau de l'événement.", cssHint: 'border-l-[3px] border-solid' },
+    { name: 'entry', description: 'Heure déclarée : même teinte, filet gauche en pointillés', whenToUse: "Vue Mes heures : heure déclarée à la main par le membre (saisie), pas issue d'un créneau.", cssHint: 'border-l-[3px] border-dashed' },
+    { name: 'absent', description: 'Absence : fond `--muted` à 50 %, texte `--muted-foreground`, filet gris plein', whenToUse: "Vue Mes heures : le membre était inscrit mais absent ; neutre, avec la mention « Absent » écrite par l'appelant.", cssHint: 'bg-muted/50 text-muted-foreground' },
   ],
   sizes: [],
   guidelines: [

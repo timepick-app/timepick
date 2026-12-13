@@ -31,6 +31,11 @@ export const convertToSeconds = (value: number, unit: TimeUnit): number => {
   }
 }
 
+/** Entier strict : « 1.5 », « 1e1 » ou « 2h » valent NaN (parseInt les tronquerait en silence). */
+export function parseWhole(value: string): number {
+  return /^\d+$/.test(value.trim()) ? Number(value) : NaN
+}
+
 export interface DurationConfig {
   defaultValue: number
   defaultUnit: TimeUnit

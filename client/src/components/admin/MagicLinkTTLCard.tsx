@@ -7,7 +7,7 @@ import {
   useMagicLinkConfig,
 } from '@/hooks/useMagicLinkConfig'
 import { useUpdateMagicLinkConfig, MAX_ADMIN_TTL, MAX_USER_TTL } from '@/hooks/useUpdateMagicLinkConfig'
-import { type DurationConfig, secondsToDisplay, convertToSeconds, type TimeUnit } from '@/lib/duration-utils'
+import { type DurationConfig, secondsToDisplay, convertToSeconds, parseWhole, type TimeUnit } from '@/lib/duration-utils'
 import { DurationField } from './DurationField'
 
 interface MagicLinkTTLCardProps {
@@ -58,14 +58,14 @@ export const MagicLinkTTLCard = ({ className = '' }: MagicLinkTTLCardProps) => {
     userVal: string,
     userUnt: TimeUnit
   ): string => {
-    const adminNum = parseInt(adminVal, 10)
-    const userNum = parseInt(userVal, 10)
+    const adminNum = parseWhole(adminVal)
+    const userNum = parseWhole(userVal)
 
-    if (adminVal === '' || isNaN(adminNum)) {
-      return 'Veuillez entrer un nombre valide pour la durée admin'
+    if (isNaN(adminNum)) {
+      return 'Saisissez un nombre entier pour la connexion administrateur.'
     }
-    if (userVal === '' || isNaN(userNum)) {
-      return 'Veuillez entrer un nombre valide pour la durée user'
+    if (isNaN(userNum)) {
+      return 'Saisissez un nombre entier pour la connexion membre.'
     }
 
     const adminSeconds = convertToSeconds(adminNum, adminUnt)
@@ -106,8 +106,8 @@ export const MagicLinkTTLCard = ({ className = '' }: MagicLinkTTLCardProps) => {
       return
     }
 
-    const adminTTL = convertToSeconds(parseInt(adminValue, 10), adminUnit)
-    const userTTL = convertToSeconds(parseInt(userValue, 10), userUnit)
+    const adminTTL = convertToSeconds(parseWhole(adminValue), adminUnit)
+    const userTTL = convertToSeconds(parseWhole(userValue), userUnit)
 
     updateConfig({
       adminTTL,
@@ -130,12 +130,15 @@ export const MagicLinkTTLCard = ({ className = '' }: MagicLinkTTLCardProps) => {
     }
   }
 
-  const parsedAdmin = parseInt(adminValue, 10)
-  const parsedUser = parseInt(userValue, 10)
+  // Un champ non entier compte comme une modification : son erreur et « Réinitialiser » restent visibles.
+  const parsedAdmin = parseWhole(adminValue)
+  const parsedUser = parseWhole(userValue)
+  const adminNotWhole = isNaN(parsedAdmin)
+  const userNotWhole = isNaN(parsedUser)
   const isDirty = magicLinkConfig != null
-    && !isNaN(parsedAdmin)
-    && !isNaN(parsedUser)
-    && (convertToSeconds(parsedAdmin, adminUnit) !== magicLinkConfig.adminTTL
+    && (adminNotWhole
+      || userNotWhole
+      || convertToSeconds(parsedAdmin, adminUnit) !== magicLinkConfig.adminTTL
       || convertToSeconds(parsedUser, userUnit) !== magicLinkConfig.userTTL)
 
   return (
@@ -174,7 +177,15 @@ export const MagicLinkTTLCard = ({ className = '' }: MagicLinkTTLCardProps) => {
               units={['minutes', 'hours', 'days']}
               onChange={handleAdminChange}
               disabled={isLoading || isPending}
+              invalid={adminNotWhole}
+              describedBy={adminNotWhole ? 'admin-ttl-error' : undefined}
             />
+
+            {adminNotWhole && (
+              <p id="admin-ttl-error" role="alert" className="text-xs text-destructive">
+                Saisissez un nombre entier.
+              </p>
+            )}
 
             <p className="text-xs text-muted-foreground">
               1min — 7 jours
@@ -191,7 +202,15 @@ export const MagicLinkTTLCard = ({ className = '' }: MagicLinkTTLCardProps) => {
               units={['minutes', 'hours', 'days']}
               onChange={handleUserChange}
               disabled={isLoading || isPending}
+              invalid={userNotWhole}
+              describedBy={userNotWhole ? 'user-ttl-error' : undefined}
             />
+
+            {userNotWhole && (
+              <p id="user-ttl-error" role="alert" className="text-xs text-destructive">
+                Saisissez un nombre entier.
+              </p>
+            )}
 
             <p className="text-xs text-muted-foreground">
               1min — 30 jours

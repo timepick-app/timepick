@@ -299,6 +299,15 @@ describe('MemberHoursPage', () => {
     expect(openHourEntryForm).toHaveBeenCalledWith()
   })
 
+  it('exercice pas encore commencé : explication sans second bouton « Déclarer des heures »', async () => {
+    hoursResponse = () => respond([ASSOCIATIVES], [], { ...EXERCISE, startsOn: '2099-09-01', endsOn: '2100-08-31' })
+    renderPage()
+
+    expect(await screen.findByText('Aucune heure sur cet exercice.')).toBeInTheDocument()
+    expect(screen.getByText("Cet exercice n'a pas encore commencé : aucune heure n'y est encore comptée.")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Déclarer des heures' })).not.toBeInTheDocument()
+  })
+
   it('échec de chargement : une seule bannière destructive', async () => {
     hoursResponse = () => 'error'
     renderPage()

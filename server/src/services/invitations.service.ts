@@ -77,7 +77,7 @@ export interface ResendInvitationResult {
  * (TTL fourni par l'appelant), envoie l'email, puis upsert l'invitation
  * (ON CONFLICT → renvoi, send_count++). clicked_at n'est JAMAIS touché (monotone).
  * Best-effort par destinataire : une erreur SMTP n'en bloque pas d'autres (allSettled).
- * NOTE : la garde d'éligibilité (NO_SLOTS/EVENT_ENDED) n'est PAS ici — c'est l'appelant
+ * NOTE : la garde d'éligibilité (NO_SLOTS/NO_UPCOMING_SLOTS/EVENT_ENDED) n'est PAS ici — c'est l'appelant
  * qui décide du TTL : sendInvitations passe par calculateInvitationTTL (garde active),
  * resendUnanswered par userTTL direct (pas de garde, comme resendInvitation unitaire).
  */
@@ -490,7 +490,7 @@ export const invitationsService = {
    * rétrograde JAMAIS la ligne en 'failed' et ne touche pas sent_at — elle reste 'sent'
    * à son sent_at d'origine, donc re-relançable et toujours comptée par le dashboard.
    * clicked_at n'est jamais réinitialisé (monotone). Comme resendInvitation unitaire,
-   * ne ré-applique PAS la garde d'éligibilité NO_SLOTS/EVENT_ENDED (TTL userTTL direct).
+   * ne ré-applique PAS la garde d'éligibilité NO_SLOTS/NO_UPCOMING_SLOTS/EVENT_ENDED (TTL userTTL direct).
    *
    * @returns { targeted, resent, failed } — targeted = cible (== compte dashboard),
    *          resent = envois réussis, failed = targeted - resent.
@@ -570,6 +570,9 @@ export const invitationsService = {
     }
 
     // Tous les créneaux sont terminés ou annulés : personne ne pourrait réserver.
+    // Testé AVANT EVENT_ENDED, délibérément : events."end" = MAX(slots.end_time)
+    // (trigger), donc un événement terminé n'a plus de créneau à venir et le motif
+    // actionnable (« ajoutez un créneau futur ») doit primer sur « terminé ».
     if (parseInt(eventData.upcoming_slot_count, 10) === 0) {
       return {
         canSend: false,

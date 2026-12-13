@@ -97,6 +97,18 @@ describe('invitationsService', () => {
       expect(result.errorMessage).toContain('Aucun créneau à venir')
     })
 
+    it('[P1] ended event with no upcoming slot returns NO_UPCOMING_SLOTS (actionable reason first)', async () => {
+      const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      mockQuery.mockResolvedValueOnce({
+        rows: [{ end: pastDate, slot_count: '3', upcoming_slot_count: '0' }]
+      })
+
+      const result = await invitationsService.validateEventForInvitations(eventId)
+
+      expect(result.canSend).toBe(false)
+      expect(result.errorCode).toBe('NO_UPCOMING_SLOTS')
+    })
+
     it('[P0] returns canSend: true for valid events with slots', async () => {
       const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days from now
       mockQuery.mockResolvedValueOnce({

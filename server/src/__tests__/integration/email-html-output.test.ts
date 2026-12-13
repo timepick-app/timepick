@@ -521,6 +521,7 @@ describe('renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0)', () => {
 
       // Variables substituées (aucun placeholder résiduel)
       expect(html).toContain(`href="${ADMIN_LINK}"`)
+      expect(html).toContain('Me connecter')
       expect(html).toContain(`Ce lien expire le ${EXPIRATION}.`)
       expect(html).not.toContain('{{')
     })

@@ -12,7 +12,7 @@ import {
   MIN_MEMBER_SESSION_TTL,
   MAX_MEMBER_SESSION_TTL,
 } from '@/hooks/useUpdateMagicLinkConfig'
-import { type DurationConfig, secondsToDisplay, convertToSeconds, type TimeUnit } from '@/lib/duration-utils'
+import { type DurationConfig, secondsToDisplay, convertToSeconds, parseWhole, type TimeUnit } from '@/lib/duration-utils'
 import { DurationField } from './DurationField'
 
 interface SessionTTLCardProps {
@@ -38,7 +38,7 @@ const MEMBER_SESSION_UNITS: TimeUnit[] = ['hours', 'days']
 
 /** Message E1 d'une durée (sous son champ), ou chaîne vide si elle est valide. */
 function durationError(value: string, unit: TimeUnit, config: DurationConfig, range: string): string {
-  const parsed = parseInt(value, 10)
+  const parsed = parseWhole(value)
   if (value === '' || isNaN(parsed)) return 'Saisissez un nombre entier.'
   const seconds = convertToSeconds(parsed, unit)
   return seconds < config.minSeconds || seconds > config.maxSeconds ? range : ''
@@ -54,7 +54,7 @@ function sessionReason(
   memberVal: string,
   memberUnit: TimeUnit,
 ): string {
-  const admin = parseInt(adminVal, 10)
+  const admin = parseWhole(adminVal)
   if (adminVal === '' || isNaN(admin)) {
     return 'Saisissez un nombre entier pour la session administrateur.'
   }
@@ -62,7 +62,7 @@ function sessionReason(
   if (adminSeconds < ADMIN_SESSION_CONFIG.minSeconds || adminSeconds > ADMIN_SESSION_CONFIG.maxSeconds) {
     return 'La session administrateur doit durer entre 5 minutes et 24 heures pour enregistrer.'
   }
-  const member = parseInt(memberVal, 10)
+  const member = parseWhole(memberVal)
   if (memberVal === '' || isNaN(member)) {
     return 'Saisissez un nombre entier pour la session membre.'
   }
@@ -124,14 +124,14 @@ export const SessionTTLCard = ({ className = '' }: SessionTTLCardProps) => {
     updateConfig({
       adminTTL: magicLinkConfig.adminTTL,
       userTTL: magicLinkConfig.userTTL,
-      sessionTTL: convertToSeconds(parseInt(adminValue, 10), adminUnit),
-      memberSessionTTL: convertToSeconds(parseInt(memberValue, 10), memberUnit),
+      sessionTTL: convertToSeconds(parseWhole(adminValue), adminUnit),
+      memberSessionTTL: convertToSeconds(parseWhole(memberValue), memberUnit),
     })
   }
 
   // Un champ vidé compte comme une modification : « Réinitialiser » reste disponible.
-  const parsedAdmin = parseInt(adminValue, 10)
-  const parsedMember = parseInt(memberValue, 10)
+  const parsedAdmin = parseWhole(adminValue)
+  const parsedMember = parseWhole(memberValue)
   const isDirty = magicLinkConfig != null
     && (isNaN(parsedAdmin)
       || isNaN(parsedMember)

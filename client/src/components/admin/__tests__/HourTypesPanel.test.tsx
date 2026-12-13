@@ -292,9 +292,11 @@ describe('HourTypesPanel', () => {
     expect(save).toHaveAccessibleDescription('Saisissez la couleur personnalisée au format #RRGGBB.')
 
     await user.clear(hex)
-    await user.type(hex, '#A1B2C3') // code à l'encre, 8,8:1 : pas d'avertissement
+    await user.type(hex, '#A1B2C3') // code à l'encre lisible (8,8:1), mais teinte claire : la pastille se détache peu du fond blanc
     expect(save).toBeEnabled()
     expect(within(dialog).queryByText(/peu lisible/)).not.toBeInTheDocument()
+    const fillWarning = within(dialog).getByText(/se détachera peu du fond blanc/)
+    expect(hex).toHaveAccessibleDescription(fillWarning.textContent!)
 
     await user.clear(hex)
     await user.type(hex, '#777777') // meilleur contraste 4,48:1

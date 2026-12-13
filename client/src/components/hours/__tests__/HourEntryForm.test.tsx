@@ -550,7 +550,8 @@ describe('HourEntryForm — type supprimé ailleurs, compteur du commentaire (sm
       types = [ASSOCIATIVES, FORMATION]
       throw { response: { status: 404, data: { code: 'HOUR_TYPE_NOT_FOUND', error: "Ce type d'heures n'existe plus." } } }
     })
-    const { user, dialog } = await openForm({ start: '09:00' })
+    const { user, dialog, queryClient } = await openForm({ start: '09:00' })
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
     expect(within(dialog).getByRole('radio', { name: 'Extra' })).toBeChecked()
 
     await user.click(save(dialog))
@@ -558,6 +559,12 @@ describe('HourEntryForm — type supprimé ailleurs, compteur du commentaire (sm
     expect(within(dialog).queryByRole('radio', { name: 'Extra' })).toBeNull()
     for (const radio of within(dialog).getAllByRole('radio')) expect(radio).not.toBeChecked()
     expect(blockingReason(dialog)).toBe("Choisissez un type d'heures.")
+    // « Enregistrer » se désactive : le focus va au premier type restant, pas à la page.
+    expect(within(dialog).getByRole('radio', { name: 'Associatives' })).toHaveFocus()
+    // Les heures du type supprimé ont été reclassées : totaux et légendes sont relus.
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(
+      expect.arrayContaining([['me', 'hours'], ['me', 'hour-entries', 'last']]),
+    )
     expect(toastError).not.toHaveBeenCalled()
 
     await user.click(within(dialog).getByRole('radio', { name: 'Formation' }))
@@ -709,5 +716,106 @@ describe('HourEntryForm — duplication (story 29.7)', () => {
     await user.click(screen.getByRole('button', { name: 'Dupliquer' }))
     const dialog = await screen.findByRole('dialog', { name: 'Déclarer des heures' })
     expect(within(dialog).getByRole('combobox', { name: 'Événement (facultatif)' })).toHaveTextContent('Aucun événement')
+  })
+})
+
+describe('HourEntryForm — focus après suppression (P18)', () => {
+  const SECOND: MyHoursEntryItem = { ...ENTRY, id: 'h-2' }
+
+  function Rows({ items }: { items: MyHoursEntryItem[] }) {
+    const { requestDelete, open } = useHourEntryForm()
+    return (
+      <>
+        {items.map((item) => (
+          <button key={item.id} data-hour-entry-actions onClick={() => requestDelete(item)}>
+            {`Actions ${item.id}`}
+          </button>
+        ))}
+        <button data-hour-entry-declare onClick={() => open()}>
+          Déclarer des heures
+        </button>
+      </>
+    )
+  }
+
+  async function deleteRow(items: MyHoursEntryItem[], row: string) {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <HourEntryFormProvider>
+          <Rows items={items} />
+        </HourEntryFormProvider>
+      </QueryClientProvider>,
+    )
+    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(3))
+    await user.click(screen.getByRole('button', { name: row }))
+    const confirm = await screen.findByRole('alertdialog', { name: 'Supprimer cette déclaration ?' })
+    await user.click(within(confirm).getByRole('button', { name: 'Supprimer' }))
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  }
+
+  const outcomes = {
+    'suppression réussie': () => apiDelete.mockResolvedValue({}),
+    'déjà supprimée (404)': () =>
+      apiDelete.mockRejectedValue({ response: { status: 404, data: { error: 'Déjà supprimée.', code: 'HOUR_ENTRY_NOT_FOUND' } } }),
+  }
+
+  it.each(Object.entries(outcomes))('%s : le focus passe au ⋯ de la ligne suivante', async (_label, arrange) => {
+    arrange()
+    await deleteRow([ENTRY, SECOND], 'Actions h-1')
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Actions h-2' })).toHaveFocus())
+  })
+
+  it.each(Object.entries(outcomes))('%s : plus aucune ligne après, le focus va à « Déclarer des heures »', async (_label, arrange) => {
+    arrange()
+    await deleteRow([ENTRY], 'Actions h-1')
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Déclarer des heures' })).toHaveFocus())
+  })
+})
+
+describe('HourEntryForm — type refusé, liste relue en échec (P2)', () => {
+  it('404 HOUR_TYPE_NOT_FOUND : le type refusé quitte la sélection sans attendre la relecture, même si elle échoue', async () => {
+    const EXTRA: HourType = { id: 't-x', name: 'Extra', code: 'X', color: 'rose', isDefault: false }
+    types = [ASSOCIATIVES, FORMATION, EXTRA]
+    last = { hourTypeId: 't-x', durationMinutes: 60 }
+    apiPost.mockImplementation(async () => {
+      apiGet.mockImplementation(async (url: string) => {
+        if (url === '/me/hour-types') throw { response: { status: 500, data: {} } }
+        return { data: { data: url === '/me/hour-entries/last' ? last : events } }
+      })
+      throw { response: { status: 404, data: { code: 'HOUR_TYPE_NOT_FOUND', error: "Ce type d'heures n'existe plus." } } }
+    })
+    const { user, dialog } = await openForm({ start: '09:00' })
+    expect(within(dialog).getByRole('radio', { name: 'Extra' })).toBeChecked()
+
+    await user.click(save(dialog))
+    await vi.waitFor(() => expect(within(dialog).getByText('Le type choisi a été supprimé, choisissez-en un autre.')).toBeInTheDocument())
+    expect(within(dialog).queryByRole('radio', { name: 'Extra' })).toBeNull()
+    for (const radio of within(dialog).getAllByRole('radio')) expect(radio).not.toBeChecked()
+    expect(save(dialog)).toBeDisabled()
+  })
+
+  it('second refus avec relecture toujours en échec : le premier type refusé ne revient pas', async () => {
+    const EXTRA: HourType = { id: 't-x', name: 'Extra', code: 'X', color: 'rose', isDefault: false }
+    const AUTRE: HourType = { id: 't-y', name: 'Autre', code: 'Y', color: 'amber', isDefault: false }
+    types = [ASSOCIATIVES, FORMATION, EXTRA, AUTRE]
+    last = { hourTypeId: 't-x', durationMinutes: 60 }
+    apiPost.mockImplementation(async () => {
+      apiGet.mockImplementation(async (url: string) => {
+        if (url === '/me/hour-types') throw { response: { status: 500, data: {} } }
+        return { data: { data: url === '/me/hour-entries/last' ? last : events } }
+      })
+      throw { response: { status: 404, data: { code: 'HOUR_TYPE_NOT_FOUND', error: "Ce type d'heures n'existe plus." } } }
+    })
+    const { user, dialog } = await openForm({ start: '09:00' })
+
+    await user.click(save(dialog))
+    await vi.waitFor(() => expect(within(dialog).queryByRole('radio', { name: 'Extra' })).toBeNull())
+    await user.click(within(dialog).getByRole('radio', { name: 'Autre' }))
+    await user.click(save(dialog))
+    await vi.waitFor(() => expect(within(dialog).queryByRole('radio', { name: 'Autre' })).toBeNull())
+    expect(within(dialog).queryByRole('radio', { name: 'Extra' })).toBeNull()
+    expect(within(dialog).getAllByRole('radio')).toHaveLength(2)
   })
 })

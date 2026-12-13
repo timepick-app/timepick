@@ -17,7 +17,7 @@ import { SheetFooter } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { TimePicker } from '@/components/ui/time-picker'
 import { Typography } from '@/components/ui/typography'
-import { MY_HOUR_TYPES_KEY, useMyHourTypes, type HourEntrySource } from '@/hooks/useMyHours'
+import { MY_HOUR_TYPES_KEY, invalidateAfterHourWrite, useMyHourTypes, type HourEntrySource } from '@/hooks/useMyHours'
 import { formatMinutes } from '@/lib/formatMinutes'
 import { hasSeveralHourTypes, hourEntryTrace } from '@/lib/hourTypes'
 import {
@@ -201,7 +201,7 @@ export function HourEntryForm<E extends EditableEntry>({
 }: HourEntryFormProps<E>) {
   const queryClient = useQueryClient()
   const { events, last, pending } = source
-  const { data: types = [] } = useMyHourTypes()
+  const { data: fetchedTypes = [] } = useMyHourTypes()
   const memberLocked = memberPicker !== undefined && memberPicker.value === null
 
   const today = orgToday()
@@ -213,8 +213,10 @@ export function HourEntryForm<E extends EditableEntry>({
   const [endChoice, setEndChoice] = useState<string | null>(origin?.end.time ?? prefill.end ?? null)
   const [comment, setComment] = useState(editing?.comment ?? prefill.comment ?? '')
   const [errors, setErrors] = useState<FieldErrors>({})
-  // Type refusé par le serveur (supprimé entre-temps) : il ne se remplace jamais en silence.
-  const [rejectedType, setRejectedType] = useState<string | null>(null)
+  // Types refusés par le serveur (supprimés entre-temps) : ils ne se remplacent jamais en
+  // silence. Tous sont gardés : si la liste relue échoue, un ancien refus ne doit pas revenir.
+  const [rejectedTypes, setRejectedTypes] = useState<ReadonlySet<string>>(() => new Set())
+  const [lastRejected, setLastRejected] = useState<string | null>(null)
   // Horloge du motif « fin pas encore passée » : il se lève de lui-même quand la fin passe.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -230,10 +232,13 @@ export function HourEntryForm<E extends EditableEntry>({
   const options = eventOptions(events, kept)
   const selectedEvent = events.find((event) => event.uuid === eventChoice)
   const eventId = selectedEvent?.uuid ?? (kept && eventChoice === kept.value ? kept.value : null)
-  const multiType = hasSeveralHourTypes(types)
+  // Un type refusé (404) est écarté tout de suite : la liste relue peut tarder, ou échouer.
+  const types = rejectedTypes.size > 0 ? fetchedTypes.filter((type) => !rejectedTypes.has(type.id)) : fetchedTypes
+  // Calculé sur la liste avant retrait : le champ reste visible pour porter le motif.
+  const multiType = hasSeveralHourTypes(fetchedTypes)
   // Type choisi (ou refusé par le serveur) absent de la liste relue : supprimé dans un
   // autre onglet. Avec plusieurs types, la sélection est vidée et le membre choisit (X2).
-  const wantedType = typeChoice ?? rejectedType
+  const wantedType = typeChoice ?? lastRejected
   const typeGone = multiType && wantedType !== null && !types.some((type) => type.id === wantedType)
   const typeId = typeGone
     ? undefined
@@ -328,16 +333,25 @@ export function HourEntryForm<E extends EditableEntry>({
         toast.error(message)
         onClose()
         return
-      case ERROR_CODES.HOUR_TYPE_NOT_FOUND:
+      case ERROR_CODES.HOUR_TYPE_NOT_FOUND: {
         void queryClient.invalidateQueries({ queryKey: MY_HOUR_TYPES_KEY })
+        // Les heures du type supprimé ont changé de type : totaux et légendes derrière le formulaire aussi.
+        invalidateAfterHourWrite(queryClient)
         // Plusieurs types restent : la liste relue retire le type, la sélection se vide
         // et le motif s'affiche sous le champ (un seul canal). Sinon, le seul type
         // restant s'impose : le message du serveur le dit.
-        if (hasSeveralHourTypes(types.filter((type) => type.id !== typeId))) {
-          setRejectedType(typeId ?? null)
+        const remaining = types.filter((type) => type.id !== typeId)
+        // Écarté dans tous les cas : sinon, relecture en échec, le même 404 revient à chaque envoi.
+        if (typeId) setRejectedTypes((prev) => new Set(prev).add(typeId))
+        if (hasSeveralHourTypes(remaining)) {
+          setLastRejected(typeId ?? null)
           setTypeChoice(null)
+          // « Enregistrer », qui avait le focus, se désactive : le focus va au champ à corriger,
+          // première radio ou liste déroulante selon le nombre de types affichés.
+          ;(document.getElementById(`${ID}-type-${remaining[0].id}`) ?? document.getElementById(`${ID}-type`))?.focus()
           return
         }
+      }
     }
     toast.error(message)
   }

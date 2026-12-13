@@ -35,8 +35,11 @@ import { PrototypesView } from './pages/design-system/PrototypesView';
 import { ListDirectionsView } from './pages/design-system/ListDirectionsView';
 import { HoursPrototypeApp } from './pages/design-system/HoursPrototypeApp';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { useMediaQuery } from './hooks/useMediaQuery';
 
 function App() {
+  // Seuil mobile de sonner (600 px) : en dessous, le décalage `mobileOffset` s'applique.
+  const isMobile = useMediaQuery('(max-width: 600px)');
   return (
     <QueryProvider>
       {/* Fuseau de l'organisation : aucune route rendue avant qu'il soit posé. */}
@@ -109,10 +112,12 @@ function App() {
             </AuthProvider>
           </ErrorBoundary>
         </BrowserRouter>
-        {/* En haut au centre : ne recouvre ni le pied d'un panneau latéral ni les boutons d'un dialogue.
-            Sous 600 px, décalé sous l'en-tête collant (69 px) pour laisser « Ouvrir le menu » cliquable. */}
+        {/* Au-dessus de 600 px : en bas au centre, hors du titre et des actions d'en-tête de page,
+            à gauche du pied d'un panneau latéral (actions à droite). Sous 600 px, le panneau occupe
+            toute la largeur : en haut, décalé sous l'en-tête collant (69 px) pour laisser
+            « Ouvrir le menu » cliquable. */}
         <Toaster
-          position="top-center"
+          position={isMobile ? 'top-center' : 'bottom-center'}
           mobileOffset={{ top: 80 }}
           richColors
           theme="light"

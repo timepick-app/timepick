@@ -191,7 +191,7 @@ describe('useEventSlots', () => {
 
       const titles = result.current.events.map(e => e.title)
 
-      // Expected format: "HHhMM → HHhMM | X/Y" (French format with 'h' separator + arrow)
+      // Expected format: "HH:MM → HH:MM | X/Y" (24h HH:MM + arrow)
       expect(titles[0]).toMatch(/\d{2}:\d{2} → \d{2}:\d{2} \| 0\/5/)
       // Check that times are present (may vary by timezone)
       expect(titles[0]).toMatch(/\d{2}:\d{2}/)
@@ -560,7 +560,7 @@ describe('useEventSlots', () => {
         wrapper: createWrapper()
       })
 
-      // Title must contain hours in French "h" separator format (HHhMM → HHhMM | X/Y)
+      // Title must contain hours in 24h HH:MM format (HH:MM → HH:MM | X/Y)
       const title = result.current.events[0].title
       expect(title).toMatch(/\d{2}:\d{2} → \d{2}:\d{2}/)
     })

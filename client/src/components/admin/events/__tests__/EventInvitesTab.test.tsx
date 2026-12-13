@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { EventInvitesTab } from '../EventInvitesTab'
 import { useInvitationStatus } from '@/hooks/useInvitationStatus'
@@ -119,6 +120,21 @@ describe('EventInvitesTab', () => {
     expect(send).toHaveAttribute('aria-describedby', reason.id)
     // Le motif précède le bouton dans le DOM (R11).
     expect(reason.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('désactive « Envoyer » de la barre d\'actions groupées quand l\'envoi est impossible', async () => {
+    vi.mocked(useInvitationEligibility).mockReturnValue({
+      data: { canSend: false, errorCode: 'NO_UPCOMING_SLOTS', errorMessage: 'Aucun créneau à venir : ajoutez un créneau futur pour envoyer des invitations' },
+      isLoading: false,
+    } as never)
+    setStatus([user({ id: 'a', firstName: 'Jean', lastName: 'Dupont', invitationStatus: 'pending' })])
+    renderTab()
+
+    await userEvent.setup().click(screen.getByRole('checkbox', { name: 'Sélectionner la ligne' }))
+    const bulk = await screen.findByRole('toolbar', { name: 'Actions groupées' })
+    const send = within(bulk).getByRole('button', { name: /^Envoyer \(1\)/ })
+    expect(send).toBeDisabled()
+    expect(within(bulk).getByRole('button', { name: /^Retirer \(1\)/ })).toBeEnabled()
   })
 
   it('affiche un état vide avec CTA quand aucun invité', () => {

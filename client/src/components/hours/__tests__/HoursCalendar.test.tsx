@@ -251,6 +251,36 @@ describe('HoursCalendar — « +N en plus »', () => {
   })
 })
 
+describe('HoursCalendar — bascule mois ↔ semaine, libellés FullCalendar', () => {
+  const tree = (view: 'calendar' | 'week') => (
+    <MemoryRouter initialEntries={['/me/heures']}>
+      <Routes>
+        <Route path="/me/heures" element={<HoursCalendar hourTypes={TYPES} items={[]} exercise={EXERCISE} view={view} onDeclare={onDeclare} onEdit={onEdit} onViewChange={onViewChange} />} />
+      </Routes>
+    </MemoryRouter>
+  )
+
+  it('la vue demandée par le bouton de vue (prop view) bascule la grille, dans les deux sens', async () => {
+    const { rerender } = render(tree('calendar'))
+    expect(document.querySelector('.fc-dayGridMonth-view')).not.toBeNull()
+
+    rerender(tree('week'))
+    await vi.waitFor(() => expect(document.querySelector('.fc-timeGridWeek-view')).not.toBeNull())
+    expect(document.querySelector('.fc-dayGridMonth-view')).toBeNull()
+
+    rerender(tree('calendar'))
+    await vi.waitFor(() => expect(document.querySelector('.fc-dayGridMonth-view')).not.toBeNull())
+    expect(document.querySelector('.fc-timeGridWeek-view')).toBeNull()
+  })
+
+  it('graduations de la vue semaine en « 09:00 », jamais « 09 h »', () => {
+    render(tree('week'))
+    const labels = [...document.querySelectorAll('.fc-timegrid-slot-label-cushion')].map((el) => el.textContent)
+    expect(labels).toContain('09:00')
+    expect(labels.some((text) => / h/.test(text ?? ''))).toBe(false)
+  })
+})
+
 /**
  * Mise en page simulée : jsdom ne calcule aucune géométrie, et FullCalendar
  * (vrai, sans mock) trouve la case visée par ses coordonnées. Chaque case

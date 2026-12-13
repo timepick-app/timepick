@@ -184,7 +184,10 @@ export function HourEntryFormProvider({ children }: { children: ReactNode }) {
       onError: (err) => {
         const gone = (err as AxiosError<{ code?: string }>).response?.data?.code === ERROR_CODES.HOUR_ENTRY_NOT_FOUND
         toast.error(userFacingErrorMessage(err, DELETE_FAILED))
-        if (gone) setDeleting(null)
+        if (gone) {
+          returnFocusRef.current = focusAfterDelete(returnFocusRef.current)
+          setDeleting(null)
+        }
       },
     })
   }
