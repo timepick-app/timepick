@@ -1,5 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { HOUR_TYPE_COLORS, type AdminHourType, type HourTypeColorKey, type HourTypeUsage } from '@timepick/shared'
+import {
+  HOUR_TYPE_CODE_PATTERN,
+  HOUR_TYPE_COLORS,
+  HOUR_TYPE_NAME_MAX,
+  type AdminHourType,
+  type HourTypeColorKey,
+  type HourTypeUsage,
+} from '@timepick/shared'
 import { MoreHorizontal, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { HourTypeDot } from '@/components/hours/HourTypeDot'
 import { Badge } from '@/components/ui/badge'
@@ -57,7 +64,6 @@ import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { cn } from '@/lib/utils'
 
 const LAST_TYPE_REASON = "Il faut au moins un type d'heures."
-const NAME_MAX_LENGTH = 60
 
 type TypeDialog =
   | { kind: 'create' }
@@ -236,8 +242,6 @@ export function HourTypesPanel() {
   )
 }
 
-/** Code court valide : 1 ou 2 lettres ou chiffres, après élagage (même motif que le serveur). */
-const CODE_PATTERN = /^[\p{L}\p{N}]{1,2}$/u
 /** Couleur proposée à la première sélection de « Personnalisée ». */
 const DEFAULT_CUSTOM_COLOR = '#3366cc'
 /** Seuil AA du code sur la pastille : en dessous, avertissement sans blocage. */
@@ -291,9 +295,9 @@ function HourTypeForm({
           : null
   const reason = !trimmed
     ? "Renseignez le nom du type d'heures."
-    : trimmed.length > NAME_MAX_LENGTH
-      ? `Le nom compte au plus ${NAME_MAX_LENGTH} caractères.`
-      : !CODE_PATTERN.test(finalCode)
+    : trimmed.length > HOUR_TYPE_NAME_MAX
+      ? `Le nom compte au plus ${HOUR_TYPE_NAME_MAX} caractères.`
+      : !HOUR_TYPE_CODE_PATTERN.test(finalCode)
         ? 'Le code court compte 1 ou 2 lettres ou chiffres.'
         : choice === 'custom' && !customValid
           ? 'Saisissez la couleur personnalisée au format #RRGGBB.'

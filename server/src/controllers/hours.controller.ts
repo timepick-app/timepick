@@ -2,6 +2,8 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { ERROR_CODES, HOURS_EXPORT_FORMATS, HOURS_IMPACT_TARGETS, type HoursImpactTarget } from '@timepick/shared'
 import { HttpError } from '../errors/HttpError'
+import { ValidationError } from '../errors/ValidationError'
+import { sendApiError } from '../errors/sendApiError'
 import * as attendanceService from '../services/attendance.service'
 import * as exercisesService from '../services/exercises.service'
 import * as hoursService from '../services/hours.service'
@@ -34,13 +36,8 @@ function parseExerciseId(raw: unknown): string | undefined {
   return parsed.data
 }
 
-function sendError(res: Response, error: unknown, logMessage: string): void {
-  if (error instanceof HttpError) {
-    res.status(error.statusCode).json({ error: { code: error.code, message: error.message } })
-    return
-  }
-  console.error(`[Hours] ${logMessage}`, error)
-  res.status(500).json({ error: { code: ERROR_CODES.INTERNAL_ERROR, message: logMessage } })
+function sendError(res: Response, error: unknown, fallback: string): void {
+  sendApiError(res, error, { log: 'Hours', fallback })
 }
 
 /** GET /api/admin/hours?exerciseId= — tableau des heures par membre. */
@@ -60,12 +57,7 @@ export const getHoursTable = async (req: Request, res: Response): Promise<void> 
 export const exportHours = async (req: Request, res: Response): Promise<void> => {
   try {
     const exportFormat = exportFormatSchema.safeParse(req.query.format)
-    if (!exportFormat.success) {
-      res.status(400).json({
-        error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'format : summary ou detail attendu' },
-      })
-      return
-    }
+    if (!exportFormat.success) throw new ValidationError('format : summary ou detail attendu')
     const { csvContent, filename } = await exportService.exportHoursCSV(
       parseExerciseId(req.query.exerciseId),
       exportFormat.data,
@@ -161,12 +153,7 @@ export const setAttendance = async (req: Request, res: Response): Promise<void> 
     const bookingId = uuidSchema.safeParse(req.params.id)
     if (!bookingId.success) throw attendanceService.bookingNotFound()
     const body = attendanceUpdateSchema.safeParse(req.body)
-    if (!body.success) {
-      res.status(400).json({
-        error: { code: ERROR_CODES.VALIDATION_ERROR, message: body.error.issues[0].message },
-      })
-      return
-    }
+    if (!body.success) throw new ValidationError(body.error.issues[0].message)
     res.json({
       data: await attendanceService.setAttendance(bookingId.data, body.data.absent, req.user!.userId),
     })

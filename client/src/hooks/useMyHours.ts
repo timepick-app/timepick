@@ -13,6 +13,7 @@ import {
 } from '@timepick/shared'
 import type { QueryKey } from '@tanstack/react-query'
 import api, { type ApiResponse } from '@/services/api'
+import { hasErrorCode } from '@/lib/apiErrorCode'
 import { MY_EXERCISES_KEY } from '@/hooks/useExercises'
 import { useMyEvents } from '@/hooks/useMyEvents'
 import type { MemberEvent } from '@/types/member'
@@ -55,8 +56,7 @@ export const EXERCISE_PARAM = 'exerciseId'
 
 /** L'exercice demandé n'existe pas (supprimé, ou lien périmé). */
 function isExerciseNotFound(error: unknown): boolean {
-  const response = (error as AxiosError<{ code?: string }> | null)?.response
-  return response?.status === 404 && response.data?.code === ERROR_CODES.EXERCISE_NOT_FOUND
+  return (error as AxiosError | null)?.response?.status === 404 && hasErrorCode(error, ERROR_CODES.EXERCISE_NOT_FOUND)
 }
 
 /** Période couverte par les heures affichées : dates de l'exercice, ou « Depuis le début ». */
@@ -172,7 +172,7 @@ export function useUpdateHourEntry() {
     onSuccess: () => invalidateAfterHourWrite(queryClient),
     // Heure supprimée entre-temps : elle doit disparaître de l'écran.
     onError: (error) => {
-      if ((error as AxiosError<{ code?: string }>).response?.data?.code === ERROR_CODES.HOUR_ENTRY_NOT_FOUND) {
+      if (hasErrorCode(error, ERROR_CODES.HOUR_ENTRY_NOT_FOUND)) {
         invalidateAfterHourWrite(queryClient)
       }
     },

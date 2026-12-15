@@ -117,7 +117,7 @@ function resolveHours(exerciseId: string | undefined): HoursResult {
 function fail(result: { status: number; code: string }): never {
   throw Object.assign(new Error('Request failed'), {
     isAxiosError: true,
-    response: { status: result.status, data: { error: 'Erreur', code: result.code } },
+    response: { status: result.status, data: { error: { code: result.code, message: 'Erreur' } } },
   })
 }
 

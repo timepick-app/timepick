@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import type { AxiosError } from 'axios'
 import {
   ERROR_CODES,
   type AdminHoursItem,
@@ -13,6 +12,7 @@ import {
   type LastHourEntry,
 } from '@timepick/shared'
 import api, { type ApiResponse } from '@/services/api'
+import { hasErrorCode } from '@/lib/apiErrorCode'
 import { invalidateAfterHourWrite, type HourEntrySource } from '@/hooks/useMyHours'
 import type { MemberEvent } from '@/types/member'
 
@@ -176,7 +176,7 @@ export function useMemberHourEntrySource(member: { id: string; name: string } | 
     onSuccess: () => invalidateAfterHourWrite(queryClient),
     // Heure supprimée entre-temps : elle doit disparaître du panneau.
     onError: (error) => {
-      if ((error as AxiosError<{ code?: string }>).response?.data?.code === ERROR_CODES.HOUR_ENTRY_NOT_FOUND) {
+      if (hasErrorCode(error, ERROR_CODES.HOUR_ENTRY_NOT_FOUND)) {
         invalidateAfterHourWrite(queryClient)
       }
     },

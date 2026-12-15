@@ -38,6 +38,24 @@ export interface ExerciseInput {
 export const HOUR_TYPE_COLORS = ['blue', 'amber', 'green', 'rose', 'violet', 'teal', 'orange', 'slate'] as const
 export type HourTypeColorKey = (typeof HOUR_TYPE_COLORS)[number]
 
+/**
+ * Bornes de saisie du domaine heures, appliquées deux fois avec la même valeur :
+ * par le validateur Zod du serveur (refus 400) et par le formulaire client
+ * (compteur, contrôle avant envoi).
+ */
+
+/** Longueur maximale du commentaire d'une déclaration d'heures, après élagage. */
+export const HOUR_ENTRY_COMMENT_MAX = 500
+
+/** Durée maximale d'une déclaration d'heures, en minutes (24 h). */
+export const HOUR_ENTRY_MAX_MINUTES = 24 * 60
+
+/** Longueur maximale du nom d'un type d'heures, après élagage. */
+export const HOUR_TYPE_NAME_MAX = 60
+
+/** Code court d'un type d'heures : 1 ou 2 lettres ou chiffres, sans espace ni caractère invisible. */
+export const HOUR_TYPE_CODE_PATTERN = /^[\p{L}\p{N}]{1,2}$/u
+
 /** Couleur d'un type : une clé de la série, ou une couleur personnalisée `#rrggbb` (minuscules). */
 export type HourTypeColor = HourTypeColorKey | `#${string}`
 

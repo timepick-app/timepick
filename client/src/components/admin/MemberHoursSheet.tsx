@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { AxiosError } from 'axios'
 import { ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
 import { ERROR_CODES, type AdminHoursEntryItem, type Exercise } from '@timepick/shared'
@@ -16,6 +15,7 @@ import { useMyHourTypes } from '@/hooks/useMyHours'
 import { useUsers } from '@/hooks/useUsers'
 import { hourEntryRemovalText } from '@/lib/hourTypes'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import { hasErrorCode } from '@/lib/apiErrorCode'
 
 /** Membre dont l'administrateur gère les heures. */
 export interface HoursMember {
@@ -126,7 +126,7 @@ function MemberPanel({
         toast.error(
           userFacingErrorMessage(err, `La suppression a échoué. La déclaration est toujours dans les heures de ${member.name}, réessayez.`),
         )
-        if ((err as AxiosError<{ code?: string }>).response?.data?.code === ERROR_CODES.HOUR_ENTRY_NOT_FOUND) back()
+        if (hasErrorCode(err, ERROR_CODES.HOUR_ENTRY_NOT_FOUND)) back()
       },
     })
   }
@@ -241,8 +241,9 @@ function ListView({
     <div hidden={hidden} className={hidden ? undefined : 'contents'}>
       {/* Un seul titre de dialogue à la fois : il nomme le panneau (Radix). */}
       {!hidden && (
-        <SheetHeader>
-          {/* Mention de fuseau à côté du titre, hors de lui : le nom du panneau reste « Heures de … ». */}
+        <SheetHeader className="text-left">
+          {/* À gauche à toutes les largeurs : la ligne du titre est un flex aligné à gauche, le sous-titre la suit.
+              Mention de fuseau à côté du titre, hors de lui : le nom du panneau reste « Heures de … ». */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pr-6">
             <SheetTitle>Heures de {member.name}</SheetTitle>
             <OrgHoursNote />

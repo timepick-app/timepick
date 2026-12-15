@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { AxiosError } from 'axios'
 import { toast } from 'sonner'
 import { ERROR_CODES, type MyHoursEntryItem } from '@timepick/shared'
 import {
@@ -19,6 +18,7 @@ import { useDeleteHourEntry, useMyHourEntrySource, useMyHourTypes } from '@/hook
 import { hourEntryRemovalText } from '@/lib/hourTypes'
 import { orgDayTimeOf } from '@/lib/orgTime'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import { hasErrorCode } from '@/lib/apiErrorCode'
 import { HourEntryForm, type HourEntryPrefill } from './HourEntryForm'
 
 interface HourEntryFormApi {
@@ -182,7 +182,7 @@ export function HourEntryFormProvider({ children }: { children: ReactNode }) {
         setDeleting(null)
       },
       onError: (err) => {
-        const gone = (err as AxiosError<{ code?: string }>).response?.data?.code === ERROR_CODES.HOUR_ENTRY_NOT_FOUND
+        const gone = hasErrorCode(err, ERROR_CODES.HOUR_ENTRY_NOT_FOUND)
         toast.error(userFacingErrorMessage(err, DELETE_FAILED))
         if (gone) {
           returnFocusRef.current = focusAfterDelete(returnFocusRef.current)

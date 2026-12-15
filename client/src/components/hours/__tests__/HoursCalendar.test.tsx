@@ -136,11 +136,11 @@ describe('HoursCalendar — rendu des blocs', () => {
     const declared = screen.getByText('Heure déclarée').closest('.fc-event') as HTMLElement
     expect(screen.getByText('Heure déclarée').parentElement).toHaveClass('border-dashed')
     expect(declared).toHaveAttribute('role', 'button')
-    // Sans événement, le titre dit déjà l'origine : pas de « , heure déclarée » répété.
+    // Sans événement, le titre dit déjà l'origine : pas de « (heure déclarée) » répété.
     expect(declared.textContent?.match(/heure déclarée/gi)).toHaveLength(1)
     // Avec un événement, l'origine est dite aux technologies d'assistance.
     const named = screen.getByText('Kermesse').closest('.fc-event') as HTMLElement
-    expect(named).toHaveTextContent('14:30Kermesse, heure déclarée')
+    expect(named).toHaveTextContent('14:30Kermesse (heure déclarée)')
   })
 
   it('deux types : pastille du type dans chaque bloc (jamais le nom), légende au-dessus', () => {

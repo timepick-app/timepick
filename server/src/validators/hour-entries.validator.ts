@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { HOUR_ENTRY_COMMENT_MAX, HOUR_ENTRY_MAX_MINUTES } from '@timepick/shared'
 import { offsetInstant } from './zod-utils'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const MAX_DURATION_MS = HOUR_ENTRY_MAX_MINUTES * 60 * 1000
 
 const bothDates = (data: { startTime: unknown; endTime: unknown }): boolean =>
   data.startTime instanceof Date && data.endTime instanceof Date
@@ -27,7 +28,7 @@ export const hourEntryInputSchema = z
         z
           .string()
           .trim()
-          .max(500, 'Le commentaire ne peut pas dépasser 500 caractères')
+          .max(HOUR_ENTRY_COMMENT_MAX, `Le commentaire ne peut pas dépasser ${HOUR_ENTRY_COMMENT_MAX} caractères`)
           .regex(/^(?:[^\p{Cc}]|\n)*$/u, 'Le commentaire contient un caractère non autorisé'),
       )
       .nullish()
@@ -39,7 +40,7 @@ export const hourEntryInputSchema = z
     message: 'La fin doit être après le début',
     path: ['endTime'],
   })
-  .refine((data) => !bothDates(data) || data.endTime.getTime() - data.startTime.getTime() <= DAY_MS, {
+  .refine((data) => !bothDates(data) || data.endTime.getTime() - data.startTime.getTime() <= MAX_DURATION_MS, {
     message: 'Une déclaration dure au plus 24h.',
     path: ['endTime'],
   })

@@ -4,8 +4,9 @@
  * Trois formes coexistent côté serveur — il n'y a pas de middleware d'erreur
  * central, chaque contrôleur formate sa réponse :
  *
- * - **étiquetée** : `{ error: { code, message } }` (réglages, auth, modèles
- *   d'e-mail, blocs de coque) ;
+ * - **étiquetée** : `{ error: { code, message[, details] } }` (réglages, auth,
+ *   modèles d'e-mail, blocs de coque, heures & présences) — lue par
+ *   `apiErrorCode` / `apiErrorDetails` (`@/lib/apiErrorCode`) ;
  * - **plate** : `{ error: "phrase" }` (événements, créneaux, membres,
  *   réservations, organisation, téléversements) — aucun code, donc jamais
  *   affichée ;
@@ -19,7 +20,7 @@ export interface ApiErrorEnvelope {
   response?: {
     status?: number
     data?: {
-      error?: string | { code?: string; message?: string }
+      error?: string | { code?: string; message?: string; details?: unknown }
       /** Code frère de la forme plate. */
       code?: string
     }

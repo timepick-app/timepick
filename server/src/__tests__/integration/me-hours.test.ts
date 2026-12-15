@@ -200,7 +200,7 @@ describe('GET /api/me/hours — heures du membre par type', () => {
     const res = await getMyHours('alice', exerciseId)
 
     expect(res.status).toBe(404)
-    expect(res.body.code).toBe('EXERCISE_NOT_FOUND')
+    expect(res.body.error.code).toBe('EXERCISE_NOT_FOUND')
   })
 
   it.each(Object.keys(EXPECTED_ALL_TIME_BY_TYPE) as FixtureUser[])(

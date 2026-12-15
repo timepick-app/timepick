@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import api, { type ApiResponse } from '@/services/api'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { MY_HOUR_TYPES_KEY } from '@/hooks/useMyHours'
-import type { ApiErrorEnvelope } from '@/types/apiError'
+import { hasErrorCode } from '@/lib/apiErrorCode'
 
 const HOUR_TYPES_KEY = ['admin', 'hour-types'] as const
 
@@ -16,11 +16,6 @@ export const isHourTypeNameTaken = (err: unknown): boolean => hasErrorCode(err, 
 
 /** Refus `409 HOUR_TYPE_CODE_TAKEN` : affiché sous le champ Code court (R7). */
 export const isHourTypeCodeTaken = (err: unknown): boolean => hasErrorCode(err, ERROR_CODES.HOUR_TYPE_CODE_TAKEN)
-
-function hasErrorCode(err: unknown, code: string): boolean {
-  const apiError = (err as ApiErrorEnvelope | null)?.response?.data?.error
-  return typeof apiError === 'object' && apiError?.code === code
-}
 
 /** Types d'heures et leurs volumes (Paramètres → Heures), dans l'ordre de création. */
 export function useHourTypes() {

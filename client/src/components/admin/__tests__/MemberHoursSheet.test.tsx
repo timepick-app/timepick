@@ -215,7 +215,7 @@ describe('MemberHoursSheet — formulaire et confirmation dans le panneau', () =
         isAxiosError: true,
         response: {
           status: 409,
-          data: { code: 'HOUR_ENTRY_OVERLAP', details: { startTime: '2026-06-15T08:00:00Z', endTime: '2026-06-15T10:00:00Z', eventName: 'Kermesse', source: 'booking' } },
+          data: { error: { code: 'HOUR_ENTRY_OVERLAP', details: { startTime: '2026-06-15T08:00:00Z', endTime: '2026-06-15T10:00:00Z', eventName: 'Kermesse', source: 'booking' } } },
         },
       }),
     )
@@ -264,7 +264,7 @@ describe('MemberHoursSheet — formulaire et confirmation dans le panneau', () =
 describe('MemberHoursSheet — relectures et échecs', () => {
   const hoursRequests = () => apiGet.mock.calls.filter(([url]) => url === `/admin/users/${CAMILLE.id}/hours`).length
   const apiError = (status: number, code: string) =>
-    Object.assign(new Error(String(status)), { isAxiosError: true, response: { status, data: { code, error: 'refus' } } })
+    Object.assign(new Error(String(status)), { isAxiosError: true, response: { status, data: { error: { code, message: 'refus' } } } })
 
   async function openConfirmation() {
     const host = await openPanel()

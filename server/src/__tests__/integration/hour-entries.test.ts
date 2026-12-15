@@ -97,7 +97,7 @@ describe('Heures déclarées — écriture membre', () => {
       const other = await createUser()
       const res = await post({ ...entry(5, 3), userId: other })
       expect(res.status).toBe(400)
-      expect(res.body.code).toBe('VALIDATION_ERROR')
+      expect(res.body.error.code).toBe('VALIDATION_ERROR')
     })
 
     it('instant sans décalage, fin avant le début, plus de 24 h : 400', async () => {
@@ -105,7 +105,7 @@ describe('Heures déclarées — écriture membre', () => {
       const reversed = await post(entry(3, 5))
       const tooLong = await post(entry(30, 3))
       expect([naive.status, reversed.status, tooLong.status]).toEqual([400, 400, 400])
-      expect(tooLong.body.error).toBe('Une déclaration dure au plus 24h.')
+      expect(tooLong.body.error.message).toBe('Une déclaration dure au plus 24h.')
     })
 
     it('commentaire : 500 caractères au plus, caractère de contrôle refusé, saut de ligne Windows ramené à \\n', async () => {
@@ -119,14 +119,14 @@ describe('Heures déclarées — écriture membre', () => {
     it('fin pas encore passée : 422 HOUR_ENTRY_NOT_ENDED', async () => {
       const res = await post(entry(1, -1))
       expect(res.status).toBe(422)
-      expect(res.body.code).toBe('HOUR_ENTRY_NOT_ENDED')
+      expect(res.body.error.code).toBe('HOUR_ENTRY_NOT_ENDED')
     })
 
     it('début à plus de 10 ans : 422 HOUR_ENTRY_TOO_OLD', async () => {
       const elevenYears = 11 * 366 * 24
       const res = await post(entry(elevenYears, elevenYears - 2))
       expect(res.status).toBe(422)
-      expect(res.body.code).toBe('HOUR_ENTRY_TOO_OLD')
+      expect(res.body.error.code).toBe('HOUR_ENTRY_TOO_OLD')
     })
 
     it.each([
@@ -136,7 +136,7 @@ describe('Heures déclarées — écriture membre', () => {
     ])('événement %s : 422 EVENT_NOT_ATTACHABLE', async (_label, makeEvent) => {
       const res = await post(entry(5, 3, { eventId: await makeEvent(member) }))
       expect(res.status).toBe(422)
-      expect(res.body.code).toBe('EVENT_NOT_ATTACHABLE')
+      expect(res.body.error.code).toBe('EVENT_NOT_ATTACHABLE')
     })
 
     it('chevauchement avec une heure déclarée : 409 avec l’heure en conflit', async () => {
@@ -145,8 +145,8 @@ describe('Heures déclarées — écriture membre', () => {
       const res = await post(entry(5, 3))
 
       expect(res.status).toBe(409)
-      expect(res.body.code).toBe('HOUR_ENTRY_OVERLAP')
-      expect(res.body.details).toEqual({
+      expect(res.body.error.code).toBe('HOUR_ENTRY_OVERLAP')
+      expect(res.body.error.details).toEqual({
         startTime: first.body.data.startTime,
         endTime: first.body.data.endTime,
         eventName: expect.stringContaining('Kermesse'),
@@ -179,7 +179,7 @@ describe('Heures déclarées — écriture membre', () => {
       expect((await post(entry(25.5, 24.5))).status).toBe(201)
       const res = await post(entry(9, 7))
       expect(res.status).toBe(409)
-      expect(res.body.details).toMatchObject({ source: 'booking', startTime: expect.any(String) })
+      expect(res.body.error.details).toMatchObject({ source: 'booking', startTime: expect.any(String) })
 
       // Événement dépublié : son créneau ne compte plus, il ne bloque plus rien.
       await query('UPDATE events SET is_published = false WHERE id = $1', [event])
@@ -189,7 +189,7 @@ describe('Heures déclarées — écriture membre', () => {
     it('type d’heures inconnu : 404 HOUR_TYPE_NOT_FOUND', async () => {
       const res = await post(entry(5, 3, { hourTypeId: '00000000-0000-4000-8000-000000000000' }))
       expect(res.status).toBe(404)
-      expect(res.body.code).toBe('HOUR_TYPE_NOT_FOUND')
+      expect(res.body.error.code).toBe('HOUR_TYPE_NOT_FOUND')
     })
 
     it('membre inconnu (supprimé entre-temps) : 404 USER_NOT_FOUND', async () => {
@@ -241,7 +241,7 @@ describe('Heures déclarées — écriture membre', () => {
       }
       const res = await post(entry(2, 1))
       expect(res.status).toBe(429)
-      expect(res.body.code).toBe('RATE_LIMITED')
+      expect(res.body.error.code).toBe('RATE_LIMITED')
     })
 
     describe('PUT / DELETE /api/me/hour-entries/:id (story 29.7)', () => {
@@ -263,14 +263,14 @@ describe('Heures déclarées — écriture membre', () => {
         const deleted = await del(theirs.id)
 
         expect([updated.status, deleted.status]).toEqual([404, 404])
-        expect([updated.body.code, deleted.body.code]).toEqual(['HOUR_ENTRY_NOT_FOUND', 'HOUR_ENTRY_NOT_FOUND'])
+        expect([updated.body.error.code, deleted.body.error.code]).toEqual(['HOUR_ENTRY_NOT_FOUND', 'HOUR_ENTRY_NOT_FOUND'])
         expect(await rowOf(theirs.id)).toEqual(before)
       })
 
       it('identifiant mal formé ou inconnu : 404 HOUR_ENTRY_NOT_FOUND', async () => {
         const unknown = '00000000-0000-4000-8000-000000000000'
         const responses = [await put('pas-un-uuid', entry(5, 3)), await del('pas-un-uuid'), await put(unknown, entry(5, 3)), await del(unknown)]
-        expect(responses.map((r) => [r.status, r.body.code])).toEqual(Array(4).fill([404, 'HOUR_ENTRY_NOT_FOUND']))
+        expect(responses.map((r) => [r.status, r.body.error.code])).toEqual(Array(4).fill([404, 'HOUR_ENTRY_NOT_FOUND']))
       })
 
       it('la ligne ne se compte pas dans son propre chevauchement ; une autre heure, si', async () => {
@@ -280,7 +280,7 @@ describe('Heures déclarées — écriture membre', () => {
         expect((await put(mine.id, entry(5, 3))).status).toBe(200)
         const res = await put(mine.id, entry(11, 9))
         expect(res.status).toBe(409)
-        expect(res.body.code).toBe('HOUR_ENTRY_OVERLAP')
+        expect(res.body.error.code).toBe('HOUR_ENTRY_OVERLAP')
       })
 
       it.each([
@@ -297,7 +297,7 @@ describe('Heures déclarées — écriture membre', () => {
 
         const refused = await put(mine.id, entry(5, 3, { eventId: await createEvent(member, false) }))
         expect(refused.status).toBe(422)
-        expect(refused.body.code).toBe('EVENT_NOT_ATTACHABLE')
+        expect(refused.body.error.code).toBe('EVENT_NOT_ATTACHABLE')
         expect((await rowOf(mine.id)).event_id).toBe(event)
       })
 
@@ -351,7 +351,7 @@ describe('Heures déclarées — écriture membre', () => {
 
         const [updated, deleted] = [await put(mine.id, entry(5, 3)), await del(mine.id)]
         expect([updated.status, deleted.status]).toEqual([429, 429])
-        expect(deleted.body.code).toBe('RATE_LIMITED')
+        expect(deleted.body.error.code).toBe('RATE_LIMITED')
         expect(await rowOf(mine.id)).toBeDefined()
       })
     })
@@ -467,7 +467,7 @@ describe('Heures déclarées — administrateur', () => {
 
   it('POST : membre inconnu ou identifiant mal formé ⇒ 404 USER_NOT_FOUND', async () => {
     const responses = [await adminPost(entry(5, 3), '00000000-0000-4000-8000-000000000000'), await adminPost(entry(5, 3), 'x')]
-    expect(responses.map((r) => [r.status, r.body.code])).toEqual(Array(2).fill([404, 'USER_NOT_FOUND']))
+    expect(responses.map((r) => [r.status, r.body.error.code])).toEqual(Array(2).fill([404, 'USER_NOT_FOUND']))
   })
 
   it('aucune réponse /api/me/* ne contient l’identifiant ni le nom de l’admin auteur, POST et PUT compris', async () => {
@@ -508,7 +508,7 @@ describe('Heures déclarées — administrateur', () => {
   it('étape 0 : heure inconnue ou mal formée ⇒ 404 HOUR_ENTRY_NOT_FOUND en PUT et DELETE', async () => {
     const unknown = '00000000-0000-4000-8000-000000000000'
     const responses = [await adminPut('nope', entry(5, 3)), await adminDel('nope'), await adminPut(unknown, entry(5, 3)), await adminDel(unknown)]
-    expect(responses.map((r) => [r.status, r.body.code])).toEqual(Array(4).fill([404, 'HOUR_ENTRY_NOT_FOUND']))
+    expect(responses.map((r) => [r.status, r.body.error.code])).toEqual(Array(4).fill([404, 'HOUR_ENTRY_NOT_FOUND']))
   })
 
   it('étape 0 : la cible est le propriétaire de la ligne (chevauchement et rattachement jugés pour lui)', async () => {
@@ -519,7 +519,7 @@ describe('Heures déclarées — administrateur', () => {
     expect((await adminPut(added.id, entry(4, 2))).status).toBe(200)
 
     const overlap = await adminPut(added.id, entry(11, 9))
-    expect([overlap.status, overlap.body.code]).toEqual([409, 'HOUR_ENTRY_OVERLAP'])
+    expect([overlap.status, overlap.body.error.code]).toEqual([409, 'HOUR_ENTRY_OVERLAP'])
 
     const invited = await createEvent(member)
     const res = await adminPut(added.id, entry(4, 2, { eventId: invited }))
@@ -634,7 +634,7 @@ describe('Heures déclarées — administrateur', () => {
 
     const responses = [await adminPost(entry(9, 8)), await adminPut(added.id, entry(5, 3, { comment: 'x' })), await adminDel(added.id)]
 
-    expect(responses.map((r) => [r.status, r.body.code])).toEqual([
+    expect(responses.map((r) => [r.status, r.body.error.code])).toEqual([
       [404, 'USER_NOT_FOUND'],
       [404, 'HOUR_ENTRY_NOT_FOUND'],
       [404, 'HOUR_ENTRY_NOT_FOUND'],

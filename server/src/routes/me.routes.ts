@@ -26,8 +26,11 @@ const hourEntryWriteLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req) => `hour-entries:${req.user!.userId}`,
   message: {
-    error: "Trop d'enregistrements en une minute. Votre saisie est toujours à l'écran : patientez un instant, puis réessayez.",
-    code: ERROR_CODES.RATE_LIMITED,
+    error: {
+      code: ERROR_CODES.RATE_LIMITED,
+      message:
+        "Trop d'enregistrements en une minute. Votre saisie est toujours à l'écran : patientez un instant, puis réessayez.",
+    },
   },
 })
 

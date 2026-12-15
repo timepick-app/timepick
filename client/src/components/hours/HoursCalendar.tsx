@@ -189,8 +189,10 @@ export function HoursCalendar({ hourTypes, items, exercise, view, onDeclare, onE
     const kind = item.source === 'entry' ? 'entry' : item.isAbsent ? 'absent' : 'booking'
     const title = hoursItemTitle(item)
     const dot = type && <HourTypeDot type={type} types={hourTypes} />
-    // Le titre dit déjà « Heure déclarée » quand l'heure n'a pas d'événement.
-    const origin = item.source === 'entry' && item.eventName !== null && <span className="sr-only">, heure déclarée</span>
+    // Le titre dit déjà « Heure déclarée » quand l'heure n'a pas d'événement. Parenthèse
+    // précédée d'une espace, pas de virgule : le titre est un élément flex, donc un bloc,
+    // et Chrome insère une espace entre deux blocs du nom accessible (« 29.5 , heure… »).
+    const origin = item.source === 'entry' && item.eventName !== null && <span className="sr-only"> (heure déclarée)</span>
     if (arg.view.type === 'timeGridWeek') {
       const absent = kind === 'absent' && <span className="min-w-0 shrink truncate font-medium">Absent</span>
       const short = (arg.event.end?.getTime() ?? 0) - (arg.event.start?.getTime() ?? 0) < HOUR_MS

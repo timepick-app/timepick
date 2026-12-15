@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Copy, MoreHorizontal } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { AxiosError } from 'axios'
 import { fr } from 'date-fns/locale'
 import { toast } from 'sonner'
-import { ERROR_CODES, type AdminHoursEntryItem, type HourEntryConflict, type MyHoursEntryItem } from '@timepick/shared'
+import {
+  ERROR_CODES,
+  HOUR_ENTRY_COMMENT_MAX,
+  HOUR_ENTRY_MAX_MINUTES,
+  type AdminHoursEntryItem,
+  type HourEntryConflict,
+  type MyHoursEntryItem,
+} from '@timepick/shared'
 import { OrgHoursNote } from '@/components/OrgHoursNote'
 import { HourTypeField } from '@/components/hours/HourTypeField'
 import { Button } from '@/components/ui/button'
@@ -36,6 +42,7 @@ import {
   type OrgDay,
 } from '@/lib/orgTime'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import { apiErrorCode, apiErrorDetails } from '@/lib/apiErrorCode'
 import type { MemberEvent } from '@/types/member'
 
 /**
@@ -80,10 +87,10 @@ interface HourEntryFormProps<E extends EditableEntry> {
 
 /** Valeur de l'option « Aucun événement » ; jamais un UUID. */
 const NO_EVENT = 'none'
-const COMMENT_MAX = 500
-/** Annonce « moins de N caractères restants » au-delà de COMMENT_MAX − COMMENT_WARN. */
+/** Annonce « moins de N caractères restants » au-delà de HOUR_ENTRY_COMMENT_MAX − COMMENT_WARN. */
 const COMMENT_WARN = 50
-const DAY_MINUTES = 24 * 60
+/** Minutes d'une journée : arithmétique d'horloge (modulo), pas la borne de durée. */
+const MINUTES_PER_DAY = 24 * 60
 const ID = 'hour-entry'
 
 const SAVE_FAILED = "L'enregistrement a échoué. Votre saisie est toujours à l'écran, réessayez."
@@ -91,7 +98,7 @@ const SAVE_FAILED = "L'enregistrement a échoué. Votre saisie est toujours à l
 /** `HH:mm` décalé de `minutes`, modulo 24 h. */
 function addMinutesToTime(time: string, minutes: number): string {
   const [h, m] = time.split(':').map(Number)
-  const total = (((h * 60 + m + minutes) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES
+  const total = (((h * 60 + m + minutes) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
@@ -157,8 +164,6 @@ function overlapMessage(conflict: HourEntryConflict, ownerName: string | null): 
     : `${day(conflict.endTime)} ${formatOrgTime(conflict.endTime)}`
   return `Ces horaires chevauchent ${ownerName ? `les heures de ${ownerName}` : 'vos heures'} du ${day(conflict.startTime)}, ${formatOrgTime(conflict.startTime)}–${end}${event}. Modifiez le début ou la fin.`
 }
-
-type ApiError = AxiosError<{ code?: string; details?: HourEntryConflict }>
 
 /** Refus du serveur affichés sous un champ (R7). */
 interface FieldErrors {
@@ -275,7 +280,7 @@ export function HourEntryForm<E extends EditableEntry>({
           ? `${endResult.message}.`
           : typeGone
             ? "Choisissez un type d'heures."
-          : duration !== null && duration > DAY_MINUTES
+          : duration !== null && duration > HOUR_ENTRY_MAX_MINUTES
             ? 'Une déclaration dure au plus 24h.'
             : endInstant && Date.parse(endInstant) > now
               ? 'La fin doit être déjà passée : on déclare des heures faites.'
@@ -307,12 +312,13 @@ export function HourEntryForm<E extends EditableEntry>({
     })
 
   const fail = (err: unknown) => {
-    const data = (err as ApiError).response?.data
     const message = userFacingErrorMessage(err, SAVE_FAILED)
-    switch (data?.code) {
-      case ERROR_CODES.HOUR_ENTRY_OVERLAP:
-        setErrors({ times: data.details ? overlapMessage(data.details, source.ownerName) : message })
+    switch (apiErrorCode(err)) {
+      case ERROR_CODES.HOUR_ENTRY_OVERLAP: {
+        const conflict = apiErrorDetails<HourEntryConflict>(err)
+        setErrors({ times: conflict ? overlapMessage(conflict, source.ownerName) : message })
         return
+      }
       case ERROR_CODES.HOUR_ENTRY_NOT_ENDED:
         setErrors({ times: message })
         return
@@ -574,21 +580,21 @@ export function HourEntryForm<E extends EditableEntry>({
         <Textarea
           id={`${ID}-comment`}
           rows={3}
-          maxLength={COMMENT_MAX}
+          maxLength={HOUR_ENTRY_COMMENT_MAX}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           aria-describedby={describedBy(lockedBy, `${ID}-comment-count`)}
           disabled={memberLocked}
         />
         <p id={`${ID}-comment-count`} className="text-xs text-muted-foreground">
-          {comment.length}/{COMMENT_MAX} caractères
+          {comment.length}/{HOUR_ENTRY_COMMENT_MAX} caractères
         </p>
         {/* Annonce à l'approche puis à l'atteinte de la limite, pas à chaque frappe :
             la saisie au-delà est ignorée sans autre retour pour un lecteur d'écran. */}
         <p className="sr-only" aria-live="polite">
-          {comment.length >= COMMENT_MAX
-            ? `Limite de ${COMMENT_MAX} caractères atteinte : la suite n'est pas prise en compte.`
-            : comment.length >= COMMENT_MAX - COMMENT_WARN
+          {comment.length >= HOUR_ENTRY_COMMENT_MAX
+            ? `Limite de ${HOUR_ENTRY_COMMENT_MAX} caractères atteinte : la suite n'est pas prise en compte.`
+            : comment.length >= HOUR_ENTRY_COMMENT_MAX - COMMENT_WARN
               ? `Moins de ${COMMENT_WARN} caractères restants.`
               : ''}
         </p>

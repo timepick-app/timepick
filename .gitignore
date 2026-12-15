@@ -23,6 +23,8 @@ logs/security/
 # E2E Playwright
 playwright-report/
 test-results/
+# Captures de vérification (comptes rendus de stories, smoke runs) : jamais vidées par Playwright
+verification/
 
 # Vite cache
 client/.vite/

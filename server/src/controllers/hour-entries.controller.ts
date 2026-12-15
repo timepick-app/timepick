@@ -1,43 +1,21 @@
 import type { Request, Response } from 'express'
-import { z, ZodError } from 'zod'
-import { ERROR_CODES } from '@timepick/shared'
-import { HttpError } from '../errors/HttpError'
+import { z } from 'zod'
+import { sendApiError } from '../errors/sendApiError'
 import * as hourEntriesService from '../services/hour-entries.service'
 import { getAdminHoursEntry, memberNotFound } from '../services/hours.service'
 import { getMyHoursEntry } from '../services/me.service'
 import { hourEntryInputSchema } from '../validators/hour-entries.validator'
-import { formatZodError } from '../validators/user.validator'
 
 /**
  * Écritures d'heures déclarées (AD-6), côté membre (`/api/me/hour-entries`) et
  * côté administrateur (`/api/admin/users/:id/hour-entries`,
  * `/api/admin/hour-entries/:id`). Une seule forme de refus pour les deux :
- * `{ error, code[, details] }`, lue telle quelle par le formulaire.
+ * la forme étiquetée `{ error: { code, message[, details] } }` de `sendApiError`,
+ * `details` portant l'heure en conflit d'un `HOUR_ENTRY_OVERLAP`.
  *
  * Réponses : côté membre, la ligne de `GET /api/me/hours` (sans auteur, AD-8) ;
  * côté admin, celle de `GET /api/admin/users/:id/hours` (auteur nommé).
  */
-
-/**
- * Réponse d'un refus d'écriture d'heure (POST, PUT, DELETE) : forme
- * `{ error, code[, details] }` ; sinon 500 `failure`, journalisé sous `label`.
- */
-function sendHourEntryError(res: Response, err: unknown, label: string, failure: string): void {
-  if (err instanceof ZodError) {
-    res.status(400).json({ error: formatZodError(err), code: ERROR_CODES.VALIDATION_ERROR })
-    return
-  }
-  if (err instanceof hourEntriesService.HourEntryOverlapError) {
-    res.status(409).json({ error: err.message, code: err.code, details: err.details })
-    return
-  }
-  if (err instanceof HttpError) {
-    res.status(err.statusCode).json({ error: err.message, code: err.code })
-    return
-  }
-  console.error(`[HourEntries] ${label}:`, err)
-  res.status(500).json({ error: failure })
-}
 
 const SAVE_FAILURE = "Erreur lors de l'enregistrement de la déclaration"
 const DELETE_FAILURE = 'Erreur lors de la suppression de la déclaration'
@@ -66,7 +44,7 @@ export const createMyHourEntry = async (req: Request, res: Response): Promise<vo
     const item = await hourEntriesService.createHourEntry(actor, actor.userId, input, getMyHoursEntry)
     res.status(201).json({ data: item })
   } catch (err) {
-    sendHourEntryError(res, err, 'Error creating hour entry', SAVE_FAILURE)
+    sendApiError(res, err, { log: 'HourEntries', fallback: SAVE_FAILURE })
   }
 }
 
@@ -83,7 +61,7 @@ export const updateMyHourEntry = async (req: Request, res: Response): Promise<vo
     const actor = req.user!
     res.json({ data: await hourEntriesService.updateHourEntry(actor, actor.userId, id, input, getMyHoursEntry) })
   } catch (err) {
-    sendHourEntryError(res, err, 'Error updating hour entry', SAVE_FAILURE)
+    sendApiError(res, err, { log: 'HourEntries', fallback: SAVE_FAILURE })
   }
 }
 
@@ -99,7 +77,7 @@ export const deleteMyHourEntry = async (req: Request, res: Response): Promise<vo
     await hourEntriesService.deleteHourEntry(actor, actor.userId, id)
     res.status(204).end()
   } catch (err) {
-    sendHourEntryError(res, err, 'Error deleting hour entry', DELETE_FAILURE)
+    sendApiError(res, err, { log: 'HourEntries', fallback: DELETE_FAILURE })
   }
 }
 
@@ -118,7 +96,7 @@ export const createMemberHourEntry = async (req: Request, res: Response): Promis
     const item = await hourEntriesService.createHourEntry(req.user!, target.data, input, getAdminHoursEntry)
     res.status(201).json({ data: item })
   } catch (err) {
-    sendHourEntryError(res, err, 'Error creating hour entry (admin)', SAVE_FAILURE)
+    sendApiError(res, err, { log: 'HourEntries', fallback: SAVE_FAILURE })
   }
 }
 
@@ -135,7 +113,7 @@ export const updateMemberHourEntry = async (req: Request, res: Response): Promis
     const target = await hourEntriesService.hourEntryOwner(id, 'update')
     res.json({ data: await hourEntriesService.updateHourEntry(req.user!, target, id, input, getAdminHoursEntry) })
   } catch (err) {
-    sendHourEntryError(res, err, 'Error updating hour entry (admin)', SAVE_FAILURE)
+    sendApiError(res, err, { log: 'HourEntries', fallback: SAVE_FAILURE })
   }
 }
 
@@ -151,6 +129,6 @@ export const deleteMemberHourEntry = async (req: Request, res: Response): Promis
     await hourEntriesService.deleteHourEntry(req.user!, target, id)
     res.status(204).end()
   } catch (err) {
-    sendHourEntryError(res, err, 'Error deleting hour entry (admin)', DELETE_FAILURE)
+    sendApiError(res, err, { log: 'HourEntries', fallback: DELETE_FAILURE })
   }
 }

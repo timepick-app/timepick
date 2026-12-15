@@ -4,6 +4,7 @@ import { meService } from '../services/me.service'
 import { exerciseNotFound } from '../services/exercises.service'
 import { NotFoundError } from '../errors/NotFoundError'
 import { ValidationError } from '../errors/ValidationError'
+import { sendApiError } from '../errors/sendApiError'
 import { ERROR_CODES } from '@timepick/shared'
 import * as hourEntriesService from '../services/hour-entries.service'
 import * as hourTypesService from '../services/hour-types.service'
@@ -130,12 +131,7 @@ export const getMyHours = async (req: Request, res: Response): Promise<void> => 
     const result = await meService.getMyHours(req.user!.userId, parseExerciseId(req.query.exerciseId))
     res.json({ data: result })
   } catch (err) {
-    if (err instanceof NotFoundError) {
-      res.status(404).json({ error: err.message, code: err.code })
-      return
-    }
-    console.error('[MeHours] Error fetching member hours:', err)
-    res.status(500).json({ error: 'Erreur lors de la récupération des heures' })
+    sendApiError(res, err, { log: 'MeHours', fallback: 'Erreur lors de la récupération des heures' })
   }
 }
 
@@ -186,8 +182,7 @@ export const getMyHourTypes = async (_req: Request, res: Response): Promise<void
   try {
     res.json({ data: await hourTypesService.listTypes() })
   } catch (err) {
-    console.error('[MeHourTypes] Error fetching hour types:', err)
-    res.status(500).json({ error: "Erreur lors de la récupération des types d'heures" })
+    sendApiError(res, err, { log: 'MeHourTypes', fallback: "Erreur lors de la récupération des types d'heures" })
   }
 }
 
@@ -200,7 +195,9 @@ export const getMyLastHourEntry = async (req: Request, res: Response): Promise<v
   try {
     res.json({ data: await hourEntriesService.getLastHourEntry(req.user!.userId) })
   } catch (err) {
-    console.error('[MeHourEntries] Error fetching last entry:', err)
-    res.status(500).json({ error: 'Erreur lors de la récupération de la dernière déclaration' })
+    sendApiError(res, err, {
+      log: 'MeHourEntries',
+      fallback: 'Erreur lors de la récupération de la dernière déclaration',
+    })
   }
 }

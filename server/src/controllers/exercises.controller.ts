@@ -1,10 +1,8 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
-import { ERROR_CODES } from '@timepick/shared'
 import * as exercisesService from '../services/exercises.service'
 import { exerciseInputSchema } from '../validators/exercises.validator'
-import { formatApiError } from '../validators/config.validator'
-import { HttpError } from '../errors/HttpError'
+import { sendApiError } from '../errors/sendApiError'
 
 /**
  * Exercices (heures & présences). Erreurs en forme étiquetée
@@ -16,16 +14,8 @@ import { HttpError } from '../errors/HttpError'
 
 const exerciseIdSchema = z.uuid()
 
-function sendError(res: Response, error: unknown, fallbackMessage: string): void {
-  if (error instanceof HttpError) {
-    res.status(error.statusCode).json({ error: { code: error.code, message: error.message } })
-    return
-  }
-  const apiError = formatApiError(error, fallbackMessage)
-  if (apiError.code !== ERROR_CODES.VALIDATION_ERROR) {
-    console.error('[Exercises]', fallbackMessage, error)
-  }
-  res.status(apiError.code === ERROR_CODES.VALIDATION_ERROR ? 400 : 500).json({ error: apiError })
+function sendError(res: Response, error: unknown, fallback: string): void {
+  sendApiError(res, error, { log: 'Exercises', fallback })
 }
 
 /** Retourne l'identifiant de la route, ou répond 404 s'il n'est pas un UUID. */

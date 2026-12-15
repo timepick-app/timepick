@@ -256,11 +256,12 @@ describe('HourEntryForm — retours en direct et motifs de blocage', () => {
 })
 
 describe('HourEntryForm — refus du serveur', () => {
-  const reject = (status: number, data: object) => apiPost.mockRejectedValue({ response: { status, data } })
+  /** Refus en forme étiquetée `{ error: { code, message[, details] } }`. */
+  const reject = (status: number, error: object) => apiPost.mockRejectedValue({ response: { status, data: { error } } })
 
   it('chevauchement : message sous Début et Fin, bordure d’erreur sur les deux, aucun toast', async () => {
     reject(409, {
-      error: 'Ces horaires chevauchent une heure déjà comptée. Modifiez le début ou la fin.',
+      message: 'Ces horaires chevauchent une heure déjà comptée. Modifiez le début ou la fin.',
       code: 'HOUR_ENTRY_OVERLAP',
       details: { startTime: '2026-06-12T12:00:00Z', endTime: '2026-06-12T14:00:00Z', eventName: 'Kermesse', source: 'entry' },
     })
@@ -292,7 +293,7 @@ describe('HourEntryForm — refus du serveur', () => {
   })
 
   it('événement plus rattachable : message sous le champ, qui revient à « Aucun événement » ; le type proposé reste', async () => {
-    reject(422, { error: 'Cet événement ne peut pas recevoir ces heures.', code: 'EVENT_NOT_ATTACHABLE' })
+    reject(422, { message: 'Cet événement ne peut pas recevoir ces heures.', code: 'EVENT_NOT_ATTACHABLE' })
     // Forum : type Associatives ; dernière déclaration : Formation.
     const { user, dialog } = await openForm({ eventId: 'e-forum', day: '2026-06-12' as OrgDay, start: '13:00', end: '15:00' })
     await user.click(save(dialog))
@@ -309,7 +310,7 @@ describe('HourEntryForm — refus du serveur', () => {
     ['HOUR_ENTRY_TOO_OLD', 'Date', ['Date']],
     ['HOUR_ENTRY_NOT_ENDED', 'Début et Fin', ['Début', 'Fin']],
   ])('refus %s : message sous %s, aucun toast', async (code, _label, fields) => {
-    reject(422, { error: 'Refus nommé par le serveur.', code })
+    reject(422, { message: 'Refus nommé par le serveur.', code })
     const { user, dialog } = await openForm({ day: '2026-06-12' as OrgDay, start: '13:00', end: '15:00' })
     await user.click(save(dialog))
 
@@ -333,7 +334,7 @@ describe('HourEntryForm — refus du serveur', () => {
   })
 
   it('autre échec : toast R14, saisie conservée', async () => {
-    reject(500, { error: 'Erreur interne' })
+    reject(500, { code: 'INTERNAL_ERROR', message: 'Erreur interne' })
     const { user, dialog } = await openForm({ day: '2026-06-12' as OrgDay, start: '13:00', end: '15:00' })
     await user.click(save(dialog))
 
@@ -528,7 +529,7 @@ describe('HourEntryForm — modification (story 29.7)', () => {
 
   it('déclaration supprimée entre-temps (404) : toast du serveur, fermeture, heures relues', async () => {
     const message = "Cette déclaration n'existe plus : elle a été supprimée entre-temps, votre modification n'a pas été enregistrée."
-    apiPut.mockRejectedValue({ response: { status: 404, data: { error: message, code: 'HOUR_ENTRY_NOT_FOUND' } } })
+    apiPut.mockRejectedValue({ response: { status: 404, data: { error: { code: 'HOUR_ENTRY_NOT_FOUND', message } } } })
     const { user, dialog, invalidate } = await openEdit()
     await user.click(save(dialog))
 
@@ -548,7 +549,7 @@ describe('HourEntryForm — type supprimé ailleurs, compteur du commentaire (sm
     apiPost.mockImplementation(async () => {
       // Supprimé dans un autre onglet : la liste relue ne le contient plus.
       types = [ASSOCIATIVES, FORMATION]
-      throw { response: { status: 404, data: { code: 'HOUR_TYPE_NOT_FOUND', error: "Ce type d'heures n'existe plus." } } }
+      throw { response: { status: 404, data: { error: { code: 'HOUR_TYPE_NOT_FOUND', message: "Ce type d'heures n'existe plus." } } } }
     })
     const { user, dialog, queryClient } = await openForm({ start: '09:00' })
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
@@ -652,7 +653,7 @@ describe('HourEntryForm — suppression (story 29.7)', () => {
     expect(confirm).toBeInTheDocument()
 
     const gone = "Cette déclaration n'existe plus : elle avait déjà été supprimée, il n'y a rien d'autre à faire."
-    apiDelete.mockRejectedValueOnce({ response: { status: 404, data: { error: gone, code: 'HOUR_ENTRY_NOT_FOUND' } } })
+    apiDelete.mockRejectedValueOnce({ response: { status: 404, data: { error: { code: 'HOUR_ENTRY_NOT_FOUND', message: gone } } } })
     await user.click(within(confirm).getByRole('button', { name: 'Supprimer' }))
     await vi.waitFor(() => expect(toastError).toHaveBeenLastCalledWith(gone))
     await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
@@ -758,7 +759,7 @@ describe('HourEntryForm — focus après suppression (P18)', () => {
   const outcomes = {
     'suppression réussie': () => apiDelete.mockResolvedValue({}),
     'déjà supprimée (404)': () =>
-      apiDelete.mockRejectedValue({ response: { status: 404, data: { error: 'Déjà supprimée.', code: 'HOUR_ENTRY_NOT_FOUND' } } }),
+      apiDelete.mockRejectedValue({ response: { status: 404, data: { error: { code: 'HOUR_ENTRY_NOT_FOUND', message: 'Déjà supprimée.' } } } }),
   }
 
   it.each(Object.entries(outcomes))('%s : le focus passe au ⋯ de la ligne suivante', async (_label, arrange) => {
@@ -784,7 +785,7 @@ describe('HourEntryForm — type refusé, liste relue en échec (P2)', () => {
         if (url === '/me/hour-types') throw { response: { status: 500, data: {} } }
         return { data: { data: url === '/me/hour-entries/last' ? last : events } }
       })
-      throw { response: { status: 404, data: { code: 'HOUR_TYPE_NOT_FOUND', error: "Ce type d'heures n'existe plus." } } }
+      throw { response: { status: 404, data: { error: { code: 'HOUR_TYPE_NOT_FOUND', message: "Ce type d'heures n'existe plus." } } } }
     })
     const { user, dialog } = await openForm({ start: '09:00' })
     expect(within(dialog).getByRole('radio', { name: 'Extra' })).toBeChecked()
@@ -806,7 +807,7 @@ describe('HourEntryForm — type refusé, liste relue en échec (P2)', () => {
         if (url === '/me/hour-types') throw { response: { status: 500, data: {} } }
         return { data: { data: url === '/me/hour-entries/last' ? last : events } }
       })
-      throw { response: { status: 404, data: { code: 'HOUR_TYPE_NOT_FOUND', error: "Ce type d'heures n'existe plus." } } }
+      throw { response: { status: 404, data: { error: { code: 'HOUR_TYPE_NOT_FOUND', message: "Ce type d'heures n'existe plus." } } } }
     })
     const { user, dialog } = await openForm({ start: '09:00' })
 
