@@ -10,7 +10,7 @@ import { ERROR_CODES, type ErrorCode } from '@timepick/shared'
 export class ConflictError extends HttpError {
   public readonly name = 'ConflictError'
 
-  constructor(message: string, code: ErrorCode = ERROR_CODES.CONFLICT) {
-    super(409, message, code)
+  constructor(message: string, code: ErrorCode = ERROR_CODES.CONFLICT, details?: unknown) {
+    super(409, message, code, details)
   }
 }

@@ -286,6 +286,18 @@ describe('MemberHoursSheet — relectures et échecs', () => {
     await vi.waitFor(() => expect(hoursRequests()).toBeGreaterThan(before))
   })
 
+  it('modification refusée car déclaration supprimée entre-temps (404) : les heures du membre sont relues', async () => {
+    apiPut.mockRejectedValue(apiError(404, 'HOUR_ENTRY_NOT_FOUND'))
+    const { user, sheet } = await openPanel()
+    const before = hoursRequests()
+    await user.click(menuOf(listRows(sheet)[0]))
+    await user.click(await screen.findByRole('menuitem', { name: 'Modifier' }))
+    await user.type(await within(sheet).findByRole('textbox', { name: 'Commentaire (facultatif)' }), '!')
+    await user.click(within(sheet).getByRole('button', { name: 'Enregistrer' }))
+
+    await vi.waitFor(() => expect(hoursRequests()).toBeGreaterThan(before))
+  })
+
   it('après une suppression, les heures du membre sont relues', async () => {
     apiDelete.mockResolvedValue({})
     const { user, sheet } = await openConfirmation()

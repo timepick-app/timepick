@@ -14,15 +14,11 @@ import { sendApiError } from '../errors/sendApiError'
 
 const exerciseIdSchema = z.uuid()
 
-function sendError(res: Response, error: unknown, fallback: string): void {
-  sendApiError(res, error, { log: 'Exercises', fallback })
-}
-
 /** Retourne l'identifiant de la route, ou répond 404 s'il n'est pas un UUID. */
 function parseExerciseId(req: Request, res: Response): string | null {
   const parsed = exerciseIdSchema.safeParse(req.params.id)
   if (parsed.success) return parsed.data
-  sendError(res, exercisesService.exerciseNotFound(), "Cet exercice n'existe pas")
+  sendApiError(res, exercisesService.exerciseNotFound(), { log: 'Exercises', fallback: "Cet exercice n'existe pas" })
   return null
 }
 
@@ -31,7 +27,7 @@ export const listExercises = async (_req: Request, res: Response): Promise<void>
   try {
     res.json({ data: await exercisesService.list() })
   } catch (error) {
-    sendError(res, error, 'Erreur lors de la récupération des exercices')
+    sendApiError(res, error, { log: 'Exercises', fallback: 'Erreur lors de la récupération des exercices' })
   }
 }
 
@@ -41,7 +37,7 @@ export const createExercise = async (req: Request, res: Response): Promise<void>
     const input = exerciseInputSchema.parse(req.body)
     res.status(201).json({ data: await exercisesService.create(input) })
   } catch (error) {
-    sendError(res, error, "Erreur lors de la création de l'exercice")
+    sendApiError(res, error, { log: 'Exercises', fallback: "Erreur lors de la création de l'exercice" })
   }
 }
 
@@ -53,7 +49,7 @@ export const updateExercise = async (req: Request, res: Response): Promise<void>
     const input = exerciseInputSchema.parse(req.body)
     res.json({ data: await exercisesService.update(id, input) })
   } catch (error) {
-    sendError(res, error, "Erreur lors de la modification de l'exercice")
+    sendApiError(res, error, { log: 'Exercises', fallback: "Erreur lors de la modification de l'exercice" })
   }
 }
 
@@ -65,7 +61,7 @@ export const deleteExercise = async (req: Request, res: Response): Promise<void>
     await exercisesService.remove(id)
     res.status(204).send()
   } catch (error) {
-    sendError(res, error, "Erreur lors de la suppression de l'exercice")
+    sendApiError(res, error, { log: 'Exercises', fallback: "Erreur lors de la suppression de l'exercice" })
   }
 }
 
@@ -76,6 +72,6 @@ export const setReferenceExercise = async (req: Request, res: Response): Promise
   try {
     res.json({ data: await exercisesService.setReference(id) })
   } catch (error) {
-    sendError(res, error, "Erreur lors de la désignation de l'exercice de référence")
+    sendApiError(res, error, { log: 'Exercises', fallback: "Erreur lors de la désignation de l'exercice de référence" })
   }
 }

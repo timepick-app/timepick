@@ -44,7 +44,7 @@ export const createMyHourEntry = async (req: Request, res: Response): Promise<vo
     const item = await hourEntriesService.createHourEntry(actor, actor.userId, input, getMyHoursEntry)
     res.status(201).json({ data: item })
   } catch (err) {
-    sendApiError(res, err, { log: 'HourEntries', fallback: SAVE_FAILURE })
+    sendApiError(res, err, { log: 'HourEntries create', fallback: SAVE_FAILURE })
   }
 }
 
@@ -61,7 +61,7 @@ export const updateMyHourEntry = async (req: Request, res: Response): Promise<vo
     const actor = req.user!
     res.json({ data: await hourEntriesService.updateHourEntry(actor, actor.userId, id, input, getMyHoursEntry) })
   } catch (err) {
-    sendApiError(res, err, { log: 'HourEntries', fallback: SAVE_FAILURE })
+    sendApiError(res, err, { log: 'HourEntries update', fallback: SAVE_FAILURE })
   }
 }
 
@@ -77,7 +77,7 @@ export const deleteMyHourEntry = async (req: Request, res: Response): Promise<vo
     await hourEntriesService.deleteHourEntry(actor, actor.userId, id)
     res.status(204).end()
   } catch (err) {
-    sendApiError(res, err, { log: 'HourEntries', fallback: DELETE_FAILURE })
+    sendApiError(res, err, { log: 'HourEntries delete', fallback: DELETE_FAILURE })
   }
 }
 
@@ -96,7 +96,7 @@ export const createMemberHourEntry = async (req: Request, res: Response): Promis
     const item = await hourEntriesService.createHourEntry(req.user!, target.data, input, getAdminHoursEntry)
     res.status(201).json({ data: item })
   } catch (err) {
-    sendApiError(res, err, { log: 'HourEntries', fallback: SAVE_FAILURE })
+    sendApiError(res, err, { log: 'HourEntries create (admin)', fallback: SAVE_FAILURE })
   }
 }
 
@@ -113,7 +113,7 @@ export const updateMemberHourEntry = async (req: Request, res: Response): Promis
     const target = await hourEntriesService.hourEntryOwner(id, 'update')
     res.json({ data: await hourEntriesService.updateHourEntry(req.user!, target, id, input, getAdminHoursEntry) })
   } catch (err) {
-    sendApiError(res, err, { log: 'HourEntries', fallback: SAVE_FAILURE })
+    sendApiError(res, err, { log: 'HourEntries update (admin)', fallback: SAVE_FAILURE })
   }
 }
 
@@ -129,6 +129,6 @@ export const deleteMemberHourEntry = async (req: Request, res: Response): Promis
     await hourEntriesService.deleteHourEntry(req.user!, target, id)
     res.status(204).end()
   } catch (err) {
-    sendApiError(res, err, { log: 'HourEntries', fallback: DELETE_FAILURE })
+    sendApiError(res, err, { log: 'HourEntries delete (admin)', fallback: DELETE_FAILURE })
   }
 }

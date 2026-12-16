@@ -5,7 +5,7 @@ import { HttpError } from './HttpError'
 import { formatZodError } from '../validators/zod-utils'
 
 interface SendApiErrorOptions {
-  /** Préfixe de journal du domaine, sans crochets (`Hours`, `HourEntries`…). */
+  /** Préfixe de journal, sans crochets : domaine, éventuellement suivi de l'opération (`Hours`, `HourEntries update (admin)`…). */
   log: string
   /** Message renvoyé (et journalisé) pour une erreur inattendue. */
   fallback: string

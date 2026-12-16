@@ -281,7 +281,7 @@ export function HourEntryForm<E extends EditableEntry>({
           : typeGone
             ? "Choisissez un type d'heures."
           : duration !== null && duration > HOUR_ENTRY_MAX_MINUTES
-            ? 'Une déclaration dure au plus 24h.'
+            ? `Une déclaration dure au plus ${HOUR_ENTRY_MAX_MINUTES / 60}h.`
             : endInstant && Date.parse(endInstant) > now
               ? 'La fin doit être déjà passée : on déclare des heures faites.'
               : commentInvalid

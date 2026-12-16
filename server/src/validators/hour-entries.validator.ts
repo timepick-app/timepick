@@ -41,7 +41,7 @@ export const hourEntryInputSchema = z
     path: ['endTime'],
   })
   .refine((data) => !bothDates(data) || data.endTime.getTime() - data.startTime.getTime() <= MAX_DURATION_MS, {
-    message: 'Une déclaration dure au plus 24h.',
+    message: `Une déclaration dure au plus ${HOUR_ENTRY_MAX_MINUTES / 60}h.`,
     path: ['endTime'],
   })
 

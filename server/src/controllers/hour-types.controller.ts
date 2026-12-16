@@ -11,15 +11,11 @@ import { sendApiError } from '../errors/sendApiError'
 
 const hourTypeIdSchema = z.uuid()
 
-function sendError(res: Response, error: unknown, fallback: string): void {
-  sendApiError(res, error, { log: 'HourTypes', fallback })
-}
-
 /** Retourne l'identifiant de la route, ou répond 404 s'il n'est pas un UUID. */
 function parseHourTypeId(req: Request, res: Response): string | null {
   const parsed = hourTypeIdSchema.safeParse(req.params.id)
   if (parsed.success) return parsed.data
-  sendError(res, hourTypesService.hourTypeNotFound(), "Ce type d'heures n'existe pas")
+  sendApiError(res, hourTypesService.hourTypeNotFound(), { log: 'HourTypes', fallback: "Ce type d'heures n'existe pas" })
   return null
 }
 
@@ -28,7 +24,7 @@ export const listHourTypes = async (_req: Request, res: Response): Promise<void>
   try {
     res.json({ data: await hourTypesService.list() })
   } catch (error) {
-    sendError(res, error, "Erreur lors de la récupération des types d'heures")
+    sendApiError(res, error, { log: 'HourTypes', fallback: "Erreur lors de la récupération des types d'heures" })
   }
 }
 
@@ -38,7 +34,7 @@ export const createHourType = async (req: Request, res: Response): Promise<void>
     const input = hourTypeInputSchema.parse(req.body)
     res.status(201).json({ data: await hourTypesService.create(input) })
   } catch (error) {
-    sendError(res, error, "Erreur lors de la création du type d'heures")
+    sendApiError(res, error, { log: 'HourTypes', fallback: "Erreur lors de la création du type d'heures" })
   }
 }
 
@@ -50,7 +46,7 @@ export const updateHourType = async (req: Request, res: Response): Promise<void>
     const input = hourTypeInputSchema.parse(req.body)
     res.json({ data: await hourTypesService.update(id, input) })
   } catch (error) {
-    sendError(res, error, "Erreur lors de la modification du type d'heures")
+    sendApiError(res, error, { log: 'HourTypes', fallback: "Erreur lors de la modification du type d'heures" })
   }
 }
 
@@ -61,7 +57,7 @@ export const setDefaultHourType = async (req: Request, res: Response): Promise<v
   try {
     res.json({ data: await hourTypesService.setDefault(id) })
   } catch (error) {
-    sendError(res, error, "Erreur lors de la désignation du type d'heures par défaut")
+    sendApiError(res, error, { log: 'HourTypes', fallback: "Erreur lors de la désignation du type d'heures par défaut" })
   }
 }
 
@@ -72,7 +68,7 @@ export const getHourTypeUsage = async (req: Request, res: Response): Promise<voi
   try {
     res.json({ data: await hourTypesService.getUsage(id) })
   } catch (error) {
-    sendError(res, error, "Erreur lors du calcul de l'utilisation du type d'heures")
+    sendApiError(res, error, { log: 'HourTypes', fallback: "Erreur lors du calcul de l'utilisation du type d'heures" })
   }
 }
 
@@ -85,6 +81,6 @@ export const deleteHourType = async (req: Request, res: Response): Promise<void>
     await hourTypesService.remove(id, replacementId)
     res.status(204).send()
   } catch (error) {
-    sendError(res, error, "Erreur lors de la suppression du type d'heures")
+    sendApiError(res, error, { log: 'HourTypes', fallback: "Erreur lors de la suppression du type d'heures" })
   }
 }

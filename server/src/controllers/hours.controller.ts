@@ -36,16 +36,12 @@ function parseExerciseId(raw: unknown): string | undefined {
   return parsed.data
 }
 
-function sendError(res: Response, error: unknown, fallback: string): void {
-  sendApiError(res, error, { log: 'Hours', fallback })
-}
-
 /** GET /api/admin/hours?exerciseId= — tableau des heures par membre. */
 export const getHoursTable = async (req: Request, res: Response): Promise<void> => {
   try {
     res.json({ data: await hoursService.getHoursTable(parseExerciseId(req.query.exerciseId)) })
   } catch (error) {
-    sendError(res, error, 'Erreur lors du calcul du tableau des heures')
+    sendApiError(res, error, { log: 'Hours', fallback: 'Erreur lors du calcul du tableau des heures' })
   }
 }
 
@@ -66,7 +62,7 @@ export const exportHours = async (req: Request, res: Response): Promise<void> =>
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
     res.send(csvContent)
   } catch (error) {
-    sendError(res, error, "Erreur lors de l'export des heures")
+    sendApiError(res, error, { log: 'Hours', fallback: "Erreur lors de l'export des heures" })
   }
 }
 
@@ -115,7 +111,7 @@ export const getHoursImpact = async (req: Request, res: Response): Promise<void>
     if (target === 'userIds' && !ids.every((id) => canManageHoursOf(req.user!, id))) throw hoursService.memberNotFound()
     res.json({ data: await hoursService.getHoursImpact(target, ids) })
   } catch (error) {
-    sendError(res, error, "Erreur lors du calcul des heures concernées par la suppression")
+    sendApiError(res, error, { log: 'Hours', fallback: "Erreur lors du calcul des heures concernées par la suppression" })
   }
 }
 
@@ -138,7 +134,7 @@ export const getReclassification = async (req: Request, res: Response): Promise<
       eventId !== undefined ? { eventId: id.data } : { slotId: id.data }
     res.json({ data: await hoursService.getReclassification(target) })
   } catch (error) {
-    sendError(res, error, 'Erreur lors du calcul des heures reclassées')
+    sendApiError(res, error, { log: 'Hours', fallback: 'Erreur lors du calcul des heures reclassées' })
   }
 }
 
@@ -158,7 +154,7 @@ export const setAttendance = async (req: Request, res: Response): Promise<void> 
       data: await attendanceService.setAttendance(bookingId.data, body.data.absent, req.user!.userId),
     })
   } catch (error) {
-    sendError(res, error, 'Erreur lors de la modification de la présence')
+    sendApiError(res, error, { log: 'Hours', fallback: 'Erreur lors de la modification de la présence' })
   }
 }
 
@@ -182,7 +178,7 @@ export const getMemberHours = async (req: Request, res: Response): Promise<void>
     const userId = await resolveMember(req)
     res.json({ data: await hoursService.getMemberHoursDetail(userId, parseExerciseId(req.query.exerciseId)) })
   } catch (error) {
-    sendError(res, error, "Erreur lors de la récupération des heures du membre")
+    sendApiError(res, error, { log: 'Hours', fallback: "Erreur lors de la récupération des heures du membre" })
   }
 }
 
@@ -195,7 +191,7 @@ export const getMemberEvents = async (req: Request, res: Response): Promise<void
   try {
     res.json({ data: await meService.getMyEvents(await resolveMember(req)) })
   } catch (error) {
-    sendError(res, error, 'Erreur lors de la récupération des événements du membre')
+    sendApiError(res, error, { log: 'Hours', fallback: 'Erreur lors de la récupération des événements du membre' })
   }
 }
 
@@ -208,6 +204,6 @@ export const getMemberLastHourEntry = async (req: Request, res: Response): Promi
   try {
     res.json({ data: await hourEntriesService.getLastHourEntry(await resolveMember(req)) })
   } catch (error) {
-    sendError(res, error, 'Erreur lors de la récupération de la dernière déclaration du membre')
+    sendApiError(res, error, { log: 'Hours', fallback: 'Erreur lors de la récupération de la dernière déclaration du membre' })
   }
 }

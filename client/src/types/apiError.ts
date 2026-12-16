@@ -2,7 +2,8 @@
  * Enveloppe d'erreur de l'API, telle qu'elle arrive dans une erreur axios.
  *
  * Trois formes coexistent côté serveur — il n'y a pas de middleware d'erreur
- * central, chaque contrôleur formate sa réponse :
+ * central ; le domaine heures & présences passe par un émetteur partagé, les
+ * autres contrôleurs formatent encore leur réponse :
  *
  * - **étiquetée** : `{ error: { code, message[, details] } }` (réglages, auth,
  *   modèles d'e-mail, blocs de coque, heures & présences) — lue par

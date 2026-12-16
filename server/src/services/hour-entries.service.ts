@@ -23,8 +23,10 @@ export type HourEntryReader<T> = (client: PoolClient, userId: string, entryId: s
 
 /** Refus `409 HOUR_ENTRY_OVERLAP`, avec l'heure en conflit pour le client (R7). */
 export class HourEntryOverlapError extends ConflictError {
-  constructor(public readonly details: HourEntryConflict) {
-    super('Ces horaires chevauchent une heure déjà comptée. Modifiez le début ou la fin.', ERROR_CODES.HOUR_ENTRY_OVERLAP)
+  declare readonly details: HourEntryConflict
+
+  constructor(details: HourEntryConflict) {
+    super('Ces horaires chevauchent une heure déjà comptée. Modifiez le début ou la fin.', ERROR_CODES.HOUR_ENTRY_OVERLAP, details)
   }
 }
 
