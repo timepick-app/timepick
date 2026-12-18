@@ -3,6 +3,7 @@ import * as eventsController from '../controllers/events.controller'
 import * as slotsPublicController from '../controllers/slots.public.controller'
 import * as reservationsController from '../controllers/reservations.controller'
 import * as organizationController from '../controllers/organization.controller'
+import * as publicConfigController from '../controllers/public-config.controller'
 import { requireAuth } from '../middleware/auth.middleware'
 
 const router = Router()
@@ -28,5 +29,8 @@ router.delete('/reservations/by-slot/:slotId', requireAuth, reservationsControll
 // UNIQUEMENT name/logo/description + booléen façade + fuseau de l'organisation
 // (AD-3), aucune fuite d'un autre champ app_config)
 router.get('/organization', organizationController.getOrganizationHandler)
+
+// Configuration d'exécution du navigateur (DSN client du suivi d'erreurs)
+router.get('/config', publicConfigController.getPublicConfigHandler)
 
 export default router

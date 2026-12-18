@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/node';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -20,6 +21,7 @@ import uploadsRoutes from './routes/uploads.routes';
 import shellPartsRoutes from './routes/shell-parts.routes';
 import { recoveryPublicRoutes, recoveryAdminRoutes } from './routes/recovery.routes';
 import { encryptionKeyAdminRoutes } from './routes/encryption-key.admin.routes';
+import { mountTelemetry } from './routes/telemetry.routes';
 import { optionalAuth } from './middleware/auth.middleware';
 import { snakeToCamelMiddleware } from './middleware/jsonConverter';
 import { getTransportStatus, checkSmtpConnection } from './services/email.service';
@@ -54,6 +56,9 @@ morgan.token<Request>('url', (req) =>
   (req.originalUrl || req.url || '').replace(/([?&]token=)[^&]+/gi, '$1[MASQUÉ]'),
 );
 app.use(morgan('dev'));
+// Tunnel des erreurs du navigateur : lit le corps brut, donc AVANT express.json().
+// 404 tant que SENTRY_DSN_CLIENT n'est pas défini.
+mountTelemetry(app);
 app.use(express.json());
 
 // Middleware de conversion snake_case → camelCase pour les réponses API
@@ -142,6 +147,8 @@ if (process.env.NODE_ENV === 'production') {
     res.sendFile(path.join(clientDist, 'index.html'));
   });
 }
+// Remonte au suivi d'erreurs les erreurs 5xx transmises à Express (no-op sans SENTRY_DSN).
+Sentry.setupExpressErrorHandler(app);
 // Filet de sécurité global : capture toute erreur non gérée — y compris les rejets
 // de promesses des handlers async, qu'Express 5 transmet automatiquement au
 // middleware d'erreur — et renvoie une réponse 500 propre plutôt que de laisser la

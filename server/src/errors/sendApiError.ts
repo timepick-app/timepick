@@ -3,6 +3,7 @@ import { ZodError } from 'zod'
 import { ERROR_CODES } from '@timepick/shared'
 import { HttpError } from './HttpError'
 import { formatZodError } from '../validators/zod-utils'
+import { captureServerError } from '../utils/captureServerError'
 
 interface SendApiErrorOptions {
   /** Préfixe de journal, sans crochets : domaine, éventuellement suivi de l'opération (`Hours`, `HourEntries update (admin)`…). */
@@ -17,7 +18,7 @@ interface SendApiErrorOptions {
  * - `ZodError` ⇒ 400 `VALIDATION_ERROR`, message `formatZodError` ;
  * - `HttpError` ⇒ son statut, son code, son message, et `details` s'il en porte ;
  * - le reste ⇒ 500 `INTERNAL_ERROR` + `fallback`. L'erreur d'origine est
- *   journalisée, jamais renvoyée.
+ *   journalisée et remontée au suivi d'erreurs (si actif), jamais renvoyée.
  */
 export function sendApiError(res: Response, error: unknown, { log, fallback }: SendApiErrorOptions): void {
   if (error instanceof ZodError) {
@@ -32,5 +33,6 @@ export function sendApiError(res: Response, error: unknown, { log, fallback }: S
     return
   }
   console.error(`[${log}]`, fallback, error)
+  captureServerError(res.req, error)
   res.status(500).json({ error: { code: ERROR_CODES.INTERNAL_ERROR, message: fallback } })
 }

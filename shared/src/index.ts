@@ -23,3 +23,6 @@ export * from './constants/timezones'
 
 // Contrat d'erreur — source unique des codes portés par les réponses d'API.
 export * from './errorCodes'
+
+// Épuration des événements Sentry (query strings, e-mails) — client + serveur.
+export * from './sentryScrub'

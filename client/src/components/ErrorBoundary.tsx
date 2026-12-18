@@ -1,3 +1,4 @@
+import { captureReactException } from '@sentry/react';
 import { Component, type ReactNode, type ErrorInfo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
@@ -12,6 +13,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { hasError
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('[ErrorBoundary]', error, info);
+    captureReactException(error, info);
   }
 
   render(): ReactNode {

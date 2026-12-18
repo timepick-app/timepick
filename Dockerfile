@@ -55,6 +55,11 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 # ── Stage 4 : image runtime légère ────────────────────────────────
 FROM node:22-bookworm-slim AS runtime
+# Version publiée, lue par le SDK de suivi d'erreurs (`release`). Posée par docker.yml
+# depuis le tag ; vide pour un build local. Placé ici (dernier stage) pour ne pas
+# invalider le cache des stages de build.
+ARG APP_VERSION
+ENV APP_VERSION=$APP_VERSION
 ENV NODE_ENV=production
 ENV PORT=3000
 RUN apt-get update && apt-get install -y --no-install-recommends curl \

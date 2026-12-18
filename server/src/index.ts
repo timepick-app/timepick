@@ -1,4 +1,5 @@
 import './bootstrap-env';
+import './instrument';
 import app from './app';
 import { runRenderEmailHealthcheck, TEMPLATE_KEYS } from './services/render-email.service';
 import { loadOrganizationTimezone } from './services/timezone-settings.service';
