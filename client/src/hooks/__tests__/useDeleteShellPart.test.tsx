@@ -102,22 +102,4 @@ describe('useDeleteShellPart', () => {
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(invalidateSpy).not.toHaveBeenCalled()
   })
-
-  it('resolves to undefined (void) on a successful DELETE', async () => {
-    vi.mocked(deleteShellPart).mockResolvedValueOnce(undefined)
-
-    const { result } = renderHook(() => useDeleteShellPart(), { wrapper })
-
-    let resolved: unknown = 'sentinel'
-    await act(async () => {
-      resolved = await result.current.mutateAsync({
-        ownerKind: 'event',
-        ownerId: EVENT_ID,
-        partKind: 'footer',
-      })
-    })
-
-    expect(resolved).toBeUndefined()
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-  })
 })

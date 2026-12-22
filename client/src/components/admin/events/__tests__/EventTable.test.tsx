@@ -216,30 +216,13 @@ describe('EventTable', () => {
     })
   })
 
-  // ── 2. Noms d'événements ────────────────────────────────────────────────────
-
-  it('affiche les noms de chaque événement', () => {
-    renderTable()
-
-    expect(screen.getByText('Événement A')).toBeInTheDocument()
-    expect(screen.getByText('Événement B')).toBeInTheDocument()
-    expect(screen.getByText('Événement C')).toBeInTheDocument()
-  })
-
   // ── 3. Badges Publié / Brouillon ────────────────────────────────────────────
 
-  it('affiche le badge Publié pour les événements publiés', () => {
+  it('affiche les badges Publié et Brouillon selon l’état de publication', () => {
     renderTable()
 
-    const publishedBadges = screen.getAllByText('Publié')
-    expect(publishedBadges.length).toBeGreaterThanOrEqual(1)
-  })
-
-  it('affiche le badge Brouillon pour les événements non publiés', () => {
-    renderTable()
-
-    const draftBadges = screen.getAllByText('Brouillon')
-    expect(draftBadges.length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Publié').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Brouillon').length).toBeGreaterThanOrEqual(1)
   })
 
   // ── 4. Badge Modèle ─────────────────────────────────────────────────────────
@@ -264,37 +247,19 @@ describe('EventTable', () => {
 
   // ── 5. Variants Taux ────────────────────────────────────────────────────────
 
-  it('badge Taux success pour fillRate >= 80 %', () => {
+  it.each([
+    ['success', 'fillRate >= 80 %', 85],
+    ['warning', 'fillRate entre 50 % et 79 %', 60],
+    ['default', 'fillRate < 50 %', 30],
+  ])('badge Taux %s pour %s', (variant, _label, fillRate) => {
     const event: EventTableRow = {
       ...mockEvents[0],
-      stats: { ...mockEvents[0].stats!, fillRate: 85 },
+      stats: { ...mockEvents[0].stats!, fillRate },
     }
     renderTable({ data: [event] })
 
-    const badge = screen.getByText('85%').closest('span')
-    expect(badge?.className).toContain('badge-success')
-  })
-
-  it('badge Taux warning pour fillRate entre 50 % et 79 %', () => {
-    const event: EventTableRow = {
-      ...mockEvents[0],
-      stats: { ...mockEvents[0].stats!, fillRate: 60 },
-    }
-    renderTable({ data: [event] })
-
-    const badge = screen.getByText('60%').closest('span')
-    expect(badge?.className).toContain('badge-warning')
-  })
-
-  it('badge Taux default pour fillRate < 50 %', () => {
-    const event: EventTableRow = {
-      ...mockEvents[0],
-      stats: { ...mockEvents[0].stats!, fillRate: 30 },
-    }
-    renderTable({ data: [event] })
-
-    const badge = screen.getByText('30%').closest('span')
-    expect(badge?.className).toContain('badge-default')
+    const badge = screen.getByText(`${fillRate}%`).closest('span')
+    expect(badge?.className).toContain(`badge-${variant}`)
   })
 
   // ── 6. Em dash quand stats absentes ────────────────────────────────────────

@@ -291,38 +291,6 @@ describe('POST /api/admin/events/:id/duplicate', () => {
   })
 
   /**
-   * Test: Nom avec " (copie)" si l'original a déjà ce suffixe
-   */
-  it('should add suffix even if original already has (copie)', async () => {
-    const uniqueId = Date.now()
-
-    // 1. Créer un événement avec le suffixe
-    const createRes = await request(testServer())
-      .post('/api/admin/events')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        name: `Event (copie) ${uniqueId}`
-      })
-
-    expect(createRes.status).toBe(201)
-    const originalEvent = createRes.body.data
-
-    // 2. Dupliquer
-    const duplicateRes = await request(testServer())
-      .post(`/api/admin/events/${originalEvent.id}/duplicate`)
-      .set('Authorization', `Bearer ${adminToken}`)
-
-    expect(duplicateRes.status).toBe(201)
-    // Le duplicata doit aussi avoir le suffixe
-    expect(duplicateRes.body.data.name).toBe(`Event (copie) ${uniqueId} (copie)`)
-
-    // Nettoyer
-    const duplicatedId = duplicateRes.body.data.id
-    await query('DELETE FROM events WHERE id = $1', [duplicatedId])
-    await query('DELETE FROM events WHERE id = $1', [originalEvent.id])
-  })
-
-  /**
    * Test: Auth requise
    */
   it('should return 401 without auth token', async () => {

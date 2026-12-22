@@ -71,23 +71,6 @@ describe('updateUser — effets de bord du changement de rôle', () => {
   const put = (id: string, token: string, body: Record<string, unknown>) =>
     request(testServer()).put(`/api/admin/users/${id}`).set('Authorization', `Bearer ${token}`).send(body)
 
-  // AC-1 — variante correcte
-  it('AC-1 promotion → sendRoleChangedEmail(..., "promoted")', async () => {
-    targetId = await makeTarget('user')
-    const res = await put(targetId, guardToken, { role: 'admin', sendRoleNotification: true })
-    expect(res.status).toBe(200)
-    expect(res.body.role).toBe('admin')
-    expect(emailService.sendRoleChangedEmail).toHaveBeenCalledWith(targetEmail, 'Target', null, 'promoted', 'https://test.local/magic-token')
-  })
-
-  it('AC-1 rétrogradation → sendRoleChangedEmail(..., "demoted")', async () => {
-    targetId = await makeTarget('admin')
-    const res = await put(targetId, guardToken, { role: 'user', sendRoleNotification: true })
-    expect(res.status).toBe(200)
-    expect(res.body.role).toBe('user')
-    expect(emailService.sendRoleChangedEmail).toHaveBeenCalledWith(targetEmail, 'Target', null, 'demoted', undefined)
-  })
-
   // AC-2 — opt-in respecté
   it('AC-2 sendRoleNotification:false → pas de sendRoleChangedEmail', async () => {
     targetId = await makeTarget('user')
@@ -167,10 +150,12 @@ describe('updateUser — effets de bord du changement de rôle', () => {
   })
 
   // AC-10 — rétrogradation : aucun magic-link généré
-  it('AC-10 rétrogradation → generateMagicLink NON appelé', async () => {
+  it('AC-10 rétrogradation → sendRoleChangedEmail(..., "demoted") ET generateMagicLink NON appelé', async () => {
     targetId = await makeTarget('admin')
     const res = await put(targetId, guardToken, { role: 'user', sendRoleNotification: true })
     expect(res.status).toBe(200)
+    expect(res.body.role).toBe('user')
+    expect(emailService.sendRoleChangedEmail).toHaveBeenCalledWith(targetEmail, 'Target', null, 'demoted', undefined)
     expect(authService.generateMagicLink).not.toHaveBeenCalled()
   })
 

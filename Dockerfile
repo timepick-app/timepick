@@ -56,8 +56,9 @@ RUN npm ci --omit=dev && npm cache clean --force
 # ── Stage 4 : image runtime légère ────────────────────────────────
 FROM node:22-bookworm-slim AS runtime
 # Version publiée, lue par le SDK de suivi d'erreurs (`release`). Posée par docker.yml
-# depuis le tag ; vide pour un build local. Placé ici (dernier stage) pour ne pas
-# invalider le cache des stages de build.
+# depuis le tag ; vide pour un build depuis les sources (Coolify en mode Git, build
+# local) : le serveur lit alors le `package.json` racine copié plus bas. Placé ici
+# (dernier stage) pour ne pas invalider le cache des stages de build.
 ARG APP_VERSION
 ENV APP_VERSION=$APP_VERSION
 ENV NODE_ENV=production
@@ -67,6 +68,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 # Deps hoistées à la racine du workspace par npm workspaces.
 WORKDIR /app
 COPY --from=server-deps /app/node_modules ./node_modules
+# Repli de `release` quand APP_VERSION est vide (voir plus haut).
+COPY package.json ./package.json
 COPY --from=server-build /app/shared/package.json ./shared/package.json
 COPY --from=server-build /app/shared/dist ./shared/dist
 WORKDIR /app/server

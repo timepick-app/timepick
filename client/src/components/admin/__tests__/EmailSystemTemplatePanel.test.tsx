@@ -118,7 +118,9 @@ describe('EmailSystemTemplatePanel (carte muette)', () => {
     vi.clearAllMocks()
   })
 
-  describe.each(SYSTEM_KEYS)('templateKey=%s', (key) => {
+  describe('comportement du panneau (indépendant de la clé)', () => {
+    const key: SystemTemplateKey = 'magic_link_login'
+
     beforeEach(() => {
       mockGet.mockResolvedValue(makeDto(key) as never)
     })
@@ -140,36 +142,12 @@ describe('EmailSystemTemplatePanel (carte muette)', () => {
       ).toBeInTheDocument()
     })
 
-    it('plus de Textarea ni de gate FR55 inline dans le panneau', async () => {
-      renderPanel(key)
-      await screen.findByTestId(`system-open-editor-btn-${key}`)
-      expect(screen.queryByTestId(`system-template-intro-${key}`)).toBeNull()
-      expect(screen.queryByTestId(`system-template-signature-${key}`)).toBeNull()
-      expect(screen.queryByTestId(`system-template-fr55-error-${key}`)).toBeNull()
-    })
-
-    it('affiche les variables disponibles pour la clé', () => {
-      renderPanel(key)
-      const section = screen.getByTestId(`system-template-variables-${key}`)
-      expect(section).toBeInTheDocument()
-      for (const varName of SYSTEM_TEMPLATE_VARIABLES[key]) {
-        expect(section).toHaveTextContent(`{{${varName}}}`)
-      }
-    })
-
     it('le bouton « Personnaliser » appelle onOpenEditor', async () => {
       const user = userEvent.setup()
       const onOpenEditor = vi.fn()
       renderPanel(key, onOpenEditor)
       await user.click(await screen.findByTestId(`system-open-editor-btn-${key}`))
       expect(onOpenEditor).toHaveBeenCalledTimes(1)
-    })
-
-    it('ne rend PAS l\'overlay GrapesJS (délégué au conductor)', async () => {
-      renderPanel(key)
-      await screen.findByTestId(`system-open-editor-btn-${key}`)
-      expect(screen.queryByTestId('mock-overlay')).toBeNull()
-      expect(screen.queryByTestId('mjml-editor-overlay')).toBeNull()
     })
 
     it("garde le CTA sur un écran capable, sans explication de repli", async () => {
@@ -191,6 +169,21 @@ describe('EmailSystemTemplatePanel (carte muette)', () => {
       expect(
         screen.getByTestId(`system-template-variables-${key}`),
       ).toBeInTheDocument()
+    })
+  })
+
+  describe.each(SYSTEM_KEYS)('templateKey=%s', (key) => {
+    beforeEach(() => {
+      mockGet.mockResolvedValue(makeDto(key) as never)
+    })
+
+    it('affiche les variables disponibles pour la clé', () => {
+      renderPanel(key)
+      const section = screen.getByTestId(`system-template-variables-${key}`)
+      expect(section).toBeInTheDocument()
+      for (const varName of SYSTEM_TEMPLATE_VARIABLES[key]) {
+        expect(section).toHaveTextContent(`{{${varName}}}`)
+      }
     })
   })
 })

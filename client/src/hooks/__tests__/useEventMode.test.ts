@@ -44,23 +44,13 @@ describe('useEventMode', () => {
     expect(result.current.opensAtDate).toBeNull()
   })
 
-  it('retourne isConsultative: false quand opens_at est maintenant (ou passé)', () => {
-    // Date actuelle moins 1 seconde pour être sûr que c'est passé
-    const now = new Date()
-    now.setSeconds(now.getSeconds() - 1)
-
-    const { result } = renderHook(() =>
-      useEventMode(now.toISOString())
-    )
-
-    expect(result.current.isConsultative).toBe(false)
-  })
-
-  it('formate la date en français avec "1er" pour le premier du mois', () => {
+  it('formate la date en français avec "1er" pour le premier du mois (sans heure à minuit)', () => {
     // 1er février 2026 00h00 à Paris (CET, UTC+1).
     const { result } = renderHook(() => useEventMode('2026-01-31T23:00:00Z'))
 
     expect(result.current.opensAtDate).toBe('1er février 2026')
+    // Minuit à l'heure de l'organisation : pas d'heure affichée
+    expect(result.current.opensAtTime).toBeNull()
   })
 
   it('formate la date sans "er" pour les autres jours du mois', () => {
@@ -97,12 +87,6 @@ describe('useEventMode', () => {
 
     expect(result.current.opensAtDate).toBe('1er février 2026')
     expect(result.current.opensAtTime).toBe('09:30')
-  })
-
-  it('retourne opensAtTime null quand la date est à minuit, heure de l\'organisation', () => {
-    const { result } = renderHook(() => useEventMode('2026-01-31T23:00:00Z'))
-
-    expect(result.current.opensAtTime).toBeNull()
   })
 
   it('lit jour et heure dans le fuseau de l\'organisation : le même instant change de jour à Toronto', () => {

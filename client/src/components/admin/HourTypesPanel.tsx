@@ -11,6 +11,7 @@ import { MoreHorizontal, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { HourTypeDot } from '@/components/hours/HourTypeDot'
 import { Badge } from '@/components/ui/badge'
 import { Banner, BannerDescription } from '@/components/ui/banner'
+import { ReportProblemButton } from '@/components/feedback/ReportProblemButton'
 import { Button } from '@/components/ui/button'
 import {
   CategoryDot,
@@ -128,7 +129,11 @@ export function HourTypesPanel() {
       <CardContent className="space-y-3">
         {error ? (
           <Banner variant="destructive">
-            <BannerDescription>Les types d'heures n'ont pas pu être chargés. Rechargez la page.</BannerDescription>
+            <BannerDescription>
+              <p>
+                Les types d'heures n'ont pas pu être chargés. Rechargez la page. <ReportProblemButton inline />
+              </p>
+            </BannerDescription>
           </Banner>
         ) : isLoading ? (
           <p className="text-sm text-muted-foreground">Chargement...</p>

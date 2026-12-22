@@ -7,6 +7,7 @@ import { vi } from 'vitest'
 vi.unmock('../api')
 
 import api from '../api'
+import { recentErrors } from '@/lib/recentErrors'
 
 // Axios stocke les handlers enregistrés dans `interceptors.<type>.handlers`.
 // On caste pour récupérer le handler `rejected` du premier (et unique) intercepteur
@@ -106,5 +107,16 @@ describe('api — intercepteur de réponse 401', () => {
 
     await expect(rejected(error)).rejects.toEqual(error)
     expect(window.location.href).toBe('')
+  })
+
+  it("retient l'échec, sans paramètres, pour un signalement de l'utilisateur", async () => {
+    const rejected = getRejectedHandler()
+    const error = {
+      response: { status: 409, data: { error: { code: 'SLOT_FULL', message: '…' } } },
+      config: { method: 'post', url: '/slots/book?token=secret' },
+    }
+
+    await expect(rejected(error)).rejects.toEqual(error)
+    expect(recentErrors().at(-1)).toMatchObject({ kind: 'api', method: 'POST', url: '/slots/book', status: 409, code: 'SLOT_FULL' })
   })
 })

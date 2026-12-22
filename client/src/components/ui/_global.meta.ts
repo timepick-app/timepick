@@ -14,7 +14,7 @@ export const globalConventions: GlobalConventions = {
         '',
         "**R3 — Hiérarchie (triptyque).** La priorité s'encode par trois signaux conjoints : variant rempli vs outline, position à droite, et hauteur **uniforme h-9**. Jamais via la taille (`size=\"sm\"` interdit sur un bouton de footer apparié).",
         '',
-        "**R4 — Mobile.** Les footers passent en `flex-col-reverse sm:flex-row sm:justify-end` (le primaire remonte en tête de pile) et les boutons s'étirent (`max-sm:[&>button]:flex-1`). L'ordre DOM (et donc le focus) reste inchangé.",
+        "**R4 — Mobile.** Les footers passent en `flex-col-reverse sm:flex-row sm:justify-end` (le primaire remonte en tête de pile), avec un écart `gap-2` porté par la primitive dans les deux dispositions : n'ajouter ni `gap-*` ni marge locale. Les boutons s'étirent (`max-sm:[&>button]:flex-1`). L'ordre DOM (et donc le focus) reste inchangé.",
       ].join('\n'),
       examples: [
         {
@@ -83,6 +83,8 @@ export const globalConventions: GlobalConventions = {
         "**R8 — Un seul canal par échec.** Jamais un toast ET une bannière pour la même cause : l'utilisateur croit à deux problèmes distincts.",
         '',
         "**R9 — Annonce accessible, selon le canal.** `<Banner>` pose `role=\"alert\"` par défaut : ne pas le redéclarer, et **ne jamais lui ajouter `aria-live=\"polite\"`** — `role=\"alert\"` implique déjà `aria-live=\"assertive\"`, les deux sur le même nœud se contredisent. Le texte inline E1 exige `role=\"alert\"` explicitement, et n'est utile que s'il est rattaché au champ (`aria-describedby` côté champ + `id` côté message) — un `role=\"alert\"` seul est annoncé une fois puis perdu dès que l'utilisateur revient sur le champ. Le toast est déjà annoncé par sonner : ne rien ajouter.",
+        '',
+        "**R15 — Le toast : une position, une information qu'on peut manquer.** Une seule position, réglée sur le `<Toaster>` global (`App.tsx`) : en bas à droite sur ordinateur, en haut au centre sur mobile (≤ 600 px), sous l'en-tête. **Jamais de `position` passée à un appel `toast()`** : une exception locale est une position de plus à retenir pour l'utilisateur. Un toast dure quelques secondes et peut couvrir brièvement un bouton : on l'accepte, parce qu'il ne porte qu'une information qu'on peut se permettre de manquer (confirmation, échec d'une action rejouable depuis la page). **Ce qui doit être lu n'est pas un toast** : en particulier, l'échec de l'action d'une fenêtre (`Dialog`, `Sheet`) qui reste ouverte s'affiche DANS la fenêtre, en `<Banner variant=\"destructive\">` juste au-dessus de son pied, jusqu'au prochain essai — un toast passerait sous l'overlay ou sur les boutons de la fenêtre.",
       ].join('\n'),
       examples: [
         {
@@ -96,6 +98,14 @@ export const globalConventions: GlobalConventions = {
         {
           label: 'Action ponctuelle échouée — toast',
           code: "toast.error(\"Échec de la suppression du créneau\")",
+        },
+        {
+          label: "Échec de l'action d'une fenêtre restée ouverte — bannière dans la fenêtre (R15)",
+          code: '{sendError && (\n  <Banner variant="destructive">\n    <BannerDescription>{sendError}</BannerDescription>\n  </Banner>\n)}\n<DialogFooter>…</DialogFooter>',
+        },
+        {
+          label: 'Incorrect — position locale passée à un toast (R15)',
+          code: "toast.success(\"Absence enregistrée\", { position: 'bottom-left' })",
         },
         {
           label: 'Incorrect — bannière pour un résultat éphémère',

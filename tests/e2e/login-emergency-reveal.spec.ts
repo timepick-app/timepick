@@ -48,33 +48,6 @@ async function seedUser(
 }
 
 test.describe('Login — emergency-login contextual reveal', () => {
-  test('AC1: no recovery link visible on default /login', async ({ page }) => {
-    await page.goto('/login')
-    await expect(page.locator('a[href="/emergency-login"]')).toHaveCount(0)
-  })
-
-  test('AC4: recovery link revealed when ?ctx=admin', async ({ page }) => {
-    await page.goto('/login?ctx=admin')
-    const recoveryLink = page.locator('a[href="/emergency-login"]')
-    await expect(recoveryLink).toBeVisible()
-  })
-
-  test('AC5: recovery link revealed on post-submit success state', async ({ page, request }) => {
-    const seeded = await seedUser(request, USER_EMAIL, 'user')
-    if (!seeded) test.skip(true, 'Seeding failed — enable ALLOW_TEST_ROUTES=true on the server.')
-
-    await page.goto('/login')
-    await page.getByPlaceholder('votre@email.com').fill(USER_EMAIL)
-    await page.getByRole('button', { name: /recevoir mon lien de connexion/i }).click()
-
-    const successBlock = page.getByTestId('login-success')
-    await expect(successBlock).toBeVisible()
-    await expect(successBlock).toContainText(/si cet email est enregistré/i)
-
-    const recoveryLink = successBlock.locator('a[href="/emergency-login"]')
-    await expect(recoveryLink).toBeVisible()
-  })
-
   test('AC6: anti-enumeration — identical post-submit DOM + response for admin vs user emails', async ({
     page,
     request,

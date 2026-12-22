@@ -45,37 +45,6 @@ describe('useFilterParams', () => {
   })
 
   describe('URL parsing (AC8 - Restore filters from URL)', () => {
-    it('should parse timeOfDay from URL', () => {
-      currentSearchParams.set('tod', 'morning,afternoon')
-
-      const { result } = renderHook(() => useFilterParams())
-
-      expect(result.current.filters.timeOfDay).toEqual(['morning', 'afternoon'])
-    })
-
-    it('should parse availability from URL', () => {
-      currentSearchParams.set('avail', 'available')
-
-      const { result } = renderHook(() => useFilterParams())
-
-      expect(result.current.filters.availability).toBe('available')
-    })
-
-    it('should parse minDuration from URL', () => {
-      currentSearchParams.set('minDur', '30')
-
-      const { result } = renderHook(() => useFilterParams())
-
-      expect(result.current.filters.minDuration).toBe(30)
-    })
-
-    it('should parse maxDuration from URL', () => {
-      currentSearchParams.set('maxDur', '120')
-
-      const { result } = renderHook(() => useFilterParams())
-
-      expect(result.current.filters.maxDuration).toBe(120)
-    })
 
     it('should parse all filters from URL simultaneously', () => {
       currentSearchParams.set('tod', 'morning')
@@ -144,32 +113,6 @@ describe('useFilterParams', () => {
       expect(currentSearchParams.get('tod')).toBeNull()
       expect(currentSearchParams.get('avail')).toBeNull()
     })
-
-    it('should clear timeOfDay param when empty array', () => {
-      const { result } = renderHook(() => useFilterParams())
-
-      act(() => {
-        result.current.setFilters({
-          ...DEFAULT_FILTERS,
-          timeOfDay: [],
-        })
-      })
-
-      expect(currentSearchParams.get('tod')).toBeNull()
-    })
-
-    it('should clear availability param when "all"', () => {
-      const { result } = renderHook(() => useFilterParams())
-
-      act(() => {
-        result.current.setFilters({
-          ...DEFAULT_FILTERS,
-          availability: 'all',
-        })
-      })
-
-      expect(currentSearchParams.get('avail')).toBeNull()
-    })
   })
 
   describe('Reset filters (AC6)', () => {
@@ -201,6 +144,7 @@ describe('useFilterParams', () => {
       const { result } = renderHook(() => useFilterParams())
 
       expect(result.current.activeFilterCount).toBe(0)
+      expect(result.current.hasActiveFilters).toBe(false)
     })
 
     it('should count 1 when one filter type is active', () => {
@@ -217,6 +161,7 @@ describe('useFilterParams', () => {
       rerenderHook(result, rerender)
 
       expect(result.current.activeFilterCount).toBe(1)
+      expect(result.current.hasActiveFilters).toBe(true)
     })
 
     it('should count correctly with multiple active filters', () => {
@@ -250,29 +195,6 @@ describe('useFilterParams', () => {
       rerenderHook(result, rerender)
 
       expect(result.current.activeFilterCount).toBe(0)
-    })
-  })
-
-  describe('hasActiveFilters', () => {
-    it('should be false when no filters are active', () => {
-      const { result } = renderHook(() => useFilterParams())
-
-      expect(result.current.hasActiveFilters).toBe(false)
-    })
-
-    it('should be true when at least one filter is active', () => {
-      const { result, rerender } = renderHook(() => useFilterParams())
-
-      act(() => {
-        result.current.setFilters({
-          ...DEFAULT_FILTERS,
-          availability: 'available',
-        })
-      })
-
-      rerenderHook(result, rerender)
-
-      expect(result.current.hasActiveFilters).toBe(true)
     })
   })
 })

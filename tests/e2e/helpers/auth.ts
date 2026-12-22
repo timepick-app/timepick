@@ -75,49 +75,6 @@ export async function loginAsAdmin(page: Page): Promise<boolean> {
 }
 
 /**
- * Check if we're on the login page (auth failed)
- */
-export async function isOnLoginPage(page: Page): Promise<boolean> {
-  const url = page.url()
-  return url.includes('/login') || url.includes('/auth')
-}
-
-/**
- * Ensure we're authenticated, skip test if not
- * Use this in test beforeEach to skip tests that need auth
- */
-export async function ensureAuthenticated(page: Page): Promise<boolean> {
-  await loginAsAdmin(page)
-
-  // Wait a moment for redirect to happen if auth fails
-  await page.waitForTimeout(500)
-
-  // Check if we got redirected to login
-  const onLogin = await isOnLoginPage(page)
-  return !onLogin
-}
-
-/**
- * Clear all authentication data
- */
-export async function logout(page: Page) {
-  await page.evaluate(() => {
-    localStorage.removeItem('auth_user')
-    localStorage.removeItem('auth_token')
-    localStorage.removeItem('session_expires_at')
-  })
-}
-
-/**
- * Check if user is authenticated (client-side check)
- */
-export async function isAuthenticated(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    return !!localStorage.getItem('auth_token')
-  })
-}
-
-/**
  * Skip test if not on admin pages (redirected to login)
  * Returns true if test should proceed, false if skipped
  */

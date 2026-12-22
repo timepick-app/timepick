@@ -100,7 +100,7 @@ export function EventDeleteDialog({
           <HoursImpactWarning {...hoursImpact} />
         </div>
 
-        <AlertDialogFooter className="flex-col-reverse sm:flex-row gap-3">
+        <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Fermer</AlertDialogCancel>
           <Button
             type="button"

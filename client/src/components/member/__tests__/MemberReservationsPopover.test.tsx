@@ -287,20 +287,6 @@ describe('MemberReservationsPopover (Story 1.6 — AC1–AC5)', () => {
 
   // === Anti-régression §7 : deux primitives physiques =====================
 
-  it('anti-régression §7 : desktop rend <Popover>, PAS <Sheet>', () => {
-    mockIsMobile.mockReturnValue(false)
-    render(
-      <MemberReservationsPopover
-        eventName="Fête"
-        eventReservations={[makeBooking()]}
-      />,
-    )
-    // Le trigger est commun, mais la primitive overlay dépend de la branche.
-    // Desktop fermé → ni popover ni sheet contenu rendus, mais le Popover
-    // est monté (son trigger l'est). On vérifie via ouverture.
-    expect(screen.queryByTestId('member-reservations-sheet')).not.toBeInTheDocument()
-  })
-
   it('anti-régression §7 : mobile rend <Sheet>, PAS <Popover>', async () => {
     mockIsMobile.mockReturnValue(true)
     const user = userEvent.setup()

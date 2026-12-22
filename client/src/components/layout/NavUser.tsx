@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronsUpDown, LogOut, UserRound, CalendarClock, LayoutDashboard, BookOpen, ExternalLink } from 'lucide-react'
+import { ChevronsUpDown, LogOut, UserRound, CalendarClock, LayoutDashboard, BookOpen, ExternalLink, MessageSquareWarning, ShieldCheck } from 'lucide-react'
+import { openFeedback } from '@/components/feedback/feedbackLauncher'
 import { useAuth } from '@/hooks/useAuth'
 import { revokeSessionOnServer } from '@/services/auth.service'
 import { useNavigationBlocker } from '@/contexts/NavigationBlockerContext'
@@ -64,6 +65,19 @@ export function NavUser({ onNavigate, profilePath = '/admin/profile', shell = 'a
 
   const handleDocs = () => {
     window.open(DOCS_URL, '_blank', 'noopener,noreferrer')
+    onNavigate?.()
+  }
+
+  // Le menu (et le tiroir mobile) se ferme d'abord : la fenêtre s'ouvre une
+  // fois ceux-ci retirés et rend le focus à leur déclencheur.
+  const handleFeedback = () => {
+    onNavigate?.()
+    openFeedback()
+  }
+
+  // Nouvel onglet : la page publique n'a pas le chrome de l'application.
+  const handlePrivacy = () => {
+    window.open('/confidentialite', '_blank', 'noopener,noreferrer')
     onNavigate?.()
   }
 
@@ -142,9 +156,18 @@ export function NavUser({ onNavigate, profilePath = '/admin/profile', shell = 'a
           <UserRound className="mr-2 h-4 w-4" />
           <span>Profil</span>
         </DropdownMenuItem>
+        <DropdownMenuItem onClick={handleFeedback}>
+          <MessageSquareWarning className="mr-2 h-4 w-4" />
+          <span>Envoyer un retour</span>
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={handleDocs}>
           <BookOpen className="mr-2 h-4 w-4" />
           <span className="flex-1">Documentation</span>
+          <ExternalLink className="ml-2 h-3.5 w-3.5 text-muted-foreground" />
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={handlePrivacy}>
+          <ShieldCheck className="mr-2 h-4 w-4" />
+          <span className="flex-1">Confidentialité</span>
           <ExternalLink className="ml-2 h-3.5 w-3.5 text-muted-foreground" />
         </DropdownMenuItem>
         <DropdownMenuSeparator />

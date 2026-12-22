@@ -2,12 +2,6 @@ import { describe, it, expect } from 'vitest'
 import { globalConventions } from '../_global.meta'
 
 describe('globalConventions', () => {
-  it('declares the cross-cutting conventions section', () => {
-    expect(globalConventions.title).toBe('Conventions transverses')
-    expect(globalConventions.intro).toMatch(/TOUS les composants/i)
-    expect(globalConventions.sections.length).toBeGreaterThanOrEqual(2)
-  })
-
   it('documents the button alignment rules R1–R4', () => {
     const alignment = globalConventions.sections.find((s) =>
       /Alignement des groupes de boutons/i.test(s.heading),

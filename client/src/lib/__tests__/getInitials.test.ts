@@ -2,47 +2,19 @@ import { describe, it, expect } from 'vitest'
 import { getInitials } from '../getInitials'
 
 describe('getInitials', () => {
-  it('compose les deux initiales quand prénom et nom sont fournis', () => {
-    expect(getInitials('Sophie', 'Martin')).toBe('SM')
-  })
-
-  it('rend une seule initiale pour un mononyme (lastName vide)', () => {
-    expect(getInitials('Cher', '')).toBe('C')
-  })
-
-  it('rend une seule initiale pour un mononyme (lastName null)', () => {
-    expect(getInitials('Cher', null)).toBe('C')
-  })
-
-  it('rend une seule initiale pour un mononyme (lastName undefined)', () => {
-    expect(getInitials('Cher', undefined)).toBe('C')
-  })
-
-  it('prend le premier caractère brut des noms composés (Jean-Pierre → J, pas JP)', () => {
-    expect(getInitials('Jean-Pierre', 'Dupont-Leblanc')).toBe('JD')
-  })
-
-  it('met les accents en majuscules (uppercasing Unicode)', () => {
-    expect(getInitials('Élodie', 'Ångström')).toBe('ÉÅ')
-  })
-
-  it('met en majuscules une saisie en minuscules accentuée', () => {
-    expect(getInitials('élodie', 'ångström')).toBe('ÉÅ')
-  })
-
-  it('retombe sur « ? » quand prénom et nom sont vides', () => {
-    expect(getInitials('', '')).toBe('?')
-  })
-
-  it('retombe sur « ? » quand prénom est vide et nom null', () => {
-    expect(getInitials('', null)).toBe('?')
-  })
-
-  it('ignore les espaces de tête', () => {
-    expect(getInitials('  Sophie', '  Martin')).toBe('SM')
-  })
-
-  it('retombe sur « ? » quand les champs ne contiennent que des espaces', () => {
-    expect(getInitials('   ', '   ')).toBe('?')
+  it.each([
+    ['compose les deux initiales quand prénom et nom sont fournis', 'Sophie', 'Martin', 'SM'],
+    ['rend une seule initiale pour un mononyme (lastName vide)', 'Cher', '', 'C'],
+    ['rend une seule initiale pour un mononyme (lastName null)', 'Cher', null, 'C'],
+    ['rend une seule initiale pour un mononyme (lastName undefined)', 'Cher', undefined, 'C'],
+    ['prend le premier caractère brut des noms composés (Jean-Pierre → J, pas JP)', 'Jean-Pierre', 'Dupont-Leblanc', 'JD'],
+    ['met les accents en majuscules (uppercasing Unicode)', 'Élodie', 'Ångström', 'ÉÅ'],
+    ['met en majuscules une saisie en minuscules accentuée', 'élodie', 'ångström', 'ÉÅ'],
+    ['retombe sur « ? » quand prénom et nom sont vides', '', '', '?'],
+    ['retombe sur « ? » quand prénom est vide et nom null', '', null, '?'],
+    ['ignore les espaces de tête', '  Sophie', '  Martin', 'SM'],
+    ['retombe sur « ? » quand les champs ne contiennent que des espaces', '   ', '   ', '?'],
+  ])('%s', (_label, firstName, lastName, expected) => {
+    expect(getInitials(firstName, lastName)).toBe(expected)
   })
 })

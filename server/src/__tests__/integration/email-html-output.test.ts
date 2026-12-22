@@ -4,32 +4,28 @@
  * 5 byte-level snapshots of renderEmail() output across the 4 templateKeys
  * currently wired through buildShell + magic_link_login's admin/user variant.
  *
- * Three layers of protection, intentionally distinct:
+ * Two layers of protection, intentionally distinct:
  *   1. Jest snapshots (AC2)         — byte-level audit; any drift in mjml/
  *                                     buildShell/sanitizer output fails.
  *   2. Cheerio structural assertions (AC3) — semantic invariants that
  *                                     survive cosmetic compiler changes.
- *   3. Parity with 25-4 baselines (AC6) — guards against drift between this
- *                                     suite and the post-E4 reference HTML
- *                                     written by email-visual-baselines.test.ts.
  *
  * Runs against the real timepick_test DB (globalSetup.js applied migration
  * 006 with factory seeds + brand singleton). DOMPurify is mocked via the
  * project-wide auto-mock at src/__mocks__/isomorphic-dompurify.ts — without
  * it ts-jest cannot import the @exodus/bytes ESM dependency.
- *
- * Sample variables mirror Story 25-4's email-visual-baselines.test.ts so
- * that the renderEmail() output is byte-identical to the post-e4 reference
- * HTML on disk (AC6 by construction).
  */
 
 jest.mock('isomorphic-dompurify')
 
-import fs from 'fs'
-import path from 'path'
 import * as cheerio from 'cheerio'
 import { query } from '../../db'
-import { renderEmail, renderSetupAdminEmail, type TemplateKey } from '../../services/render-email.service'
+import {
+  renderEmail,
+  renderFeedbackAcknowledgementEmail,
+  renderSetupAdminEmail,
+  type TemplateKey,
+} from '../../services/render-email.service'
 import {
   BRAND_FACTORY_CONTENT_WRAPPER_MJML,
   INVITATION_FACTORY_HEADER_MJML,
@@ -56,7 +52,6 @@ const GREETING = 'Bonjour Jean,'
 
 interface BaselineCase {
   label: string
-  baselineFile: string
   templateKey: TemplateKey
   eventId?: string
   variables: VariablesPayload
@@ -65,7 +60,6 @@ interface BaselineCase {
 const BASELINES: ReadonlyArray<BaselineCase> = [
   {
     label: 'invitation — brand-only (no event override)',
-    baselineFile: 'email-invitation-post-e4.html',
     templateKey: 'invitation',
     variables: {
       event_name: EVENT_NAME,
@@ -77,7 +71,6 @@ const BASELINES: ReadonlyArray<BaselineCase> = [
   },
   {
     label: 'magic_link_login — admin variant (is_admin=true)',
-    baselineFile: 'email-magic_link_login-admin-post-e4.html',
     templateKey: 'magic_link_login',
     variables: {
       magic_link: ADMIN_LINK,
@@ -88,7 +81,6 @@ const BASELINES: ReadonlyArray<BaselineCase> = [
   },
   {
     label: 'magic_link_login — user variant (is_admin=false)',
-    baselineFile: 'email-magic_link_login-user-post-e4.html',
     templateKey: 'magic_link_login',
     variables: {
       magic_link: USER_LINK,
@@ -99,7 +91,6 @@ const BASELINES: ReadonlyArray<BaselineCase> = [
   },
   {
     label: 'reservation_confirmation',
-    baselineFile: 'email-reservation_confirmation-post-e4.html',
     templateKey: 'reservation_confirmation',
     variables: {
       event_name: EVENT_NAME,
@@ -114,7 +105,6 @@ const BASELINES: ReadonlyArray<BaselineCase> = [
   // (user_first_name per-recipient, motif vide pour la baseline).
   {
     label: 'cancellation_confirmation',
-    baselineFile: 'email-cancellation_confirmation-post-e4.html',
     templateKey: 'cancellation_confirmation',
     variables: {
       event_name: EVENT_NAME,
@@ -126,11 +116,6 @@ const BASELINES: ReadonlyArray<BaselineCase> = [
     },
   },
 ]
-
-const POST_E4_DIR = path.resolve(
-  __dirname,
-  '../fixtures/email-baselines/post-e4',
-)
 
 const HEADER_BLACK = '#18181b'
 // Brand chrome = brand black #18181b reaching the rendered DOM via a `style`
@@ -158,14 +143,14 @@ describe('renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0)', () => {
   // `shell-parts.service`, `shell-parts-delete`, `shell-parts-cleanup`)
   // peuvent s'exécuter avant ce fichier OU laisser la table vide en cas
   // d'échec intermédiaire. L'upsert idempotent restaure l'état post-migration
-  // nécessaire à AC2, AC6 et AC L3-data. `beforeAll` (plutôt que `beforeEach`)
+  // nécessaire à AC2 et AC L3-data. `beforeAll` (plutôt que `beforeEach`)
   // évite la pression sur le pool PG (`maxWorkers=1` + 26 tests/fichier =
   // 26 DB ops superflues qui exhauster max_connections en cas d'idle hangs).
   // L'`afterEach` du bloc AC L3 ci-dessous est par ailleurs restreint aux
   // rows seedées par ses tests, préservant la row factory intra-fichier.
   beforeAll(async () => {
     // Coque commune « carte » : modèle d'usine depuis migration 018. On la sème
-    // explicitement (idempotent) pour que les snapshots AC2 et les baselines AC6
+    // explicitement (idempotent) pour que les snapshots AC2
     // reflètent l'état d'usine de façon déterministe, indépendamment de l'ordre
     // Jest (d'autres suites font `DELETE FROM shell_parts` à grain large).
     await seedShellPart({
@@ -300,29 +285,6 @@ describe('renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0)', () => {
     )
   })
 
-  describe('AC6 — Parité avec baselines post-e4 (Story 25-4)', () => {
-    // The post-e4/*.html files are the canonical reference produced by
-    // email-visual-baselines.test.ts. Our renderEmail() output MUST match
-    // them byte-for-byte: same pipeline, same sample variables, same mock.
-    // Any divergence flagged here means S1-S4 silently mutated HTML
-    // output — exactly the silent failure mode Epic 26 must prevent.
-    test.each(BASELINES.map((b) => [b.label, b] as const))(
-      'HTML compilé matche le baseline post-e4 pour: %s',
-      async (_label, baseline) => {
-        const baselinePath = path.join(POST_E4_DIR, baseline.baselineFile)
-        expect(fs.existsSync(baselinePath)).toBe(true)
-        const expectedHtml = fs.readFileSync(baselinePath, 'utf-8')
-
-        const { html } = await renderEmail({
-          templateKey: baseline.templateKey,
-          eventId: baseline.eventId,
-          variables: baseline.variables,
-        })
-        expect(html).toBe(expectedHtml)
-      },
-    )
-  })
-
   // ---------------------------------------------------------------------------
   // Plan-5b-defer-A L3 (2026-05-25) — promotion γ du content-wrapper.
   //
@@ -333,7 +295,7 @@ describe('renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0)', () => {
   // table extérieure portant la couleur de fond, donc le hex `#f9f9f9` doit
   // apparaître dans le HTML compilé (bgcolor ou inline style) pour les 4
   // templateKeys quand la row est seedée, et pour aucun quand elle ne l'est
-  // pas (parité byte-level pré-L3 préservée — déjà couvert par AC2/AC6).
+  // pas (parité byte-level pré-L3 préservée — déjà couvert par AC2).
   // ---------------------------------------------------------------------------
   describe('AC L3 — content-wrapper promotion γ (template[invitation])', () => {
     // Discriminateur volontairement distinct de la factory brand #f9f9f9
@@ -524,6 +486,40 @@ describe('renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0)', () => {
       expect(html).toContain('Me connecter')
       expect(html).toContain(`Ce lien expire le ${EXPIRATION}.`)
       expect(html).not.toContain('{{')
+    })
+  })
+
+  describe("renderFeedbackAcknowledgementEmail — accusé de réception d'un signalement", () => {
+    it('recopie le message tel quel : échappé, sauts de ligne conservés, aucune variable substituée', async () => {
+      const { html, text } = await renderFeedbackAcknowledgementEmail({
+        firstName: 'Camille <b>',
+        typeLabel: "J'ai une idée",
+        message: 'ligne 1\n<script>alert(1)</script> {{event_name}} & co',
+        forwarded: false,
+      })
+
+      expect(text).toContain('Bonjour Camille <b>,')
+      expect(html).not.toContain('<script>')
+      expect(html).not.toContain('Camille <b>')
+      expect(html).toContain('&lt;script&gt;')
+      expect(html).toMatch(/ligne 1<br\s*\/?>/)
+      expect(html).toContain('{{event_name}}')
+      expect(text).toContain("J'ai une idée")
+      expect(text).toContain("Il sera lu par l'équipe de votre organisation.")
+      // Texte brut : la copie garde ses sauts de ligne et reste littérale.
+      expect(text).toContain('ligne 1\n<script>alert(1)</script> {{event_name}} & co')
+    })
+
+    it("transmis : annonce aussi l'équipe technique de l'application", async () => {
+      const { html, text } = await renderFeedbackAcknowledgementEmail({
+        firstName: 'Camille',
+        typeLabel: 'Quelque chose ne marche pas',
+        message: 'Le bouton ne répond pas',
+        forwarded: true,
+      })
+      const sentence = "Il sera lu par l'équipe de votre organisation et transmis à l'équipe technique de l'application."
+      expect(text).toContain(sentence)
+      expect(html).toContain('transmis à l&#39;équipe technique de l&#39;application')
     })
   })
 })

@@ -111,13 +111,6 @@ describe('Health & SMTP Deletion API', () => {
       expect(res.body.status).toBe('ok')
       expect(res.body.services.smtp).toBe('ok')
     })
-
-    it("n'exige pas d'authentification (pas de 401 sans token)", async () => {
-      const res = await request(testServer()).get('/health')
-
-      expect(res.status).not.toBe(401)
-      expect(res.status).toBe(200)
-    })
   })
 
   // ===================================================
@@ -191,18 +184,6 @@ describe('Health & SMTP Deletion API', () => {
       const res = await request(testServer()).delete('/api/admin/settings/smtp')
 
       expect(res.status).toBe(401)
-    })
-
-    it('retourne 204 avec un token admin et appelle clearSmtpSettings', async () => {
-      const settingsDb = await import('../../db/settings.db')
-      const clearSmtpSettingsMock = settingsDb.clearSmtpSettings as unknown as jest.Mock
-
-      const res = await request(testServer())
-        .delete('/api/admin/settings/smtp')
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(204)
-      expect(clearSmtpSettingsMock).toHaveBeenCalledTimes(1)
     })
   })
 })

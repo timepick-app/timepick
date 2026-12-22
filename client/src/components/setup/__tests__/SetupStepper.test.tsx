@@ -23,8 +23,11 @@ describe('SetupStepper — flux à 2 étapes (source env)', () => {
     expect(active?.textContent).toContain('Administrateur')
   })
 
-  it("current='sent' → aria-current sur Administrateur (dernière étape toujours active)", () => {
-    const { container } = render(<SetupStepper current="sent" steps={[...twoSteps]} />)
+  it.each([
+    ['2 étapes', ['smtp', 'admin']],
+    ['3 étapes', ['key', 'smtp', 'admin']],
+  ] as const)("current='sent' → aria-current sur Administrateur (dernière étape toujours active), flux %s", (_label, steps) => {
+    const { container } = render(<SetupStepper current="sent" steps={[...steps]} />)
     const active = container.querySelector('[aria-current="step"]')
     expect(active).not.toBeNull()
     expect(active?.textContent).toContain('Administrateur')
@@ -61,12 +64,6 @@ describe('SetupStepper — flux à 3 étapes (source file)', () => {
     expect(screen.getByText('3')).toBeInTheDocument()
     const active = container.querySelector('[aria-current="step"]')
     expect(active?.textContent).toContain('Serveur SMTP')
-  })
-
-  it("current='sent' → aria-current sur la dernière étape (Administrateur)", () => {
-    const { container } = render(<SetupStepper current="sent" steps={[...threeSteps]} />)
-    const active = container.querySelector('[aria-current="step"]')
-    expect(active?.textContent).toContain('Administrateur')
   })
 
   it("current='admin' → étapes 1 et 2 remplacées par des checks", () => {

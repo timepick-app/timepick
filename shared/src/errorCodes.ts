@@ -97,6 +97,8 @@ export const ERROR_CODES = {
    * d'identifiant mal formé (jamais distingués : on ne révèle pas la ligne d'un autre).
    */
   HOUR_ENTRY_NOT_FOUND: 'HOUR_ENTRY_NOT_FOUND',
+  /** Signalement supprimé entre-temps (auteur supprimé), inconnu ou d'identifiant mal formé. */
+  FEEDBACK_NOT_FOUND: 'FEEDBACK_NOT_FOUND',
   /** Utilisateur non rattaché à l'événement visé (`event_users`). */
   USER_NOT_INVITED: 'USER_NOT_INVITED',
   TEMPLATE_NOT_FOUND: 'TEMPLATE_NOT_FOUND',
@@ -168,6 +170,11 @@ export const ERROR_CODES = {
   HOUR_TYPE_DEFAULT_NEEDS_REPLACEMENT: 'HOUR_TYPE_DEFAULT_NEEDS_REPLACEMENT',
   /** Suppression du dernier type d'heures : il en faut au moins un. */
   HOUR_TYPE_LAST: 'HOUR_TYPE_LAST',
+  /**
+   * Nouvel essai de transmission d'un retour refusé : transfert non configuré,
+   * retour jamais transmissible (question, reçu transfert éteint) ou déjà transmis.
+   */
+  FEEDBACK_FORWARD_NOT_ALLOWED: 'FEEDBACK_FORWARD_NOT_ALLOWED',
 
   // --- Requête refusée à cause de ce qu'elle contient -----------------------
   /** Corps de mise à jour sans aucun champ modifiable. */
@@ -211,6 +218,13 @@ export const ERROR_CODES = {
   // --- Débit ----------------------------------------------------------------
   /** Message dynamique (« patienter N secondes »), non reproductible côté client. */
   RATE_LIMITED: 'RATE_LIMITED',
+  /**
+   * Quota quotidien de signalements atteint (24 h glissantes, compté en base).
+   * Le message dit que le texte reste à l'écran et quand réessayer.
+   */
+  FEEDBACK_QUOTA_EXCEEDED: 'FEEDBACK_QUOTA_EXCEEDED',
+  /** Plafond horaire de transmissions de l'instance atteint ; le balayage reprendra. */
+  FEEDBACK_FORWARD_RATE_LIMITED: 'FEEDBACK_FORWARD_RATE_LIMITED',
 
   // --- Envoi d'e-mail -------------------------------------------------------
   SMTP_NOT_CONFIGURED: 'SMTP_NOT_CONFIGURED',

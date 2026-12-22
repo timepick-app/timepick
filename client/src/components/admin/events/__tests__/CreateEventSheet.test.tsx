@@ -171,24 +171,12 @@ describe('CreateEventSheet', () => {
     expect(mockCreateEvent).not.toHaveBeenCalled()
   })
 
-  it('affiche un toast.error pour une erreur serveur non-409 (ex. 500)', async () => {
+  it.each([
+    ['erreur serveur non-409 (ex. 500)', { response: { status: 500, data: { error: 'Boom' } } }],
+    ['erreur réseau (pas de response)', new Error('Network Error')],
+  ])('affiche un toast.error pour une %s', async (_label, rejection) => {
     const user = userEvent.setup()
-    mockCreateEvent.mockRejectedValue({ response: { status: 500, data: { error: 'Boom' } } })
-
-    render(<CreateEventSheet open={true} onOpenChange={vi.fn()} />)
-
-    await user.type(screen.getByLabelText(/Nom/i), 'Événement valide')
-    await user.click(screen.getByRole('button', { name: 'Créer' }))
-
-    await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalled()
-    })
-    expect(mockNavigate).not.toHaveBeenCalled()
-  })
-
-  it('affiche un toast.error en cas d\'erreur réseau (pas de response)', async () => {
-    const user = userEvent.setup()
-    mockCreateEvent.mockRejectedValue(new Error('Network Error'))
+    mockCreateEvent.mockRejectedValue(rejection)
 
     render(<CreateEventSheet open={true} onOpenChange={vi.fn()} />)
 

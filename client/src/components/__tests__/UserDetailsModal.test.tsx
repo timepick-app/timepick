@@ -64,11 +64,6 @@ describe('UserDetailsModal', () => {
   })
 
   describe('Render', () => {
-    it('affiche le titre du modal', () => {
-      render(<UserDetailsModal userId="123" onClose={mockOnClose} />)
-      expect(screen.getByText('Détails du membre')).toBeInTheDocument()
-    })
-
     it('affiche un état de chargement initial', () => {
       ;(api.get as unknown as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise(() => {})) // Pending promise
       render(<UserDetailsModal userId="123" onClose={mockOnClose} />)

@@ -323,72 +323,42 @@ describe('SetupOrganizationStep', () => {
     expect(screen.queryByTestId('org-back-btn')).not.toBeInTheDocument()
   })
 
-  it('un nom seul, sans description, est enregistré sans blocage', async () => {
+  it.each([
+    {
+      label: 'un nom seul, sans description, est enregistré sans blocage',
+      name: 'Club de padel',
+      description: '',
+      expected: { name: 'Club de padel', description: '' },
+    },
+    {
+      label: 'un nom et une description remplis sont enregistrés',
+      name: 'Club de padel',
+      description: 'Une description',
+      expected: { name: 'Club de padel', description: 'Une description' },
+    },
+    {
+      label: "une description sans nom part bien à l'enregistrement, avec name: ''",
+      name: '',
+      description: 'Une description orpheline',
+      expected: { name: '', description: 'Une description orpheline' },
+    },
+    {
+      label: "un nom fait uniquement d'espaces est envoyé trimé, comme un nom vide",
+      name: '   ',
+      description: 'Une description orpheline',
+      expected: { name: '', description: 'Une description orpheline' },
+    },
+  ])('"Continuer" appelle saveSetupOrganization puis onDone : $label', async ({ name, description, expected }) => {
     const user = userEvent.setup()
     mockedSaveSetupOrganization.mockResolvedValue(undefined)
     const { onDone } = renderStep({ initialDraft: emptyDraft, initialSaved: emptySaved })
 
-    await user.type(screen.getByTestId('org-name-input'), 'Club de padel')
+    if (name) await user.type(screen.getByTestId('org-name-input'), name)
+    if (description) await user.type(screen.getByTestId('org-description-input'), description)
     await user.click(screen.getByTestId('org-continue-btn'))
 
     await waitFor(() => {
-      expect(mockedSaveSetupOrganization).toHaveBeenCalledWith({
-        name: 'Club de padel',
-        description: '',
-      })
-    })
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
-  })
-
-  it('"Continuer" avec un nom et une description remplis appelle saveSetupOrganization puis onDone', async () => {
-    const user = userEvent.setup()
-    mockedSaveSetupOrganization.mockResolvedValue(undefined)
-    const { onDone } = renderStep({ initialDraft: emptyDraft, initialSaved: emptySaved })
-
-    await user.type(screen.getByTestId('org-name-input'), 'Club de padel')
-    await user.type(screen.getByTestId('org-description-input'), 'Une description')
-    await user.click(screen.getByTestId('org-continue-btn'))
-
-    await waitFor(() => {
-      expect(mockedSaveSetupOrganization).toHaveBeenCalledWith({
-        name: 'Club de padel',
-        description: 'Une description',
-      })
-    })
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
-  })
-
-  it('une description sans nom part bien à l\'enregistrement, avec name: \'\'', async () => {
-    const user = userEvent.setup()
-    mockedSaveSetupOrganization.mockResolvedValue(undefined)
-    const { onDone } = renderStep({ initialDraft: emptyDraft, initialSaved: emptySaved })
-
-    await user.type(screen.getByTestId('org-description-input'), 'Une description orpheline')
-    await user.click(screen.getByTestId('org-continue-btn'))
-
-    await waitFor(() => {
-      expect(mockedSaveSetupOrganization).toHaveBeenCalledWith({
-        name: '',
-        description: 'Une description orpheline',
-      })
-    })
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
-  })
-
-  it("un nom fait uniquement d'espaces est envoyé trimé, comme un nom vide", async () => {
-    const user = userEvent.setup()
-    mockedSaveSetupOrganization.mockResolvedValue(undefined)
-    const { onDone } = renderStep({ initialDraft: emptyDraft, initialSaved: emptySaved })
-
-    await user.type(screen.getByTestId('org-name-input'), '   ')
-    await user.type(screen.getByTestId('org-description-input'), 'Une description orpheline')
-    await user.click(screen.getByTestId('org-continue-btn'))
-
-    await waitFor(() => {
-      expect(mockedSaveSetupOrganization).toHaveBeenCalledWith({
-        name: '',
-        description: 'Une description orpheline',
-      })
+      expect(mockedSaveSetupOrganization).toHaveBeenCalledWith(expected)
     })
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
   })

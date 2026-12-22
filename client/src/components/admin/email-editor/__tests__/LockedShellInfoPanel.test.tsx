@@ -44,21 +44,6 @@ describe('LockedShellInfoPanel', () => {
     expect(panel.textContent).toMatch(new RegExp(`Élément concerné.+${expectedLabel}`))
   })
 
-  it('forwards extra HTMLAttributes (data-* + className) to the rendered DOM node', () => {
-    render(
-      <LockedShellInfoPanel
-        origin="template"
-        partKind="header"
-        onCustomize={noop}
-        data-extra="value"
-        className="custom"
-      />,
-    )
-    const panel = screen.getByTestId('locked-shell-info-panel-header')
-    expect(panel).toHaveAttribute('data-extra', 'value')
-    expect(panel.className).toContain('custom')
-  })
-
   // Le bouton est le SEUL chemin d'interface vers la personnalisation d'un bloc
   // de coque par événement : son absence a rendu la capacité inatteignable de
   // juin au 2026-07-30. Ces tests ancrent son existence et son câblage.

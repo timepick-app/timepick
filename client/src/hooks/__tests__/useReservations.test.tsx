@@ -45,6 +45,7 @@ describe('useReservations Hook', () => {
 
   describe('useCreateReservation', () => {
     it('[P0] devrait créer une réservation avec succès', async () => {
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
       const mockBooking = {
         id: 'booking-123',
         slotId: 'slot-123',
@@ -73,36 +74,9 @@ describe('useReservations Hook', () => {
       expect(mockToast.success).toHaveBeenCalledTimes(1)
       expect(mockToast.success).toHaveBeenCalledWith('✓ Réservation confirmée')
       expect(mockToast.info).not.toHaveBeenCalled()
-    })
-
-    it('[P1] devrait gérer l\'erreur créneau complet (409)', async () => {
-      const error = {
-        response: {
-          status: 409,
-          data: {
-            error: {
-              code: 'SLOT_FULL',
-              message: 'Désolé, ce créneau vient d\'être pris. Choisissez un autre créneau.',
-            },
-          },
-        },
-      }
-
-      mockApiPost.mockRejectedValueOnce(error)
-
-      const { result } = renderHook(() => useCreateReservation(), { wrapper: createWrapper() })
-
-      await act(async () => {
-        try {
-          await result.current.mutate({ slotId: 'slot-full' })
-        } catch {
-          // L'erreur est propagée
-        }
-      })
-
-      await waitFor(() => {
-        expect(result.current.isError).toBe(true)
-      })
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['slots'] })
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['public-slots'] })
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['reservations'] })
     })
 
     it('[P1] devrait afficher le message d\'erreur spécifique pour SLOT_FULL (race condition)', async () => {
@@ -174,41 +148,11 @@ describe('useReservations Hook', () => {
         expect(result.current.isError).toBe(true)
       })
     })
-
-    it('[P1] devrait invalider les queries slots et réservations après succès', async () => {
-      const mockBooking = {
-        id: 'booking-123',
-        slotId: 'slot-123',
-        userId: 'user-123',
-        createdAt: '2026-01-20T10:00:00Z',
-      }
-
-      mockApiPost.mockResolvedValueOnce({
-        data: { data: mockBooking, message: 'Réservation confirmée' },
-      })
-
-      // Espionner invalidateQueries
-      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
-
-      const { result } = renderHook(() => useCreateReservation(), { wrapper: createWrapper() })
-
-      await act(async () => {
-        await result.current.mutate({ slotId: 'slot-123' })
-      })
-
-      await waitFor(() => {
-        expect(result.current.isSuccess).toBe(true)
-      })
-
-      // Vérifier que les queries appropriées ont été invalidées
-      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['slots'] })
-      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['public-slots'] })
-      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['reservations'] })
-    })
   })
 
   describe('useCancelReservation', () => {
     it('[P1] devrait annuler une réservation par ID', async () => {
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
       mockApiDelete.mockResolvedValueOnce({
         data: { message: 'Réservation annulée' },
       })
@@ -224,25 +168,6 @@ describe('useReservations Hook', () => {
       })
 
       expect(mockApiDelete).toHaveBeenCalledWith('/public/reservations/booking-123')
-    })
-
-    it('[P1] devrait invalider les queries après annulation', async () => {
-      mockApiDelete.mockResolvedValueOnce({
-        data: { message: 'Réservation annulée' },
-      })
-
-      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
-
-      const { result } = renderHook(() => useCancelReservation(), { wrapper: createWrapper() })
-
-      await act(async () => {
-        await result.current.mutate('booking-123')
-      })
-
-      await waitFor(() => {
-        expect(result.current.isSuccess).toBe(true)
-      })
-
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['slots'] })
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['public-slots'] })
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['reservations'] })

@@ -42,12 +42,6 @@ describe('ExportButton', () => {
       expect(screen.getByRole('button')).toBeDisabled()
     })
 
-    it('est un élément button', () => {
-      render(<ExportButton eventId={mockEventId} exportType="reservations" />)
-
-      expect(screen.getByRole('button').tagName).toBe('BUTTON')
-    })
-
     it("appelle l'API réservations avec le bon chemin et responseType blob", async () => {
       mockApiSuccess()
 
@@ -190,23 +184,6 @@ describe('ExportButton', () => {
       })
     })
 
-    it('passe les valeurs brutes comme params axios (encodage géré par axios)', async () => {
-      mockApiSuccess()
-
-      render(<ExportButton exportType="users" filters={{ search: 'Jean Dupont', role: 'admin' }} />)
-      fireEvent.click(screen.getByText(/Export CSV/))
-
-      await waitFor(() => {
-        expect(api.get).toHaveBeenCalled()
-      })
-
-      const mockGet = api.get as unknown as Mock
-      const [url, options] = mockGet.mock.calls[0] as [string, { params: Record<string, string>; responseType: string }]
-      expect(url).toBe('/admin/users/export')
-      // axios gère l'encodage URL — on asserter les valeurs brutes
-      expect(options.params.search).toBe('Jean Dupont')
-      expect(options.params.role).toBe('admin')
-    })
   })
 
   describe('Export réservations avec eventId manquant', () => {

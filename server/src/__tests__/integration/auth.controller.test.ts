@@ -102,20 +102,6 @@ describe('Auth Controller - POST /api/auth/generate-token', () => {
   });
 
   describe('Génération de magic link', () => {
-    it('génère un magic link pour un utilisateur existant', async () => {
-      const user = await createTestUser('user');
-
-      const res = await request(testServer())
-        .post('/api/auth/generate-token')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ userId: user.id });
-
-      expect(res.status).toBe(200);
-      expect(res.body.data.magicLink).toContain('/login?token=');
-      expect(res.body.data.userId).toBe(user.id);
-      expect(res.body.message).toBe('Magic link généré avec succès');
-    });
-
     it('génère un magic link sans eventId (expiration 24h par défaut)', async () => {
       const user = await createTestUser();
 
@@ -126,6 +112,8 @@ describe('Auth Controller - POST /api/auth/generate-token', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.magicLink).toContain('/login?token=');
+      expect(res.body.data.userId).toBe(user.id);
+      expect(res.body.message).toBe('Magic link généré avec succès');
 
       // Vérifier que l'empreinte du token a été stockée en DB
       const dbResult = await pool.query(

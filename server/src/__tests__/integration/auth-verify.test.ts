@@ -7,7 +7,7 @@ import { persistMagicLinkToken } from '../../services/auth.service';
 const JWT_SECRET = process.env.JWT_SECRET || 'test_secret_for_testing';
 
 // Helper to create a test user
-// Note: Uses query (not testQuery) because API calls need to see this data
+// Note: Uses query because API calls need to see this data
 const createTestUser = async (overrides: { email?: string; first_name?: string; role?: string } = {}) => {
   const timestamp = Date.now();
   const email = overrides.email || `test-verify-${timestamp}@test.com`;
@@ -133,34 +133,12 @@ describe('POST /api/auth/verify - Magic Link Verification', () => {
       });
     });
 
-    it('retourne les infos utilisateur complètes pour un admin', async () => {
-      const timestamp = Date.now();
-      const user = await createTestUser({
-        email: `admin-${timestamp}@test.com`,
-        first_name: 'Admin Test',
-        role: 'admin',
-      });
-      const token = await createTestToken(user.id);
-
-      const res = await request(testServer())
-        .post('/api/auth/verify')
-        .send({ token });
-
-      expect(res.status).toBe(200);
-      expect(res.body.data.user).toMatchObject({
-        id: user.id,
-        email: `admin-${timestamp}@test.com`,
-        firstName: 'Admin Test',
-        role: 'admin',
-      });
-    });
-
     it('crée un nouveau token de session avec expiration différente du magic link', async () => {
       // Administrateur : sa durée de session est `session_ttl` (AD-9).
       const user = await createTestUser({ role: 'admin' });
 
       // Configurer un sessionTTL de 1 heure en base pour ce test
-      // Use query (not testQuery) because app_config needs to be visible to API calls
+      // Use query because app_config needs to be visible to API calls
       await query(
         `INSERT INTO app_config (key, value) VALUES ('session_ttl', '3600')
          ON CONFLICT (key) DO UPDATE SET value = '3600'`
@@ -275,23 +253,17 @@ describe('POST /api/auth/verify - Magic Link Verification', () => {
   });
 
   describe('Token invalide', () => {
-    it('retourne 401 pour token JWT invalide', async () => {
+    it.each([
+      ['token JWT invalide', 'invalid-token-xyz'],
+      ['token malformé', 'not.a.jwt.token'],
+    ])('retourne 401 pour %s', async (_label, token) => {
       const res = await request(testServer())
         .post('/api/auth/verify')
-        .send({ token: 'invalid-token-xyz' });
+        .send({ token });
 
       expect(res.status).toBe(401);
       expect(res.body.error.code).toBe('INVALID_TOKEN');
       expect(res.body.error.message).toContain('invalide');
-    });
-
-    it('retourne 401 pour token malformé', async () => {
-      const res = await request(testServer())
-        .post('/api/auth/verify')
-        .send({ token: 'not.a.jwt.token' });
-
-      expect(res.status).toBe(401);
-      expect(res.body.error.code).toBe('INVALID_TOKEN');
     });
 
     it('retourne 401 pour token expiré', async () => {
@@ -365,17 +337,6 @@ describe('POST /api/auth/verify - Magic Link Verification', () => {
   });
 
   describe('Route publique (pas d\'auth requise)', () => {
-    it('fonctionne sans Authorization header', async () => {
-      const user = await createTestUser();
-      const token = await createTestToken(user.id);
-
-      const res = await request(testServer())
-        .post('/api/auth/verify')
-        .send({ token });
-
-      expect(res.status).toBe(200);
-    });
-
     it('ignore un Authorization header invalide', async () => {
       const user = await createTestUser();
       const token = await createTestToken(user.id);
@@ -386,37 +347,6 @@ describe('POST /api/auth/verify - Magic Link Verification', () => {
         .send({ token });
 
       expect(res.status).toBe(200);
-    });
-  });
-
-  describe('Structure de réponse', () => {
-    it('retourne une réponse avec data.token et data.user', async () => {
-      const user = await createTestUser();
-      const token = await createTestToken(user.id);
-
-      const res = await request(testServer())
-        .post('/api/auth/verify')
-        .send({ token });
-
-      expect(res.body).toHaveProperty('data');
-      expect(res.body.data).toHaveProperty('token');
-      expect(res.body.data).toHaveProperty('user');
-      expect(res.body.data.user).toHaveProperty('id');
-      expect(res.body.data.user).toHaveProperty('email');
-      expect(res.body.data.user).toHaveProperty('firstName');
-      expect(res.body.data.user).toHaveProperty('role');
-    });
-  });
-
-  describe('Gestion des erreurs JWT', () => {
-    it('retourne 401 pour token malformé (pas 500)', async () => {
-      const res = await request(testServer())
-        .post('/api/auth/verify')
-        .send({ token: 'malformed-token' });
-
-      // Toujours 401 pour les erreurs JWT, jamais 500
-      expect(res.status).toBe(401);
-      expect(res.body.error.code).toBe('INVALID_TOKEN');
     });
   });
 

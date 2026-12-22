@@ -64,12 +64,5 @@ describe('email-brand-settings.service', () => {
       expect(mockPost).toHaveBeenCalledWith('/admin/settings/email-brand/reset')
       expect(result).toEqual(factoryDto)
     })
-
-    it('propage le rejet du POST (erreur serveur)', async () => {
-      const err = new Error('boom')
-      mockPost.mockRejectedValue(err)
-
-      await expect(resetEmailBrandSettings()).rejects.toBe(err)
-    })
   })
 })

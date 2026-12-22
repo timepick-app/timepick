@@ -141,23 +141,15 @@ describe('EmergencyLogin — head meta tags', () => {
     purgeMetas()
   })
 
-  it('injects exactly one robots=noindex and one referrer=same-origin meta while mounted', () => {
-    render(<EmergencyLogin />, { wrapper: makeWrapper() })
+  it('injects exactly one robots=noindex and one referrer=same-origin meta, and removes them on unmount', () => {
+    const { unmount } = render(<EmergencyLogin />, { wrapper: makeWrapper() })
 
     const robotsMetas = document.head.querySelectorAll('meta[name="robots"]')
     expect(robotsMetas).toHaveLength(1)
     expect(robotsMetas[0].getAttribute('content')).toBe('noindex')
-
     const referrerMetas = document.head.querySelectorAll('meta[name="referrer"]')
     expect(referrerMetas).toHaveLength(1)
     expect(referrerMetas[0].getAttribute('content')).toBe('same-origin')
-  })
-
-  it('removes the injected meta tags on unmount', () => {
-    const { unmount } = render(<EmergencyLogin />, { wrapper: makeWrapper() })
-
-    expect(document.head.querySelectorAll('meta[name="robots"]')).toHaveLength(1)
-    expect(document.head.querySelectorAll('meta[name="referrer"]')).toHaveLength(1)
 
     unmount()
 

@@ -4,26 +4,13 @@ import { Users } from 'lucide-react'
 import { OnboardingStepCard } from '../OnboardingStepCard'
 
 describe('OnboardingStepCard', () => {
-  it("state 'active' → classes bg-blue-50 text-blue-900", () => {
+  it.each(['active', 'todo'] as const)("state '%s' → classes bg-blue-50 text-blue-900", (state) => {
     const { getByTestId } = render(
       <OnboardingStepCard
         data-testid="step"
         icon={Users}
         title="Ajoutez vos membres"
-        state="active"
-        eyebrow="Étape 1"
-      />
-    )
-    expect(getByTestId('step')).toHaveClass('bg-blue-50', 'text-blue-900')
-  })
-
-  it("state 'todo' → classes bg-blue-50 text-blue-900", () => {
-    const { getByTestId } = render(
-      <OnboardingStepCard
-        data-testid="step"
-        icon={Users}
-        title="Ajoutez vos membres"
-        state="todo"
+        state={state}
         eyebrow="Étape 1"
       />
     )
@@ -56,18 +43,6 @@ describe('OnboardingStepCard', () => {
       />
     )
     expect(screen.queryByText('40 membres ajoutés')).not.toBeInTheDocument()
-  })
-
-  it("l'icône svg porte la classe mx-auto", () => {
-    const { container } = render(
-      <OnboardingStepCard
-        icon={Users}
-        title="Ajoutez vos membres"
-        state="active"
-        eyebrow="Étape 1"
-      />
-    )
-    expect(container.querySelector('svg')?.classList.contains('mx-auto')).toBe(true)
   })
 
   it("rend l'action si fournie", () => {

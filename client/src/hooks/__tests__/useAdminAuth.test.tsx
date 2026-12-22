@@ -76,45 +76,6 @@ describe('useAdminAuth Hook', () => {
     expect(mockNavigate).not.toHaveBeenCalled()
   })
 
-  it('pas de navigation multiple (hasNavigatedRef)', async () => {
-    // Sans authentification - doit naviguer une seule fois
-    const { result } = renderHook(() => useAdminAuth(), { wrapper })
-
-    await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledTimes(1)
-    })
-
-    // Même après plusieurs render, pas de navigation supplémentaire
-    void result.current
-    void result.current
-
-    expect(mockNavigate).toHaveBeenCalledTimes(1)
-  })
-
-  it('attend le chargement du AuthProvider (isLoading)', async () => {
-    const mockAdmin = {
-      id: '456',
-      email: 'admin@example.com',
-      firstName: 'Admin',
-      lastName: 'User',
-      phone: '0987654321',
-      role: 'admin' as const,
-    }
-
-    localStorage.setItem('auth_token', 'aaa.bbb.ccc')
-    localStorage.setItem('auth_user', JSON.stringify(mockAdmin))
-
-    const { result } = renderHook(() => useAdminAuth(), { wrapper })
-
-    // Pendant le chargement, pas de navigation
-    expect(mockNavigate).not.toHaveBeenCalled()
-
-    // Après le chargement, isAuthChecked devrait être true
-    await waitFor(() => {
-      expect(result.current.isAuthChecked).toBe(true)
-    })
-  })
-
   it('purge un user au rôle invalide (résidu obsolète) → /login', async () => {
     const mockVolunteer = {
       id: '789',

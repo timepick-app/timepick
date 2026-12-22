@@ -28,11 +28,6 @@ const BRAND_NO_LOGO: EmailBrandSettings = {
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 }
 
-const BRAND_WITH_LOGO: EmailBrandSettings = {
-  ...BRAND_NO_LOGO,
-  logoUrl: 'https://example.com/logo.png',
-}
-
 function extractShell(mjml: string): { header: string; footer: string } {
   const bodyOpenMatch = /<mj-body[^>]*>/.exec(mjml)
   if (!bodyOpenMatch) throw new Error('No <mj-body> open tag')
@@ -98,14 +93,4 @@ describe('email shell parity — server buildShell vs editor wrapBodyForEditing'
   // Out of scope for the header-parity fix — see design doc Section 3
   // (header-parity design notes, 2026-05-12). The footer
   // already matches; only the header's image-rendering strategy diverges.
-  it.skip('produces identical header and footer with logo', () => {
-    const serverMjml = buildShell(BRAND_WITH_LOGO, SENTINEL)
-    const editorMjml = wrapBodyForEditing(SENTINEL, BRAND_WITH_LOGO)
-
-    const server = extractShell(serverMjml)
-    const editor = extractShell(editorMjml)
-
-    expect(normalize(server.header)).toEqual(normalize(editor.header))
-    expect(normalize(server.footer)).toEqual(normalize(editor.footer))
-  })
 })

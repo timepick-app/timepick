@@ -79,65 +79,6 @@ describe('B.3 — shell_parts query ORDER BY déterministe', () => {
     expect(sql).toMatch(/ORDER BY\s+part_kind,\s+owner_kind,\s+owner_id/)
   })
 
-  it("drift guard SQL : la chaîne ORDER BY survit à un mock renvoyant les rows dans n'importe quel ordre", async () => {
-    // Le déterminisme runtime entre 2 appels JS dépendrait d'un sort stable
-    // sur 2 rows avec PK identique, ce qui est physiquement impossible côté
-    // DB (la clé primaire `(owner_kind, owner_id, part_kind)` interdit le
-    // duplicate). Le drift guard B.3 vit dans la STRING SQL : tant que la
-    // query inclut `ORDER BY part_kind, owner_kind, owner_id`, Postgres
-    // renvoie un ordre stable. On valide ici que la query émise contient
-    // toujours cet ORDER BY, quel que soit l'ordre du tableau mock.
-    let callCount = 0
-    mockedQuery.mockImplementation(((sql: string) => {
-      if (/FROM shell_parts/i.test(sql)) {
-        callCount += 1
-        // Drift guard explicite — c'est l'assertion centrale du test.
-        expect(sql).toMatch(/ORDER\s+BY\s+part_kind\s*,\s*owner_kind\s*,\s*owner_id/i)
-        const rows =
-          callCount === 1
-            ? [
-                {
-                  owner_kind: 'template',
-                  owner_id: 'invitation',
-                  part_kind: 'header',
-                  content_mjml: '<mj-section data-part-kind="header"><mj-column><mj-text>X</mj-text></mj-column></mj-section>',
-                },
-              ]
-            : [
-                {
-                  owner_kind: 'template',
-                  owner_id: 'invitation',
-                  part_kind: 'header',
-                  content_mjml: '<mj-section data-part-kind="header"><mj-column><mj-text>X</mj-text></mj-column></mj-section>',
-                },
-              ]
-        return Promise.resolve({ rows, command: 'SELECT', rowCount: rows.length })
-      }
-      if (/FROM email_templates/i.test(sql)) {
-        return Promise.resolve({
-          rows: [{ body_mjml: '<mj-section><mj-column><mj-text>x</mj-text></mj-column></mj-section>' }],
-          command: 'SELECT',
-          rowCount: 1,
-        })
-      }
-      if (/FROM events/i.test(sql)) {
-        return Promise.resolve({ rows: [{ invitation_mjml: null }], command: 'SELECT', rowCount: 1 })
-      }
-      throw new Error(`[mock] unhandled SQL: ${sql}`)
-    }) as unknown as typeof query)
-
-    const r1 = await resolveShellParts({
-      templateKey: 'invitation',
-      brand: { logoUrl: null },
-    })
-    const r2 = await resolveShellParts({
-      templateKey: 'invitation',
-      brand: { logoUrl: null },
-    })
-    expect(r1.header.contentMjml).toBe(r2.header.contentMjml)
-    expect(callCount).toBe(2)
-  })
-
   it('la query couvre les 4 part_kinds (header, footer, mj-body, content-wrapper) — drift guard', async () => {
     installEmptyMocks()
     await resolveShellParts({

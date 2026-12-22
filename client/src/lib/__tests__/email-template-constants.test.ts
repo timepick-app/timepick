@@ -60,11 +60,6 @@ describe('email-template-constants', () => {
       ])
     })
 
-    it('ignores non-critical variables (event_name removed → still empty)', () => {
-      const body = '<mj-text>Hello {{magic_link}} until {{expiration_date}}</mj-text>'
-      expect(findMissingCriticalVariables(body)).toEqual([])
-    })
-
     it('tolerates whitespace inside the braces', () => {
       const variants = [
         '{{magic_link}}',

@@ -43,11 +43,6 @@ describe('AttentionRow', () => {
     const { container } = render(<AttentionRow icon={null} action={null}>Neutre</AttentionRow>)
     expect((container.firstChild as HTMLElement).className).not.toMatch(/amber/)
   })
-
-  it('propage data-testid', () => {
-    render(<AttentionRow icon={null} action={null} data-testid="row">x</AttentionRow>)
-    expect(screen.getByTestId('row')).toBeInTheDocument()
-  })
 })
 
 describe('AttentionList', () => {
@@ -64,12 +59,7 @@ describe('AttentionList', () => {
     // Badge structuré du compte.
     expect(screen.getByText('2 événements en brouillon')).toBeInTheDocument()
     expect(screen.getByText('4 créneaux vacants')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Éditer' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Inviter' })).toBeInTheDocument()
-  })
-
-  it("lie l'action à l'édition si eventId, sinon à la liste des événements", () => {
-    render(<MemoryRouter><AttentionList items={items} /></MemoryRouter>)
+    // Action liée à l'édition si eventId, sinon à la liste des événements.
     expect(screen.getByRole('link', { name: 'Éditer' })).toHaveAttribute('href', '/admin/events')
     expect(screen.getByRole('link', { name: 'Inviter' })).toHaveAttribute('href', '/admin/events/e1/edit')
   })

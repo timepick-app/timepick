@@ -26,6 +26,7 @@ import * as exercisesController from '../controllers/exercises.controller'
 import * as hourTypesController from '../controllers/hour-types.controller'
 import * as hoursController from '../controllers/hours.controller'
 import * as hourEntriesController from '../controllers/hour-entries.controller'
+import * as feedbackController from '../controllers/feedback.controller'
 
 const router = Router()
 
@@ -100,6 +101,12 @@ router.get('/hours/reclassification', hoursController.getReclassification)
 
 // Présence des inscrits (heures & présences)
 router.put('/bookings/:id/attendance', hoursController.setAttendance)
+
+// Signalements des utilisateurs
+router.get('/feedback', feedbackController.listFeedback)
+router.get('/feedback/:id', feedbackController.getFeedback)
+router.patch('/feedback/:id', feedbackController.updateFeedbackStatus)
+router.post('/feedback/:id/forward', adminActionLimiter, feedbackController.retryFeedbackForward)
 
 // Editor context
 router.get('/editor-context', getEditorContextHandler)

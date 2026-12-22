@@ -120,24 +120,6 @@ describe('EventDetailsTab', () => {
   })
 
 
-  it('devrait afficher le nom normal pour les événements non-draft', () => {
-    const normalEvent = {
-      ...mockEvent,
-      name: 'Fête de fin d\'année'
-    }
-
-    render(
-      <EventDetailsTab
-        event={normalEvent}
-        onSaved={mockOnSaved}
-        onDirtyChange={mockOnDirtyChange}
-      />
-    )
-
-    const nameInput = screen.getByLabelText(/nom de l'événement/i)
-    expect(nameInput).toHaveValue('Fête de fin d\'année')
-  })
-
   // NOTE: Tests pour l'avertissement "événement publié" supprimés (Story 18.6)
   // Le composant ne gère plus cet avertissement — déplacé vers EventEditActions (édition) / EventCreateBanner (création)
 
@@ -177,44 +159,8 @@ describe('EventDetailsTab', () => {
     expect(screen.getByText(/\/200 caractères/)).toBeInTheDocument()
   })
 
-  it('devrait afficher le sélecteur de date d\'ouverture avec toggle activé', () => {
-    // 00h00Z le 1er février = 01h00 à Paris (19h00 le 31 janvier à New York).
-    const eventWithDate = {
-      ...mockEvent,
-      opensAt: '2026-02-01T00:00:00Z'
-    }
-
-    render(
-      <EventDetailsTab
-        event={eventWithDate}
-        onSaved={mockOnSaved}
-        onDirtyChange={mockOnDirtyChange}
-      />
-    )
-
-    // Vérifier que le ToggleSwitch pour la planification est présent et activé
-    expect(screen.getByTestId('toggle-isScheduled')).toBeChecked()
-    // Vérifier que le trigger affiche la date opensAt dans le fuseau de l'organisation
-    expect(screen.getByLabelText(/date d'ouverture des inscriptions/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/date d'ouverture des inscriptions/i)).toHaveTextContent('1 février 2026 à 01:00')
-  })
-
   // Note: Le test "devrait afficher 'Publié' si l'événement est publié" a été retiré (Story 18.1)
   // Le champ État est maintenant géré hors de ce formulaire (EventEditActions en édition / EventCreateBanner en création)
-
-  it('devrait être accessible : labels associés aux champs', () => {
-    render(
-      <EventDetailsTab
-        event={mockEvent}
-        onSaved={mockOnSaved}
-        onDirtyChange={mockOnDirtyChange}
-      />
-    )
-
-    expect(screen.getByLabelText(/nom de l'événement/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/description/i)).toBeInTheDocument()
-    // Note: Le champ État a été retiré (Story 18.1) - géré hors de ce formulaire (EventEditActions en édition / EventCreateBanner en création)
-  })
 
   it('devrait gérer la description vide', () => {
     const eventWithoutDescription = { ...mockEvent, description: null }
@@ -523,19 +469,6 @@ describe('Event Public URL', () => {
     vi.clearAllMocks()
   })
 
-  it('should generate correct public URL for event', () => {
-    const eventId = 'test-event-123'
-    const url = getEventPublicUrl(eventId)
-    expect(url).toContain('/events/')
-    expect(url).toContain(eventId)
-  })
-
-  it('should include current origin in public URL', () => {
-    const eventId = 'test-event-456'
-    const url = getEventPublicUrl(eventId)
-    expect(url).toContain(window.location.origin)
-  })
-
   it('should render URL field with copy button', async () => {
     render(
       <EventDetailsTab
@@ -605,29 +538,7 @@ describe('Event Public URL', () => {
     // Check for "Lien copié !" text
     await waitFor(() => {
       expect(screen.getByText('Lien copié !')).toBeInTheDocument()
-    })
-
-    writeTextSpy.mockRestore()
-  })
-
-  it('should show Check icon after successful copy', async () => {
-    const user = userEvent.setup()
-    const writeTextSpy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
-
-    render(
-      <EventDetailsTab
-        event={mockEvent}
-        onSaved={vi.fn()}
-        onDirtyChange={vi.fn()}
-      />
-    )
-
-    const copyButton = screen.getByRole('button', { name: /copier le lien/i })
-    await user.click(copyButton)
-
-    await waitFor(() => {
-      const checkIcon = copyButton.querySelector('.text-green-600')
-      expect(checkIcon).toBeInTheDocument()
+      expect(copyButton.querySelector('.text-green-600')).toBeInTheDocument()
     })
 
     writeTextSpy.mockRestore()

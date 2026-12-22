@@ -91,13 +91,9 @@ function renderTable() {
 // ---------------------------------------------------------------------------
 
 describe('DataTable (mode client)', () => {
-  it('affiche "Page 1 sur 2" pour 7 lignes avec pageSize 5', () => {
-    renderTable()
-    expect(screen.getByText(/Page 1 sur 2/)).toBeInTheDocument()
-  })
-
   it('passe à la page suivante et affiche les lignes restantes', () => {
     renderTable()
+    expect(screen.getByText(/Page 1 sur 2/)).toBeInTheDocument()
     expect(screen.getAllByTestId('cell-title')).toHaveLength(5)
 
     fireEvent.click(screen.getByLabelText('Page suivante'))
@@ -111,11 +107,14 @@ describe('DataTable (mode client)', () => {
     renderTable()
     const header = screen.getByRole('columnheader', { name: /Titre/ })
     expect(header).toHaveAttribute('aria-sort', 'none')
+    // Ordre original : première cellule = 'Zéro fondation'
+    expect(screen.getAllByTestId('cell-title')[0]).toHaveTextContent('Zéro fondation')
     expect(screen.getByRole('columnheader', { name: 'Tout sélectionner' })).not.toHaveAttribute('aria-sort')
 
     await user.click(screen.getByRole('button', { name: /Titre/ }))
     await user.click(await screen.findByRole('menuitem', { name: 'Croissant' }))
     expect(header).toHaveAttribute('aria-sort', 'ascending')
+    expect(screen.getAllByTestId('cell-title')[0]).toHaveTextContent('Alpha service')
 
     await user.click(screen.getByRole('button', { name: /Titre/ }))
     await user.click(await screen.findByRole('menuitem', { name: 'Décroissant' }))
@@ -132,15 +131,11 @@ describe('DataTable (mode client)', () => {
     expect(cells[0]).toHaveTextContent('Alpha service')
   })
 
-  it("la barre d'actions groupées est absente sans sélection", () => {
+  it("révèle la barre d'actions groupées après sélection d'une ligne (absente sans sélection)", async () => {
     renderTable()
     expect(
       screen.queryByRole('toolbar', { name: 'Actions groupées' })
     ).not.toBeInTheDocument()
-  })
-
-  it("révèle la barre d'actions groupées après sélection d'une ligne", async () => {
-    renderTable()
     fireEvent.click(screen.getAllByLabelText('Sélectionner la ligne')[0])
     const bar = await screen.findByRole('toolbar', { name: 'Actions groupées' })
     expect(bar).toBeInTheDocument()
@@ -154,25 +149,6 @@ describe('DataTable (mode client)', () => {
     expect(bar).toBeInTheDocument()
     // Page 1 = 5 lignes sélectionnées
     expect(bar).toHaveTextContent('5 ligne(s) sélectionné(s)')
-  })
-
-  it("trie les lignes par titre (croissant) via le menu de l'en-tête", async () => {
-    const user = userEvent.setup()
-    renderTable()
-
-    // Ordre original : première cellule = 'Zéro fondation'
-    expect(screen.getAllByTestId('cell-title')[0]).toHaveTextContent('Zéro fondation')
-
-    // Ouvrir le menu de tri de la colonne "Titre"
-    const titreBtn = screen.getByRole('button', { name: /Titre/i })
-    await user.click(titreBtn)
-
-    // Sélectionner "Croissant" (A→Z)
-    const croissantItem = await screen.findByText('Croissant')
-    await user.click(croissantItem)
-
-    // Après tri croissant : première cellule = 'Alpha service'
-    expect(screen.getAllByTestId('cell-title')[0]).toHaveTextContent('Alpha service')
   })
 
   it('affiche le bouton de filtre facette "Statut"', () => {

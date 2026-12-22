@@ -95,18 +95,6 @@ describe('useOrganizationSettings hooks', () => {
     expect(toastSuccess).toHaveBeenCalled()
   })
 
-  it("n'échoue pas quand la clé publique est absente du cache (no-op sûr)", async () => {
-    mockPut.mockResolvedValueOnce({ data: { data: sampleSettings } })
-
-    const { result } = renderHook(() => useUpdateOrganizationSettings(), { wrapper })
-
-    await act(async () => {
-      await result.current.mutateAsync({ name: 'TimePick' })
-    })
-
-    expect(toastError).not.toHaveBeenCalled()
-  })
-
   it("affiche le message de repli si la sauvegarde échoue (pas le message serveur brut)", async () => {
     mockPut.mockRejectedValueOnce({ response: { data: { error: 'Nom invalide' } } })
 

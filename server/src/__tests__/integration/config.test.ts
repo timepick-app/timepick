@@ -143,74 +143,45 @@ describe('Configuration Polling', () => {
       expect(dbResult.rows[0].value).toBe('60000')
     })
 
-    it('accepte la valeur minimale valide (10000ms)', async () => {
+    it.each([
+      ['la valeur minimale valide (10000ms)', 10000],
+      ['la valeur maximale valide (120000ms)', 120000],
+      ['0 pour désactiver le polling', 0],
+    ])('accepte %s', async (_label, interval) => {
       const res = await request(testServer())
         .put('/api/admin/config/polling-interval')
-        .send({ interval: 10000 })
+        .send({ interval })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
-      expect(res.body.data.interval).toBe(10000)
+      expect(res.body.data.interval).toBe(interval)
     })
 
-    it('accepte la valeur maximale valide (120000ms)', async () => {
+    it.each([
+      ['les valeurs < 10000 (10s)', 9999, '10000'],
+      ['les valeurs > 120000 (120s)', 120001, '120000'],
+    ])('rejette %s', async (_label, interval, boundary) => {
       const res = await request(testServer())
         .put('/api/admin/config/polling-interval')
-        .send({ interval: 120000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.interval).toBe(120000)
-    })
-
-    it('rejette les valeurs < 10000 (10s)', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/polling-interval')
-        .send({ interval: 9999 })
+        .send({ interval })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(400)
       expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('10000')
+      expect(res.body.error.message).toContain(boundary)
     })
 
-    it('rejette les valeurs > 120000 (120s)', async () => {
+    it.each([
+      ['les valeurs négatives', { interval: -5000 }],
+      ['les valeurs non numériques', { interval: 'invalid' }],
+      ['une requête sans le champ interval', {}],
+    ])('rejette %s', async (_label, payload) => {
       const res = await request(testServer())
         .put('/api/admin/config/polling-interval')
-        .send({ interval: 120001 })
+        .send(payload)
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('120000')
-    })
-
-    it('rejette les valeurs négatives', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/polling-interval')
-        .send({ interval: -5000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(400)
-    })
-
-    it('rejette les valeurs non numériques', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/polling-interval')
-        .send({ interval: 'invalid' })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(400)
-    })
-
-    it('accepte 0 pour désactiver le polling', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/polling-interval')
-        .send({ interval: 0 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.interval).toBe(0)
     })
 
     it('retourne 401 sans token', async () => {
@@ -243,15 +214,6 @@ describe('Configuration Polling', () => {
 
       // Nettoyer
       await query('DELETE FROM users WHERE id = $1', [userResult.rows[0].id])
-    })
-
-    it('rejette une requête sans le champ interval', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/polling-interval')
-        .send({})
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(400)
     })
   })
 })
@@ -391,130 +353,39 @@ describe('Configuration Magic Link', () => {
       expect(sessionConfig?.value).toBe('3600')
     })
 
-    it('accepte la valeur minimale valide pour admin (60 secondes)', async () => {
+    it.each([
+      ['la valeur minimale valide pour admin (60 secondes)', 'adminTTL', 60],
+      ['la valeur maximale valide pour admin (7 jours)', 'adminTTL', 604800],
+      ['la valeur minimale valide pour user (60 secondes)', 'userTTL', 60],
+      ['la valeur maximale valide pour user (30 jours)', 'userTTL', 2592000],
+      ['la valeur minimale valide pour session (5 minutes)', 'sessionTTL', 300],
+      ['la valeur maximale valide pour session (24 heures)', 'sessionTTL', 86400],
+    ])('accepte %s', async (_label, field, value) => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 60, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000 })
+        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000, [field]: value })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
-      expect(res.body.data.adminTTL).toBe(60)
+      expect(res.body.data[field]).toBe(value)
     })
 
-    it('accepte la valeur maximale valide pour admin (7 jours)', async () => {
+    it.each([
+      ['adminTTL < 60 secondes', 'adminTTL', 59, '60'],
+      ['adminTTL > 7 jours', 'adminTTL', 604801, '7'],
+      ['userTTL < 60 secondes', 'userTTL', 59, '60'],
+      ['userTTL > 30 jours', 'userTTL', 2592001, '30'],
+      ['sessionTTL < 5 minutes', 'sessionTTL', 299, '5'],
+      ['sessionTTL > 24 heures', 'sessionTTL', 86401, '24'],
+    ])('rejette %s', async (_label, field, value, messagePart) => {
       const res = await request(testServer())
         .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 604800, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.adminTTL).toBe(604800)
-    })
-
-    it('accepte la valeur minimale valide pour user (60 secondes)', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 60, sessionTTL: 7200, memberSessionTTL: 2592000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.userTTL).toBe(60)
-    })
-
-    it('accepte la valeur maximale valide pour user (30 jours)', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 2592000, sessionTTL: 7200, memberSessionTTL: 2592000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.userTTL).toBe(2592000)
-    })
-
-    it('accepte la valeur minimale valide pour session (5 minutes)', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 300, memberSessionTTL: 2592000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.sessionTTL).toBe(300)
-    })
-
-    it('accepte la valeur maximale valide pour session (24 heures)', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 86400, memberSessionTTL: 2592000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.sessionTTL).toBe(86400)
-    })
-
-    it('rejette adminTTL < 60 secondes', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 59, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000 })
+        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000, [field]: value })
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(400)
       expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('60')
-    })
-
-    it('rejette adminTTL > 7 jours', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 604801, userTTL: 1800, sessionTTL: 7200, memberSessionTTL: 2592000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('7')
-    })
-
-    it('rejette userTTL < 60 secondes', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 59, sessionTTL: 7200, memberSessionTTL: 2592000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('60')
-    })
-
-    it('rejette userTTL > 30 jours', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 2592001, sessionTTL: 7200, memberSessionTTL: 2592000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('30')
-    })
-
-    it('rejette sessionTTL < 5 minutes', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 299, memberSessionTTL: 2592000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('5')
-    })
-
-    it('rejette sessionTTL > 24 heures', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/config/magic-link')
-        .send({ adminTTL: 86400, userTTL: 1800, sessionTTL: 86401, memberSessionTTL: 2592000 })
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('24')
+      expect(res.body.error.message).toContain(messagePart)
     })
 
     it('retourne 401 sans token', async () => {

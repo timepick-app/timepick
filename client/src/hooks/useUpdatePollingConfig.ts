@@ -5,12 +5,6 @@ import type { PollingConfig } from './usePollingConfig'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 
 /**
- * Limites de l'intervalle de polling (en secondes pour l'affichage)
- */
-export const MIN_POLLING_SECONDS = 10
-export const MAX_POLLING_SECONDS = 120
-
-/**
  * Convertir les secondes en millisecondes
  */
 export const secondsToMs = (seconds: number): number => seconds * 1000
@@ -25,7 +19,6 @@ export const msToSeconds = (ms: number): number => Math.round(ms / 1000)
  * Mutation pour mettre à jour la fréquence de polling
  *
  * Features:
- * - Validation locale des limites (10s - 120s)
  * - Invalidation automatique du cache React Query
  * - Toast notifications pour succès/erreur
  * - Conversion automatique secondes ↔ millisecondes

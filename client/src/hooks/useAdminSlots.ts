@@ -47,9 +47,6 @@ export interface UpdateSlotInput {
   onSuccess?: () => void
 }
 
-/** Position des toasts de présence (voir la mutation de présence ci-dessous). */
-const ATTENDANCE_TOAST = { position: 'bottom-left' } as const
-
 /**
  * useAdminSlots Hook
  * Gestion des créneaux horaires avec React Query pour TimePick Admin
@@ -189,11 +186,6 @@ export const useAdminSlots = (eventId: string) => {
   // liste affichée est périmée. Le tableau des heures, le détail d'un membre et
   // les heures du membre (Mon agenda, Mes heures) changent avec la présence :
   // leurs requêtes sont invalidées aussi.
-  //
-  // Toasts en bas à GAUCHE : le marquage se fait panneau ouvert, et ce panneau
-  // est ancré à droite ; à la position globale (bas droite), le toast couvrait
-  // ~93 % des boutons Supprimer / Fermer / Enregistrer pendant sa durée de vie,
-  // à chaque marquage d'une série.
   const attendanceMutation = useMutation({
     mutationFn: async ({ bookingId, absent }: AttendanceUpdate & { bookingId: string; name: string }) => {
       const body: AttendanceUpdate = { absent }
@@ -212,14 +204,12 @@ export const useAdminSlots = (eventId: string) => {
         toast.info(
           result.isAbsent
             ? `Aucun changement : l'absence de ${name} était déjà enregistrée.`
-            : `Aucun changement : ${name} était déjà noté présent.`,
-          ATTENDANCE_TOAST
+            : `Aucun changement : ${name} était déjà noté présent.`
         )
         return
       }
       toast.success(
-        result.isAbsent ? `Absence enregistrée pour ${name}` : `Présence rétablie pour ${name}`,
-        ATTENDANCE_TOAST
+        result.isAbsent ? `Absence enregistrée pour ${name}` : `Présence rétablie pour ${name}`
       )
     },
     onError: (err, { absent, name }) => {
@@ -229,8 +219,7 @@ export const useAdminSlots = (eventId: string) => {
           absent
             ? `Le marquage de l'absence a échoué. ${name} reste noté présent, réessayez.`
             : `Le rétablissement de la présence a échoué. L'absence de ${name} est toujours enregistrée, réessayez.`
-        ),
-        ATTENDANCE_TOAST
+        )
       )
     },
   })

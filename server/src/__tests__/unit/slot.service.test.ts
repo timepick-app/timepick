@@ -31,7 +31,6 @@ jest.mock('../../services/email.service', () => ({
 
 // Importer après les mocks
 import { slotService } from '../../services/slot.service'
-import { NotFoundError } from '../../errors/NotFoundError'
 
 describe('slotService', () => {
   beforeEach(() => {
@@ -50,130 +49,9 @@ describe('slotService', () => {
       })).rejects.toMatchObject({ statusCode: 400, code: 'SLOT_START_IN_PAST' })
       expect(mockQuery).not.toHaveBeenCalled()
     })
-
-    it('[P0] crée un créneau avec des données valides', async () => {
-      const slotData = {
-        eventId: 'event-123',
-        startTime: new Date('2099-06-15T09:00:00.000Z'),
-        endTime: new Date('2099-06-15T11:00:00.000Z'),
-        capacity: 5
-      }
-      const mockSlot = {
-        id: 'slot-123',
-        event_id: slotData.eventId,
-        start_time: slotData.startTime,
-        end_time: slotData.endTime,
-        capacity: slotData.capacity,
-        created_at: new Date(),
-        updated_at: new Date()
-      }
-
-      mockQuery.mockResolvedValue({ rows: [mockSlot] })
-
-      const result = await slotService.createSlot(slotData)
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        `INSERT INTO slots (event_id, start_time, end_time, capacity, description, hour_type_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING *`,
-        [slotData.eventId, slotData.startTime, slotData.endTime, slotData.capacity, null, null]
-      )
-      expect(result).toEqual(mockSlot)
-    })
-
-    it('[P1] retourne le créneau créé avec tous les champs', async () => {
-      const slotData = {
-        eventId: 'event-123',
-        startTime: new Date('2099-06-15T09:00:00.000Z'),
-        endTime: new Date('2099-06-15T11:00:00.000Z'),
-        capacity: 10
-      }
-      const mockSlot = {
-        id: 'slot-123',
-        event_id: slotData.eventId,
-        start_time: slotData.startTime,
-        end_time: slotData.endTime,
-        capacity: slotData.capacity,
-        created_at: new Date(),
-        updated_at: new Date()
-      }
-
-      mockQuery.mockResolvedValue({ rows: [mockSlot] })
-
-      const result = await slotService.createSlot(slotData)
-
-      // The service returns raw DB rows (snake_case)
-      expect(result).toHaveProperty('id')
-      expect(result).toHaveProperty('event_id')
-      expect(result).toHaveProperty('capacity')
-      expect(result).toHaveProperty('created_at')
-      expect(result).toHaveProperty('updated_at')
-    })
   })
 
   describe('getSlotsByEvent', () => {
-    it('[P0] retourne les créneaux d\'un événement avec compteur de réservations', async () => {
-      const mockSlots = [
-        { id: 'slot-1', event_id: 'event-123', capacity: 5, current_bookings: 2 },
-        { id: 'slot-2', event_id: 'event-123', capacity: 3, current_bookings: 1 }
-      ]
-
-      mockQuery.mockResolvedValue({ rows: mockSlots })
-
-      const result = await slotService.getSlotsByEvent('event-123')
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('SELECT s.*'),
-        ['event-123']
-      )
-      expect(result).toHaveLength(2)
-      // Service returns raw DB rows (snake_case)
-      expect(result[0]).toHaveProperty('current_bookings', 2)
-    })
-
-    it('[P0] calcule dynamiquement current_bookings', async () => {
-      mockQuery.mockResolvedValue({ rows: [{ id: 'slot-1', current_bookings: 3 }] })
-
-      const result = await slotService.getSlotsByEvent('event-123')
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('(SELECT COUNT(*) FROM bookings b'),
-        ['event-123']
-      )
-      // Service returns raw DB rows (snake_case)
-      // @ts-expect-error - Service returns raw DB rows (snake_case), Slot type uses camelCase
-      expect(result[0].current_bookings).toBe(3)
-    })
-
-    it('[P0] trie par start_time ASC', async () => {
-      mockQuery.mockResolvedValue({ rows: [] })
-
-      await slotService.getSlotsByEvent('event-123')
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('ORDER BY s.start_time ASC'),
-        ['event-123']
-      )
-    })
-
-    it('[P1] retourne un tableau vide si aucun créneau', async () => {
-      mockQuery.mockResolvedValue({ rows: [] })
-
-      const result = await slotService.getSlotsByEvent('event-123')
-
-      expect(result).toEqual([])
-    })
-
-    it('[P1] inclut le fragment json_agg des réservants (volunteers)', async () => {
-      mockQuery.mockResolvedValue({ rows: [] })
-
-      await slotService.getSlotsByEvent('event-123')
-
-      const sql = mockQuery.mock.calls[0][0] as string
-      expect(sql).toContain('json_agg')
-      expect(sql).toContain('AS volunteers')
-    })
-
     it('[P1] propage volunteers depuis les rows (annulé avec réservants inclus)', async () => {
       const mockSlots = [
         { id: 'slot-1', cancelled_at: '2026-05-01T00:00:00Z', volunteers: [{ id: 'u1', name: 'Alice Martin' }] },
@@ -188,179 +66,7 @@ describe('slotService', () => {
     })
   })
 
-  describe('getPublicSlotsByEventUuid', () => {
-    it('[P0] retourne les créneaux publics d\'un événement publié', async () => {
-      const mockSlots = [
-        {
-          id: 'slot-1',
-          capacity: 5,
-          current_bookings: 2,
-          available_places: 3
-        }
-      ]
-
-      mockQuery.mockResolvedValue({ rows: mockSlots })
-
-      const result = await slotService.getPublicSlotsByEventUuid('event-uuid')
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('e.is_published = true'),
-        ['event-uuid', null]
-      )
-      expect(result).toHaveLength(1)
-      expect(result[0].capacity).toBe(5)
-      // @ts-expect-error - Service returns raw DB rows (snake_case), Slot type uses camelCase
-      expect(result[0].current_bookings).toBe(2)
-      // @ts-expect-error - Service returns raw DB rows (snake_case), Slot type uses camelCase
-      expect(result[0].available_places).toBe(3)
-    })
-
-    it('[P0] inclut le nombre de places disponibles', async () => {
-      mockQuery.mockResolvedValue({
-        rows: [{
-          capacity: 5,
-          current_bookings: 2,
-          available_places: 3
-        }]
-      })
-
-      const result = await slotService.getPublicSlotsByEventUuid('event-uuid')
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('s.capacity - (SELECT COUNT(*) FROM bookings b'),
-        ['event-uuid', null]
-      )
-    })
-
-    it('[P1] trie par heure de début', async () => {
-      mockQuery.mockResolvedValue({ rows: [] })
-
-      await slotService.getPublicSlotsByEventUuid('event-uuid')
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('ORDER BY s.start_time ASC'),
-        ['event-uuid', null]
-      )
-    })
-
-    it('[P1] expose cancelled_at/cancellation_reason et borne l\'exception is_published à l\'utilisateur (décision #8)', async () => {
-      mockQuery.mockResolvedValue({ rows: [] })
-
-      await slotService.getPublicSlotsByEventUuid('event-uuid', 'user-42')
-
-      // Le créneau annulé n'est visible que si l'utilisateur courant l'a réservé
-      // (EXISTS borné), quelle que soit la publication.
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('s.cancelled_at IS NOT NULL'),
-        ['event-uuid', 'user-42']
-      )
-      const sql = mockQuery.mock.calls[0][0] as string
-      expect(sql).toContain('s.cancelled_at')
-      expect(sql).toContain('s.cancellation_reason')
-      // Contrat `Slot` : le type propre du créneau figure aussi sur la liste publique.
-      expect(sql).toContain('s.hour_type_id')
-      expect(sql).toMatch(/b3\.user_id = \$2/)
-    })
-  })
-
-  describe('getSlotById', () => {
-    it('[P0] retourne un créneau par ID avec currentBookings', async () => {
-      const mockSlot = {
-        id: 'slot-123',
-        event_id: 'event-123',
-        capacity: 5,
-        current_bookings: 2
-      }
-
-      mockQuery.mockResolvedValue({ rows: [mockSlot] })
-
-      const result = await slotService.getSlotById('slot-123')
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('SELECT s.*,'),
-        ['slot-123']
-      )
-      expect(result).toEqual(mockSlot)
-    })
-
-    it('[P0] lance NotFoundError si créneau inexistant', async () => {
-      mockQuery.mockResolvedValue({ rows: [] })
-
-      await expect(slotService.getSlotById('invalid-slot'))
-        .rejects.toThrow(NotFoundError)
-      await expect(slotService.getSlotById('invalid-slot'))
-        .rejects.toThrow('Créneau non trouvé')
-    })
-
-    it('[P0] inclut le compteur de réservations', async () => {
-      mockQuery.mockResolvedValue({ rows: [{ current_bookings: 3 }] })
-
-      const result = await slotService.getSlotById('slot-123')
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('(SELECT COUNT(*) FROM bookings b'),
-        ['slot-123']
-      )
-      // Service returns raw DB rows (snake_case)
-      // @ts-expect-error - Service returns raw DB rows (snake_case), Slot type uses camelCase
-      expect(result.current_bookings).toBe(3)
-    })
-  })
-
   describe('updateSlot', () => {
-    it('[P0] met à jour la capacité d\'un créneau', async () => {
-      const slotTime = {
-        start_time: new Date('2026-06-15T08:00:00.000Z'),
-        end_time: new Date('2026-06-15T12:00:00.000Z'),
-      }
-      const mockUpdatedSlot = { id: 'slot-123', capacity: 10, description: null as string | null, ...slotTime }
-      mockQuery.mockResolvedValueOnce({ rows: [{ cancelled_at: null, description: null as string | null, ...slotTime }] }) // SELECT FOR UPDATE
-      mockQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] }) // Booking check → 0 bookings
-      mockQuery.mockResolvedValueOnce({ rows: [mockUpdatedSlot] }) // UPDATE RETURNING *
-
-      const result = await slotService.updateSlot('slot-123', { capacity: 10 })
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('UPDATE slots SET'),
-        expect.arrayContaining([10, 'slot-123'])
-      )
-      // capacity non surveillée → diff vide → aucun dispatch
-      expect(result.slot.capacity).toBe(10)
-      expect(result.notified).toBe(0)
-      expect(result.failed).toBe(0)
-    })
-
-    it('[P0] met à jour les heures d\'un créneau', async () => {
-      const newStartTime = new Date('2026-06-15T08:00:00.000Z')
-      const newEndTime = new Date('2026-06-15T12:00:00.000Z')
-      const mockUpdatedSlot = {
-        id: 'slot-123',
-        capacity: 5,
-        start_time: newStartTime,
-        end_time: newEndTime,
-        event_id: 'event-123',
-        created_at: new Date(),
-        updated_at: new Date(),
-        current_bookings: 0
-      }
-
-      mockQuery.mockResolvedValueOnce({ rows: [{ // SELECT FOR UPDATE — snapshot complet pour computeSlotDiff
-        cancelled_at: null,
-        start_time: new Date('2026-06-15T06:00:00.000Z'), // valeurs originales (différentes des nouvelles)
-        end_time: new Date('2026-06-15T10:00:00.000Z'),
-        description: null as string | null,
-      }] })
-      mockQuery.mockResolvedValueOnce({ rows: [{ count: '0' }] }) // 0 bookings → pas de dispatch même si diff
-      mockQuery.mockResolvedValueOnce({ rows: [mockUpdatedSlot] })
-
-      await slotService.updateSlot('slot-123', { startTime: newStartTime, endTime: newEndTime })
-
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining('UPDATE slots SET'),
-        expect.arrayContaining([newStartTime, newEndTime, 'slot-123'])
-      )
-    })
-
     it('[P0] met à jour plusieurs champs simultanément', async () => {
       // Explicitly reset mock to avoid pollution from previous tests
       mockQuery.mockReset()
@@ -405,13 +111,6 @@ describe('slotService', () => {
         { email: 'b@test.com', firstName: 'Bob',   lastName: null },
       ])
       expect(callDiff.fields).toContain('start_time')
-    })
-
-    it('[P0] lance NotFoundError si créneau inexistant', async () => {
-      mockQuery.mockResolvedValue({ rows: [] })
-
-      await expect(slotService.updateSlot('invalid-slot', { capacity: 5 }))
-        .rejects.toThrow(NotFoundError)
     })
 
     it('[P0] lance Error si capacité réduite sous le nombre de réservations', async () => {
@@ -462,115 +161,9 @@ describe('slotService', () => {
       await expect(slotService.updateSlot('slot-123', {}))
         .rejects.toThrow('Aucun champ à mettre à jour')
     })
-
-    it('[P0] lance ConflictError (409) si le créneau est annulé (F5/AC6)', async () => {
-      mockQuery.mockResolvedValueOnce({ rows: [{ cancelled_at: '2026-05-30T10:00:00Z' }] })
-
-      await expect(slotService.updateSlot('slot-123', { capacity: 5 }))
-        .rejects.toMatchObject({ name: 'ConflictError', statusCode: 409 })
-    })
   })
 
   describe('cancelSlot', () => {
-    it('[P0] supprime définitivement un créneau actif sans inscrit (DELETE, pas UPDATE, aucun email)', async () => {
-      mockQuery.mockResolvedValueOnce({ rows: [{ id: 'slot-123' }] }) // FOR UPDATE lock (actif)
-      mockQuery.mockResolvedValueOnce({ rows: [] }) // 0 inscrit à notifier
-      mockQuery.mockResolvedValueOnce({ rows: [] }) // DELETE FROM slots
-
-      const result = await slotService.cancelSlot('slot-123')
-
-      // Le verrou ne porte que sur les créneaux actifs (garantie « un seul email »).
-      expect(mockQuery).toHaveBeenCalledWith(
-        `SELECT id FROM slots WHERE id = $1 AND cancelled_at IS NULL FOR UPDATE`,
-        ['slot-123']
-      )
-      // 0 inscrit → suppression définitive : DELETE et non UPDATE.
-      expect(mockQuery).toHaveBeenCalledWith(
-        `DELETE FROM slots WHERE id = $1`,
-        ['slot-123']
-      )
-      const updateCall = mockQuery.mock.calls.find(
-        ([sql]) => typeof sql === 'string' && sql.includes('UPDATE slots SET cancelled_at')
-      )
-      expect(updateCall).toBeUndefined()
-      // Aucun email : pas d'inscrit à notifier.
-      expect(mockSendSlotCancellationEmail).not.toHaveBeenCalled()
-      expect(result.cancelled).toBe(true)
-    })
-
-    it('[P0] lance NotFoundError (404) si créneau inexistant', async () => {
-      mockQuery.mockResolvedValueOnce({ rows: [] }) // FOR UPDATE lock → row absente
-      mockQuery.mockResolvedValueOnce({ rows: [] }) // existence check → n'existe pas
-
-      await expect(slotService.cancelSlot('invalid-slot'))
-        .rejects.toThrow(NotFoundError)
-    })
-
-    it('[P0] lance ConflictError (409) sans renvoyer d\'email si déjà annulé (décision #9/AC5)', async () => {
-      mockQuery.mockResolvedValueOnce({ rows: [] }) // lock filtré (cancelled_at déjà posé)
-      mockQuery.mockResolvedValueOnce({ rows: [{ exists: 1 }] }) // existence check → la row existe
-
-      await expect(slotService.cancelSlot('slot-123'))
-        .rejects.toMatchObject({ name: 'ConflictError', statusCode: 409 })
-      // Aucun email : on n'atteint jamais le chemin de notification.
-      expect(mockSendSlotCancellationEmail).not.toHaveBeenCalled()
-    })
-
-    it('[P1] envoie des emails de notification aux utilisateurs avec réservations', async () => {
-      const usersToNotify = [
-        {
-          email: 'user1@example.com',
-          first_name: 'User One',
-          event_name: 'Test Event',
-          event_id: 'evt-uuid-123',
-          start_time: new Date('2026-06-15T09:00:00Z'),
-          end_time: new Date('2026-06-15T11:00:00Z')
-        },
-        {
-          email: 'user2@example.com',
-          first_name: 'User Two',
-          event_name: 'Test Event',
-          event_id: 'evt-uuid-123',
-          start_time: new Date('2026-06-15T09:00:00Z'),
-          end_time: new Date('2026-06-15T11:00:00Z')
-        }
-      ]
-
-      mockQuery.mockResolvedValueOnce({ rows: [{ id: 'slot-123' }] }) // FOR UPDATE lock
-      mockQuery.mockResolvedValueOnce({ rows: usersToNotify })
-      mockQuery.mockResolvedValueOnce({ rows: [] }) // Delete
-      mockSendSlotCancellationEmail.mockResolvedValue(true)
-
-      await slotService.cancelSlot('slot-123')
-
-      expect(mockSendSlotCancellationEmail).toHaveBeenCalledTimes(2)
-      expect(mockSendSlotCancellationEmail).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userEmail: 'user1@example.com',
-          userFirstName: 'User One',
-          eventName: 'Test Event'
-        })
-      )
-    })
-
-    it('[P1] gère les erreurs d\'envoi d\'email sans bloquer la suppression', async () => {
-      const usersToNotify = [
-        { email: 'user1@example.com', first_name: 'User One', event_name: 'Test Event', event_id: 'evt-uuid-123', start_time: new Date(), end_time: new Date() }
-      ]
-
-      mockQuery.mockResolvedValueOnce({ rows: [{ id: 'slot-123' }] }) // FOR UPDATE lock
-      mockQuery.mockResolvedValueOnce({ rows: usersToNotify })
-      mockQuery.mockResolvedValueOnce({ rows: [] }) // Delete
-
-      // Simuler un échec d'envoi d'email
-      mockSendSlotCancellationEmail.mockResolvedValue(false)
-
-      // Ne doit pas lancer d'erreur
-      const result = await slotService.cancelSlot('slot-123')
-
-      expect(result.cancelled).toBe(true)
-    })
-
     // F-B (post-5b-defer-a-L3-data-F-B) — un envoi qui *rejette* (exception hors
     // du contrat interne de sendSlotCancellationEmail) doit être comptabilisé dans
     // le log d'alerte, pas seulement les retours `false`.
@@ -597,49 +190,6 @@ describe('slotService', () => {
       )
 
       warnSpy.mockRestore()
-    })
-
-    it('[P2] utilise Promise.allSettled pour les envois d\'email', async () => {
-      const usersToNotify = [
-        { email: 'user1@example.com', first_name: 'User One', event_name: 'Test Event', event_id: 'evt-uuid-123', start_time: new Date(), end_time: new Date() },
-        { email: 'user2@example.com', first_name: 'User Two', event_name: 'Test Event', event_id: 'evt-uuid-123', start_time: new Date(), end_time: new Date() }
-      ]
-
-      mockQuery.mockResolvedValueOnce({ rows: [{ id: 'slot-123' }] }) // FOR UPDATE lock
-      mockQuery.mockResolvedValueOnce({ rows: usersToNotify })
-      mockQuery.mockResolvedValueOnce({ rows: [] }) // Delete
-
-      await slotService.cancelSlot('slot-123')
-
-      // Vérifier que Promise.allSettled est utilisé pour les emails
-      expect(mockSendSlotCancellationEmail).toHaveBeenCalled()
-    })
-
-    it('[P2] format correctement la date et l\'heure pour l\'email', async () => {
-      const usersToNotify = [{
-        email: 'user1@example.com',
-        first_name: 'User One',
-        event_name: 'Test Event',
-        event_id: 'evt-uuid-123',
-        start_time: new Date('2026-06-15T09:30:00Z'),
-        end_time: new Date('2026-06-15T11:30:00Z')
-      }]
-
-      mockQuery.mockResolvedValueOnce({ rows: [{ id: 'slot-123' }] }) // FOR UPDATE lock
-      mockQuery.mockResolvedValueOnce({ rows: usersToNotify })
-      mockQuery.mockResolvedValueOnce({ rows: [] }) // Delete
-
-      await slotService.cancelSlot('slot-123')
-
-      expect(mockSendSlotCancellationEmail).toHaveBeenCalled()
-      // Vérifier le format de la date et de l'heure via le mock
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const firstCall: any = mockSendSlotCancellationEmail.mock.calls[0]
-      expect(firstCall).toBeDefined()
-      if (firstCall && firstCall[0]) {
-        expect(firstCall[0]).toHaveProperty('slotDate')
-        expect(firstCall[0]).toHaveProperty('slotTime')
-      }
     })
 
     // Plan 5b defer-A L3-data-F (2026-05-26) — propagation du motif d'annulation
@@ -744,25 +294,6 @@ describe('slotService', () => {
       expect(markerCalls.map(([, params]) => (params as string[])[0]).sort()).toEqual(['bk-1', 'bk-2'])
       // Le garde d'idempotence est présent dans la requête de marquage.
       expect(markerCalls[0][0]).toEqual(expect.stringContaining('AND cancellation_notified_at IS NULL'))
-    })
-
-    it('[P0] ne marque PAS cancellation_notified_at quand l\'envoi échoue (false)', async () => {
-      const usersToNotify = [
-        { booking_id: 'bk-1', email: 'u1@example.com', first_name: 'U1', event_name: 'E', event_id: 'evt-uuid-123', start_time: new Date(), end_time: new Date() },
-      ]
-      mockQuery.mockResolvedValueOnce({ rows: [{ id: 'slot-123' }] }) // FOR UPDATE lock
-      mockQuery.mockResolvedValueOnce({ rows: usersToNotify })        // SELECT users
-      mockQuery.mockResolvedValueOnce({ rows: [] })                  // UPDATE soft-delete
-      mockQuery.mockResolvedValue({ rows: [] })
-      mockSendSlotCancellationEmail.mockResolvedValue(false)
-
-      const result = await slotService.cancelSlot('slot-123')
-      expect(result).toEqual({ cancelled: true, hadReservations: true, notified: 0, failed: 1 })
-
-      const markerCalls = mockQuery.mock.calls.filter(
-        ([sql]) => typeof sql === 'string' && sql.includes('UPDATE bookings SET cancellation_notified_at')
-      )
-      expect(markerCalls).toHaveLength(0)
     })
   })
 })

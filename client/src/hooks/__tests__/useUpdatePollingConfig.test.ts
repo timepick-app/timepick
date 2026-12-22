@@ -2,7 +2,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useUpdatePollingConfig, secondsToMs, msToSeconds, MIN_POLLING_SECONDS, MAX_POLLING_SECONDS } from '../useUpdatePollingConfig'
+import { useUpdatePollingConfig, secondsToMs, msToSeconds } from '../useUpdatePollingConfig'
 
 // Mock de l'API
 vi.mock('../../services/api', () => ({
@@ -49,15 +49,10 @@ describe('useUpdatePollingConfig', () => {
     })
   })
 
-  describe('constantes', () => {
-    it('définit les limites correctes', () => {
-      expect(MIN_POLLING_SECONDS).toBe(10)
-      expect(MAX_POLLING_SECONDS).toBe(120)
-    })
-  })
-
   describe('useUpdatePollingConfig hook', () => {
     it('envoie une requête PUT avec les bonnes données', async () => {
+      const invalidateQueriesSpy = vi.spyOn(queryClient, 'invalidateQueries')
+
       mockPut.mockResolvedValue({
         data: {
           data: {
@@ -74,53 +69,10 @@ describe('useUpdatePollingConfig', () => {
         expect(mockPut).toHaveBeenCalledWith('/admin/config/polling-interval', {
           interval: 60000, // 60s en ms
         })
-      })
-    })
-
-    it('invalide le cache après succès', async () => {
-      const invalidateQueriesSpy = vi.spyOn(queryClient, 'invalidateQueries')
-
-      mockPut.mockResolvedValue({
-        data: {
-          data: {
-            interval: 60000,
-          },
-        },
-      })
-
-      const { result } = renderHook(() => useUpdatePollingConfig(), { wrapper })
-
-      result.current.mutate(60)
-
-      await waitFor(() => {
         expect(invalidateQueriesSpy).toHaveBeenCalledWith({
           queryKey: ['config', 'polling-interval'],
         })
       })
-    })
-
-    it('gère les erreurs de l\'API', async () => {
-      // Spy sur console.error pour capturer l'erreur
-      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-      mockPut.mockRejectedValue({
-        response: {
-          data: {
-            error: 'Erreur de validation',
-          },
-        },
-      })
-
-      const { result } = renderHook(() => useUpdatePollingConfig(), { wrapper })
-
-      result.current.mutate(60)
-
-      await waitFor(() => {
-        // Vérifier que la mutation a été appelée (l'erreur est gérée par le hook)
-        expect(mockPut).toHaveBeenCalled()
-      })
-
-      consoleErrorSpy.mockRestore()
     })
 
     it('a un état isPending correct', async () => {

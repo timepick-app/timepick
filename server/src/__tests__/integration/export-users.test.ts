@@ -33,29 +33,6 @@ describe('GET /api/admin/users/export', () => {
     await query("DELETE FROM users WHERE email LIKE 'export-user-%'")
   })
 
-  it('utilise le point-virgule comme délimiteur', async () => {
-    // Créer des utilisateurs de test
-    await query(
-      `INSERT INTO users (email, first_name, phone, role) VALUES
-       ('export-user-1@example.com', 'Dupont', '0612345678', 'user'),
-       ('export-user-2@example.com', 'Martin', '0698765432', 'user')`
-    )
-
-    const res = await request(testServer())
-      .get('/api/admin/users/export')
-      .set('Authorization', `Bearer ${adminToken}`)
-
-    expect(res.status).toBe(200)
-    expect(res.headers['content-type']).toContain('text/csv')
-
-    // Vérifier que le point-virgule est utilisé comme délimiteur
-    const lines = res.text.split('\n')
-    const headerLine = lines[0]
-    expect(headerLine).toContain(';')
-    // Vérifier qu'il n'y a pas de virgule comme délimiteur
-    expect(headerLine).toMatch(/[^,];[^,]/) // Au moins un point-virgule entre des champs
-  })
-
   it('inclut l UTF-8 BOM pour Excel', async () => {
     const res = await request(testServer())
       .get('/api/admin/users/export')

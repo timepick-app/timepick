@@ -14,17 +14,6 @@ describe('KpiTile', () => {
     expect(screen.getByText('dont 3 publiés')).toBeInTheDocument()
   })
 
-  it("n'affiche pas d'indice quand hint est absent", () => {
-    renderWithProvider(<KpiTile label="X" value={1} />)
-    expect(screen.getByText('X')).toBeInTheDocument()
-    expect(screen.getByText('1')).toBeInTheDocument()
-  })
-
-  it('propage les attributs HTML (data-testid)', () => {
-    renderWithProvider(<KpiTile label="X" value={1} data-testid="kpi-events" />)
-    expect(screen.getByTestId('kpi-events')).toBeInTheDocument()
-  })
-
   it("affiche l'icône Info quand tooltip est fourni", () => {
     renderWithProvider(<KpiTile label="Remplissage" value="72 %" tooltip="Explication du remplissage." />)
     expect(screen.getByRole('button', { name: "Plus d'informations" })).toBeInTheDocument()

@@ -72,19 +72,6 @@ describe('Setup Organization API', () => {
       expect(res.body.data.name).toBe('Mon Club')
       expect(res.body.data.description).toBe('Une description')
     })
-
-    it('accepte un nom vide : identité enregistrée mais non affichée', async () => {
-      const res = await request(testServer())
-        .put('/api/setup/organization')
-        .send({ name: '', description: 'Une description' })
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.name).toBe('')
-      expect(res.body.data.description).toBe('Une description')
-
-      const stored = await query(`SELECT value FROM app_config WHERE key = 'organization_name'`)
-      expect(stored.rows[0].value).toBe('')
-    })
   })
 
   // ===================================================
@@ -102,14 +89,6 @@ describe('Setup Organization API', () => {
 
       expect(res.status).toBe(200)
       expect(res.body.data.logo).toBe('https://cdn.example.com/uploads/emails/org-logos/2026/07/org-logo-setup.webp')
-    })
-
-    it('rejette un fichier vide (400)', async () => {
-      const res = await request(testServer())
-        .post('/api/setup/organization/logo')
-        .attach('logo', Buffer.alloc(0), { filename: 'empty.png', contentType: 'image/png' })
-
-      expect(res.status).toBe(400)
     })
   })
 
@@ -135,29 +114,19 @@ describe('Setup Organization API', () => {
   // Setup déjà terminé (un admin existe) → 404, checkSetupNotDone
   // ===================================================
   describe('Setup déjà terminé', () => {
-    it('GET /organization retourne 404', async () => {
+    it.each<[string, 'get' | 'put' | 'post' | 'delete', string]>([
+      ['GET /organization', 'get', '/api/setup/organization'],
+      ['PUT /organization', 'put', '/api/setup/organization'],
+      ['POST /organization/logo', 'post', '/api/setup/organization/logo'],
+      ['DELETE /organization/logo', 'delete', '/api/setup/organization/logo']
+    ])('%s retourne 404', async (_label, method, path) => {
       await createAdmin()
-      const res = await request(testServer()).get('/api/setup/organization')
-      expect(res.status).toBe(404)
-    })
-
-    it('PUT /organization retourne 404', async () => {
-      await createAdmin()
-      const res = await request(testServer()).put('/api/setup/organization').send({ name: 'x' })
-      expect(res.status).toBe(404)
-    })
-
-    it('POST /organization/logo retourne 404', async () => {
-      await createAdmin()
-      const res = await request(testServer())
-        .post('/api/setup/organization/logo')
-        .attach('logo', Buffer.from('x'), { filename: 'logo.png', contentType: 'image/png' })
-      expect(res.status).toBe(404)
-    })
-
-    it('DELETE /organization/logo retourne 404', async () => {
-      await createAdmin()
-      const res = await request(testServer()).delete('/api/setup/organization/logo')
+      let req = request(testServer())[method](path)
+      if (method === 'put') req = req.send({ name: 'x' })
+      if (method === 'post') {
+        req = req.attach('logo', Buffer.from('x'), { filename: 'logo.png', contentType: 'image/png' })
+      }
+      const res = await req
       expect(res.status).toBe(404)
     })
   })

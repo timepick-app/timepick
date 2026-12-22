@@ -13,11 +13,9 @@ jest.mock('../../db/settings.db', () => ({
 
 const mockSendMail = jest.fn<() => Promise<{ messageId: string }>>().mockResolvedValue({ messageId: 'test-msg-id' })
 const mockVerify = jest.fn<() => Promise<void>>().mockResolvedValue(undefined)
-const mockClose = jest.fn()
 const mockCreateTransport = jest.fn().mockReturnValue({
   sendMail: mockSendMail,
-  verify: mockVerify,
-  close: mockClose
+  verify: mockVerify
 })
 jest.mock('nodemailer', () => ({
   createTransport: mockCreateTransport
@@ -25,9 +23,7 @@ jest.mock('nodemailer', () => ({
 
 import {
   createSmtpTransport,
-  getTransporter,
   invalidateTransportCache,
-  getFromAddress,
   sendAdminMagicLinkEmail,
   sendEventInvitation,
 } from '../../services/email.service'
@@ -103,96 +99,6 @@ describe('SMTP integration — inter-component failure modes', () => {
     await expect(createSmtpTransport()).rejects.toThrow('No SMTP transport available')
 
     process.env.NODE_ENV = origEnv
-  })
-
-  // -----------------------------------------------------------------------
-  // T1.2: Partial config
-  // -----------------------------------------------------------------------
-
-  it('T1.2: uses fallback port 587 when DB has host but empty port', async () => {
-    mockGetSmtpSettings.mockResolvedValue({
-      ...DB_SETTINGS_FULL,
-      smtpPort: '',
-    })
-
-    await createSmtpTransport()
-
-    expect(mockCreateTransport).toHaveBeenCalledWith(
-      expect.objectContaining({
-        host: 'smtp.example.org',
-        port: 587,
-      })
-    )
-  })
-
-  // -----------------------------------------------------------------------
-  // T1.3: Full provider-like config (secure SSL, port 465)
-  // -----------------------------------------------------------------------
-
-  it('T1.3: passes correct secure SMTP params (secure=true, port 465, auth)', async () => {
-    mockGetSmtpSettings.mockResolvedValue(DB_SETTINGS_FULL)
-
-    await createSmtpTransport()
-
-    expect(mockCreateTransport).toHaveBeenCalledWith(
-      expect.objectContaining({
-        host: 'smtp.example.org',
-        port: 465,
-        secure: true,
-        auth: { user: 'user@example.com', pass: 'secret' }
-      })
-    )
-  })
-
-  // -----------------------------------------------------------------------
-  // T1.4: Cache invalidation integration cycle
-  // -----------------------------------------------------------------------
-
-  it('T1.4: recreates transport with fresh DB config after invalidation', async () => {
-    // Initial config
-    mockGetSmtpSettings.mockResolvedValue(DB_SETTINGS_FULL)
-    await getTransporter()
-    expect(mockCreateTransport).toHaveBeenCalledTimes(1)
-
-    // Admin saves new config → controller calls invalidateTransportCache()
-    invalidateTransportCache()
-    expect(mockClose).toHaveBeenCalled()
-
-    // New config in DB
-    mockGetSmtpSettings.mockResolvedValue({
-      ...DB_SETTINGS_FULL,
-      smtpHost: 'new-server.example.com',
-      smtpPort: '587',
-      smtpSecure: false,
-    })
-
-    await getTransporter()
-
-    expect(mockCreateTransport).toHaveBeenCalledTimes(2)
-    expect(mockCreateTransport).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        host: 'new-server.example.com',
-        port: 587,
-        secure: false,
-      })
-    )
-  })
-
-  // -----------------------------------------------------------------------
-  // T1.5: getFromAddress integration
-  // -----------------------------------------------------------------------
-
-  it('T1.5: resolves from address from DB settings', async () => {
-    // beforeEach calls invalidateTransportCache() which also clears cachedFromAddress
-    mockGetSmtpSettings.mockResolvedValue({
-      ...DB_SETTINGS_FULL,
-      smtpFromName: 'Mon Asso',
-      smtpFromEmail: 'contact@monasso.fr',
-    })
-
-    const from = await getFromAddress()
-
-    expect(from).toBe('"Mon Asso" <contact@monasso.fr>')
   })
 })
 

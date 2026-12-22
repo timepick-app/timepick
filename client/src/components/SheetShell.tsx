@@ -76,7 +76,7 @@ export function SheetShell({
         </div>
 
         {footer ? (
-          <SheetFooter className="shrink-0 gap-2 px-6 py-4">{footer}</SheetFooter>
+          <SheetFooter className="shrink-0 px-6 py-4">{footer}</SheetFooter>
         ) : null}
       </SheetContent>
     </Sheet>

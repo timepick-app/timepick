@@ -181,23 +181,11 @@ describe('SmtpConfigPanel', () => {
     })
   })
 
-  // T5.1: Test form renders all 7 fields
-  it('renders all 7 SMTP fields', () => {
+  // T5.1 + T5.2: Test form renders all 7 fields, pre-filled from API data
+  it('renders all 7 SMTP fields pre-filled from API data', () => {
     renderPanel()
 
-    expect(screen.getByTestId('smtp-host')).toBeInTheDocument()
-    expect(screen.getByTestId('smtp-port')).toBeInTheDocument()
     expect(screen.getByTestId('smtp-secure')).toBeInTheDocument()
-    expect(screen.getByTestId('smtp-user')).toBeInTheDocument()
-    expect(screen.getByTestId('smtp-password')).toBeInTheDocument()
-    expect(screen.getByTestId('smtp-from-name')).toBeInTheDocument()
-    expect(screen.getByTestId('smtp-from-email')).toBeInTheDocument()
-  })
-
-  // T5.2: Test form pre-fills from API data
-  it('pre-fills form from API data', () => {
-    renderPanel()
-
     expect((screen.getByTestId('smtp-host') as HTMLInputElement).value).toBe('smtp.example.org')
     expect((screen.getByTestId('smtp-port') as HTMLInputElement).value).toBe('465')
     expect((screen.getByTestId('smtp-user') as HTMLInputElement).value).toBe('admin@example.com')
@@ -253,13 +241,7 @@ describe('SmtpConfigPanel', () => {
   })
 
   // T5.5: Test "Tester la connexion" button behavior
-  it('calls test mutation on test button click', async () => {
-    mockUseSmtpSettings.mockReturnValue({
-      data: { ...sampleSettings, smtpPassword: 'real-password' },
-      isLoading: false,
-      error: null,
-    })
-
+  it('calls test mutation with host and real password when test is clicked', async () => {
     renderPanel()
 
     const testBtn = screen.getByTestId('smtp-test-btn')
@@ -267,20 +249,7 @@ describe('SmtpConfigPanel', () => {
 
     await waitFor(() => {
       expect(mockTest).toHaveBeenCalledWith(
-        expect.objectContaining({ smtpHost: 'smtp.example.org' })
-      )
-    })
-  })
-
-  it('calls test mutation with real password when test is clicked', async () => {
-    renderPanel()
-
-    const testBtn = screen.getByTestId('smtp-test-btn')
-    fireEvent.click(testBtn)
-
-    await waitFor(() => {
-      expect(mockTest).toHaveBeenCalledWith(
-        expect.objectContaining({ smtpPassword: 'real-secret-password' })
+        expect.objectContaining({ smtpHost: 'smtp.example.org', smtpPassword: 'real-secret-password' })
       )
     })
   })
@@ -419,12 +388,6 @@ describe('SmtpConfigPanel', () => {
   })
 
   // T3.4: Password visibility toggle
-  it('renders password visibility toggle button', () => {
-    renderPanel()
-
-    expect(screen.getByLabelText(/Afficher le mot de passe/)).toBeInTheDocument()
-  })
-
   it('toggles password field between hidden and visible', () => {
     renderPanel()
 

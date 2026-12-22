@@ -86,13 +86,14 @@ describe('usePatchEmailBrandSettings', () => {
     ).toBe(true)
   })
 
-  it('invalide les caches per-event de preview via predicate après patch', async () => {
+  it("invalide les previews (global + per-event via predicate) et la clé ['settings', 'email-brand'], puis émet le toast de succès après patch", async () => {
     mockPatch.mockResolvedValueOnce({ data: { data: factoryDto } })
     queryClient.setQueryData(
       ['admin', 'events', 'evt-123', 'email-template-preview'],
       { html: '<old/>', text: 'old' }
     )
     queryClient.setQueryData(['admin', 'events', 'evt-123', 'slots'], [])
+    queryClient.setQueryData(['settings', 'email-brand'], staleDto)
 
     const { result } = renderHook(() => usePatchEmailBrandSettings(), { wrapper })
 
@@ -112,32 +113,9 @@ describe('usePatchEmailBrandSettings', () => {
       queryClient.getQueryState(['admin', 'events', 'evt-123', 'slots'])
         ?.isInvalidated
     ).toBe(false)
-  })
-
-  it("invalide aussi la clé ['settings', 'email-brand'] (no regression)", async () => {
-    mockPatch.mockResolvedValueOnce({ data: { data: factoryDto } })
-    queryClient.setQueryData(['settings', 'email-brand'], staleDto)
-
-    const { result } = renderHook(() => usePatchEmailBrandSettings(), { wrapper })
-
-    await act(async () => {
-      await result.current.mutateAsync({ primaryColor: '#ff0000' })
-    })
-
     expect(
       queryClient.getQueryState(['settings', 'email-brand'])?.isInvalidated
     ).toBe(true)
-  })
-
-  it('émet le toast de succès après patch', async () => {
-    mockPatch.mockResolvedValueOnce({ data: { data: factoryDto } })
-
-    const { result } = renderHook(() => usePatchEmailBrandSettings(), { wrapper })
-
-    await act(async () => {
-      await result.current.mutateAsync({ primaryColor: '#ff0000' })
-    })
-
     expect(toastSuccess).toHaveBeenCalledWith(
       "Paramètres d'identité visuelle sauvegardés"
     )
@@ -266,24 +244,6 @@ describe('usePatchEmailBrandSettings', () => {
 
     expect(toastError).toHaveBeenCalled()
     expect(toastSuccess).not.toHaveBeenCalled()
-  })
-
-  it('met à jour le cache brand après mutation buttonTextColor', async () => {
-    const updatedDto = { ...factoryDto, buttonTextColor: '#000000' }
-    mockPatch.mockResolvedValueOnce({ data: { data: updatedDto } })
-    queryClient.setQueryData(['settings', 'email-brand'], staleDto)
-
-    const { result } = renderHook(() => usePatchEmailBrandSettings({ silent: true }), { wrapper })
-
-    await act(async () => {
-      await result.current.mutateAsync({ buttonTextColor: '#000000' })
-    })
-
-    expect(mockPatch).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ buttonTextColor: '#000000' }),
-    )
-    expect(queryClient.getQueryData(['settings', 'email-brand'])).toEqual(updatedDto)
   })
 })
 

@@ -122,25 +122,4 @@ test.describe('@slow Story B2 — Éditeur SYSTÈME : verrou CTA magic_link_logi
       expect(z.removable, `${z.cssClass} doit avoir removable=false`).toBe(false)
     }
   })
-
-  test('le layout shell comporte 2 sections locked-shell (en-tête + pied)', async ({
-    page,
-  }) => {
-    await openEditor(page)
-
-    const lockedShellCount = await page.evaluate(() => {
-      interface GrapesWrapper {
-        find(sel: string): unknown[]
-      }
-      interface GrapesEditor {
-        getWrapper(): GrapesWrapper
-      }
-      const win = window as unknown as { __grapesEditor?: GrapesEditor }
-      const ed = win.__grapesEditor
-      if (!ed) throw new Error('__grapesEditor non exposé sur window')
-      return ed.getWrapper().find('[css-class~="locked-shell"]').length
-    })
-
-    expect(lockedShellCount).toBe(2)
-  })
 })

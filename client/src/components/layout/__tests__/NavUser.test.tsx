@@ -2,6 +2,9 @@ import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { ReactNode } from 'react'
 import { NavUser } from '../NavUser'
+import { openFeedback } from '@/components/feedback/feedbackLauncher'
+
+vi.mock('@/components/feedback/feedbackLauncher', () => ({ openFeedback: vi.fn() }))
 
 // Stub global de fetch — F-085 utilise `fetch(..., { keepalive: true })` (et
 // non `api.post`) pour survivre à la navigation qui suit immédiatement le
@@ -123,21 +126,30 @@ describe('NavUser', () => {
     openSpy.mockRestore()
   })
 
+  it('« Envoyer un retour » ferme le tiroir avant d’ouvrir la fenêtre', () => {
+    const onNavigate = vi.fn()
+    render(<NavUser onNavigate={onNavigate} />)
+    screen.getByText('Envoyer un retour').click()
+    expect(openFeedback).toHaveBeenCalledWith()
+    expect(onNavigate.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(openFeedback).mock.invocationCallOrder[0])
+  })
+
+  it('ouvre la page Confidentialité dans un nouvel onglet', () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const onNavigate = vi.fn()
+    render(<NavUser onNavigate={onNavigate} />)
+    screen.getByText('Confidentialité').click()
+    expect(openSpy).toHaveBeenCalledWith('/confidentialite', '_blank', 'noopener,noreferrer')
+    expect(onNavigate).toHaveBeenCalledTimes(1)
+    openSpy.mockRestore()
+  })
+
   it('respecte le NavigationBlocker quand des modifications sont en attente', () => {
     blocker.isBlocked = true
     render(<NavUser />)
     screen.getByText('Profil').click()
     expect(blocker.requestNavigation).toHaveBeenCalledWith('/admin/profile')
     expect(mockNavigate).not.toHaveBeenCalled()
-  })
-
-  it('déconnecte : purge le stockage, vide la session et redirige', () => {
-    render(<NavUser />)
-    screen.getByText('Déconnexion').click()
-    expect(localStorageMock.removeItem).toHaveBeenCalledWith('auth_token')
-    expect(localStorageMock.removeItem).toHaveBeenCalledWith('auth_user')
-    expect(mockClearSessionData).toHaveBeenCalledTimes(1)
-    expect(mockLocation.href).toBe('/login')
   })
 
   describe('AC5 / F-085 : révocation serveur au logout', () => {

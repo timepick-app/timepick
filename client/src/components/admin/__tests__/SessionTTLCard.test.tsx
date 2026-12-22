@@ -40,28 +40,11 @@ describe('SessionTTLCard', () => {
   })
 
   it.each([
-    ['0', 'La session membre doit durer entre 1 et 90 jours pour enregistrer.'],
-    ['91', 'La session membre doit durer entre 1 et 90 jours pour enregistrer.'],
-    ['', 'Saisissez un nombre entier pour la session membre.'],
-    ['1.5', 'Saisissez un nombre entier pour la session membre.'],
-  ])('session membre « %s » jours ⇒ bouton bloqué, motif affiché avant lui et rattaché', async (value, reason) => {
-    renderCard()
-    await waitFor(() => expect(memberField()).toHaveValue(14))
-    fireEvent.change(memberField(), { target: { value } })
-
-    const motif = screen.getByText(reason)
-    expect(save()).toBeDisabled()
-    expect(save()).toHaveAttribute('aria-describedby', motif.id)
-    // R11 : le motif précède le bouton dans l'ordre du DOM.
-    expect(motif.compareDocumentPosition(save()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  it.each([
-    ['0', 'La durée doit être comprise entre 1 et 90 jours.'],
-    ['91', 'La durée doit être comprise entre 1 et 90 jours.'],
-    ['', 'Saisissez un nombre entier.'],
-    ['1.5', 'Saisissez un nombre entier.'],
-  ])('session membre « %s » ⇒ champ aria-invalid, message sous le champ et relié (E1)', async (value, message) => {
+    ['0', 'La session membre doit durer entre 1 et 90 jours pour enregistrer.', 'La durée doit être comprise entre 1 et 90 jours.'],
+    ['91', 'La session membre doit durer entre 1 et 90 jours pour enregistrer.', 'La durée doit être comprise entre 1 et 90 jours.'],
+    ['', 'Saisissez un nombre entier pour la session membre.', 'Saisissez un nombre entier.'],
+    ['1.5', 'Saisissez un nombre entier pour la session membre.', 'Saisissez un nombre entier.'],
+  ])('session membre « %s » jours ⇒ bouton bloqué avec motif rattaché ; champ aria-invalid, message sous le champ et relié (E1)', async (value, reason, message) => {
     renderCard()
     await waitFor(() => expect(memberField()).toHaveValue(14))
     // R12a : champ non modifié ⇒ aucune erreur.
@@ -69,6 +52,12 @@ describe('SessionTTLCard', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     fireEvent.change(memberField(), { target: { value } })
+
+    const motif = screen.getByText(reason)
+    expect(save()).toBeDisabled()
+    expect(save()).toHaveAttribute('aria-describedby', motif.id)
+    // R11 : le motif précède le bouton dans l'ordre du DOM.
+    expect(motif.compareDocumentPosition(save()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent(message)
@@ -91,13 +80,6 @@ describe('SessionTTLCard', () => {
     expect(adminField()).toHaveAttribute('aria-invalid', 'true')
     expect(adminField()).toHaveAttribute('aria-describedby', alert.id)
     expect(memberField()).not.toHaveAttribute('aria-invalid')
-    expect(save()).toBeDisabled()
-  })
-
-  it('session administrateur au-delà de 24 heures ⇒ motif propre à la session administrateur', async () => {
-    renderCard()
-    await waitFor(() => expect(adminField()).toHaveValue(3))
-    fireEvent.change(adminField(), { target: { value: '25' } })
     expect(screen.getByText('La session administrateur doit durer entre 5 minutes et 24 heures pour enregistrer.')).toBeInTheDocument()
     expect(save()).toBeDisabled()
   })

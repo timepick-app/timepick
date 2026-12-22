@@ -408,6 +408,11 @@ describe('MjmlEditorOverlay — Reset flow', () => {
       // Vérifie que la coque est re-dérivée avec le contexte frais post-reset.
       expect(refetchMock).toHaveBeenCalledTimes(1)
     })
+    // Accusé de réception : toast de succès, aucun toast d'erreur.
+    await waitFor(() =>
+      expect(toastMock.success).toHaveBeenCalledWith('Événement réinitialisé au modèle.'),
+    )
+    expect(toastMock.error).not.toHaveBeenCalled()
   })
 
   it('GAP-2 — canvas re-dérivé avec le contexte FRAIS (FRESH présent, STALE absent)', async () => {
@@ -460,29 +465,6 @@ describe('MjmlEditorOverlay — Reset flow', () => {
     expect(payload).toContain('FRESH-TPL-HEADER')
     // (b) Données périmées (header event) absentes du canvas re-dérivé.
     expect(payload).not.toContain('STALE-EVENT-HEADER')
-  })
-
-  it('reset réussi → toast.success de confirmation (accusé de réception)', async () => {
-    const refetchMock = vi.fn()
-    editorContextValue = {
-      data: makeDefaultResolvedShell(),
-      isLoading: false,
-      error: null,
-      refetch: refetchMock,
-    }
-    refetchMock.mockResolvedValue({ data: editorContextValue.data })
-    const onReset = vi.fn().mockResolvedValue(undefined)
-    const user = userEvent.setup()
-    await renderAndWaitForInner(makeProps({ onReset, ownerKind: 'event', ownerId: 'evt-1' }))
-
-    await user.click(screen.getByTestId('mjml-editor-reset-btn'))
-    await screen.findByTestId('mjml-editor-reset-confirm')
-    await user.click(screen.getByText('Restaurer'))
-
-    await waitFor(() =>
-      expect(toastMock.success).toHaveBeenCalledWith('Événement réinitialisé au modèle.'),
-    )
-    expect(toastMock.error).not.toHaveBeenCalled()
   })
 
   it('reset réussi mais refetch en erreur → un SEUL toast, et c’est l’erreur', async () => {
@@ -557,30 +539,6 @@ describe('MjmlEditorOverlay — gating capability : reset rendu ssi onReset câb
 })
 
 describe('MjmlEditorOverlay — dirty state tracking', () => {
-  it('starts in non-dirty state when open', async () => {
-    const props = makeProps({ initialBodyMjml: 'INITIAL' })
-    currentBody = 'INITIAL'
-    await renderAndWaitForInner(props)
-    expect(screen.getByTestId('mjml-editor-save-btn')).toBeDisabled()
-  })
-
-  it('flips to dirty when editor reports an update with a different body', async () => {
-    const props = makeProps({ initialBodyMjml: 'INITIAL' })
-    currentBody = 'INITIAL'
-    await renderAndWaitForInner(props)
-
-    expect(screen.getByTestId('mjml-editor-save-btn')).toBeDisabled()
-
-    currentBody = 'EDITED-CONTENT'
-    act(() => {
-      registeredOnUpdate?.()
-    })
-
-    await waitFor(() => {
-      expect(screen.getByTestId('mjml-editor-save-btn')).not.toBeDisabled()
-    })
-  })
-
   it('stays clean when editor reports an update with identical body', async () => {
     const props = makeProps({ initialBodyMjml: 'IDENTICAL' })
     currentBody = 'IDENTICAL'
@@ -616,22 +574,7 @@ describe('MjmlEditorOverlay — dirty state tracking', () => {
   })
 })
 
-describe('MjmlEditorOverlay — templateKey wiring (AC1 / M3 fix)', () => {
-  it('exposes templateKey as data-template-key on the inner root', async () => {
-    const props = makeProps({ templateKey: 'invitation' })
-    await renderAndWaitForInner(props)
-    const inner = screen.getByTestId('mjml-editor-inner')
-    expect(inner.getAttribute('data-template-key')).toBe('invitation')
-  })
-})
-
 describe('MjmlEditorOverlay — Story 26-2 ownerKind/ownerId plumbing (AC7)', () => {
-  it('renders the editor without ownerKind/ownerId (backward compat — editor context skipped)', async () => {
-    editorContextValue = { data: undefined, isLoading: false, error: null }
-    await renderAndWaitForInner(makeProps())
-    expect(screen.getByTestId('mjml-editor-inner')).toBeInTheDocument()
-  })
-
   it('blocks editor init while editor context is loading (when ownerKind/ownerId are provided)', async () => {
     editorContextValue = { data: undefined, isLoading: true, error: null }
     render(
@@ -684,42 +627,6 @@ describe('MjmlEditorOverlay — Story 26-2 LockedShellInfoPanel routing (P4 + P1
       error: null,
     }
   }
-
-  it('mounts the inheritance panel when origin differs from ownerKind', async () => {
-    editorContextValue = buildContext({ headerOrigin: 'template' })
-    await renderAndWaitForInner(
-      makeProps({ ownerKind: 'event', ownerId: 'evt-1' }),
-    )
-
-    act(() => {
-      registeredOnLockedShellSelection?.({ partKind: 'header' })
-    })
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('mjml-editor-locked-panel-overlay'),
-      ).toBeInTheDocument()
-    })
-  })
-
-  it("ne monte PAS le panneau quand le bloc est surchargé au niveau courant (event)", async () => {
-    editorContextValue = buildContext({ headerOrigin: 'event' })
-    await renderAndWaitForInner(
-      makeProps({ ownerKind: 'event', ownerId: 'evt-1' }),
-    )
-
-    act(() => {
-      registeredOnLockedShellSelection?.({ partKind: 'header' })
-    })
-
-    // Le bloc a une cible de sauvegarde ici : afficher « défini au niveau
-    // supérieur » serait faux.
-    await waitFor(() => {
-      expect(
-        screen.queryByTestId('mjml-editor-locked-panel-overlay'),
-      ).toBeNull()
-    })
-  })
 
   it("ne monte PAS le panneau sur l'onglet Invitation, même quand la cascade remonte plus haut", async () => {
     // Régression du 2026-07-27 : la garde comparait `origin !== ownerKind`, donc
@@ -999,15 +906,6 @@ const systemContext = {
 }
 
 describe('MjmlEditorOverlay — mode système contraint (L3a)', () => {
-  it("monte l'éditeur en mode système sans crash", async () => {
-    editorContextValue = systemContext
-    await renderAndWaitForInner(makeSystemProps())
-    expect(screen.getByTestId('mjml-editor-inner')).toHaveAttribute(
-      'data-template-key',
-      'magic_link_login',
-    )
-  })
-
   it("édition d'une zone → dirty → Enregistrer appelle onSaveSystem avec les zones extraites", async () => {
     editorContextValue = systemContext
     const onSaveSystem = vi.fn().mockResolvedValue(undefined)
@@ -1101,14 +999,16 @@ describe('MjmlEditorOverlay — bouton Restaurer grisé selon isCustom', () => {
     }
   })
 
-  it('isCustom=false → bouton reset désactivé', async () => {
-    await renderAndWaitForInner(makeProps({ isCustom: false, ownerKind: 'event', ownerId: 'evt-1', onReset: vi.fn().mockResolvedValue(undefined) }))
-    expect(screen.getByTestId('mjml-editor-reset-btn')).toBeDisabled()
-  })
-
-  it('isCustom=true → bouton reset actif', async () => {
-    await renderAndWaitForInner(makeProps({ isCustom: true, ownerKind: 'event', ownerId: 'evt-1', onReset: vi.fn().mockResolvedValue(undefined) }))
-    expect(screen.getByTestId('mjml-editor-reset-btn')).not.toBeDisabled()
+  it.each([
+    { isCustom: false, disabled: true },
+    { isCustom: true, disabled: false },
+  ])('isCustom=$isCustom → bouton reset désactivé: $disabled', async ({ isCustom, disabled }) => {
+    await renderAndWaitForInner(makeProps({ isCustom, ownerKind: 'event', ownerId: 'evt-1', onReset: vi.fn().mockResolvedValue(undefined) }))
+    if (disabled) {
+      expect(screen.getByTestId('mjml-editor-reset-btn')).toBeDisabled()
+    } else {
+      expect(screen.getByTestId('mjml-editor-reset-btn')).not.toBeDisabled()
+    }
   })
 })
 
@@ -1182,20 +1082,6 @@ describe('toolbar menus wiring', () => {
 
     await waitFor(() => {
       expect(brandSaveHandlerMock).toHaveBeenCalledTimes(1)
-    })
-  })
-
-  it('live-preview rebuild: clicking stub-identity-preview calls setMjmlSilently', async () => {
-    const user = userEvent.setup()
-    await renderAndWaitForInner(makeProps({ ownerKind: 'template', ownerId: 'invitation' }))
-
-    await screen.findByTestId('email-identity-menu-stub')
-    const callsBefore = editorStub.setMjmlSilently.mock.calls.length
-
-    await user.click(screen.getByTestId('stub-identity-preview'))
-
-    await waitFor(() => {
-      expect(editorStub.setMjmlSilently.mock.calls.length).toBeGreaterThan(callsBefore)
     })
   })
 

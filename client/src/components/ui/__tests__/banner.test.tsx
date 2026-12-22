@@ -34,20 +34,15 @@ describe('Banner', () => {
     expect(screen.getByTestId('b').className).toContain('text-destructive')
   })
 
-  it('applique les classes de densité par défaut (py-3, text-sm)', () => {
-    render(<Banner data-testid="b" density="default">x</Banner>)
+  it.each([
+    ['default', 'py-3', 'text-sm'],
+    ['compact', 'py-2', 'text-xs'],
+  ] as const)('applique les classes de densité %s (%s, %s)', (density, py, text) => {
+    render(<Banner data-testid="b" density={density}>x</Banner>)
 
     const el = screen.getByTestId('b')
-    expect(el.className).toContain('py-3')
-    expect(el.className).toContain('text-sm')
-  })
-
-  it('applique les classes de densité compact (py-2, text-xs)', () => {
-    render(<Banner data-testid="b" density="compact">x</Banner>)
-
-    const el = screen.getByTestId('b')
-    expect(el.className).toContain('py-2')
-    expect(el.className).toContain('text-xs')
+    expect(el.className).toContain(py)
+    expect(el.className).toContain(text)
   })
 
   it('compose BannerTitle et BannerDescription et propage data-testid', () => {

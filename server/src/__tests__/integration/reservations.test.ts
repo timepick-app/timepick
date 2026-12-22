@@ -176,211 +176,55 @@ describe('POST /api/public/reservations - Create Reservation', () => {
       expect(res.body.error.message).toContain('vient d\'être pris')
     })
 
-    it('[P0] devrait gérer les race conditions avec SELECT FOR UPDATE (3 requêtes pour 1 place)', async () => {
-      // Créer un nouveau créneau avec capacité 1
+    it.each([
+      { capacity: 1, requests: 3 },
+      { capacity: 2, requests: 3 },
+      { capacity: 5, requests: 10 },
+      { capacity: 3, requests: 20 }
+    ])('[P0] devrait garantir 0 surbooking avec $requests requêtes simultanées pour capacité $capacity (SELECT FOR UPDATE)', async ({ capacity, requests }) => {
       const slotResult = await pool.query(`
         INSERT INTO slots (event_id, start_time, end_time, capacity)
-        VALUES ($1, NOW() + INTERVAL '2 days', NOW() + INTERVAL '2 days 2 hours', 1)
+        VALUES ($1, NOW() + INTERVAL '2 days', NOW() + INTERVAL '2 days 2 hours', $2)
         RETURNING id
-      `, [testEventId])
-      const singleSlotId = slotResult.rows[0].id
+      `, [testEventId, capacity])
+      const slotId = slotResult.rows[0].id
 
-      // Créer 2 utilisateurs supplémentaires
-      const users = await Promise.all([
-        pool.query(`INSERT INTO users (email, first_name, role) VALUES ('race1@test.com', 'Race 1', 'user') ON CONFLICT (email) DO UPDATE SET role = 'user' RETURNING id`),
-        pool.query(`INSERT INTO users (email, first_name, role) VALUES ('race2@test.com', 'Race 2', 'user') ON CONFLICT (email) DO UPDATE SET role = 'user' RETURNING id`),
-      ])
-      await attachUsersToEvent(testEventId, users.map(u => u.rows[0].id))
+      const userIds: string[] = []
+      for (let i = 0; i < requests; i++) {
+        const result = await pool.query(
+          `INSERT INTO users (email, first_name, role) VALUES ('surbook${i}@test.com', 'Surbook User ${i}', 'user')
+           ON CONFLICT (email) DO UPDATE SET role = 'user' RETURNING id`
+        )
+        userIds.push(result.rows[0].id)
+      }
+      await attachUsersToEvent(testEventId, userIds)
 
-      const userTokens = users.map(u => jwt.sign({ ...sessionClaims(), userId: u.rows[0].id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
+      const tokens = userIds.map(id => jwt.sign({ ...sessionClaims(), userId: id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
 
-      // 3 requêtes simultanées pour 1 place
-      const bookingPromises = [
-        ...userTokens.map(token =>
+      const results = await Promise.all(
+        tokens.map(token =>
           request(testServer())
             .post('/api/public/reservations')
             .set('Authorization', `Bearer ${token}`)
-            .send({ slotId: singleSlotId })
-        ),
-        request(testServer()).post('/api/public/reservations')
-          .set('Authorization', `Bearer ${testUserToken}`)
-          .send({ slotId: singleSlotId }),
-      ]
-
-      const results = await Promise.all(bookingPromises)
-
-      // Exactement 1 réservation doit réussir
-      const successfulBookings = results.filter(r => r.status === 201)
-      const failedBookings = results.filter(r => r.status === 409)
-
-      expect(successfulBookings).toHaveLength(1)
-      expect(failedBookings).toHaveLength(2)
-
-      // Vérifier l'état de la base de données (0 surbooking)
-      const bookingCount = await pool.query('SELECT COUNT(*) FROM bookings WHERE slot_id = $1', [singleSlotId])
-      expect(parseInt(bookingCount.rows[0].count)).toBe(1)
-
-      // Clean up
-      await pool.query("DELETE FROM users WHERE email LIKE 'race%@test.com'")
-      await pool.query("DELETE FROM slots WHERE id = $1", [singleSlotId])
-    })
-
-    it('[P0] devrait garantir 0 surbooking avec 10 requêtes simultanées pour capacité 5', async () => {
-      // Créer un créneau avec capacité 5
-      const slotResult = await pool.query(`
-        INSERT INTO slots (event_id, start_time, end_time, capacity)
-        VALUES ($1, NOW() + INTERVAL '3 days', NOW() + INTERVAL '3 days 2 hours', 5)
-        RETURNING id
-      `, [testEventId])
-      const slotId = slotResult.rows[0].id
-
-      // Créer 10 utilisateurs
-      const userIds: string[] = []
-      for (let i = 0; i < 10; i++) {
-        const result = await pool.query(
-          `INSERT INTO users (email, first_name, role) VALUES ('capacity${i}@test.com', 'Capacity User ${i}', 'user')
-           ON CONFLICT (email) DO UPDATE SET role = 'user' RETURNING id`
+            .send({ slotId })
         )
-        userIds.push(result.rows[0].id)
-      }
-      await attachUsersToEvent(testEventId, userIds)
-
-      const tokens = userIds.map(id => jwt.sign({ ...sessionClaims(), userId: id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
-
-      // 10 requêtes simultanées pour 5 places
-      const bookingPromises = tokens.map(token =>
-        request(testServer())
-          .post('/api/public/reservations')
-          .set('Authorization', `Bearer ${token}`)
-          .send({ slotId })
       )
 
-      const results = await Promise.all(bookingPromises)
-
-      // Exactement 5 réservations doivent réussir
       const successCount = results.filter(r => r.status === 201).length
       const conflictCount = results.filter(r => r.status === 409).length
 
-      expect(successCount).toBe(5)
-      expect(conflictCount).toBe(5)
+      expect(successCount).toBe(capacity)
+      expect(conflictCount).toBe(requests - capacity)
 
-      // Vérifier l'intégrité en DB (0 surbooking)
+      // Intégrité en DB (0 surbooking)
       const dbBookings = await pool.query(
         'SELECT COUNT(*) as count FROM bookings WHERE slot_id = $1',
         [slotId]
       )
-      expect(parseInt(dbBookings.rows[0].count)).toBe(5)
+      expect(parseInt(dbBookings.rows[0].count)).toBe(capacity)
 
       // Clean up
-      await pool.query("DELETE FROM users WHERE email LIKE 'capacity%@test.com'")
-      await pool.query("DELETE FROM bookings WHERE slot_id = $1", [slotId])
-      await pool.query("DELETE FROM slots WHERE id = $1", [slotId])
-    })
-
-    it('[P0] devrait garantir 0 surbooking avec forte charge (20 requêtes pour capacité 3)', async () => {
-      // Créer un créneau avec capacité 3
-      const slotResult = await pool.query(`
-        INSERT INTO slots (event_id, start_time, end_time, capacity)
-        VALUES ($1, NOW() + INTERVAL '4 days', NOW() + INTERVAL '4 days 2 hours', 3)
-        RETURNING id
-      `, [testEventId])
-      const slotId = slotResult.rows[0].id
-
-      // Créer 20 utilisateurs
-      const userIds: string[] = []
-      for (let i = 0; i < 20; i++) {
-        const result = await pool.query(
-          `INSERT INTO users (email, first_name, role) VALUES ('load${i}@test.com', 'Load User ${i}', 'user')
-           ON CONFLICT (email) DO UPDATE SET role = 'user' RETURNING id`
-        )
-        userIds.push(result.rows[0].id)
-      }
-      await attachUsersToEvent(testEventId, userIds)
-
-      const tokens = userIds.map(id => jwt.sign({ ...sessionClaims(), userId: id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
-
-      // 20 requêtes simultanées pour 3 places
-      const bookingPromises = tokens.map(token =>
-        request(testServer())
-          .post('/api/public/reservations')
-          .set('Authorization', `Bearer ${token}`)
-          .send({ slotId })
-      )
-
-      const results = await Promise.all(bookingPromises)
-
-      // Exactement 3 réservations doivent réussir
-      const successCount = results.filter(r => r.status === 201).length
-      const conflictCount = results.filter(r => r.status === 409).length
-
-      expect(successCount).toBe(3)
-      expect(conflictCount).toBe(17)
-
-      // Vérifier l'intégrité en DB (0 surbooking)
-      const dbBookings = await pool.query(
-        'SELECT COUNT(*) as count FROM bookings WHERE slot_id = $1',
-        [slotId]
-      )
-      expect(parseInt(dbBookings.rows[0].count)).toBe(3)
-
-      // Vérifier que current_bookings ne dépasse jamais capacity
-      const slotBookings = parseInt(dbBookings.rows[0].count)
-      expect(slotBookings).toBeLessThanOrEqual(3)
-
-      // Clean up
-      await pool.query("DELETE FROM users WHERE email LIKE 'load%@test.com'")
-      await pool.query("DELETE FROM bookings WHERE slot_id = $1", [slotId])
-      await pool.query("DELETE FROM slots WHERE id = $1", [slotId])
-    })
-
-    it('[P1] devrait garantir 0 surbooking avec test de bord (capacité 2, 3 requêtes)', async () => {
-      // Test de bord : capacité minimale > 1 avec une requête en plus
-      const slotResult = await pool.query(`
-        INSERT INTO slots (event_id, start_time, end_time, capacity)
-        VALUES ($1, NOW() + INTERVAL '5 days', NOW() + INTERVAL '5 days 2 hours', 2)
-        RETURNING id
-      `, [testEventId])
-      const slotId = slotResult.rows[0].id
-
-      // Créer 3 utilisateurs pour 2 places
-      const userIds: string[] = []
-      for (let i = 0; i < 3; i++) {
-        const result = await pool.query(
-          `INSERT INTO users (email, first_name, role) VALUES ('edge${i}@test.com', 'Edge User ${i}', 'user')
-           ON CONFLICT (email) DO UPDATE SET role = 'user' RETURNING id`
-        )
-        userIds.push(result.rows[0].id)
-      }
-      await attachUsersToEvent(testEventId, userIds)
-
-      const tokens = userIds.map(id => jwt.sign({ ...sessionClaims(), userId: id, role: 'user' }, JWT_SECRET, { expiresIn: '1h' }))
-
-      // 3 requêtes simultanées pour 2 places (test de bord)
-      const bookingPromises = tokens.map(token =>
-        request(testServer())
-          .post('/api/public/reservations')
-          .set('Authorization', `Bearer ${token}`)
-          .send({ slotId })
-      )
-
-      const results = await Promise.all(bookingPromises)
-
-      // Exactement 2 réservations doivent réussir, 1 échouer
-      const successCount = results.filter(r => r.status === 201).length
-      const conflictCount = results.filter(r => r.status === 409).length
-
-      expect(successCount).toBe(2)
-      expect(conflictCount).toBe(1)
-
-      // Vérifier l'intégrité en DB (0 surbooking)
-      const dbBookings = await pool.query(
-        'SELECT COUNT(*) as count FROM bookings WHERE slot_id = $1',
-        [slotId]
-      )
-      expect(parseInt(dbBookings.rows[0].count)).toBe(2)
-
-      // Clean up
-      await pool.query("DELETE FROM users WHERE email LIKE 'edge%@test.com'")
+      await pool.query("DELETE FROM users WHERE email LIKE 'surbook%@test.com'")
       await pool.query("DELETE FROM bookings WHERE slot_id = $1", [slotId])
       await pool.query("DELETE FROM slots WHERE id = $1", [slotId])
     })

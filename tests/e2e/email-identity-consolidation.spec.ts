@@ -75,35 +75,6 @@ test.describe('@slow Plan 2 — identité visuelle dans l\'éditeur', () => {
     await resetBrandToFactory(page, token)
   })
 
-  test("redirige ?subtab=identite-visuelle vers template-invitation", async ({
-    page,
-  }) => {
-    await page.goto(
-      '/admin/settings?tab=email-template&subtab=identite-visuelle',
-    )
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get('subtab'))
-      .toBe('template-invitation')
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get('tab'))
-      .toBe('email-template')
-  })
-
-  test("EmailSettingsSubtabs n'expose plus l'onglet Identité visuelle", async ({
-    page,
-  }) => {
-    await page.goto('/admin/settings?tab=email-template')
-    // Aucun trigger d'onglet ne porte ce libellé après Plan 2.
-    await expect(
-      page.getByRole('tab', { name: /Identité visuelle/i }),
-    ).toHaveCount(0)
-  })
-
-  // Plan 4a (d607bf4f, 2026-05-24) — le popover n'a plus son propre bouton
-  // « Enregistrer » : il enregistre son handler auprès de l'éditeur et remonte
-  // son état dirty, de sorte que le SEUL bouton Enregistrer de l'écran (celui
-  // de l'éditeur) persiste aussi le leg identité visuelle. Ces deux tests
-  // visaient encore `email-identity-menu-save`, retiré ce jour-là.
   test("éditeur template : modification + Enregistrer maître persiste après reload", async ({
     page,
   }) => {

@@ -80,7 +80,7 @@ export const dialogMeta: ComponentMeta = {
         Cette action est irréversible et supprimera également les créneaux et réservations associés.
       </DialogDescription>
     </DialogHeader>
-    <DialogFooter className="flex-col-reverse sm:flex-row gap-3">
+    <DialogFooter>
       <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isDeleting}>
         Annuler
       </Button>
@@ -114,7 +114,7 @@ export const dialogMeta: ComponentMeta = {
       />
     </div>
 
-    <DialogFooter className="gap-2">
+    <DialogFooter>
       <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
         Annuler
       </Button>

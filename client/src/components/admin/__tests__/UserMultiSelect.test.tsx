@@ -88,27 +88,20 @@ describe('UserMultiSelect', () => {
     expect(mockOnSelectionChange).toHaveBeenCalledWith(['2'])
   })
 
-  it('permet la recherche par nom', () => {
+  it.each([
+    ['nom', 'Bob', 'Bob Martin', ['Alice Dupont', 'Charlie Durand']],
+    ['email', 'alice@test.com', 'Alice Dupont', ['Bob Martin']],
+  ])('permet la recherche par %s', (_label, query, shown, hidden) => {
     const wrapper = createWrapper()
     render(<UserMultiSelect {...defaultProps} />, { wrapper })
 
     const searchInput = screen.getByPlaceholderText(/Rechercher/i)
-    fireEvent.change(searchInput, { target: { value: 'Bob' } })
+    fireEvent.change(searchInput, { target: { value: query } })
 
-    expect(screen.getByText('Bob Martin')).toBeInTheDocument()
-    expect(screen.queryByText('Alice Dupont')).not.toBeInTheDocument()
-    expect(screen.queryByText('Charlie Durand')).not.toBeInTheDocument()
-  })
-
-  it('permet la recherche par email', () => {
-    const wrapper = createWrapper()
-    render(<UserMultiSelect {...defaultProps} />, { wrapper })
-
-    const searchInput = screen.getByPlaceholderText(/Rechercher/i)
-    fireEvent.change(searchInput, { target: { value: 'alice@test.com' } })
-
-    expect(screen.getByText('Alice Dupont')).toBeInTheDocument()
-    expect(screen.queryByText('Bob Martin')).not.toBeInTheDocument()
+    expect(screen.getByText(shown)).toBeInTheDocument()
+    for (const name of hidden) {
+      expect(screen.queryByText(name)).not.toBeInTheDocument()
+    }
   })
 
   it('bouton "Sélectionner tout" sélectionne tous les utilisateurs visibles', () => {

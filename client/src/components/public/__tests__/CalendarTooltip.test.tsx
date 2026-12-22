@@ -87,40 +87,6 @@ describe('CalendarTooltip', () => {
   })
 
   describe('AC3: Délai de 300ms', () => {
-    it('should not show tooltip before 300ms delay', () => {
-      const data: CalendarTooltipData = {
-        mode: 'slot',
-        slot: mockSlot,
-        isBooked: false,
-      }
-
-      const { container, rerender } = render(
-        <CalendarTooltip
-          data={data}
-          targetElement={mockTargetElement}
-          visible={true}
-        />
-      )
-
-      // Before 300ms
-      expect(container.querySelector('[role="tooltip"]')).not.toBeInTheDocument()
-
-      // After 300ms
-      act(() => {
-        vi.advanceTimersByTime(300)
-      })
-
-      rerender(
-        <CalendarTooltip
-          data={data}
-          targetElement={mockTargetElement}
-          visible={true}
-        />
-      )
-
-      expect(container.querySelector('[role="tooltip"]')).toBeInTheDocument()
-    })
-
     it('réapplique le délai de 300ms à chaque réouverture', () => {
       const data: CalendarTooltipData = {
         mode: 'slot',

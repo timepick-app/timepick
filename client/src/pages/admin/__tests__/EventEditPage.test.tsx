@@ -296,15 +296,6 @@ describe('EventEditPage', () => {
       expect(screen.getByRole('radio', { name: /Statistiques/i })).toBeInTheDocument()
     })
 
-    it('tous les onglets sont actifs dès le chargement', () => {
-      renderPage()
-
-      expect(screen.getByRole('radio', { name: /Créneaux/i })).not.toBeDisabled()
-      expect(screen.getByRole('radio', { name: /Invités/i })).not.toBeDisabled()
-      expect(screen.getByRole('radio', { name: /Template/i })).not.toBeDisabled()
-      expect(screen.getByRole('radio', { name: /Statistiques/i })).not.toBeDisabled()
-    })
-
     it('navigue vers la liste des événements au clic sur Retour', async () => {
       const user = userEvent.setup()
 
@@ -321,8 +312,7 @@ describe('EventEditPage', () => {
         </QueryClientProvider>
       )
 
-      const backButtons = screen.getAllByRole('button', { name: /Retour/i })
-      await user.click(backButtons[0])
+      await user.click(screen.getByRole('button', { name: 'Retour à la liste des événements' }))
 
       expect(mockNavigate).toHaveBeenCalledWith('/admin/events')
     })

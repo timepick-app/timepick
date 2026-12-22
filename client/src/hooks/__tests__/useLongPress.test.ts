@@ -11,18 +11,6 @@ describe('useLongPress', () => {
     vi.useRealTimers()
   })
 
-  it('should return touch event handlers', () => {
-    const callback = vi.fn()
-    const { result } = renderHook(() => useLongPress(callback))
-
-    expect(result.current).toHaveProperty('onTouchStart')
-    expect(result.current).toHaveProperty('onTouchEnd')
-    expect(result.current).toHaveProperty('onTouchCancel')
-    expect(typeof result.current.onTouchStart).toBe('function')
-    expect(typeof result.current.onTouchEnd).toBe('function')
-    expect(typeof result.current.onTouchCancel).toBe('function')
-  })
-
   it('should call callback after default 500ms duration', () => {
     const callback = vi.fn()
     const { result } = renderHook(() => useLongPress(callback))

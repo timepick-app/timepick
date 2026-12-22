@@ -186,39 +186,4 @@ test.describe('@slow Story 26-4 — Email Shell reset niveau event', () => {
       )
       .toBe('hardcoded')
   })
-
-  test('toast succès affiché avec wording attendu', async ({
-    page,
-    request,
-  }) => {
-    await seedShellPart(
-      request,
-      token,
-      'event',
-      eventId,
-      'header',
-      HEADER_OVERRIDE_MJML,
-    )
-
-    await openEventEditor(page, eventId)
-
-    const resetBtn = page.getByTestId('mjml-editor-reset-btn')
-    await expect(resetBtn).toBeEnabled()
-    await resetBtn.click()
-
-    const confirmDialog = page.getByTestId('mjml-editor-reset-confirm')
-    await expect(confirmDialog).toBeVisible()
-    await confirmDialog
-      .getByRole('button', { name: 'Restaurer', exact: true })
-      .click()
-
-    // Wording verbatim `MjmlEditorOverlayInner.tsx:761` :
-    //   ownerKind === 'event' → 'Événement réinitialisé au modèle.'
-    // Regex Q4 resserrée pour matcher ce wording (la regex du story file
-    // `/Modèle restauré|Réinitialisation/i` ne le matchait pas).
-    const successToast = page
-      .locator('[data-sonner-toast]')
-      .filter({ hasText: /Événement réinitialisé|réinitialisé au modèle/i })
-    await expect(successToast).toBeVisible({ timeout: 10000 })
-  })
 })

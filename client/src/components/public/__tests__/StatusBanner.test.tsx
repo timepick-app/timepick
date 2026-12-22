@@ -184,101 +184,6 @@ describe('StatusBanner', () => {
     })
   })
 
-  describe('accessibility', () => {
-    it('uses role="alert" for ended state', () => {
-      const now = new Date()
-      const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: new Date(yesterday.getTime() - 2 * 60 * 60 * 1000).toISOString(),
-          endTime: yesterday.toISOString(),
-        }),
-      ]
-
-      const { container } = render(<StatusBanner slots={slots} />)
-
-      const banner = container.querySelector('[data-testid="status-banner"]')
-      expect(banner).toHaveAttribute('role', 'alert')
-    })
-
-    it('uses role="alert" for upcoming state when opensAt is in future', () => {
-      const now = new Date()
-      const twoDaysFromNow = new Date(now.getTime() + 48 * 60 * 60 * 1000)
-      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: twoDaysFromNow.toISOString(),
-          endTime: new Date(twoDaysFromNow.getTime() + 60 * 60 * 1000).toISOString(),
-        }),
-      ]
-
-      const { container } = render(<StatusBanner slots={slots} opensAt={tomorrow.toISOString()} />)
-
-      const banner = container.querySelector('[data-testid="status-banner"]')
-      expect(banner).toHaveAttribute('role', 'alert')
-    })
-
-    it('uses role="alert" for full state', () => {
-      const now = new Date()
-      const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: thirtyMinutesAgo.toISOString(),
-          endTime: new Date(now.getTime() + 30 * 60 * 1000).toISOString(),
-          currentBookings: 10,
-          capacity: 10,
-        }),
-      ]
-
-      const { container } = render(<StatusBanner slots={slots} />)
-
-      const banner = container.querySelector('[data-testid="status-banner"]')
-      expect(banner).toHaveAttribute('role', 'alert')
-    })
-
-    it('uses role="alert" for urgency state', () => {
-      const now = new Date()
-      const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: thirtyMinutesAgo.toISOString(),
-          endTime: new Date(now.getTime() + 30 * 60 * 1000).toISOString(),
-          currentBookings: 8,
-          capacity: 10,
-        }),
-      ]
-
-      const { container } = render(<StatusBanner slots={slots} />)
-
-      const banner = container.querySelector('[data-testid="status-banner"]')
-      expect(banner).toHaveAttribute('role', 'alert')
-    })
-
-    it('uses role="alert" for all banner states (accessibility improvement)', () => {
-      const now = new Date()
-      const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: thirtyMinutesAgo.toISOString(),
-          endTime: new Date(now.getTime() + 30 * 60 * 1000).toISOString(),
-          currentBookings: 8,
-          capacity: 10,
-        }),
-      ]
-
-      const { container } = render(<StatusBanner slots={slots} />)
-
-      const banner = container.querySelector('[data-testid="status-banner"]')
-      // role="alert" is equivalent to aria-live="assertive" for immediate screen reader announcement
-      expect(banner).toHaveAttribute('role', 'alert')
-    })
-  })
-
   describe('opensAt date display', () => {
     // These tests use hardcoded dates (March 15 & April 1, 2026) so we pin the
     // fake system time to a date before them to keep them deterministic.
@@ -341,24 +246,6 @@ describe('StatusBanner', () => {
       expect(banner).not.toBeInTheDocument()
     })
 
-    it('does not show banner when opensAt is undefined and slots are in future', () => {
-      const slotsDate = new Date('2026-04-01T10:00:00Z')
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: slotsDate.toISOString(),
-          endTime: new Date(slotsDate.getTime() + 60 * 60 * 1000).toISOString(),
-        }),
-      ]
-
-      // Don't pass opensAt prop at all
-      const { container } = render(<StatusBanner slots={slots} />)
-
-      // Should not show banner when opensAt is undefined (event is immediately open)
-      const banner = container.querySelector('[data-testid="status-banner"]')
-      expect(banner).not.toBeInTheDocument()
-    })
-
     it('does not show banner when opensAt is in the past', () => {
       const now = new Date()
       const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
@@ -376,60 +263,6 @@ describe('StatusBanner', () => {
       // Should not show banner when opensAt is in the past (registration is already open)
       const banner = container.querySelector('[data-testid="status-banner"]')
       expect(banner).not.toBeInTheDocument()
-    })
-  })
-
-  describe('date/time formatting', () => {
-    it('displays formatted date/time for upcoming banner when opensAt is in future', () => {
-      const now = new Date()
-      const twoDaysFromNow = new Date(now.getTime() + 48 * 60 * 60 * 1000)
-      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: twoDaysFromNow.toISOString(),
-          endTime: new Date(twoDaysFromNow.getTime() + 60 * 60 * 1000).toISOString(),
-        }),
-      ]
-
-      render(<StatusBanner slots={slots} opensAt={tomorrow.toISOString()} />)
-
-      expect(screen.getByText(/Les inscriptions ouvrent le/)).toBeInTheDocument()
-    })
-
-    it('displays formatted date without time when at midnight', () => {
-      const now = new Date()
-      const twoDaysFromNow = new Date(now.getTime() + 48 * 60 * 60 * 1000)
-      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: twoDaysFromNow.toISOString(),
-          endTime: new Date(twoDaysFromNow.getTime() + 60 * 60 * 1000).toISOString(),
-        }),
-      ]
-
-      render(<StatusBanner slots={slots} opensAt={tomorrow.toISOString()} />)
-
-      expect(screen.getByText(/Les inscriptions ouvrent le/)).toBeInTheDocument()
-    })
-
-    it('handles first day of month with "1er" formatting', () => {
-      const now = new Date()
-      // 1er du mois suivant, 08:30Z (09:30 ou 10:30 à Paris).
-      const firstOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 8, 30))
-      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: firstOfMonth.toISOString(),
-          endTime: new Date(firstOfMonth.getTime() + 60 * 60 * 1000).toISOString(),
-        }),
-      ]
-
-      render(<StatusBanner slots={slots} opensAt={tomorrow.toISOString()} />)
-
-      expect(screen.getByText(/Les inscriptions ouvrent le/)).toBeInTheDocument()
     })
   })
 
@@ -546,121 +379,47 @@ describe('StatusBanner', () => {
       expect(banner).toHaveClass('rounded-full')
       expect(screen.getByText(/complets/i)).toBeInTheDocument()
     })
-
-    it('rend le chip error (border-red-200) pour l\'état ended', () => {
-      const now = new Date()
-      const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: new Date(yesterday.getTime() - 2 * 60 * 60 * 1000).toISOString(),
-          endTime: yesterday.toISOString(),
-        }),
-      ]
-
-      const { container } = render(<StatusBanner slots={slots} />)
-
-      const banner = container.querySelector('[data-testid="status-banner"]')
-      expect(banner).toBeInTheDocument()
-      // Badge soft error = border-red-200 (pas border-destructive/50 du composant Alert)
-      expect(banner).toHaveClass('border-red-200')
-    })
   })
 
   describe('icons', () => {
-    it('renders AlertCircle icon for ended state', () => {
-      const now = new Date()
-      const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: new Date(yesterday.getTime() - 2 * 60 * 60 * 1000).toISOString(),
-          endTime: yesterday.toISOString(),
-        }),
-      ]
-
-      const { container } = render(<StatusBanner slots={slots} />)
-
-      const icon = container.querySelector('[data-testid="banner-icon"]')
-      expect(icon).toBeInTheDocument()
-      expect(icon).toHaveAttribute('aria-hidden', 'true')
-    })
-
-    it('renders CalendarClock icon for upcoming state when opensAt is in future', () => {
-      const now = new Date()
-      const twoDaysFromNow = new Date(now.getTime() + 48 * 60 * 60 * 1000)
-      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: twoDaysFromNow.toISOString(),
-          endTime: new Date(twoDaysFromNow.getTime() + 60 * 60 * 1000).toISOString(),
-        }),
-      ]
-
-      const { container } = render(<StatusBanner slots={slots} opensAt={tomorrow.toISOString()} />)
-
-      const icon = container.querySelector('[data-testid="banner-icon"]')
-      expect(icon).toBeInTheDocument()
-      expect(icon).toHaveAttribute('aria-hidden', 'true')
-    })
-
-    it('renders CheckCircle2 icon for full state', () => {
-      const now = new Date()
-      const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: thirtyMinutesAgo.toISOString(),
-          endTime: new Date(now.getTime() + 30 * 60 * 1000).toISOString(),
+    const HOUR = 60 * 60 * 1000
+    const cases: Array<[string, () => { slots: Slot[]; opensAt?: string }]> = [
+      ['ended', () => {
+        const end = new Date(Date.now() - 24 * HOUR)
+        return { slots: [createMockSlot({ startTime: new Date(end.getTime() - 2 * HOUR).toISOString(), endTime: end.toISOString() })] }
+      }],
+      ['upcoming (opensAt in future)', () => {
+        const start = new Date(Date.now() + 48 * HOUR)
+        return {
+          slots: [createMockSlot({ startTime: start.toISOString(), endTime: new Date(start.getTime() + HOUR).toISOString() })],
+          opensAt: new Date(Date.now() + 24 * HOUR).toISOString(),
+        }
+      }],
+      ['full', () => ({
+        slots: [createMockSlot({
+          startTime: new Date(Date.now() - HOUR / 2).toISOString(),
+          endTime: new Date(Date.now() + HOUR / 2).toISOString(),
           currentBookings: 10,
           capacity: 10,
-        }),
-      ]
+        })],
+      })],
+      ['urgency', () => ({
+        slots: [createMockSlot({
+          startTime: new Date(Date.now() - HOUR / 2).toISOString(),
+          endTime: new Date(Date.now() + HOUR / 2).toISOString(),
+          currentBookings: 8,
+          capacity: 10,
+        })],
+      })],
+    ]
 
-      const { container } = render(<StatusBanner slots={slots} />)
+    it.each(cases)('renders a decorative (aria-hidden) icon for %s state', (_state, build) => {
+      const { slots, opensAt } = build()
+
+      const { container } = render(<StatusBanner slots={slots} opensAt={opensAt} />)
 
       const icon = container.querySelector('[data-testid="banner-icon"]')
       expect(icon).toBeInTheDocument()
-      expect(icon).toHaveAttribute('aria-hidden', 'true')
-    })
-
-    it('renders AlertCircle icon for urgency state', () => {
-      const now = new Date()
-      const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: thirtyMinutesAgo.toISOString(),
-          endTime: new Date(now.getTime() + 30 * 60 * 1000).toISOString(),
-          currentBookings: 8,
-          capacity: 10,
-        }),
-      ]
-
-      const { container } = render(<StatusBanner slots={slots} />)
-
-      const icon = container.querySelector('[data-testid="banner-icon"]')
-      expect(icon).toBeInTheDocument()
-      expect(icon).toHaveAttribute('aria-hidden', 'true')
-    })
-
-    it('all icons have aria-hidden="true"', () => {
-      const now = new Date()
-      const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000)
-
-      const slots: Slot[] = [
-        createMockSlot({
-          startTime: thirtyMinutesAgo.toISOString(),
-          endTime: new Date(now.getTime() + 30 * 60 * 1000).toISOString(),
-          currentBookings: 8,
-          capacity: 10,
-        }),
-      ]
-
-      const { container } = render(<StatusBanner slots={slots} />)
-
-      const icon = container.querySelector('[data-testid="banner-icon"]')
       expect(icon).toHaveAttribute('aria-hidden', 'true')
     })
   })

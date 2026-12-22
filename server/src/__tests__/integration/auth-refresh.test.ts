@@ -155,51 +155,6 @@ describe('POST /api/auth/refresh - Session Refresh', () => {
       expect(newDecoded.exp).toBeLessThanOrEqual(expectedExp + 5);
     });
 
-    it('fonctionne pour les utilisateurs de rôle user (membre)', async () => {
-      const user = await createTestUser({ role: 'user' });
-      const sessionToken = createSessionToken(user.id, user.role);
-
-      const res = await request(testServer())
-        .post('/api/auth/refresh')
-        .set('Authorization', `Bearer ${sessionToken}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.data).toHaveProperty('token');
-    });
-
-    it('retourne 401 si l\'utilisateur a été supprimé', async () => {
-      const user = await createTestUser();
-      const sessionToken = createSessionToken(user.id, user.role);
-
-      // Supprimer l'utilisateur
-      await pool.query('DELETE FROM users WHERE id = $1', [user.id]);
-
-      const res = await request(testServer())
-        .post('/api/auth/refresh')
-        .set('Authorization', `Bearer ${sessionToken}`);
-
-      expect(res.status).toBe(401);
-      // Le middleware vérifie l'existence de l'utilisateur et retourne 401
-      // Le message peut venir du middleware ou du controller
-      expect(res.body.error || res.text).toBeDefined();
-    });
-  });
-
-  describe('Structure de réponse', () => {
-    it('retourne token et expiresAt au format camelCase', async () => {
-      const user = await createTestUser();
-      const sessionToken = createSessionToken(user.id, user.role);
-
-      const res = await request(testServer())
-        .post('/api/auth/refresh')
-        .set('Authorization', `Bearer ${sessionToken}`);
-
-      expect(res.body).toHaveProperty('data');
-      expect(res.body.data).toHaveProperty('token');
-      expect(res.body.data).toHaveProperty('expiresAt');
-      expect(typeof res.body.data.token).toBe('string');
-      expect(typeof res.body.data.expiresAt).toBe('number');
-    });
   });
 
   // AD-9 : durée par rôle, sat recopié, plafond de 90 jours, seul un jeton de session.

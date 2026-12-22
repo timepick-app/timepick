@@ -1,22 +1,8 @@
 import {
   parseSystemTemplate,
   composeSystemTemplate,
-  getEmailTemplateView,
-  applyEmailTemplatePatch,
   MalformedSystemTemplateError,
-  InvitationCompositionError,
 } from '../../services/email-templates.service'
-import {
-  getEmailTemplate,
-  updateEmailTemplate,
-} from '../../db/email-templates.db'
-import type { EmailTemplateRow } from '../../db/email-templates.db'
-
-// Mock DB layer
-jest.mock('../../db/email-templates.db')
-
-const mockedGet = getEmailTemplate as jest.MockedFunction<typeof getEmailTemplate>
-const mockedUpdate = updateEmailTemplate as jest.MockedFunction<typeof updateEmailTemplate>
 
 // --- Canonical seed bodies (post-migration 031) ---
 
@@ -80,8 +66,6 @@ const ROLE_DEMOTED_BODY = `<mj-section padding="20px">
   </mj-column>
 </mj-section>`
 
-const INVITATION_BODY = `<mj-section background-color="#f9f9f9" padding="20px"><mj-column><mj-text>Test</mj-text></mj-column></mj-section>`
-
 const CANCELLATION_CONFIRMATION_BODY = `<mj-section padding="20px">
   <mj-column>
     <!-- INTRO:START -->
@@ -112,19 +96,6 @@ const UNREGISTRATION_CONFIRMATION_BODY = `<mj-section padding="20px">
     <!-- SIG:END -->
   </mj-column>
 </mj-section>`
-
-function makeRow(key: string, body: string, defaultBody: string): EmailTemplateRow {
-  return {
-    templateKey: key as EmailTemplateRow['templateKey'],
-    bodyMjml: body,
-    defaultBodyMjml: defaultBody,
-    // Pas de personnalisation d'objet : la projection de ce service ne porte
-    // que le corps, ces deux champs ne font que compléter la forme de la row.
-    subject: null,
-    subjectAdmin: null,
-    updatedAt: new Date('2026-05-01T12:00:00Z'),
-  }
-}
 
 describe('email-templates.service', () => {
   // =========================================================
@@ -258,7 +229,7 @@ describe('email-templates.service', () => {
       },
     )
 
-    it('throws InvitationCompositionError for invitation', () => {
+    it('throws for invitation', () => {
       expect(() =>
         composeSystemTemplate({
           templateKey: 'magic_link_login',
@@ -337,58 +308,8 @@ describe('email-templates.service', () => {
   // =========================================================
   // getEmailTemplateView
   // =========================================================
-  describe('getEmailTemplateView', () => {
-    it('returns bodyMjml for invitation (no intro/signature)', async () => {
-      mockedGet.mockResolvedValueOnce(makeRow('invitation', INVITATION_BODY, INVITATION_BODY))
-
-      const view = await getEmailTemplateView('invitation')
-      expect(view.templateKey).toBe('invitation')
-      expect(view).toHaveProperty('bodyMjml')
-      expect(view).not.toHaveProperty('introText')
-    })
-
-    it('returns introText/signatureText for system template (no bodyMjml)', async () => {
-      mockedGet.mockResolvedValueOnce(
-        makeRow('magic_link_login', MAGIC_LINK_LOGIN_BODY, MAGIC_LINK_LOGIN_BODY),
-      )
-
-      const view = await getEmailTemplateView('magic_link_login')
-      expect(view.templateKey).toBe('magic_link_login')
-      expect(view).toHaveProperty('introText')
-      expect(view).toHaveProperty('signatureText')
-      expect(view).toHaveProperty('defaultIntroText')
-      expect(view).toHaveProperty('defaultSignatureText')
-      expect(view).not.toHaveProperty('bodyMjml')
-    })
-  })
 
   // =========================================================
   // applyEmailTemplatePatch
   // =========================================================
-  describe('applyEmailTemplatePatch', () => {
-    it('delegates bodyMjml unchanged for invitation', async () => {
-      mockedUpdate.mockResolvedValueOnce(makeRow('invitation', INVITATION_BODY, INVITATION_BODY))
-      mockedGet.mockResolvedValueOnce(makeRow('invitation', INVITATION_BODY, INVITATION_BODY))
-
-      await applyEmailTemplatePatch('invitation', { bodyMjml: INVITATION_BODY })
-      expect(mockedUpdate).toHaveBeenCalledWith('invitation', { bodyMjml: INVITATION_BODY })
-    })
-
-    it('composes bodyMjml from introText/signatureText for system template', async () => {
-      const composed = composeSystemTemplate({
-        templateKey: 'magic_link_login',
-        introText: 'Hello',
-        signatureText: 'Bye',
-      })
-      mockedUpdate.mockResolvedValueOnce(makeRow('magic_link_login', composed, MAGIC_LINK_LOGIN_BODY))
-      mockedGet.mockResolvedValueOnce(makeRow('magic_link_login', composed, MAGIC_LINK_LOGIN_BODY))
-
-      await applyEmailTemplatePatch('magic_link_login', {
-        introText: 'Hello',
-        signatureText: 'Bye',
-      })
-
-      expect(mockedUpdate).toHaveBeenCalledWith('magic_link_login', { bodyMjml: composed })
-    })
-  })
 })

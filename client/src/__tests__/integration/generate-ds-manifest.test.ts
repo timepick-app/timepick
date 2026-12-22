@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
@@ -15,10 +15,6 @@ describe('generate-ds-manifest', () => {
   beforeAll(() => {
     execSync('npm run generate:ds -- --output ' + MANIFEST, { cwd: ROOT, stdio: 'pipe' })
     manifestContent = readFileSync(MANIFEST, 'utf8')
-  })
-
-  it('produit le manifest DESIGN_SYSTEM.md', () => {
-    expect(existsSync(MANIFEST)).toBe(true)
   })
 
   it('manifest contains all 5 migrated components', () => {

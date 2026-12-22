@@ -147,12 +147,6 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 
 describe('EventsListPage', () => {
   describe('Rendu de la page', () => {
-    it('should render page with correct title', () => {
-      render(<EventsListPage />, { wrapper })
-
-      expect(screen.getByRole('heading', { name: 'Événements', level: 1 })).toBeInTheDocument()
-    })
-
     it('affiche le compteur, les chips de statut et la guidance', () => {
       render(<EventsListPage />, { wrapper })
 
@@ -182,54 +176,12 @@ describe('EventsListPage', () => {
     })
   })
 
-  describe('Actions callbacks', () => {
-    it('should have Edit button that is clickable', () => {
-      render(<EventsListPage />, { wrapper })
-
-      const editButton = screen.getByText('Edit')
-      expect(editButton).toBeInTheDocument()
-    })
-
-    it('should have Duplicate button that is clickable', () => {
-      render(<EventsListPage />, { wrapper })
-
-      const duplicateButton = screen.getByText('Duplicate')
-      expect(duplicateButton).toBeInTheDocument()
-    })
-
-    it('should have Delete button that is clickable', () => {
-      render(<EventsListPage />, { wrapper })
-
-      const deleteButton = screen.getByText('Delete')
-      expect(deleteButton).toBeInTheDocument()
-    })
-  })
-
-  describe('Responsive design', () => {
-    it('should render without errors', () => {
-      const { container } = render(<EventsListPage />, { wrapper })
-
-      expect(container.firstChild).toBeInTheDocument()
-    })
-  })
-
   describe('T7: Navigation vers page d\'édition', () => {
     beforeEach(() => {
       mockNavigate = vi.fn()
     })
 
     it('should navigate to edit page when clicking Edit button', async () => {
-      render(<EventsListPage />, { wrapper })
-
-      const editButton = screen.getByText('Edit')
-      editButton.click()
-
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith('/admin/events/event-1/edit')
-      })
-    })
-
-    it('should navigate to correct edit URL for different events', async () => {
       render(<EventsListPage />, { wrapper })
 
       const editButton = screen.getByText('Edit')

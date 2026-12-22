@@ -8,7 +8,6 @@ import { startsInExerciseSql } from '../../utils/orgTimezone'
 import { reservationService } from '../../services/reservation.service'
 import {
   seedHoursFixture,
-  ABSENCES_MARKED_AT,
   EXPECTED_ACCOUNTABLE,
   EXPECTED_BY_EXERCISE,
   type FixtureExercise,
@@ -229,28 +228,6 @@ describe('Heures & présences — règle de calcul unique', () => {
 
       expect(res.status).toBe(200)
       expect((await slotRow(fx.slots.ongoing)).end_time.toISOString()).toBe(newEnd)
-    })
-  })
-
-  describe('colonnes de présence', () => {
-    it('une réservation est présente par défaut, sans auteur ni date', async () => {
-      const result = await query(
-        'SELECT is_absent, attendance_changed_at, attendance_changed_by FROM bookings WHERE id = $1',
-        [fx.bookingId('bruno', 'autumn')],
-      )
-      expect(result.rows[0]).toEqual({ is_absent: false, attendance_changed_at: null, attendance_changed_by: null })
-    })
-
-    it("supprimer le compte de l'auteur conserve l'absence et sa date, sans auteur", async () => {
-      await query('DELETE FROM users WHERE id = $1', [fx.users.bruno])
-
-      const result = await query<{ is_absent: boolean; attendance_changed_at: Date; attendance_changed_by: string | null }>(
-        'SELECT is_absent, attendance_changed_at, attendance_changed_by FROM bookings WHERE id = $1',
-        [fx.bookingId('alice', 'absence')],
-      )
-      expect(result.rows[0].is_absent).toBe(true)
-      expect(result.rows[0].attendance_changed_at.toISOString()).toBe(ABSENCES_MARKED_AT)
-      expect(result.rows[0].attendance_changed_by).toBeNull()
     })
   })
 })

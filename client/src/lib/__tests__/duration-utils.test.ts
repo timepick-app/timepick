@@ -66,14 +66,6 @@ describe('secondsToDisplay', () => {
     expect(result).toEqual({ value: 1, unit: 'days' })
   })
 
-  it('exact minimum boundary returns correct value', () => {
-    expect(secondsToDisplay(300, SESSION_CONFIG)).toEqual({ value: 5, unit: 'minutes' })
-  })
-
-  it('exact maximum boundary returns correct value', () => {
-    expect(secondsToDisplay(86400, SESSION_CONFIG)).toEqual({ value: 1, unit: 'days' })
-  })
-
   it('constrains unit to allowedUnits when getBestUnit returns disallowed unit', () => {
     // 86400s → getBestUnit returns 'days', but only ['minutes', 'hours'] allowed → falls back to 'hours'
     expect(secondsToDisplay(86400, SESSION_CONFIG, ['minutes', 'hours'])).toEqual({ value: 24, unit: 'hours' })

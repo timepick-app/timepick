@@ -38,10 +38,13 @@ type SetupAdminEmailVars = {
 }
 const mockRenderSetupAdminEmail =
   jest.fn<(vars: SetupAdminEmailVars) => Promise<{ html: string; text: string }>>()
+type FeedbackAckParams = { firstName: string; typeLabel: string; message: string }
+const mockRenderFeedbackAck = jest.fn<(params: FeedbackAckParams) => Promise<{ html: string; text: string }>>()
 jest.mock('../../services/render-email.service', () => ({
   __esModule: true,
   renderEmail: (...args: any[]) => mockRenderEmail(...args),
   renderSetupAdminEmail: (vars: SetupAdminEmailVars) => mockRenderSetupAdminEmail(vars),
+  renderFeedbackAcknowledgementEmail: (params: FeedbackAckParams) => mockRenderFeedbackAck(params),
   HEALTHCHECK_STUB_VARIABLES: {},
   TemplateNotFoundError: mockTemplateNotFoundError,
 }))
@@ -57,6 +60,7 @@ import {
   sendReservationEmail,
   sendUnregistrationEmail,
   sendAttendanceEmail,
+  sendFeedbackAcknowledgementEmail,
   sendTemplateTestEmail,
   sendRoleChangedEmail,
   withAdminCtx,
@@ -312,6 +316,54 @@ describe('sendAttendanceEmail', () => {
     mockRenderEmail.mockRejectedValueOnce(new Error('mjml compile fail'))
 
     expect(await sendAttendanceEmail({ absent: true, ...data })).toBe(false)
+    expect(mockSendMail).not.toHaveBeenCalled()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// sendFeedbackAcknowledgementEmail — accusé de réception d'un signalement
+// ---------------------------------------------------------------------------
+
+describe('sendFeedbackAcknowledgementEmail', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    invalidateTransportCache()
+    mockSendMail.mockResolvedValue({ messageId: 'test-123' } as never)
+    mockVerify.mockResolvedValue(undefined as never)
+    mockRenderFeedbackAck.mockResolvedValue({ html: '<html>ack</html>', text: 'ack text' })
+  })
+
+  const data = {
+    userEmail: 'membre@example.com',
+    userFirstName: 'Jean',
+    typeLabel: "J'ai une idée",
+    message: 'Ajouter un export',
+    forwarded: true,
+  }
+
+  it("rend le corps fixe avec le message, puis l'envoie à l'auteur avec l'objet dédié", async () => {
+    expect(await sendFeedbackAcknowledgementEmail(data)).toBe(true)
+
+    expect(mockRenderFeedbackAck).toHaveBeenCalledWith({
+      firstName: 'Jean',
+      typeLabel: "J'ai une idée",
+      message: 'Ajouter un export',
+      forwarded: true,
+    })
+    expect(mockSendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'membre@example.com',
+        subject: 'Nous avons bien reçu votre message',
+        html: '<html>ack</html>',
+        text: 'ack text',
+      }),
+    )
+  })
+
+  it('renvoie false sans envoi quand le rendu échoue', async () => {
+    mockRenderFeedbackAck.mockRejectedValueOnce(new Error('mjml compile fail'))
+
+    expect(await sendFeedbackAcknowledgementEmail(data)).toBe(false)
     expect(mockSendMail).not.toHaveBeenCalled()
   })
 })
@@ -667,18 +719,6 @@ describe('wired functions — renderEmail contracts', () => {
   })
 
   // T6.3: sendEventInvitation is used by bulk (verify the delegate is wired)
-  it('sendEventInvitation is the function used by callers (no separate bulk render)', async () => {
-    // Call sendEventInvitation and verify it goes through renderEmail (not inline)
-    await sendEventInvitation(
-      'u@b.com',
-      { id: 'e1', name: 'Test' },
-      'http://link'
-    )
-    expect(mockRenderEmail).toHaveBeenCalledTimes(1)
-    expect(mockRenderEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ templateKey: 'invitation' })
-    )
-  })
 })
 
 // ---------------------------------------------------------------------------

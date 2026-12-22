@@ -145,57 +145,27 @@ describe('POST /api/admin/events/bulk-delete', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // Cas 3 : body invalide -> 400
+  // Cas 3-4 : body invalide / plus de 100 ids -> 400
   // ---------------------------------------------------------------------------
-  it('retourne 400 si le body est vide', async () => {
+  it.each([
+    ['le body est vide', {}],
+    ['ids est un tableau vide', { ids: [] }],
+    ["ids n'est pas un tableau", { ids: 'pas-un-tableau' }],
+    ['ids contient un id non-UUID', { ids: ['pas-un-uuid'] }],
+    [
+      'ids contient plus de 100 elements',
+      {
+        ids: Array.from({ length: 101 }, (_, i) => {
+          const n = String(i + 1).padStart(12, '0')
+          return `00000000-0000-0000-0000-${n}`
+        }),
+      },
+    ],
+  ])('retourne 400 si %s', async (_label, body) => {
     const res = await request(testServer())
       .post('/api/admin/events/bulk-delete')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({})
-
-    expect(res.status).toBe(400)
-  })
-
-  it('retourne 400 si ids est un tableau vide', async () => {
-    const res = await request(testServer())
-      .post('/api/admin/events/bulk-delete')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ ids: [] })
-
-    expect(res.status).toBe(400)
-  })
-
-  it('retourne 400 si ids n\'est pas un tableau', async () => {
-    const res = await request(testServer())
-      .post('/api/admin/events/bulk-delete')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ ids: 'pas-un-tableau' })
-
-    expect(res.status).toBe(400)
-  })
-
-  it('retourne 400 si ids contient un id non-UUID', async () => {
-    const res = await request(testServer())
-      .post('/api/admin/events/bulk-delete')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ ids: ['pas-un-uuid'] })
-
-    expect(res.status).toBe(400)
-  })
-
-  // ---------------------------------------------------------------------------
-  // Cas 4 : plus de 100 ids -> 400
-  // ---------------------------------------------------------------------------
-  it('retourne 400 si ids contient plus de 100 elements', async () => {
-    const ids = Array.from({ length: 101 }, (_, i) => {
-      const n = String(i + 1).padStart(12, '0')
-      return `00000000-0000-0000-0000-${n}`
-    })
-
-    const res = await request(testServer())
-      .post('/api/admin/events/bulk-delete')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ ids })
+      .send(body)
 
     expect(res.status).toBe(400)
   })

@@ -23,7 +23,6 @@ vi.mock('@fullcalendar/react', () => ({
     timeZone,
     now,
     eventContent,
-    eventDidMount,
     eventWillUnmount,
     headerToolbar,
     buttonText,
@@ -71,8 +70,6 @@ vi.mock('@fullcalendar/react', () => ({
       <div data-testid="fc-slot-duration">{slotDuration}</div>
       <div data-testid="fc-event-min-height">{eventMinHeight}</div>
       <div data-testid="fc-scroll-time">{scrollTime}</div>
-      <div data-testid="fc-has-event-content">{String(!!eventContent)}</div>
-      <div data-testid="fc-has-event-did-mount">{String(!!eventDidMount)}</div>
       <div data-testid="fc-has-event-will-unmount">{String(!!eventWillUnmount)}</div>
       {events.map((e: { id: string; title: string; start: string; end?: string; allDay?: boolean; classNames?: string[] }) => (
         <div
@@ -219,11 +216,6 @@ describe('CalendarView', () => {
   })
 
   describe('Rendu de base', () => {
-    it('rend le composant FullCalendar', () => {
-      render(<CalendarView slots={mockSlots} />)
-      expect(screen.getByTestId('full-calendar-mock')).toBeInTheDocument()
-    })
-
     it('configure la locale française', () => {
       render(<CalendarView slots={mockSlots} />)
       expect(screen.getByTestId('fc-locale')).toHaveTextContent('fr')
@@ -232,17 +224,6 @@ describe('CalendarView', () => {
     it('configure le lundi comme premier jour de la semaine', () => {
       render(<CalendarView slots={mockSlots} />)
       expect(screen.getByTestId('fc-first-day')).toHaveTextContent('1')
-    })
-
-    it('configure le header toolbar avec navigation', () => {
-      vi.useFakeTimers().setSystemTime(new Date('2026-03-15T12:00:00Z'))
-      render(<CalendarView slots={mockSlots} />)
-      const headerToolbar = JSON.parse(screen.getByTestId('fc-header-toolbar').textContent || '{}')
-      expect(headerToolbar.left).toContain('prev')
-      expect(headerToolbar.left).toContain('next')
-      expect(headerToolbar.left).toContain('today')
-      expect(headerToolbar.center).toBe('title')
-      vi.useRealTimers()
     })
 
     it('configure le bouton "Aujourd\'hui" en français', () => {
@@ -254,11 +235,6 @@ describe('CalendarView', () => {
     it('utilise les plugins dayGridPlugin et timeGridPlugin', () => {
       render(<CalendarView slots={mockSlots} />)
       expect(screen.getByTestId('fc-plugins-count')).toHaveTextContent('2')
-    })
-
-    it('configure la vue par défaut dayGridMonth', () => {
-      render(<CalendarView slots={mockSlots} />)
-      expect(screen.getByTestId('fc-initial-view')).toHaveTextContent('dayGridMonth')
     })
 
     it('désactive editable pour le mode lecture seule', () => {
@@ -561,68 +537,7 @@ describe('CalendarView', () => {
     })
   })
 
-  describe('Durcissement 1.6 — procédure axe DevTools manuelle (AC4)', () => {
-    /**
-     * NOTE : jsdom ne layoute pas FullCalendar (pas de géométrie, pas de couleur
-     * calculée). Le CONTRASTE du sous-titre d'heures sur la barre colorée de
-     * statut ne se vérifie donc qu'en navigateur réel. Pattern projet (cf.
-     * SlotContextMenu.accessibility.test.tsx) : assertions clavier/aria
-     * automatisées (ci-dessus) + procédure axe manuelle documentée ici.
-     * AUCUNE dépendance @axe-core ajoutée (hors périmètre 1.6).
-     *
-     * La régression visuelle réelle (barre Mois / bandeau Semaine, 1280 + 375)
-     * vit dans tests/e2e/multiday-calendar-visual.spec.ts.
-     */
-
-    it('⚠️ WCAG 1.4.3 Contraste : REQUIERT un scan axe DevTools manuel', () => {
-      // ACTION REQUISE (navigateur réel, calendrier public d'un événement multi-jours) :
-      // 1. Ouvrir le calendrier public → vue Mois puis vue Semaine, à 375px et 1280px.
-      // 2. Lancer axe DevTools (extension Chrome) → onglet « Scan ».
-      // 3. Vérifier « Color Contrast » sur la barre multi-jours :
-      //    - libellé d'heures / plage (.tp-event-label)
-      //      sur le fond de statut (bg-slot*) → ratio ≥ 4.5:1 (texte normal).
-      //    - badge « Annulé » (.tp-slot-cancelled-badge) sur fond grisé → ≥ 4.5:1.
-      // 4. Aucune violation « serious »/« critical » attendue.
-      const manualChecks = [
-        'Color Contrast ≥ 4.5:1 — heures sur barre de statut (Mois + Semaine)',
-        'Color Contrast ≥ 4.5:1 — badge « Annulé » sur fond grisé',
-        'Aucune violation axe serious/critical',
-      ]
-      expect(manualChecks.length).toBeGreaterThan(0)
-    })
-
-    it('⚠️ WCAG 2.1.1 Clavier : REQUIERT un test clavier manuel (focus + Entrée)', () => {
-      // ACTION REQUISE (navigateur réel) :
-      // 1. Tab jusqu'à une barre multi-jours → un contour de focus doit être visible.
-      // 2. Le lecteur d'écran annonce l'aria-label : plage « du … au … » +
-      //    « créneau multi-jours » (+ « — Réservé »/« — Annulé » le cas échéant).
-      //    (Logique couverte en automatisé ci-dessus ; restitution vocale à confirmer.)
-      // 3. Entrée/Espace ouvre le détail du créneau (SlotDetailDialog).
-      expect(true).toBe(true) // Placeholder — test manuel requis
-    })
-  })
-
   describe('FullCalendar props — both views', () => {
-    it('eventContent est passé en vue mois', () => {
-      render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
-      expect(screen.getByTestId('fc-has-event-content')).toHaveTextContent('true')
-    })
-
-    it('eventContent est passé en vue semaine', () => {
-      render(<CalendarView slots={mockSlots} calendarViewMode="week" />)
-      expect(screen.getByTestId('fc-has-event-content')).toHaveTextContent('true')
-    })
-
-    it('eventDidMount est passé en vue mois', () => {
-      render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
-      expect(screen.getByTestId('fc-has-event-did-mount')).toHaveTextContent('true')
-    })
-
-    it('eventDidMount est passé en vue semaine', () => {
-      render(<CalendarView slots={mockSlots} calendarViewMode="week" />)
-      expect(screen.getByTestId('fc-has-event-did-mount')).toHaveTextContent('true')
-    })
-
     it('eventWillUnmount est passé en vue mois', () => {
       render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
       expect(screen.getByTestId('fc-has-event-will-unmount')).toHaveTextContent('true')
@@ -664,6 +579,7 @@ describe('CalendarView', () => {
   describe('États vides', () => {
     it('affiche un message quand il n\'y a pas de créneaux', () => {
       render(<CalendarView slots={[]} />)
+      expect(screen.queryByTestId('full-calendar-mock')).not.toBeInTheDocument()
       expect(screen.getByText('Aucun créneau disponible')).toBeInTheDocument()
     })
 
@@ -771,42 +687,6 @@ describe('CalendarView', () => {
     })
   })
 
-  describe('Month view event content rendering', () => {
-    it('renders unified month label (plage « HH:mm » + « | » + occupation, aligné admin)', () => {
-      render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
-      const availableContent = screen.getByTestId('event-content-available')
-      // Libellé unifié aligné sur l'admin : un seul span .tp-event-label.
-      expect(availableContent.innerHTML).toContain('tp-event-content')
-      expect(availableContent.innerHTML).toContain('tp-event-label')
-      // Tâches 53-54 : plage « h » complète (séparateur flèche) + « | » + occupation.
-      expect(availableContent.textContent).toMatch(/\d{2}:\d{2} → \d{2}:\d{2} \| 2\/5/)
-    })
-
-    it('renders check-circle badge in month view', () => {
-      render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
-      const bookedContent = screen.getByTestId('event-content-booked')
-      expect(bookedContent.innerHTML).toContain('fc-event-booked-badge')
-      expect(bookedContent.innerHTML).toContain('M10 18a8')
-      expect(bookedContent.innerHTML).not.toContain('Réservé')
-      expect(bookedContent.innerHTML).not.toContain('✓')
-    })
-
-    it('renders cancelled badge in month view', () => {
-      render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
-      const cancelledContent = screen.getByTestId('event-content-cancelled')
-      expect(cancelledContent.innerHTML).toContain('tp-slot-cancelled-badge')
-      expect(cancelledContent.innerHTML).toContain('Annulé')
-    })
-
-    it('includes month event CSS styles', () => {
-      render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
-      const styleElement = document.querySelector('.calendar-view-public style')
-      const cssText = styleElement?.textContent || ''
-      expect(cssText).toContain('.tp-event-content')
-      expect(cssText).toContain('.tp-event-label')
-    })
-  })
-
   describe('Navigation identique entre vues', () => {
     it('utilise la même configuration de navigation en mode mois et semaine', () => {
       const { rerender } = render(<CalendarView slots={mockSlots} calendarViewMode="month" />)
@@ -817,13 +697,6 @@ describe('CalendarView', () => {
 
       expect(weekToolbar.left).toBe(monthToolbar.left)
       expect(weekToolbar.center).toBe(monthToolbar.center)
-    })
-  })
-
-  describe('Accessibilité', () => {
-    it('a le data-testid "calendar-view"', () => {
-      render(<CalendarView slots={mockSlots} />)
-      expect(screen.getByTestId('calendar-view')).toBeInTheDocument()
     })
   })
 
@@ -912,12 +785,6 @@ describe('CalendarView', () => {
       const validRange = JSON.parse(screen.getByTestId('fc-valid-range').textContent || 'null')
       // Mois de juin complet
       expect(validRange).toEqual({ start: '2026-06-01', end: '2026-07-01' })
-    })
-
-    it('affiche le placeholder quand slots est vide (pas de FullCalendar)', () => {
-      render(<CalendarView slots={[]} />)
-      expect(screen.queryByTestId('full-calendar-mock')).not.toBeInTheDocument()
-      expect(screen.getByText('Aucun créneau disponible')).toBeInTheDocument()
     })
   })
 

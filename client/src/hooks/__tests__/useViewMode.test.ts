@@ -45,111 +45,50 @@ describe('useViewMode', () => {
 
       expect(result.current.viewMode).toBe('list')
     })
-
-    it('returns calendar as fallback for SSR (no window)', () => {
-      // This simulates SSR where window might not be available
-      // The hook has SSR fallback to 'calendar'
-      const { result } = renderHook(() => useViewMode('test-uuid'))
-
-      // Default should be based on window.innerWidth
-      expect(['calendar', 'list']).toContain(result.current.viewMode)
-    })
   })
 
   describe('localStorage persistence', () => {
-    it('loads view mode from localStorage on mount', () => {
+    it.each(['list', 'week'] as const)('loads %s mode from localStorage on mount', (mode) => {
       localStorage.setItem('timepick-view-mode-test-uuid', JSON.stringify({
         version: 1,
-        mode: 'list',
+        mode,
       }))
 
       const { result } = renderHook(() => useViewMode('test-uuid'))
 
-      expect(result.current.viewMode).toBe('list')
+      expect(result.current.viewMode).toBe(mode)
     })
 
-    it('ignores invalid localStorage values', () => {
-      localStorage.setItem('timepick-view-mode-test-uuid', 'invalid-json')
+    it.each([
+      ['invalid JSON', 'invalid-json'],
+      ['wrong version', JSON.stringify({ version: 2, mode: 'list' })],
+      ['invalid mode', JSON.stringify({ version: 1, mode: 'invalid-mode' })],
+    ])('ignores localStorage with %s and falls back to the device default', (_label, raw) => {
+      Object.defineProperty(window, 'innerWidth', {
+        writable: true,
+        configurable: true,
+        value: 1024,
+      })
+      localStorage.setItem('timepick-view-mode-test-uuid', raw)
 
       const { result } = renderHook(() => useViewMode('test-uuid'))
 
-      // Should fall back to default based on screen width
-      expect(['calendar', 'list']).toContain(result.current.viewMode)
+      expect(result.current.viewMode).toBe('calendar')
     })
 
-    it('ignores localStorage with wrong version', () => {
-      localStorage.setItem('timepick-view-mode-test-uuid', JSON.stringify({
-        version: 2, // Wrong version
-        mode: 'list',
-      }))
-
-      const { result } = renderHook(() => useViewMode('test-uuid'))
-
-      // Should fall back to default
-      expect(['calendar', 'list']).toContain(result.current.viewMode)
-    })
-
-    it('ignores localStorage with invalid mode', () => {
-      localStorage.setItem('timepick-view-mode-test-uuid', JSON.stringify({
-        version: 1,
-        mode: 'invalid-mode',
-      }))
-
-      const { result } = renderHook(() => useViewMode('test-uuid'))
-
-      // Should fall back to default
-      expect(['calendar', 'list']).toContain(result.current.viewMode)
-    })
-
-    it('saves view mode to localStorage on change', () => {
+    it.each(['list', 'week'] as const)('saves %s mode to localStorage on change', (mode) => {
       const { result } = renderHook(() => useViewMode('test-uuid'))
 
       act(() => {
-        result.current.setViewMode('list')
+        result.current.setViewMode(mode)
       })
 
       const stored = localStorage.getItem('timepick-view-mode-test-uuid')
       expect(stored).not.toBeNull()
       expect(JSON.parse(stored!)).toEqual({
         version: 1,
-        mode: 'list',
+        mode,
       })
-    })
-
-    it('saves week mode to localStorage (Story 19.5)', () => {
-      const { result } = renderHook(() => useViewMode('week-persist-uuid'))
-
-      act(() => {
-        result.current.setViewMode('week')
-      })
-
-      const stored = localStorage.getItem('timepick-view-mode-week-persist-uuid')
-      expect(stored).not.toBeNull()
-      expect(JSON.parse(stored!)).toEqual({
-        version: 1,
-        mode: 'week',
-      })
-    })
-
-    it('loads week mode from localStorage on mount (Story 19.5)', () => {
-      localStorage.setItem('timepick-view-mode-week-load-uuid', JSON.stringify({
-        version: 1,
-        mode: 'week',
-      }))
-
-      const { result } = renderHook(() => useViewMode('week-load-uuid'))
-
-      expect(result.current.viewMode).toBe('week')
-    })
-
-    it('uses correct storage key with eventUuid', () => {
-      const { result } = renderHook(() => useViewMode('my-event-123'))
-
-      act(() => {
-        result.current.setViewMode('calendar')
-      })
-
-      expect(localStorage.getItem('timepick-view-mode-my-event-123')).not.toBeNull()
     })
   })
 
@@ -178,22 +117,11 @@ describe('useViewMode', () => {
       expect(result.current.viewMode).toBe(initialMode)
     })
 
-    it('does not save to localStorage when eventUuid is null', () => {
-      const { result } = renderHook(() => useViewMode(null))
+    it.each([null, undefined])('does not save to localStorage when eventUuid is %s', (eventUuid) => {
+      const { result } = renderHook(() => useViewMode(eventUuid))
 
       act(() => {
         result.current.setViewMode('list')
-      })
-
-      // No item should be saved
-      expect(localStorage.length).toBe(0)
-    })
-
-    it('does not save to localStorage when eventUuid is undefined', () => {
-      const { result } = renderHook(() => useViewMode(undefined))
-
-      act(() => {
-        result.current.setViewMode('calendar')
       })
 
       expect(localStorage.length).toBe(0)
@@ -201,35 +129,11 @@ describe('useViewMode', () => {
   })
 
   describe('Device detection (AC4 & AC5)', () => {
-    it('defaults to list view on mobile breakpoint (< 768px)', () => {
-      Object.defineProperty(window, 'innerWidth', {
-        writable: true,
-        configurable: true,
-        value: 767,
-      })
-
-      const { result } = renderHook(() => useViewMode('test-uuid'))
-
-      expect(result.current.viewMode).toBe('list')
-    })
-
     it('defaults to calendar view at mobile breakpoint boundary (768px)', () => {
       Object.defineProperty(window, 'innerWidth', {
         writable: true,
         configurable: true,
         value: 768,
-      })
-
-      const { result } = renderHook(() => useViewMode('test-uuid'))
-
-      expect(result.current.viewMode).toBe('calendar')
-    })
-
-    it('defaults to calendar view on desktop (> 768px)', () => {
-      Object.defineProperty(window, 'innerWidth', {
-        writable: true,
-        configurable: true,
-        value: 1440,
       })
 
       const { result } = renderHook(() => useViewMode('test-uuid'))

@@ -29,31 +29,15 @@ export interface PeakBucket {
   cumulative: number
 }
 
-export const GRANULARITY_LABELS: Record<Granularity, string> = {
-  tenmin: '10 min',
-  hour: 'Heure',
-  day: 'Jour',
-  week: 'Semaine',
-  month: 'Mois',
-}
-
 const DAY_MS = 86_400_000
 const HOUR_MS = 3_600_000
 const TENMIN_MS = 600_000
-
-// Seuils d'amplitude pour le choix automatique de granularité (cf. pickAutoGranularity).
-const HOUR_SPAN = 2 * DAY_MS // < 2 j → heure
-const DAY_SPAN = 120 * DAY_MS // < ~4 mois → jour (garde-fou densité passe en semaine au-delà de ~90 barres)
-const WEEK_SPAN = 180 * DAY_MS // < ~6 mois → semaine
 
 // Seuils de FENÊTRE pour granularityForSpan (modèle preset/fenêtre du contrat).
 const SPAN_TENMIN = 3 * HOUR_MS // <= 3 h → 10 min
 const SPAN_HOUR = 2 * DAY_MS // <= 2 j → heure
 const SPAN_DAY = 45 * DAY_MS // <= 45 j → jour (Mois ~31 j → barres jour)
 const SPAN_WEEK = 400 * DAY_MS // <= 400 j → semaine ; au-delà → mois
-
-const ORDER: readonly Granularity[] = ['hour', 'day', 'week', 'month']
-const MAX_BUCKETS = 90
 
 // --- Libellés de jour ---------------------------------------------------------
 
@@ -91,23 +75,6 @@ function mondayKey(y: number, m: number, d: number): number {
   const deltaToMonday = (weekday + 6) % 7 // lundi = 0
   date.setUTCDate(date.getUTCDate() - deltaToMonday)
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
-}
-
-/** Clé naïve-UTC tronquée à la granularité pour un timestamp. */
-function bucketKey(ts: number, granularity: Granularity): number {
-  const { y, m, d, h, min } = orgYmdHm(ts)
-  switch (granularity) {
-    case 'tenmin':
-      return Date.UTC(y, m - 1, d, h, Math.floor(min / 10) * 10)
-    case 'hour':
-      return Date.UTC(y, m - 1, d, h)
-    case 'day':
-      return Date.UTC(y, m - 1, d)
-    case 'week':
-      return mondayKey(y, m, d)
-    case 'month':
-      return Date.UTC(y, m - 1, 1)
-  }
 }
 
 /** Énumère toutes les clés de `minKey` à `maxKey` au pas nominal (gap-fill). */
@@ -162,70 +129,6 @@ function fullLabelFor(key: number, granularity: Granularity): string {
     case 'month':
       return monthFull(key) // "juin 2026"
   }
-}
-
-/**
- * Choisit la granularité la plus lisible pour l'amplitude des données :
- *  - span < 2 j → heure ; < ~4 mois → jour ; < ~6 mois → semaine ; sinon mois.
- *  - Garde-fou densité : si la granularité produirait > 90 barres, passer d'un
- *    cran plus grossier (heure→jour→semaine→mois) jusqu'à ≤ 90 ou 'month'.
- *  - timestamps vide → 'jour'.
- */
-export function pickAutoGranularity(timestamps: number[]): Granularity {
-  if (timestamps.length === 0) return 'day'
-
-  let min = Infinity
-  let max = -Infinity
-  for (const t of timestamps) {
-    if (t < min) min = t
-    if (t > max) max = t
-  }
-  const span = max - min
-
-  let base: Granularity
-  if (span < HOUR_SPAN) base = 'hour'
-  else if (span < DAY_SPAN) base = 'day'
-  else if (span < WEEK_SPAN) base = 'week'
-  else base = 'month'
-
-  let idx = ORDER.indexOf(base)
-  while (idx < ORDER.length - 1 && bucketize(timestamps, ORDER[idx]).length > MAX_BUCKETS) {
-    idx += 1
-  }
-  return ORDER[idx]
-}
-
-/**
- * Répartit les timestamps en buckets à pas constants (gap-fill à 0), triés
- * ascendant par `key`, avec `cumulative` en somme courante.
- */
-export function bucketize(timestamps: number[], granularity: Granularity): PeakBucket[] {
-  const counts = new Map<number, number>()
-  for (const ts of timestamps) {
-    const key = bucketKey(ts, granularity)
-    counts.set(key, (counts.get(key) ?? 0) + 1)
-  }
-  if (counts.size === 0) return []
-
-  let minKey = Infinity
-  let maxKey = -Infinity
-  for (const key of counts.keys()) {
-    if (key < minKey) minKey = key
-    if (key > maxKey) maxKey = key
-  }
-
-  let cumulative = 0
-  return enumerateKeys(minKey, maxKey, granularity).map(key => {
-    const count = counts.get(key) ?? 0
-    cumulative += count
-    return {
-      key,
-      label: labelFor(key, granularity),
-      fullLabel: fullLabelFor(key, granularity),
-      count,
-      cumulative,
-    }
-  })
 }
 
 /**
@@ -483,30 +386,7 @@ export function presetWindow(
 }
 
 /**
- * Plus petit preset dont la largeur contient l'amplitude d'activité (max-min
- * des localTimestamps ; 0 si un seul). Liste vide → 'all'.
- */
-export function pickAutoPreset(extent: Extent, localTimestamps: number[]): Preset {
-  // L'auto-preset ne dépend que de l'amplitude d'activité ; `extent` est gardé
-  // pour l'homogénéité de la signature du contrat.
-  void extent
-  if (localTimestamps.length === 0) return 'all'
-  let min = Infinity
-  let max = -Infinity
-  for (const t of localTimestamps) {
-    if (t < min) min = t
-    if (t > max) max = t
-  }
-  const amp = localTimestamps.length >= 2 ? max - min : 0
-  if (amp <= HOUR_MS) return 'hour'
-  if (amp <= DAY_MS) return 'day'
-  if (amp <= 7 * DAY_MS) return 'week'
-  if (amp <= 31 * DAY_MS) return 'month'
-  return 'all'
-}
-
-/**
- * Comme `bucketize` mais borné à une fenêtre [from, to] (ms naïf-local) :
+ * Répartit les timestamps en buckets à pas constants, borné à une fenêtre [from, to] (ms naïf-local) :
  * premier bucket = borne naturelle <= from, dernier <= to ; gap-fill à 0,
  * cumulative, tri asc. Ne compte que les localTimestamps dans [from, to].
  */

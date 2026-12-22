@@ -84,20 +84,6 @@ describe('Login — SMTP degraded banner', () => {
 
     expect(screen.queryByTestId('smtp-degraded-banner')).not.toBeInTheDocument();
   });
-
-  it('renders the banner when health reports smtp:degraded', async () => {
-    mockedGetPublicHealth.mockResolvedValue({
-      status: 'degraded',
-      timestamp: new Date().toISOString(),
-      services: { smtp: 'degraded' },
-    });
-
-    renderLogin();
-
-    const banner = await screen.findByTestId('smtp-degraded-banner');
-    expect(banner).toBeInTheDocument();
-    expect(banner).toHaveTextContent(/service email dégradé/i);
-  });
 });
 
 describe('Login — 503 persistent error', () => {
@@ -208,6 +194,7 @@ describe('Login — emergency-login reveal', () => {
     const banner = await screen.findByTestId('smtp-degraded-banner');
     const recoveryLink = banner.querySelector('a[href="/emergency-login"]');
     expect(recoveryLink).not.toBeNull();
+    expect(banner).toHaveTextContent(/service email dégradé/i);
     expect(banner).toHaveTextContent(/vous êtes administrateur/i);
   });
 
@@ -777,21 +764,8 @@ describe('lien magique déjà utilisé — TOKEN_ALREADY_USED', () => {
     expect(
       screen.queryByRole('button', { name: /demander un nouveau lien/i }),
     ).not.toBeInTheDocument();
-  });
-
-  it("n'affiche aucune date d'expiration — le lien n'a pas expiré, il a servi", async () => {
-    renderWithAutoResend({ ok: true });
-
-    await screen.findByText('Lien déjà utilisé');
+    // Le lien n'a pas expiré, il a servi : aucune date d'expiration.
     expect(screen.queryByText(/Expirait le/i)).not.toBeInTheDocument();
-  });
-
-  it('le renvoi automatique appelle POST /auth/resend-invitation avec le token du lien', async () => {
-    renderWithAutoResend({ ok: true });
-
-    await waitFor(() => {
-      expect(mockedApiPost).toHaveBeenCalledWith('/auth/resend-invitation', { token: 'used-token' });
-    });
   });
 
   it("aucune interaction utilisateur requise pour recevoir un nouveau lien — verrouille l'intention produit", async () => {

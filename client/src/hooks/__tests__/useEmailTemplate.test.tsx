@@ -11,7 +11,6 @@ import {
 import type {
   InvitationTemplate,
   SystemTemplate,
-  TemplateKey,
 } from '../../services/email-templates.service'
 
 const mockGet = vi.fn()
@@ -193,29 +192,6 @@ describe('useEmailTemplate hook suite', () => {
       })
 
       expect(invalidateSpy).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('templateKey coverage', () => {
-    it('every templateKey value is accepted by the mutation hook signature', () => {
-      const keys: TemplateKey[] = [
-        'invitation',
-        'magic_link_login',
-        'reservation_confirmation',
-        'account_created',
-        'cancellation_confirmation',
-        'role_promoted',
-        'role_demoted',
-        'unregistration_confirmation',
-        'attendance_absent',
-        'attendance_restored',
-      ]
-      keys.forEach((key) => {
-        const { result } = renderHook(() => usePatchEmailTemplate(key), {
-          wrapper,
-        })
-        expect(typeof result.current.mutateAsync).toBe('function')
-      })
     })
   })
 

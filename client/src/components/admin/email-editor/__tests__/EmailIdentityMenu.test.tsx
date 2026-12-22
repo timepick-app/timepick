@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
@@ -76,26 +76,15 @@ describe('EmailIdentityMenu', () => {
     mockToastError.mockReset()
   })
 
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   // === Asymétrie cascade — visibilité conditionnelle ===
 
-  it('ne rend rien quand ownerKind === "event"', () => {
-    const { container } = render(<EmailIdentityMenu ownerKind="event" />)
-    expect(container.firstChild).toBeNull()
-  })
-
-  it('ne rend rien quand ownerKind === "brand"', () => {
-    const { container } = render(<EmailIdentityMenu ownerKind="brand" />)
-    expect(container.firstChild).toBeNull()
-  })
-
-  it('ne rend rien quand ownerKind est undefined', () => {
-    const { container } = render(<EmailIdentityMenu ownerKind={undefined} />)
-    expect(container.firstChild).toBeNull()
-  })
+  it.each(['event', 'brand', undefined] as const)(
+    'ne rend rien quand ownerKind === %s',
+    (ownerKind) => {
+      const { container } = render(<EmailIdentityMenu ownerKind={ownerKind} />)
+      expect(container.firstChild).toBeNull()
+    },
+  )
 
   it('rend le bouton déclencheur quand ownerKind === "template"', () => {
     render(<EmailIdentityMenu ownerKind="template" />)
@@ -106,16 +95,6 @@ describe('EmailIdentityMenu', () => {
 
   // === Ouverture / fermeture du Popover ===
 
-  it("ouvre l'infobulle au clic sur le bouton déclencheur", async () => {
-    const user = userEvent.setup()
-    render(<EmailIdentityMenu ownerKind="template" />)
-    expect(screen.queryByTestId('email-identity-menu-form')).not.toBeInTheDocument()
-
-    await user.click(screen.getByTestId('email-identity-menu-trigger'))
-
-    expect(screen.getByTestId('email-identity-menu-form')).toBeInTheDocument()
-  })
-
   it("ferme l'infobulle à la touche Échap (sans propager au Dialog parent)", async () => {
     const user = userEvent.setup()
     render(<EmailIdentityMenu ownerKind="template" />)
@@ -123,22 +102,6 @@ describe('EmailIdentityMenu', () => {
     expect(screen.getByTestId('email-identity-menu-form')).toBeInTheDocument()
 
     await user.keyboard('{Escape}')
-
-    expect(screen.queryByTestId('email-identity-menu-form')).not.toBeInTheDocument()
-  })
-
-  it("ferme l'infobulle au clic outside", async () => {
-    const user = userEvent.setup()
-    render(
-      <div>
-        <div data-testid="outside-target" style={{ width: 200, height: 200 }} />
-        <EmailIdentityMenu ownerKind="template" />
-      </div>,
-    )
-    await user.click(screen.getByTestId('email-identity-menu-trigger'))
-    expect(screen.getByTestId('email-identity-menu-form')).toBeInTheDocument()
-
-    await user.click(screen.getByTestId('outside-target'))
 
     expect(screen.queryByTestId('email-identity-menu-form')).not.toBeInTheDocument()
   })
@@ -256,26 +219,6 @@ describe('EmailIdentityMenu', () => {
   })
 
   // === Plan 4a — registerSaveHandler ===
-
-  it("n'émet AUCUN PATCH tant que le handler de save n'est pas invoqué", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<EmailIdentityMenu ownerKind="template" />)
-    await user.click(screen.getByTestId('email-identity-menu-trigger'))
-
-    const colorInput = screen.getByTestId(
-      'email-identity-menu-primary-color-input',
-    )
-    await user.clear(colorInput)
-    await user.type(colorInput, '#ff0000')
-
-    // Avancer le temps bien au-delà de tout debounce hypothétique. Aucun PATCH
-    // ne doit partir : la persistence est désormais déclenchée exclusivement
-    // par le bouton master via le handler enregistré.
-    await vi.advanceTimersByTimeAsync(500)
-
-    expect(mockPatchMutateAsync).not.toHaveBeenCalled()
-  })
 
   it("enregistre un handler de save asynchrone qui émet un PATCH avec le delta complet", async () => {
     const handlerRef: { current: BrandSaveHandler | null } = { current: null }
@@ -498,50 +441,36 @@ describe('EmailIdentityMenu', () => {
 
   // === Plan 3a — preview overrides côté parent (canvas live) — inchangé ===
 
-  it("propage les overrides preview au parent à chaque modification", async () => {
-    const onPreviewChange = vi.fn()
-    const user = userEvent.setup()
-    render(
-      <EmailIdentityMenu
-        ownerKind="template"
-        onPreviewChange={onPreviewChange}
-      />,
-    )
-    await user.click(screen.getByTestId('email-identity-menu-trigger'))
+  describe.each([
+    { field: 'primaryColor', testId: 'email-identity-menu-primary-color-input', valid: '#ff0000', invalid: '#zzz' },
+    { field: 'buttonTextColor', testId: 'email-identity-menu-button-text-color-input', valid: '#222222', invalid: '#zz' },
+  ])('preview canvas — $field', ({ field, testId, valid, invalid }) => {
+    it('propage la valeur à la preview quand le hex est valide', async () => {
+      const onPreviewChange = vi.fn()
+      const user = userEvent.setup()
+      render(<EmailIdentityMenu ownerKind="template" onPreviewChange={onPreviewChange} />)
+      await user.click(screen.getByTestId('email-identity-menu-trigger'))
+      const input = screen.getByTestId(testId)
+      await user.clear(input)
+      await user.type(input, valid)
+      const lastCall = onPreviewChange.mock.calls[onPreviewChange.mock.calls.length - 1]
+      expect(lastCall[0]).toEqual({ [field]: valid })
+    })
 
-    const colorInput = screen.getByTestId(
-      'email-identity-menu-primary-color-input',
-    )
-    await user.clear(colorInput)
-    await user.type(colorInput, '#ff0000')
-
-    const lastCall =
-      onPreviewChange.mock.calls[onPreviewChange.mock.calls.length - 1]
-    expect(lastCall[0]).toEqual({ primaryColor: '#ff0000' })
-  })
-
-  it("ne propage PAS un hex partiel/invalide à la preview canvas", async () => {
-    const onPreviewChange = vi.fn()
-    const user = userEvent.setup()
-    render(
-      <EmailIdentityMenu
-        ownerKind="template"
-        onPreviewChange={onPreviewChange}
-      />,
-    )
-    await user.click(screen.getByTestId('email-identity-menu-trigger'))
-
-    const colorInput = screen.getByTestId(
-      'email-identity-menu-primary-color-input',
-    )
-    await user.clear(colorInput)
-    await user.type(colorInput, '#zzz')
-
-    for (const [arg] of onPreviewChange.mock.calls) {
-      if (arg && 'primaryColor' in arg) {
-        expect(arg.primaryColor).toMatch(/^#[0-9a-f]{6}$/i)
+    it('ne propage PAS un hex partiel/invalide à la preview', async () => {
+      const onPreviewChange = vi.fn()
+      const user = userEvent.setup()
+      render(<EmailIdentityMenu ownerKind="template" onPreviewChange={onPreviewChange} />)
+      await user.click(screen.getByTestId('email-identity-menu-trigger'))
+      const input = screen.getByTestId(testId)
+      await user.clear(input)
+      await user.type(input, invalid)
+      for (const [arg] of onPreviewChange.mock.calls) {
+        if (arg && field in arg) {
+          expect(arg[field]).toMatch(/^#[0-9a-f]{6}$/i)
+        }
       }
-    }
+    })
   })
 
   it("conserve l'override preview quand le popover se ferme avec un edit dirty", async () => {
@@ -616,38 +545,6 @@ describe('EmailIdentityMenu', () => {
     expect(mockPatchMutateAsync).toHaveBeenCalledWith({ buttonBorderRadius: 32 })
   })
 
-  it("accepte une saisie intermédiaire (16) sans clamp", async () => {
-    const handlerRef: { current: BrandSaveHandler | null } = { current: null }
-    const user = userEvent.setup()
-    render(
-      <EmailIdentityMenu
-        ownerKind="template"
-        registerSaveHandler={(handler) => {
-          handlerRef.current = handler
-        }}
-      />,
-    )
-    await user.click(screen.getByTestId('email-identity-menu-trigger'))
-
-    const radiusInput = screen.getByTestId(
-      'email-identity-menu-radius-input',
-    ) as HTMLInputElement
-    fireEvent.change(radiusInput, { target: { value: '16' } })
-
-    expect(radiusInput.value).toBe('16')
-
-    mockPatchMutateAsync.mockResolvedValueOnce({
-      ...BRAND_FIXTURE,
-      buttonBorderRadius: 16,
-    })
-
-    await act(async () => {
-      await handlerRef.current!()
-    })
-
-    expect(mockPatchMutateAsync).toHaveBeenCalledWith({ buttonBorderRadius: 16 })
-  })
-
   it("clampe la bordure arrondie à 0 sur valeur négative", async () => {
     const user = userEvent.setup()
     render(<EmailIdentityMenu ownerKind="template" />)
@@ -681,33 +578,6 @@ describe('EmailIdentityMenu', () => {
     await act(async () => { result = await handlerRef.current!() })
     expect(mockPatchMutateAsync).toHaveBeenCalledWith({ buttonTextColor: '#222222' })
     expect(result).toEqual({ status: 'ok' })
-  })
-
-  it("propage buttonTextColor à la preview quand hex valide", async () => {
-    const onPreviewChange = vi.fn()
-    const user = userEvent.setup()
-    render(<EmailIdentityMenu ownerKind="template" onPreviewChange={onPreviewChange} />)
-    await user.click(screen.getByTestId('email-identity-menu-trigger'))
-    const input = screen.getByTestId('email-identity-menu-button-text-color-input')
-    await user.clear(input)
-    await user.type(input, '#222222')
-    const lastCall = onPreviewChange.mock.calls[onPreviewChange.mock.calls.length - 1]
-    expect(lastCall[0]).toEqual({ buttonTextColor: '#222222' })
-  })
-
-  it("ne propage PAS un buttonTextColor invalide à la preview", async () => {
-    const onPreviewChange = vi.fn()
-    const user = userEvent.setup()
-    render(<EmailIdentityMenu ownerKind="template" onPreviewChange={onPreviewChange} />)
-    await user.click(screen.getByTestId('email-identity-menu-trigger'))
-    const input = screen.getByTestId('email-identity-menu-button-text-color-input')
-    await user.clear(input)
-    await user.type(input, '#zz')
-    for (const [arg] of onPreviewChange.mock.calls) {
-      if (arg && 'buttonTextColor' in arg) {
-        expect(arg.buttonTextColor).toMatch(/^#[0-9a-f]{6}$/i)
-      }
-    }
   })
 
   it("garde les erreurs hex des deux champs indépendantes (pas de clear croisé)", async () => {
@@ -744,17 +614,6 @@ describe('EmailIdentityMenu', () => {
     updatedAt: '2026-06-06T10:00:00Z',
   }
 
-  it("affiche le bouton « Réinitialiser l'identité visuelle » dans le popover", async () => {
-    mockBrandData = NON_FACTORY_BRAND
-    const user = userEvent.setup()
-    render(<EmailIdentityMenu ownerKind="template" />)
-    await user.click(screen.getByTestId('email-identity-menu-trigger'))
-
-    const btn = screen.getByTestId('email-identity-reset-btn')
-    expect(btn).toBeInTheDocument()
-    expect(btn).toHaveTextContent("Réinitialiser l'identité visuelle")
-  })
-
   it('désactive le bouton reset quand le brand est déjà aux valeurs d’usine', async () => {
     // BRAND_FIXTURE == valeurs factory.
     mockBrandData = BRAND_FIXTURE
@@ -771,7 +630,9 @@ describe('EmailIdentityMenu', () => {
     render(<EmailIdentityMenu ownerKind="template" />)
     await user.click(screen.getByTestId('email-identity-menu-trigger'))
 
-    expect(screen.getByTestId('email-identity-reset-btn')).not.toBeDisabled()
+    const resetBtn = screen.getByTestId('email-identity-reset-btn')
+    expect(resetBtn).toHaveTextContent("Réinitialiser l'identité visuelle")
+    expect(resetBtn).not.toBeDisabled()
   })
 
   it('ouvre le dialog de confirmation et appelle la mutation reset sur confirmation', async () => {

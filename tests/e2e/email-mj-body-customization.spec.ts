@@ -6,7 +6,6 @@ import {
   deleteShellParts,
   deleteTestEvent,
   fetchAdminToken,
-  seedShellPart,
   waitForGrapesEditorReady,
 } from './helpers/email-editor'
 import { MJ_BODY_BACKGROUND_COLOR } from '@timepick/shared'
@@ -15,13 +14,9 @@ import { MJ_BODY_BACKGROUND_COLOR } from '@timepick/shared'
  * Plan 1 du 2026-05-22 — Personnalisation du `<mj-body>` racine via GrapesJS
  * natif.
  *
- * 3 chemins testés :
- *   A. Happy path template — l'admin sauvegarde des attrs mj-body sur le
- *      template invitation ; reopen → valeurs persistées + origin='template'.
- *   B. Cascade override event — l'admin pose un override mj-body sur un event ;
- *      le résolu remonte origin='event' au-dessus du template.
- *   C. Reset event → cascade reprend — DELETE de la row event ramène l'origin
- *      au template (parent dans la cascade).
+ * Chemin testé : A. Happy path template — l'admin sauvegarde des attrs mj-body
+ * sur le template invitation ; reopen → valeurs persistées + origin='template'.
+ * (La cascade event > template et le reset event sont couverts côté serveur.)
  *
  * Tagged `@slow`. Run local :
  *   ALLOW_TEST_ROUTES=true npm run dev
@@ -38,20 +33,6 @@ const RED_BG_ATTRS = {
   backgroundColor: '#ff0000',
   paddingTop: '30px',
   paddingBottom: '20px',
-}
-
-const GREEN_BG_ATTRS = {
-  backgroundColor: '#00ff00',
-  paddingTop: '40px',
-  paddingBottom: '40px',
-}
-
-function serializeMjBodyMjml(attrs: {
-  backgroundColor: string
-  paddingTop: string
-  paddingBottom: string
-}): string {
-  return `<mj-body background-color="${attrs.backgroundColor}" padding-top="${attrs.paddingTop}" padding-bottom="${attrs.paddingBottom}"></mj-body>`
 }
 
 interface MjBodyContextResponse {
@@ -121,12 +102,6 @@ async function openTemplateEditor(page: Page): Promise<void> {
   await waitForGrapesEditorReady(page)
 }
 
-async function openEventEditor(page: Page, eventId: string): Promise<void> {
-  await page.goto(`/admin/events/${eventId}/edit#template`)
-  await page.getByTestId('event-invitation-open-editor-btn').click()
-  await page.getByTestId('mjml-editor-inner').waitFor()
-  await waitForGrapesEditorReady(page)
-}
 
 test.describe.configure({ timeout: 60_000 })
 test.describe('@slow Plan 1 mj-body — personnalisation cascade', () => {
@@ -312,105 +287,5 @@ test.describe('@slow Plan 1 mj-body — personnalisation cascade', () => {
     expect(mjml).toContain('background-color="#ff0000"')
     expect(mjml).toContain('padding-top="30px"')
     expect(mjml).toContain('padding-bottom="20px"')
-  })
-
-  test('B. cascade override event — l\'event remonte au-dessus du template', async ({
-    request,
-  }) => {
-    // Seed template (parent dans la cascade).
-    await seedShellPart(
-      request,
-      token,
-      'template',
-      'invitation',
-      'mj-body',
-      serializeMjBodyMjml(RED_BG_ATTRS),
-    )
-
-    // Avant override event : event hérite du template.
-    const beforeOverride = await fetchMjBodyContext(request, token, 'event', eventId)
-    expect(beforeOverride.origin).toBe('template')
-    expect(beforeOverride.attrs).toEqual(RED_BG_ATTRS)
-
-    // Seed override event.
-    await seedShellPart(
-      request,
-      token,
-      'event',
-      eventId,
-      'mj-body',
-      serializeMjBodyMjml(GREEN_BG_ATTRS),
-    )
-
-    const afterOverride = await fetchMjBodyContext(request, token, 'event', eventId)
-    expect(afterOverride.origin).toBe('event')
-    expect(afterOverride.attrs).toEqual(GREEN_BG_ATTRS)
-
-    // Le template reste vu comme tel quand l'event n'est pas dans le scope.
-    const templateScoped = await fetchMjBodyContext(request, token, 'template', 'invitation')
-    expect(templateScoped.origin).toBe('template')
-    expect(templateScoped.attrs).toEqual(RED_BG_ATTRS)
-  })
-
-  test('C. reset event mj-body → cascade reprend (origin=template)', async ({
-    page,
-    request,
-  }) => {
-    // Seed template + event mj-body (cascade à 2 niveaux).
-    await seedShellPart(
-      request,
-      token,
-      'template',
-      'invitation',
-      'mj-body',
-      serializeMjBodyMjml(RED_BG_ATTRS),
-    )
-    await seedShellPart(
-      request,
-      token,
-      'event',
-      eventId,
-      'mj-body',
-      serializeMjBodyMjml(GREEN_BG_ATTRS),
-    )
-
-    const before = await fetchMjBodyContext(request, token, 'event', eventId)
-    expect(before.origin).toBe('event')
-
-    await openEventEditor(page, eventId)
-
-    const resetBtn = page.getByTestId('mjml-editor-reset-btn')
-    await expect(resetBtn).toBeEnabled()
-
-    // Le reset event est un appel atomique unique côté serveur
-    // (`resetEventEmailTemplate` purge `events.invitation_mjml` ET toutes les
-    // rows `shell_parts` de l'event dans la même transaction), plus une
-    // orchestration client de DELETE par part. On assère l'appel réel, puis —
-    // ci-dessous — son effet de cascade, qui est le vrai contrat.
-    const resetPromise = page.waitForResponse(
-      (r) =>
-        r.url().includes(
-          `/api/admin/events/${encodeURIComponent(eventId)}/email-template/reset`,
-        ) && r.request().method() === 'POST',
-    )
-
-    await resetBtn.click()
-    const confirmDialog = page.getByTestId('mjml-editor-reset-confirm')
-    await expect(confirmDialog).toBeVisible()
-    await confirmDialog.getByRole('button', { name: 'Restaurer', exact: true }).click()
-
-    const resetResp = await resetPromise
-    expect(resetResp.status()).toBe(200)
-
-    // Cascade reprend : origin remonte au template.
-    await expect
-      .poll(
-        async () => (await fetchMjBodyContext(request, token, 'event', eventId)).origin,
-        { timeout: 5000 },
-      )
-      .toBe('template')
-
-    const afterReset = await fetchMjBodyContext(request, token, 'event', eventId)
-    expect(afterReset.attrs).toEqual(RED_BG_ATTRS)
   })
 })

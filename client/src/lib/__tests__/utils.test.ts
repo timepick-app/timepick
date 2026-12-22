@@ -190,22 +190,13 @@ describe('formatSlotDuration', () => {
 })
 
 describe('calculatePeriodRange', () => {
-  it('AC1 — créneau multi-jours : endDate dérive de max(endTime)', () => {
-    // 17 juin 22h → 18 juin 04h à Paris : un seul créneau à cheval sur deux jours.
-    // endDate doit valoir le 18 (max(endTime)) et NON le 17 (max(startTime)).
-    const result = calculatePeriodRange([
-      { startTime: '2026-06-17T20:00:00Z', endTime: '2026-06-18T02:00:00Z' },
-    ])
-    expect(result).not.toBeNull()
-    expect(orgDayOf(result!.endDate)).toBe('2026-06-18')
-    expect(result!.formatted).toContain('18 juin') // la date de fin réelle apparaît
-  })
-
   it('AC1 — régression du bug : le même slot ne tronque PLUS à la date de début', () => {
     const result = calculatePeriodRange([
       { startTime: '2026-06-17T20:00:00Z', endTime: '2026-06-18T02:00:00Z' },
     ])
     expect(result).not.toBeNull()
+    // 17 juin 22h → 18 juin 04h à Paris : endDate dérive de max(endTime) (le 18), NON de max(startTime) (le 17).
+    expect(orgDayOf(result!.endDate)).toBe('2026-06-18')
     expect(result!.formatted).not.toBe('17 juin 2026') // verrouille la non-troncature (bug d'origine)
     expect(result!.formatted).toBe('Du 17 juin au 18 juin 2026') // valeur exacte attendue
   })

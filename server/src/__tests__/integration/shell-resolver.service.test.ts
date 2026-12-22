@@ -238,7 +238,7 @@ describe('shell-resolver.service', () => {
     const EVENT_HEADER =
       '<mj-section><mj-column><mj-text>EVENT-LEVEL HEADER</mj-text></mj-column></mj-section>'
 
-    it('magic_link_login without own header consumes invitation.header', async () => {
+    it.each(['magic_link_login', 'account_created', 'reservation_confirmation'] as const)('%s without own header consumes invitation.header', async (templateKey) => {
       await seedShellPart({
         ownerKind: 'template',
         ownerId: 'invitation',
@@ -246,7 +246,7 @@ describe('shell-resolver.service', () => {
         contentMjml: INVITE_HEADER,
       })
 
-      const resolved = await resolveShellParts({ templateKey: 'magic_link_login', brand: NO_LOGO_BRAND })
+      const resolved = await resolveShellParts({ templateKey, brand: NO_LOGO_BRAND })
 
       expect(resolved.header).toEqual({ contentMjml: INVITE_HEADER, origin: 'template' })
     })
@@ -268,45 +268,6 @@ describe('shell-resolver.service', () => {
       const resolved = await resolveShellParts({ templateKey: 'magic_link_login', brand: NO_LOGO_BRAND })
 
       expect(resolved.header).toEqual({ contentMjml: OWN_HEADER, origin: 'template' })
-    })
-
-    it('account_created without own header consumes invitation.header', async () => {
-      await seedShellPart({
-        ownerKind: 'template',
-        ownerId: 'invitation',
-        partKind: 'header',
-        contentMjml: INVITE_HEADER,
-      })
-
-      const resolved = await resolveShellParts({ templateKey: 'account_created', brand: NO_LOGO_BRAND })
-
-      expect(resolved.header).toEqual({ contentMjml: INVITE_HEADER, origin: 'template' })
-    })
-
-    it('reservation_confirmation without own header consumes invitation.header', async () => {
-      await seedShellPart({
-        ownerKind: 'template',
-        ownerId: 'invitation',
-        partKind: 'header',
-        contentMjml: INVITE_HEADER,
-      })
-
-      const resolved = await resolveShellParts({ templateKey: 'reservation_confirmation', brand: NO_LOGO_BRAND })
-
-      expect(resolved.header).toEqual({ contentMjml: INVITE_HEADER, origin: 'template' })
-    })
-
-    it('invitation itself consumes its own row — no double-counting', async () => {
-      await seedShellPart({
-        ownerKind: 'template',
-        ownerId: 'invitation',
-        partKind: 'header',
-        contentMjml: INVITE_HEADER,
-      })
-
-      const resolved = await resolveShellParts({ templateKey: 'invitation', brand: NO_LOGO_BRAND })
-
-      expect(resolved.header).toEqual({ contentMjml: INVITE_HEADER, origin: 'template' })
     })
 
     it('event override wins over invitation.header for any template', async () => {
@@ -332,19 +293,6 @@ describe('shell-resolver.service', () => {
       expect(resolved.header).toEqual({ contentMjml: EVENT_HEADER, origin: 'event' })
     })
 
-    it('brand-level header wins when no template-level row exists at all', async () => {
-      await seedShellPart({
-        ownerKind: 'brand',
-        ownerId: '1',
-        partKind: 'header',
-        contentMjml: MJML.brandHeader,
-      })
-
-      const resolved = await resolveShellParts({ templateKey: 'magic_link_login', brand: NO_LOGO_BRAND })
-
-      expect(resolved.header).toEqual({ contentMjml: MJML.brandHeader, origin: 'brand' })
-    })
-
     it('invitation.header wins over brand-level header (template-invitation > brand)', async () => {
       await seedShellPart({
         ownerKind: 'brand',
@@ -362,12 +310,6 @@ describe('shell-resolver.service', () => {
       const resolved = await resolveShellParts({ templateKey: 'magic_link_login', brand: NO_LOGO_BRAND })
 
       expect(resolved.header).toEqual({ contentMjml: INVITE_HEADER, origin: 'template' })
-    })
-
-    it('no row anywhere — hardcoded fallback preserved (regression check)', async () => {
-      const resolved = await resolveShellParts({ templateKey: 'magic_link_login', brand: NO_LOGO_BRAND })
-
-      expect(resolved.header).toEqual({ contentMjml: HARDCODED_HEADER_TEXT, origin: 'hardcoded' })
     })
   })
 
@@ -532,7 +474,7 @@ describe('shell-resolver.service', () => {
     const BRAND_MJBODY =
       '<mj-body background-color="#111111" padding-top="20px" padding-bottom="20px"></mj-body>'
 
-    it('magic_link_login without own mj-body consumes invitation.mj-body', async () => {
+    it.each(['magic_link_login', 'account_created', 'reservation_confirmation'] as const)('%s without own mj-body consumes invitation.mj-body', async (templateKey) => {
       await seedShellPart({
         ownerKind: 'template',
         ownerId: 'invitation',
@@ -540,7 +482,7 @@ describe('shell-resolver.service', () => {
         contentMjml: INVITE_MJBODY,
       })
 
-      const resolved = await resolveShellParts({ templateKey: 'magic_link_login', brand: NO_LOGO_BRAND })
+      const resolved = await resolveShellParts({ templateKey, brand: NO_LOGO_BRAND })
 
       expect(resolved.mjBody.origin).toBe('template')
       expect(resolved.mjBody.attrs).toEqual({
@@ -548,34 +490,6 @@ describe('shell-resolver.service', () => {
         paddingTop: '40px',
         paddingBottom: '40px',
       })
-    })
-
-    it('account_created without own mj-body consumes invitation.mj-body', async () => {
-      await seedShellPart({
-        ownerKind: 'template',
-        ownerId: 'invitation',
-        partKind: 'mj-body',
-        contentMjml: INVITE_MJBODY,
-      })
-
-      const resolved = await resolveShellParts({ templateKey: 'account_created', brand: NO_LOGO_BRAND })
-
-      expect(resolved.mjBody.origin).toBe('template')
-      expect(resolved.mjBody.attrs.paddingTop).toBe('40px')
-    })
-
-    it('reservation_confirmation without own mj-body consumes invitation.mj-body', async () => {
-      await seedShellPart({
-        ownerKind: 'template',
-        ownerId: 'invitation',
-        partKind: 'mj-body',
-        contentMjml: INVITE_MJBODY,
-      })
-
-      const resolved = await resolveShellParts({ templateKey: 'reservation_confirmation', brand: NO_LOGO_BRAND })
-
-      expect(resolved.mjBody.origin).toBe('template')
-      expect(resolved.mjBody.attrs.paddingTop).toBe('40px')
     })
 
     it('magic_link_login with own mj-body wins over invitation.mj-body (template-current > template-invitation)', async () => {
@@ -642,20 +556,6 @@ describe('shell-resolver.service', () => {
       // owner_kind='brand' du résolveur mj-body était jusqu'ici reachable
       // uniquement via raw SQL ; ce cas exerce explicitement l'ordre 4-bucket
       // sur mj-body et garantit que brand reste sous template-invitation.
-      expect(resolved.mjBody.origin).toBe('template')
-      expect(resolved.mjBody.attrs.paddingTop).toBe('40px')
-    })
-
-    it('invitation itself consumes its own mj-body — no double-counting', async () => {
-      await seedShellPart({
-        ownerKind: 'template',
-        ownerId: 'invitation',
-        partKind: 'mj-body',
-        contentMjml: INVITE_MJBODY,
-      })
-
-      const resolved = await resolveShellParts({ templateKey: 'invitation', brand: NO_LOGO_BRAND })
-
       expect(resolved.mjBody.origin).toBe('template')
       expect(resolved.mjBody.attrs.paddingTop).toBe('40px')
     })
@@ -741,21 +641,9 @@ describe('shell-resolver.service', () => {
     const BRAND_WRAPPER =
       '<mj-section background-color="#fafafa" padding="15px"></mj-section>'
 
-    it('returns null when no content-wrapper row exists at any level (« aucun encadrement par défaut »)', async () => {
-      const resolved = await resolveShellParts({ templateKey: 'invitation', brand: NO_LOGO_BRAND })
+    it.each(['invitation', 'magic_link_login', 'account_created', 'reservation_confirmation'] as const)('returns null for %s when no content-wrapper row exists at any level (« aucun encadrement par défaut »)', async (templateKey) => {
+      const resolved = await resolveShellParts({ templateKey, brand: NO_LOGO_BRAND })
       expect(resolved.contentWrapper).toBeNull()
-    })
-
-    it('returns null on system templates too when cascade is empty', async () => {
-      const resolved = await resolveShellParts({ templateKey: 'magic_link_login', brand: NO_LOGO_BRAND })
-      expect(resolved.contentWrapper).toBeNull()
-    })
-
-    it('returns null on account_created and reservation_confirmation when cascade is empty', async () => {
-      const recovery = await resolveShellParts({ templateKey: 'account_created', brand: NO_LOGO_BRAND })
-      const confirmation = await resolveShellParts({ templateKey: 'reservation_confirmation', brand: NO_LOGO_BRAND })
-      expect(recovery.contentWrapper).toBeNull()
-      expect(confirmation.contentWrapper).toBeNull()
     })
 
     it('picks the brand row when only brand-level content-wrapper exists', async () => {
@@ -766,7 +654,7 @@ describe('shell-resolver.service', () => {
       expect(resolved.contentWrapper).toEqual({ contentMjml: BRAND_WRAPPER, origin: 'brand' })
     })
 
-    it('magic_link_login without own row consumes invitation.content-wrapper (template-invitation bucket)', async () => {
+    it.each(['magic_link_login', 'account_created', 'reservation_confirmation'] as const)('%s without own row consumes invitation.content-wrapper (template-invitation bucket)', async (templateKey) => {
       await seedShellPart({
         ownerKind: 'template',
         ownerId: 'invitation',
@@ -774,24 +662,9 @@ describe('shell-resolver.service', () => {
         contentMjml: INVITE_WRAPPER,
       })
 
-      const resolved = await resolveShellParts({ templateKey: 'magic_link_login', brand: NO_LOGO_BRAND })
+      const resolved = await resolveShellParts({ templateKey, brand: NO_LOGO_BRAND })
 
       expect(resolved.contentWrapper).toEqual({ contentMjml: INVITE_WRAPPER, origin: 'template' })
-    })
-
-    it('account_created and reservation_confirmation also consume invitation.content-wrapper', async () => {
-      await seedShellPart({
-        ownerKind: 'template',
-        ownerId: 'invitation',
-        partKind: 'content-wrapper',
-        contentMjml: INVITE_WRAPPER,
-      })
-
-      const recovery = await resolveShellParts({ templateKey: 'account_created', brand: NO_LOGO_BRAND })
-      const confirmation = await resolveShellParts({ templateKey: 'reservation_confirmation', brand: NO_LOGO_BRAND })
-
-      expect(recovery.contentWrapper).toEqual({ contentMjml: INVITE_WRAPPER, origin: 'template' })
-      expect(confirmation.contentWrapper).toEqual({ contentMjml: INVITE_WRAPPER, origin: 'template' })
     })
 
     it('magic_link_login with own row wins over invitation.content-wrapper (template-current > template-invitation)', async () => {

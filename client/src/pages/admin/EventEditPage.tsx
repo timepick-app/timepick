@@ -140,13 +140,13 @@ export function EventEditPage() {
   const condensed = useCondensedOnScroll()
 
   const tabItems = useMemo(() => {
-    type TabItem = { value: TabValue; label: string; icon: LucideIcon; disabled: boolean }
+    type TabItem = { value: TabValue; label: string; icon: LucideIcon }
     const items: TabItem[] = [
-      { value: 'details', label: t('tabs.details'), icon: FileText, disabled: false },
-      { value: 'slots', label: t('tabs.slots'), icon: Clock, disabled: false },
-      { value: 'users', label: t('tabs.users'), icon: Users, disabled: false },
-      { value: 'template', label: t('tabs.template'), icon: Mail, disabled: false },
-      { value: 'stats', label: t('tabs.stats'), icon: BarChart3, disabled: false },
+      { value: 'details', label: t('tabs.details'), icon: FileText },
+      { value: 'slots', label: t('tabs.slots'), icon: Clock },
+      { value: 'users', label: t('tabs.users'), icon: Users },
+      { value: 'template', label: t('tabs.template'), icon: Mail },
+      { value: 'stats', label: t('tabs.stats'), icon: BarChart3 },
     ]
     return items
   }, [t])
@@ -298,7 +298,6 @@ export function EventEditPage() {
                     <ToggleGroupItem
                       key={item.value}
                       value={item.value}
-                      disabled={item.disabled}
                       aria-label={item.label}
                       className={cn(compactTabs ? 'flex-col gap-0.5 px-2 py-1' : 'gap-1.5 px-3 shrink-0')}
                     >

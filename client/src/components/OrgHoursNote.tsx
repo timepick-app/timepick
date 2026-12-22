@@ -11,7 +11,8 @@ interface OrgHoursNoteProps {
 /**
  * Mention « Heures de … » (FR86, AD-9) : seul composant qui la rend, sur les
  * surfaces listées par FR86 (calendriers, liste et tiroir des créneaux du jour,
- * Mon agenda, formulaires de créneau et de date d'ouverture). Rien quand le
+ * Mon agenda, formulaires de créneau et de date d'ouverture), et sur la page
+ * Retours de l'admin (tableau et panneau d'un retour). Rien quand le
  * navigateur a les décalages de l'organisation ; la décision est celle de
  * `orgHoursMention`.
  *

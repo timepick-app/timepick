@@ -53,7 +53,7 @@ describe('Email Templates API', () => {
   // GET /:templateKey — invitation
   // ===================================================
   describe('GET /:templateKey — invitation', () => {
-    it('returns bodyMjml and defaultBodyMjml', async () => {
+    it('returns bodyMjml, defaultBodyMjml and updatedAt (ISO 8601), without introText/signatureText', async () => {
       const res = await request(testServer())
         .get('/api/admin/settings/email-templates/invitation')
         .set('Authorization', `Bearer ${adminToken}`)
@@ -62,24 +62,8 @@ describe('Email Templates API', () => {
       expect(res.body.data.templateKey).toBe('invitation')
       expect(res.body.data.bodyMjml).toBeDefined()
       expect(res.body.data.defaultBodyMjml).toBeDefined()
-    })
-
-    it('does NOT include introText/signatureText keys', async () => {
-      const res = await request(testServer())
-        .get('/api/admin/settings/email-templates/invitation')
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
       expect(res.body.data.introText).toBeUndefined()
       expect(res.body.data.signatureText).toBeUndefined()
-    })
-
-    it('returns updatedAt as ISO 8601 string', async () => {
-      const res = await request(testServer())
-        .get('/api/admin/settings/email-templates/invitation')
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
       expect(typeof res.body.data.updatedAt).toBe('string')
       expect(new Date(res.body.data.updatedAt).getTime()).toBeGreaterThan(0)
     })
@@ -105,82 +89,48 @@ describe('Email Templates API', () => {
   // GET /:templateKey — system templates
   // ===================================================
   describe('GET /:templateKey — system templates', () => {
-    it('magic_link_login returns introText and signatureText', async () => {
+    // Les cas `account_created` … `role_demoted` valident le parse contre le vrai corps
+    // seedé en base (migrations 024/026 — détecte une désync skeleton↔SQL).
+    it.each([
+      [
+        'magic_link_login',
+        expect.stringContaining('lien de connexion'),
+        expect.stringContaining('expire'),
+      ],
+      [
+        'reservation_confirmation',
+        expect.stringContaining('réservation'),
+        expect.stringContaining('bientôt'),
+      ],
+      [
+        'account_created',
+        'Bonjour {{user_first_name}},\n\nvotre compte vient d\'être créé. Cliquez sur le bouton ci-dessous pour vous connecter à votre espace.',
+        'Saisissez votre adresse email pour recevoir un lien de connexion sécurisé. À bientôt !',
+      ],
+      [
+        'cancellation_confirmation',
+        'Bonjour {{user_first_name}},\n\nnous vous informons que le créneau de participation suivant a été annulé :',
+        "Cordialement, L'équipe d'organisation",
+      ],
+      [
+        'role_promoted',
+        'Bonjour {{user_first_name}},\n\nvotre accès a été mis à jour.\n\nVous êtes désormais Administrateur : vous pouvez gérer les membres, les événements et les paramètres.',
+        'Connectez-vous avec votre adresse email pour retrouver votre espace. À bientôt !',
+      ],
+      [
+        'role_demoted',
+        "Bonjour {{user_first_name}},\n\nvotre accès a été ajusté.\n\nVous êtes désormais Membre : vous continuez à accéder à vos événements et à votre profil ; les fonctions d'administration ne sont plus disponibles.",
+        'Connectez-vous avec votre adresse email pour retrouver votre espace. À bientôt !',
+      ],
+    ])('%s returns introText and signatureText (and no bodyMjml/defaultBodyMjml)', async (templateKey, introText, signatureText) => {
       const res = await request(testServer())
-        .get('/api/admin/settings/email-templates/magic_link_login')
+        .get(`/api/admin/settings/email-templates/${templateKey}`)
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
-      expect(res.body.data.templateKey).toBe('magic_link_login')
-      expect(res.body.data.introText).toContain('lien de connexion')
-      expect(res.body.data.signatureText).toContain('expire')
-    })
-
-    it('reservation_confirmation returns introText and signatureText', async () => {
-      const res = await request(testServer())
-        .get('/api/admin/settings/email-templates/reservation_confirmation')
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.templateKey).toBe('reservation_confirmation')
-      expect(res.body.data.introText).toContain('réservation')
-      expect(res.body.data.signatureText).toContain('bientôt')
-    })
-
-    it('account_created returns introText and signatureText', async () => {
-      // Valide le parse contre le vrai corps seedé en base (détecte une désync skeleton↔SQL)
-      const res = await request(testServer())
-        .get('/api/admin/settings/email-templates/account_created')
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.templateKey).toBe('account_created')
-      expect(res.body.data.introText).toBe('Bonjour {{user_first_name}},\n\nvotre compte vient d\'être créé. Cliquez sur le bouton ci-dessous pour vous connecter à votre espace.')
-      expect(res.body.data.signatureText).toBe('Saisissez votre adresse email pour recevoir un lien de connexion sécurisé. À bientôt !')
-    })
-
-    it('cancellation_confirmation returns introText and signatureText', async () => {
-      // Valide le parse contre le vrai corps seedé en base (migration 024 — détecte une désync skeleton↔SQL)
-      const res = await request(testServer())
-        .get('/api/admin/settings/email-templates/cancellation_confirmation')
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.templateKey).toBe('cancellation_confirmation')
-      expect(res.body.data.introText).toBe('Bonjour {{user_first_name}},\n\nnous vous informons que le créneau de participation suivant a été annulé :')
-      expect(res.body.data.signatureText).toBe("Cordialement, L'équipe d'organisation")
-    })
-
-    it('role_promoted returns introText and signatureText', async () => {
-      // Valide le parse contre le vrai corps seedé en base (migration 026 — détecte une désync skeleton↔SQL)
-      const res = await request(testServer())
-        .get('/api/admin/settings/email-templates/role_promoted')
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.templateKey).toBe('role_promoted')
-      expect(res.body.data.introText).toBe('Bonjour {{user_first_name}},\n\nvotre accès a été mis à jour.\n\nVous êtes désormais Administrateur : vous pouvez gérer les membres, les événements et les paramètres.')
-      expect(res.body.data.signatureText).toBe('Connectez-vous avec votre adresse email pour retrouver votre espace. À bientôt !')
-    })
-
-    it('role_demoted returns introText and signatureText', async () => {
-      // Valide le parse contre le vrai corps seedé en base (migration 026 — détecte une désync skeleton↔SQL)
-      const res = await request(testServer())
-        .get('/api/admin/settings/email-templates/role_demoted')
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.templateKey).toBe('role_demoted')
-      expect(res.body.data.introText).toBe("Bonjour {{user_first_name}},\n\nvotre accès a été ajusté.\n\nVous êtes désormais Membre : vous continuez à accéder à vos événements et à votre profil ; les fonctions d'administration ne sont plus disponibles.")
-      expect(res.body.data.signatureText).toBe('Connectez-vous avec votre adresse email pour retrouver votre espace. À bientôt !')
-    })
-
-    it('system responses do NOT include bodyMjml or defaultBodyMjml', async () => {
-      const res = await request(testServer())
-        .get('/api/admin/settings/email-templates/magic_link_login')
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
+      expect(res.body.data.templateKey).toBe(templateKey)
+      expect(res.body.data.introText).toEqual(introText)
+      expect(res.body.data.signatureText).toEqual(signatureText)
       expect(res.body.data.bodyMjml).toBeUndefined()
       expect(res.body.data.defaultBodyMjml).toBeUndefined()
     })

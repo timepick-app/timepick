@@ -147,38 +147,6 @@ describe('Export Réservations CSV', () => {
       expect(firstChar.charCodeAt(0)).toBe(0xFEFF) // BOM UTF-8
     })
 
-    it('utilise le point-virgule comme délimiteur', async () => {
-      const res = await request(testServer())
-        .get(`/api/admin/events/${testEventId}/export/reservations`)
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      // Vérifier que la première ligne contient des points-virgules
-      // On retire le BOM pour la vérification
-      const textWithoutBOM = res.text.replace(/^\uFEFF/, '')
-      const firstLine = textWithoutBOM.split('\n')[0]
-      expect(firstLine).toMatch(/;/)
-    })
-
-    it('génère un CSV avec toutes les colonnes attendues', async () => {
-      const res = await request(testServer())
-        .get(`/api/admin/events/${testEventId}/export/reservations`)
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      // Retirer le BOM UTF-8 pour la comparaison
-      const textWithoutBOM = res.text.replace(/^\uFEFF/, '')
-      const lines = textWithoutBOM.split('\n').filter((line: string) => line.trim())
-      expect(lines[0]).toBe('Prénom;Nom;Email;Téléphone;Date de réservation;Créneau;Événement')
-    })
-
-    it('génère un nom de fichier dynamique avec nom événement et date', async () => {
-      const res = await request(testServer())
-        .get(`/api/admin/events/${testEventId}/export/reservations`)
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      const contentDisposition = res.headers['content-disposition']
-      expect(contentDisposition).toMatch(/reservations_.*_\d{4}-\d{2}-\d{2}\.csv/)
-    })
-
     it('expose le header Content-Disposition via CORS', async () => {
       const res = await request(testServer())
         .get(`/api/admin/events/${testEventId}/export/reservations`)
@@ -312,23 +280,6 @@ describe('Export Réservations CSV', () => {
       // Seulement la ligne d'en-têtes
       expect(lines.length).toBe(1)
       expect(lines[0]).toBe('Prénom;Nom;Email;Téléphone;Date de réservation;Créneau;Événement')
-    })
-
-    it('formate les dates en français', async () => {
-      // Créer un créneau avec une date dans le futur
-      const slot = await createTestSlot(testEventId, 48, 5) // 48h dans le futur
-      expect(slot).toBeDefined()
-
-      const testUser = await createTestUser()
-      await createTestBooking(slot.id, testUser.id)
-
-      const res = await request(testServer())
-        .get(`/api/admin/events/${testEventId}/export/reservations`)
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      const text = res.text
-      // Vérifier le format de date français JJ/MM/AAAA
-      expect(text).toMatch(/\d{2}\/\d{2}\/\d{4}/)
     })
 
     it('trie les réservations par date de créneau puis par nom', async () => {

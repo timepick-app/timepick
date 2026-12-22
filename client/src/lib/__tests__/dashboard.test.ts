@@ -222,14 +222,6 @@ describe('computeAttentionItems', () => {
   })
   it("n'alerte pas sans activité ni invitation en attente", () => {
     expect(computeAttentionItems([], [], undefined, NOW).some(i => i.kind === 'unanswered')).toBe(false)
-    expect(
-      computeAttentionItems(
-        [ev({ id: 'a' })],
-        [],
-        [{ eventId: 'a', lastSentAt: null, lastBookingAt: null, unansweredOver3Days: 0 }],
-        NOW,
-      ).some(i => i.kind === 'unanswered'),
-    ).toBe(false)
   })
 })
 
@@ -360,25 +352,19 @@ describe('computeDashboardVisibility', () => {
     expect(result.showDonut).toBe(true)
   })
 
-  it('showDonut=false si Σ stats[].totalSlots === 0', () => {
-    const result = computeDashboardVisibility(kpis0, undefined, [st({ totalSlots: 0 })])
-    expect(result.showDonut).toBe(false)
-  })
-
-  it('showDonut=true si Σ stats[].totalSlots >= 1', () => {
-    const result = computeDashboardVisibility(kpis0, undefined, [st({ totalSlots: 1 })])
-    expect(result.showDonut).toBe(true)
+  it.each([
+    ['showDonut=false si Σ stats[].totalSlots === 0', kpis0, [st({ totalSlots: 0 })], 'showDonut', false],
+    ['showDonut=true si Σ stats[].totalSlots >= 1', kpis0, [st({ totalSlots: 1 })], 'showDonut', true],
+    ['showFillRateKpi=true si totalCapacity > 0', { ...kpis0, totalCapacity: 1 }, [], 'showFillRateKpi', true],
+    ['showFillRateKpi=false si totalCapacity = 0', { ...kpis0, totalCapacity: 0 }, [], 'showFillRateKpi', false],
+  ] as const)('%s', (_label, kpis, stats, flag, expected) => {
+    expect(computeDashboardVisibility(kpis, undefined, [...stats])[flag]).toBe(expected)
   })
 
   it('showDonut=true avec plusieurs stats dont la somme >= 1', () => {
     const stats = [st({ totalSlots: 0 }), st({ totalSlots: 1 })]
     const result = computeDashboardVisibility(kpis0, undefined, stats)
     expect(result.showDonut).toBe(true)
-  })
-
-  it('showFillRateKpi dépend de totalCapacity > 0', () => {
-    expect(computeDashboardVisibility({ ...kpis0, totalCapacity: 1 }, undefined, []).showFillRateKpi).toBe(true)
-    expect(computeDashboardVisibility({ ...kpis0, totalCapacity: 0 }, undefined, []).showFillRateKpi).toBe(false)
   })
 
   it('showBookingsKpi et showAnalysis dépendent de totalBookings >= 1', () => {

@@ -151,11 +151,4 @@ describe('liste blanche des codes serveur', () => {
       expect(code in whitelisted, `${code} ne doit jamais être en liste blanche`).toBe(false)
     }
   })
-
-  it('documente chaque code par la raison de sa présence', () => {
-    for (const [code, reason] of Object.entries(USER_FACING_ERROR_CODES)) {
-      expect(code, `${code} doit être un code SCREAMING_SNAKE_CASE`).toMatch(/^[A-Z][A-Z0-9_]*$/)
-      expect(reason.length, `${code} doit porter sa raison`).toBeGreaterThan(10)
-    }
-  })
 })

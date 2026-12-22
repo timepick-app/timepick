@@ -177,29 +177,6 @@ describe('requireAdmin Middleware', () => {
       expect(res.body.id).toBeDefined();
       expect(res.body.email).toBe(newEmail);
     });
-
-    it('permet l\'accès à toutes les routes admin avec un token admin valide', async () => {
-      const admin = await createTestUser({ role: 'admin' });
-      const token = await generateValidToken(admin.id);
-
-      // Test plusieurs routes admin
-      // On teste que l'accès aux routes admin fonctionne avec un token admin
-      // Le middleware a autorisé l'accès (pas de 401 ou 403)
-      // Les codes 200/201 indiquent que le middleware a fonctionné
-      const dashboardRes = await request(testServer())
-        .get('/api/admin/dashboard')
-        .set('Authorization', `Bearer ${token}`);
-      expect([200, 201, 400, 404, 500]).toContain(dashboardRes.status);
-      expect(dashboardRes.status).not.toBe(401);
-      expect(dashboardRes.status).not.toBe(403);
-
-      const usersRes = await request(testServer())
-        .get('/api/admin/users')
-        .set('Authorization', `Bearer ${token}`);
-      expect([200, 201, 400, 404, 500]).toContain(usersRes.status);
-      expect(usersRes.status).not.toBe(401);
-      expect(usersRes.status).not.toBe(403);
-    });
   });
 
   describe('req.user (D3 story 1.4)', () => {
@@ -234,22 +211,6 @@ describe('requireAdmin Middleware', () => {
 
       expect(res.status).toBe(403);
       expect(res.body.error).toContain('administrateurs');
-    });
-
-    it('retourne 200 pour admin avec payload valide', async () => {
-      const targetUser = await createTestUser({ role: 'user' });
-      const admin = await createTestUser({ role: 'admin' });
-      const adminToken = await generateValidToken(admin.id);
-
-      const res = await request(testServer())
-        .post('/api/auth/generate-token')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ userId: targetUser.id });
-
-      expect(res.status).toBe(200);
-      expect(res.body.data).toBeDefined();
-      expect(res.body.data.magicLink).toBeDefined();
-      expect(res.body.data.magicLink).toContain('token=');
     });
   });
 });

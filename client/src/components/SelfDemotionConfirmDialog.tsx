@@ -48,7 +48,7 @@ export function SelfDemotionConfirmDialog({
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter className="gap-2 sm:gap-0">
+        <AlertDialogFooter>
           <AlertDialogCancel>Fermer</AlertDialogCancel>
           <Button
             type="button"

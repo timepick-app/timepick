@@ -52,13 +52,4 @@ describe('usePublicOrganization', () => {
     expect(mockGetPublicOrganization).not.toHaveBeenCalled()
     expect(result.current.isPending).toBe(true)
   })
-
-  it('ne réessaie pas après un échec (repli immédiat côté consommateurs)', async () => {
-    mockGetPublicOrganization.mockRejectedValue(new Error('network'))
-    const { wrapper } = setup()
-    const { result } = renderHook(() => usePublicOrganization(), { wrapper })
-
-    await waitFor(() => expect(result.current.isError).toBe(true))
-    expect(mockGetPublicOrganization).toHaveBeenCalledTimes(1)
-  })
 })

@@ -57,11 +57,6 @@ describe('EventEditActions', () => {
       expect(screen.queryByRole('button', { name: /annuler les modifications/i })).not.toBeInTheDocument()
     })
 
-    it('est rendu quand hasUnsavedChanges=true', () => {
-      render(<EventEditActions {...defaultProps({ hasUnsavedChanges: true })} />)
-      expect(screen.getByRole('button', { name: /annuler les modifications/i })).toBeInTheDocument()
-    })
-
     it('appelle onReset au clic', () => {
       const onReset = vi.fn()
       render(<EventEditActions {...defaultProps({ onReset, hasUnsavedChanges: true })} />)
@@ -78,11 +73,6 @@ describe('EventEditActions', () => {
     it('est désactivé quand !hasUnsavedChanges', () => {
       render(<EventEditActions {...defaultProps({ hasUnsavedChanges: false })} />)
       expect(screen.getByRole('button', { name: /enregistrer/i })).toBeDisabled()
-    })
-
-    it('est activé quand hasUnsavedChanges', () => {
-      render(<EventEditActions {...defaultProps({ hasUnsavedChanges: true })} />)
-      expect(screen.getByRole('button', { name: /enregistrer/i })).toBeEnabled()
     })
 
     it('appelle onSave au clic quand hasUnsavedChanges', () => {
@@ -120,10 +110,6 @@ describe('EventEditActions', () => {
         expect(onUnpublish).not.toHaveBeenCalled()
       })
 
-      it("porte l'aria-label « Publier l'événement »", () => {
-        render(<EventEditActions {...defaultProps({ isPublished: false })} />)
-        expect(screen.getByRole('button', { name: "Publier l'événement" })).toBeInTheDocument()
-      })
     })
 
     describe('isPublished=true (publié)', () => {
@@ -148,10 +134,6 @@ describe('EventEditActions', () => {
         expect(onPublish).not.toHaveBeenCalled()
       })
 
-      it("porte l'aria-label « Dépublier l'événement »", () => {
-        render(<EventEditActions {...defaultProps({ isPublished: true })} />)
-        expect(screen.getByRole('button', { name: "Dépublier l'événement" })).toBeInTheDocument()
-      })
     })
   })
 

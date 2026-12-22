@@ -98,19 +98,6 @@ describe('OnboardingGuide', () => {
     expect(screen.queryByText('Pour commencer')).not.toBeInTheDocument()
   })
 
-  it("event step expose toujours une action même en 'todo' (0,0,0 — ② est 'todo')", () => {
-    render(
-      <OnboardingGuide
-        memberCount={0}
-        eventCount={0}
-        invitationsSent={0}
-        density="full"
-      />
-    )
-    // Avec (0,0,0) : ① active, ② todo — le bouton doit quand même être présent
-    expect(screen.getByRole('button', { name: 'Créer un événement' })).toBeInTheDocument()
-  })
-
   it("③ active avec inviteEventId → deep-link vers l'onglet « Invités » de l'événement", async () => {
     const user = userEvent.setup()
     render(

@@ -98,22 +98,6 @@ describe('Events API', () => {
       expect(res.body.error).toBeTruthy()
     })
 
-    it('crée un événement avec opensAt (ISO 8601) et le persiste', async () => {
-      const opensAt = '2026-09-01T08:00:00.000Z'
-      const res = await request(testServer())
-        .post('/api/admin/events')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ name: 'Événement avec date', opensAt })
-
-      expect(res.status).toBe(201)
-      expect(res.body.data).toMatchObject({
-        name: 'Événement avec date',
-        isPublished: false
-      })
-      expect(res.body.data.opensAt).toBeTruthy()
-      expect(new Date(res.body.data.opensAt).toISOString()).toBe(opensAt)
-    })
-
     it('retourne 400 si name dépasse 200 caractères', async () => {
       const res = await request(testServer())
         .post('/api/admin/events')

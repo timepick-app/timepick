@@ -6,52 +6,19 @@ import {
 import { setTestScreen } from '@/test/screenSize'
 
 describe('canDeviceDisplayEmailEditor', () => {
-  describe('les bornes du seuil', () => {
-    it('accepte un écran exactement au seuil', () => {
-      expect(canDeviceDisplayEmailEditor({ width: 800, height: 600 })).toBe(true)
-    })
-
-    it('refuse un point de largeur en dessous', () => {
-      expect(canDeviceDisplayEmailEditor({ width: 799, height: 600 })).toBe(false)
-    })
-
-    it('refuse un point de hauteur en dessous', () => {
-      expect(canDeviceDisplayEmailEditor({ width: 800, height: 599 })).toBe(false)
-    })
-
-    it('exige les DEUX dimensions — un grand côté seul ne suffit pas', () => {
-      expect(canDeviceDisplayEmailEditor({ width: 1200, height: 599 })).toBe(false)
-    })
-  })
-
-  describe("l'orientation ne change rien", () => {
-    it('accepte le seuil couché comme debout', () => {
-      expect(canDeviceDisplayEmailEditor({ width: 600, height: 800 })).toBe(true)
-      expect(canDeviceDisplayEmailEditor({ width: 800, height: 600 })).toBe(true)
-    })
-
-    it('refuse un téléphone dans les deux sens', () => {
-      expect(canDeviceDisplayEmailEditor({ width: 393, height: 852 })).toBe(false)
-      expect(canDeviceDisplayEmailEditor({ width: 852, height: 393 })).toBe(false)
-    })
-  })
-
-  describe('les appareils de contrôle de la dérivation du seuil', () => {
-    it('refuse un iPhone 15 (393 × 852) — par son petit côté', () => {
-      expect(canDeviceDisplayEmailEditor({ width: 393, height: 852 })).toBe(false)
-    })
-
-    it('refuse un petit Android (360 × 740) — par son grand côté', () => {
-      expect(canDeviceDisplayEmailEditor({ width: 360, height: 740 })).toBe(false)
-    })
-
-    it('accepte un iPad mini (744 × 1133)', () => {
-      expect(canDeviceDisplayEmailEditor({ width: 744, height: 1133 })).toBe(true)
-    })
-
-    it('accepte un iPad 10,9" (820 × 1180)', () => {
-      expect(canDeviceDisplayEmailEditor({ width: 820, height: 1180 })).toBe(true)
-    })
+  it.each([
+    ['accepte un écran exactement au seuil', 800, 600, true],
+    ['refuse un point de largeur en dessous', 799, 600, false],
+    ['refuse un point de hauteur en dessous', 800, 599, false],
+    ['exige les DEUX dimensions — un grand côté seul ne suffit pas', 1200, 599, false],
+    ['accepte le seuil couché comme debout', 600, 800, true],
+    ['refuse un téléphone debout (iPhone 15, 393 × 852) — par son petit côté', 393, 852, false],
+    ['refuse un téléphone couché', 852, 393, false],
+    ['refuse un petit Android (360 × 740) — par son grand côté', 360, 740, false],
+    ['accepte un iPad mini (744 × 1133)', 744, 1133, true],
+    ['accepte un iPad 10,9" (820 × 1180)', 820, 1180, true],
+  ])('%s', (_label, width, height, expected) => {
+    expect(canDeviceDisplayEmailEditor({ width, height })).toBe(expected)
   })
 
   describe('le repli ouvert — en cas de doute, ne rien refuser', () => {

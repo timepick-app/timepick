@@ -3,6 +3,7 @@ import {
   TemplateNotFoundError,
   renderSmtpTestEmail,
   renderSetupAdminEmail,
+  renderFeedbackAcknowledgementEmail,
   type TemplateKey,
 } from './render-email.service';
 import { type SlotDiff } from '../utils/slot-diff'
@@ -32,8 +33,8 @@ import {
 // ---------------------------------------------------------------------------
 
 interface LogRenderEmailFailureParams {
-  /** `'setup_admin'` : email de setup hors système de templates DB. */
-  templateKey: TemplateKey | 'setup_admin'
+  /** `'setup_admin'`, `'feedback_acknowledgement'` : e-mails hors système de templates DB. */
+  templateKey: TemplateKey | 'setup_admin' | 'feedback_acknowledgement'
   eventId?: string
   slotId?: string
   error: unknown
@@ -842,6 +843,55 @@ export const sendAttendanceEmail = async (data: AttendanceEmailData): Promise<bo
   })
   if (sent && process.env.NODE_ENV !== 'production') console.log('[EmailService] %s email sent to %s', templateKey, userEmail)
   return sent
+}
+
+// ---------------------------------------------------------------------------
+// sendFeedbackAcknowledgementEmail — accusé de réception d'un signalement
+// ---------------------------------------------------------------------------
+
+export interface FeedbackAcknowledgementEmailData {
+  userEmail: string
+  userFirstName: string
+  /** Libellé du type, tel que l'utilisateur l'a choisi dans la fenêtre. */
+  typeLabel: string
+  message: string
+  /** Retour transmis à l'équipe technique de l'application : l'e-mail le dit. */
+  forwarded: boolean
+}
+
+/**
+ * Envoie à l'auteur d'un signalement la copie de son message.
+ *
+ * @returns true si envoyé, false sinon (échec journalisé, jamais levé : le
+ *   signalement est déjà enregistré, l'échec de l'e-mail ne le défait pas).
+ */
+export const sendFeedbackAcknowledgementEmail = async (data: FeedbackAcknowledgementEmailData): Promise<boolean> => {
+  let rendered: { html: string; text: string }
+  try {
+    rendered = await renderFeedbackAcknowledgementEmail({
+      firstName: data.userFirstName,
+      typeLabel: data.typeLabel,
+      message: data.message,
+      forwarded: data.forwarded,
+    })
+  } catch (err) {
+    logRenderEmailFailure({ templateKey: 'feedback_acknowledgement', error: err, recipient: data.userEmail })
+    return false
+  }
+
+  const transporter = await getTransporter()
+  if (!transporter) {
+    console.error('[EmailService] No SMTP transport — feedback acknowledgement not sent to', redactEmail(data.userEmail))
+    return false
+  }
+
+  return sendMailWithFallback(transporter, {
+    from: await getFromAddress(),
+    to: data.userEmail,
+    subject: 'Nous avons bien reçu votre message',
+    text: rendered.text,
+    html: rendered.html,
+  })
 }
 
 // ---------------------------------------------------------------------------

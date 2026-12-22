@@ -70,19 +70,6 @@ describe('ConfirmCancelDialog', () => {
     expect(screen.getByText(/annulation.../i)).toBeVisible()
   })
 
-  it('appelle onCancel quand on ferme le dialog (overlay click)', () => {
-    const onCancel = vi.fn()
-    const { container } = render(<ConfirmCancelDialog {...defaultProps} onCancel={onCancel} />)
-
-    // Simuler un clic sur l'overlay (le premier div avec data-testid)
-    const dialogOverlay = container.querySelector('[data-testid="confirm-cancel-dialog"]')?.closest('[data-state="open"]')
-    if (dialogOverlay) {
-      fireEvent.click(dialogOverlay)
-    }
-    // Note: Ce test dépend de l'implémentation de Radix UI Dialog
-    // Si le dialog ne se ferme pas, onCancel sera appelé quand on clique sur "Non, garder"
-  })
-
   it("n'affiche pas le dialog quand open=false", () => {
     render(<ConfirmCancelDialog {...defaultProps} open={false} />)
 

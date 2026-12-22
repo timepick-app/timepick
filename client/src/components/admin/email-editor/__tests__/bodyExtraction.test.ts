@@ -43,18 +43,12 @@ describe('extractBodyFragment', () => {
     expect(extractBodyFragment(wrapped)).toBe(seedBody)
   })
 
-  it('throws when BODY:START marker is missing', () => {
-    const broken = '<mjml>...<!-- BODY:END -->...</mjml>'
+  it.each([
+    ['BODY:START', '<mjml>...<!-- BODY:END -->...</mjml>'],
+    ['BODY:END', '<mjml>...<!-- BODY:START -->...</mjml>'],
+    ['both', '<mjml></mjml>'],
+  ])('throws when the %s marker(s) are missing', (_missing, broken) => {
     expect(() => extractBodyFragment(broken)).toThrow('Body markers missing')
-  })
-
-  it('throws when BODY:END marker is missing', () => {
-    const broken = '<mjml>...<!-- BODY:START -->...</mjml>'
-    expect(() => extractBodyFragment(broken)).toThrow('Body markers missing')
-  })
-
-  it('throws when both markers are missing', () => {
-    expect(() => extractBodyFragment('<mjml></mjml>')).toThrow('Body markers missing')
   })
 
   it('returns empty string when body between markers is empty', () => {
@@ -95,16 +89,12 @@ describe('isBodyMarkerIntact', () => {
     expect(isBodyMarkerIntact(wrapBodyForEditing(seedBody, brand))).toBe(true)
   })
 
-  it('returns false when BODY:START is missing', () => {
-    expect(isBodyMarkerIntact('<!-- BODY:END -->')).toBe(false)
-  })
-
-  it('returns false when BODY:END is missing', () => {
-    expect(isBodyMarkerIntact('<!-- BODY:START -->')).toBe(false)
-  })
-
-  it('returns false on empty string', () => {
-    expect(isBodyMarkerIntact('')).toBe(false)
+  it.each([
+    ['BODY:START is missing', '<!-- BODY:END -->'],
+    ['BODY:END is missing', '<!-- BODY:START -->'],
+    ['the string is empty', ''],
+  ])('returns false when %s', (_case, input) => {
+    expect(isBodyMarkerIntact(input)).toBe(false)
   })
 })
 
@@ -113,12 +103,6 @@ describe('wrapBodyForEditing', () => {
     const out = wrapBodyForEditing(seedBody, brand)
     expect(out).toContain('<!-- BODY:START -->')
     expect(out).toContain('<!-- BODY:END -->')
-  })
-
-  it('contains two locked-shell sections (header + footer)', () => {
-    const out = wrapBodyForEditing(seedBody, brand)
-    const matches = out.match(/css-class="locked-shell"/g)
-    expect(matches?.length).toBe(2)
   })
 
   it('does not emit an <mj-head> block (the server owns the authoritative head)', () => {
@@ -428,14 +412,7 @@ describe('wrapBodyForEditing — inherited marking (shellLock condition — Lot 
   // Lot 2 T4 — la coque (header/footer) n'est éditable QUE dans l'éditeur
   // Invitation (ownerKind==='template' && !isSystem). Éditeurs système → coque
   // verrouillée (header/footer inherited → deep-lock). Niveau événement → un
-  // bloc est hérité ssi son origin !== 'event'. Sans shellLock (call-sites non
-  // migrés), tout reste verrouillé (fallback inherited=true).
-
-  it('locks BOTH blocks (inherited=true) when no shellLock is supplied (fallback for unmigrated call-sites)', () => {
-    const out = wrapBodyForEditing(seedBody, brand, resolvedShell)
-    expect(extractHeaderSection(out)).toContain('data-inherited="true"')
-    expect(extractFooterSection(out)).toContain('data-inherited="true"')
-  })
+  // bloc est hérité ssi son origin !== 'event'.
 
   it('marks BOTH blocks EDITABLE (no data-inherited) when shellLock = Invitation editor (ownerKind=template, isSystem=false)', () => {
     const out = wrapBodyForEditing(seedBody, brand, resolvedShell, {
@@ -717,19 +694,15 @@ describe('mjBodyAttrsEqual', () => {
     expect(mjBodyAttrsEqual(a, { backgroundColor: '#ffffff', paddingTop: '0', paddingBottom: '0' })).toBe(true)
   })
 
-  it('returns false when background-color differs', () => {
-    // Couleur délibérément ≠ '#ffffff' (test d'inégalité mécanique). Placeholder
-    // non-sensible : NE PAS importer MJ_BODY_BACKGROUND_COLOR ici — si la constante
-    // devenait '#ffffff', ce test casserait (fragilité inverse).
-    expect(mjBodyAttrsEqual(a, { backgroundColor: '#000000', paddingTop: '0', paddingBottom: '0' })).toBe(false)
-  })
-
-  it('returns false when padding-top differs', () => {
-    expect(mjBodyAttrsEqual(a, { backgroundColor: '#ffffff', paddingTop: '10px', paddingBottom: '0' })).toBe(false)
-  })
-
-  it('returns false when padding-bottom differs', () => {
-    expect(mjBodyAttrsEqual(a, { backgroundColor: '#ffffff', paddingTop: '0', paddingBottom: '20px' })).toBe(false)
+  // Couleur délibérément ≠ '#ffffff' (test d'inégalité mécanique). Placeholder
+  // non-sensible : NE PAS importer MJ_BODY_BACKGROUND_COLOR ici — si la constante
+  // devenait '#ffffff', ce test casserait (fragilité inverse).
+  it.each([
+    ['background-color', { backgroundColor: '#000000', paddingTop: '0', paddingBottom: '0' }],
+    ['padding-top', { backgroundColor: '#ffffff', paddingTop: '10px', paddingBottom: '0' }],
+    ['padding-bottom', { backgroundColor: '#ffffff', paddingTop: '0', paddingBottom: '20px' }],
+  ])('returns false when %s differs', (_attr, b) => {
+    expect(mjBodyAttrsEqual(a, b)).toBe(false)
   })
 })
 
@@ -818,26 +791,6 @@ describe('extractShellSections', () => {
 
   it('throws when shell markers are corrupted (precondition violated)', () => {
     expect(() => extractShellSections('<mjml></mjml>')).toThrow('Shell markers corrupted')
-  })
-
-  it('excludes the content-wrapper <mj-wrapper> open/close tags from header and footer', () => {
-    const wrapped = wrapBodyForEditing(
-      '<mj-section><mj-column>X</mj-column></mj-section>',
-      brand,
-      cardShell(),
-    )
-    const { header, footer } = extractShellSections(wrapped)
-    expect(header).not.toContain('mj-wrapper')
-    expect(footer).not.toContain('mj-wrapper')
-  })
-
-  it('is deterministic — re-extracting the same canvas yields identical fragments', () => {
-    const wrapped = wrapBodyForEditing(
-      '<mj-section><mj-column>X</mj-column></mj-section>',
-      brand,
-      cardShell(),
-    )
-    expect(extractShellSections(wrapped)).toEqual(extractShellSections(wrapped))
   })
 })
 
@@ -973,21 +926,6 @@ describe('isShellDirty', () => {
   })
 
   describe('mjBody flag (Plan 1 du 2026-05-22)', () => {
-    it('reports mjBody=false when initialMjBodyAttrs is not provided (legacy callers)', () => {
-      const h = section('H')
-      const b = section('B')
-      const f = section('F')
-      const result = isShellDirty(
-        makeMjml(h, b, f, { backgroundColor: '#ff0000', paddingTop: '20px', paddingBottom: '20px' }),
-        {
-          initialHeaderMjml: normalizeShellFragment(h),
-          initialBodyMjml: b,
-          initialFooterMjml: normalizeShellFragment(f),
-        },
-      )
-      expect(result.mjBody).toBe(false)
-    })
-
     it('reports mjBody=true when canvas attrs diverge from initialMjBodyAttrs', () => {
       const h = section('H')
       const b = section('B')

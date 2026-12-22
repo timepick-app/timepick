@@ -42,16 +42,6 @@ async function readyConfirmButton() {
   return button
 }
 
-// Mock du composant Button
-vi.mock('@/components/ui/button', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/components/ui/button')>()),
-  Button: ({ children, onClick, disabled, variant }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; variant?: string }) => (
-    <button onClick={onClick} disabled={disabled} data-variant={variant}>
-      {children}
-    </button>
-  ),
-}))
-
 // Mock de lucide-react
 vi.mock('lucide-react', () => ({
   AlertTriangle: ({ className }: { className?: string }) => <span data-testid="alert-triangle" className={className} />,
@@ -225,27 +215,6 @@ describe('EventDeleteDialog', () => {
    * Test: La gestion des erreurs est déléguée au hook useDeleteEvent
    * Le composant appelle onConfirm avec le bon eventId
    */
-  it('should call onConfirm with correct eventId', async () => {
-    const user = userEvent.setup()
-
-    render(
-      <EventDeleteDialog
-        event={mockEvent}
-        open={true}
-        onOpenChange={mockOnOpenChange}
-        onConfirm={mockOnConfirm}
-        isDeleting={false}
-      />
-    )
-
-    await user.click(await readyConfirmButton())
-
-    // onConfirm doit être appelé avec l'ID de l'événement
-    await waitFor(() => {
-      expect(mockOnConfirm).toHaveBeenCalledWith('event-123')
-    })
-  })
-
   /**
    * Test: event=null ne casse pas le composant
    */
@@ -262,31 +231,6 @@ describe('EventDeleteDialog', () => {
 
     // Le composant doit s'afficher même sans événement
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
-  })
-
-  /**
-   * Test: Variantes de boutons correctes
-   * Le bouton Supprimer utilise variant="outline" avec styling rouge personnalisé
-   */
-  it('should have correct button variants', () => {
-    render(
-      <EventDeleteDialog
-        event={mockEvent}
-        open={true}
-        onOpenChange={mockOnOpenChange}
-        onConfirm={mockOnConfirm}
-        isDeleting={false}
-      />
-    )
-
-    const buttons = screen.getAllByRole('button')
-    const cancelButton = buttons.find(btn => btn.textContent === 'Fermer')
-    const deleteButton = buttons.find(btn => btn.textContent === 'Supprimer')
-
-    // Le bouton « Fermer » est en variant="outline" et le bouton Supprimer en "outline-destructive"
-    // (commit c9afcb8 — soften aggressive destructive buttons)
-    expect(cancelButton).toBeInTheDocument()
-    expect(deleteButton?.dataset.variant).toBe('outline-destructive')
   })
 
   /**

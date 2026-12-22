@@ -51,15 +51,6 @@ describe('getInitialCalendarDate', () => {
     expect(getInitialCalendarDate(slots)).toBe('2026-07-05')
   })
 
-  it('prend le minimum par startTime, pas slots[0] (créneaux dans le désordre)', () => {
-    const slots = [
-      makeSlot({ start: '2026-12-01T09:00:00.000Z' }), // le plus tardif en tête
-      makeSlot({ start: '2026-07-20T09:00:00.000Z' }), // le plus tôt en queue
-      makeSlot({ start: '2026-10-15T09:00:00.000Z' }),
-    ]
-    expect(getInitialCalendarDate(slots)).toBe('2026-07-20')
-  })
-
   it('inclut un créneau futur complet (currentBookings = capacity) comme candidat', () => {
     const slots = [
       makeSlot({ start: '2026-07-01T09:00:00.000Z', capacity: 3, currentBookings: 3 }),

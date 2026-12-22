@@ -46,16 +46,6 @@ describe('EventForm', () => {
     expect(screen.queryByText('Publié')).not.toBeInTheDocument()
   })
 
-  it('should NOT have onCancel prop - Story 18.6', () => {
-    // This test verifies the interface change
-    // onCancel has been removed - buttons are handled by parent
-    const onFormChange = vi.fn()
-    render(<EventForm {...defaultProps} onFormChange={onFormChange} />)
-
-    // Should NOT have an Annuler button inside the form
-    expect(screen.queryByRole('button', { name: /Annuler/i })).not.toBeInTheDocument()
-  })
-
   it('should render Date ouverture toggle (OFF by default)', () => {
     render(<EventForm {...defaultProps} />)
 
@@ -85,24 +75,6 @@ describe('EventForm', () => {
   // ==========================================
   // Ref-based submission tests (Story 18.6)
   // ==========================================
-
-  it('should expose validate method via ref', async () => {
-    const ref = { current: null as EventFormRef | null }
-    render(<EventForm ref={ref} {...defaultProps} />)
-
-    // Without name, should return false
-    let isValid: boolean | undefined
-    act(() => {
-      isValid = ref.current?.validate()
-    })
-
-    expect(isValid).toBe(false)
-
-    // Should show error message after state update
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/nom de l'événement est requis/i)
-    })
-  })
 
   it('should expose submit method via ref', async () => {
     const user = userEvent.setup()
@@ -152,25 +124,6 @@ describe('EventForm', () => {
     })
   })
 
-  it('should NOT include isPublished in form data - Story 18.6', async () => {
-    const user = userEvent.setup()
-    const ref = { current: null as EventFormRef | null }
-
-    render(<EventForm ref={ref} {...defaultProps} />)
-
-    // Type name
-    await user.type(screen.getByLabelText(/Nom/i), 'Test Event')
-
-    const data = ref.current?.submit()
-    // isPublished should NOT be in the data
-    expect(data).not.toHaveProperty('isPublished')
-    expect(data).toEqual({
-      name: 'Test Event',
-      description: '',
-      opensAt: null
-    })
-  })
-
   // ==========================================
   // onFormChange callback tests
   // ==========================================
@@ -194,16 +147,6 @@ describe('EventForm', () => {
   // Disabled state tests
   // ==========================================
 
-  it('should NOT have disabled prop - Story 18.x unified banner', () => {
-    // The disabled prop has been removed - form is always editable after creation
-    // Use isSubmitting for loading states only
-    render(<EventForm {...defaultProps} />)
-
-    // Fields should be enabled by default
-    expect(screen.getByLabelText(/Nom/i)).not.toBeDisabled()
-    expect(screen.getByLabelText(/Description/i)).not.toBeDisabled()
-  })
-
   it('should disable all fields when isSubmitting is true', () => {
     render(<EventForm {...defaultProps} isSubmitting={true} />)
 
@@ -223,10 +166,13 @@ describe('EventForm', () => {
     // Initially no error
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
-    // Call validate within act
+    // Call validate within act : sans nom, retourne false
+    let isValid: boolean | undefined
     act(() => {
-      ref.current?.validate()
+      isValid = ref.current?.validate()
     })
+
+    expect(isValid).toBe(false)
 
     // Wait for state update
     await waitFor(() => {

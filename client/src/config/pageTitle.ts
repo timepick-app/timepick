@@ -24,6 +24,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/admin/events': 'Événements',
   '/admin/users': 'Membres',
   '/admin/heures': 'Heures réalisées',
+  '/admin/feedback': 'Retours',
   '/admin/settings': 'Paramètres',
   '/admin/profile': 'Profil',
   // Espace membre (Story 1.3)

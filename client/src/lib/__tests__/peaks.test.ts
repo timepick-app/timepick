@@ -1,12 +1,8 @@
 import { beforeEach, describe, it, expect } from 'vitest'
 import { setOrgTimezone } from '../orgTime'
 import {
-  GRANULARITY_LABELS,
-  pickAutoGranularity,
-  bucketize,
   findPeak,
   granularityForSpan,
-  pickAutoPreset,
   presetWindow,
   bucketizeRange,
   eventExtent,
@@ -29,110 +25,6 @@ const DAY = 86_400_000
 // Europe/Paris, America/Toronto quand le test le dit.
 beforeEach(() => {
   setOrgTimezone('Europe/Paris')
-})
-
-// Instants de référence (UTC) — l'été, Paris est en CEST (+2).
-const JUN12_1430_PARIS = Date.UTC(2026, 5, 12, 12, 30, 0) // 2026-06-12T12:30:00Z → 14:30 Paris
-const JAN1 = Date.UTC(2026, 0, 1, 0, 0, 0)
-const APR1 = Date.UTC(2026, 3, 1, 0, 0, 0) // 90 j après le 1er janv.
-const JAN31 = Date.UTC(2026, 0, 31, 0, 0, 0) // 30 j après le 1er janv.
-const OCT1 = Date.UTC(2026, 9, 1, 0, 0, 0) // ~273 j après le 1er janv.
-
-describe('GRANULARITY_LABELS', () => {
-  it('expose les libellés FR attendus', () => {
-    expect(GRANULARITY_LABELS).toEqual({
-      tenmin: '10 min',
-      month: 'Mois',
-      week: 'Semaine',
-      day: 'Jour',
-      hour: 'Heure',
-    })
-  })
-})
-
-describe('pickAutoGranularity', () => {
-  it('vide → jour', () => {
-    expect(pickAutoGranularity([])).toBe('day')
-  })
-
-  it('amplitude < 2 j → heure (cas 9 h)', () => {
-    const ts = [Date.UTC(2026, 5, 12, 12, 0, 0), Date.UTC(2026, 5, 12, 21, 0, 0)] // 14 h→23 h Paris
-    expect(pickAutoGranularity(ts)).toBe('hour')
-  })
-
-  it('amplitude ~30 j → jour', () => {
-    expect(pickAutoGranularity([JAN1, JAN31])).toBe('day')
-  })
-
-  it('amplitude ~90 j → semaine (le quotidien dépasserait 90 barres)', () => {
-    expect(bucketize([JAN1, APR1], 'day').length).toBeGreaterThan(90)
-    expect(pickAutoGranularity([JAN1, APR1])).toBe('week')
-  })
-
-  it('amplitude > 180 j → mois', () => {
-    expect(pickAutoGranularity([JAN1, OCT1])).toBe('month')
-  })
-
-  it('garde-fou densité : ~100 j passe du jour à la semaine', () => {
-    const ts = [JAN1, JAN1 + 100 * DAY]
-    // Le choix de base (jour) produirait > 90 barres → cran plus grossier.
-    expect(bucketize(ts, 'day').length).toBeGreaterThan(90)
-    expect(pickAutoGranularity(ts)).toBe('week')
-  })
-})
-
-describe('bucketize', () => {
-  it('vide → tableau vide', () => {
-    expect(bucketize([], 'day')).toEqual([])
-  })
-
-  it('gap-fill : insère des buckets à 0 entre deux instants espacés', () => {
-    const buckets = bucketize([JAN1, JAN1 + 3 * DAY], 'day')
-    expect(buckets.map(b => b.count)).toEqual([1, 0, 0, 1])
-  })
-
-  it('ordonne les buckets ascendant par clé', () => {
-    // Entrée non triée volontairement.
-    const buckets = bucketize([JAN1 + 3 * DAY, JAN1], 'day')
-    const keys = buckets.map(b => b.key)
-    expect([...keys]).toEqual([...keys].sort((a, b) => a - b))
-  })
-
-  it('cumulative : monotone non décroissant et final = nombre total de timestamps', () => {
-    const ts = [JAN1, JAN1 + DAY, JAN1 + DAY, JAN1 + 5 * DAY, JAN1 + 5 * DAY, JAN1 + 5 * DAY]
-    const buckets = bucketize(ts, 'day')
-    const cumulative = buckets.map(b => b.cumulative)
-    expect(cumulative).toEqual([...cumulative].sort((a, b) => a - b))
-    expect(cumulative[cumulative.length - 1]).toBe(ts.length)
-  })
-
-  it('un instant UTC est (été) tombe dans le bucket heure Paris attendu (14:00)', () => {
-    const buckets = bucketize([JUN12_1430_PARIS], 'hour')
-    expect(buckets).toHaveLength(1)
-    expect(buckets[0].key).toBe(Date.UTC(2026, 5, 12, 14))
-    expect(buckets[0].label).toMatch(/14:00/)
-  })
-
-  it('semaine : ancre chaque bucket au lundi local', () => {
-    // 2026-06-12 est un vendredi → lundi = 2026-06-08.
-    const buckets = bucketize([Date.UTC(2026, 5, 12, 10, 0, 0)], 'week')
-    expect(buckets[0].key).toBe(Date.UTC(2026, 5, 8))
-    expect(buckets[0].label).toMatch(/8\s+juin/)
-    expect(buckets[0].fullLabel).toMatch(/semaine du 8\s+juin/)
-  })
-
-  it('jour : libellé court « ven. 12 » et complet « vendredi 12 juin » (jour de l’organisation)', () => {
-    // 2026-06-12T22:30Z = samedi 13 juin 00h30 à Paris : le jour est celui de l'organisation.
-    const buckets = bucketize([Date.UTC(2026, 5, 12, 10), Date.UTC(2026, 5, 12, 22, 30)], 'day')
-    expect(buckets.map(b => b.label)).toEqual(['ven. 12', 'sam. 13'])
-    expect(buckets[0].fullLabel).toBe('vendredi 12 juin')
-  })
-
-  it('mois : gap-fill à travers un changement de mois', () => {
-    const buckets = bucketize([Date.UTC(2026, 5, 15), Date.UTC(2026, 7, 20)], 'month')
-    expect(buckets.map(b => b.count)).toEqual([1, 0, 1]) // juin, juillet, août
-    expect(buckets[0].fullLabel).toMatch(/juin\s+2026/)
-  })
 })
 
 describe('findPeak', () => {
@@ -175,24 +67,6 @@ describe('granularityForSpan', () => {
     expect(granularityForSpan(31 * DAY)).toBe('day')
     expect(granularityForSpan(60 * DAY)).toBe('week')
     expect(granularityForSpan(500 * DAY)).toBe('month')
-  })
-})
-
-describe('pickAutoPreset', () => {
-  const extent: Extent = { from: Date.UTC(2026, 5, 1), to: Date.UTC(2026, 6, 31) }
-
-  it('amplitude 9h → day', () => {
-    const ts = [Date.UTC(2026, 5, 12, 9, 0), Date.UTC(2026, 5, 12, 18, 0)] // 9 h d'écart
-    expect(pickAutoPreset(extent, ts)).toBe('day')
-  })
-
-  it('amplitude 3j → week', () => {
-    const ts = [Date.UTC(2026, 5, 12, 9, 0), Date.UTC(2026, 5, 15, 9, 0)] // 3 j
-    expect(pickAutoPreset(extent, ts)).toBe('week')
-  })
-
-  it('vide → all', () => {
-    expect(pickAutoPreset(extent, [])).toBe('all')
   })
 })
 
@@ -311,7 +185,8 @@ describe('toNaiveLocal', () => {
     expect(toNaiveLocal(instant)).toBe(Date.UTC(2026, 5, 22, 4, 30))
     setOrgTimezone('America/Toronto')
     expect(toNaiveLocal(instant)).toBe(Date.UTC(2026, 5, 21, 22, 30))
-    expect(bucketize([instant], 'day')[0].key).toBe(Date.UTC(2026, 5, 21))
+    const dayStart = Date.UTC(2026, 5, 21)
+    expect(bucketizeRange([toNaiveLocal(instant)], dayStart, dayStart + DAY, 'day')[0].key).toBe(dayStart)
   })
 })
 

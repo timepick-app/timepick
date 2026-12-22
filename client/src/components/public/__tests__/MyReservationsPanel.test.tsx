@@ -81,37 +81,6 @@ describe('MyReservationsPanel — soft-delete', () => {
 })
 
 describe('MyReservationsPanel — variante compact (Story 1.6 / C1)', () => {
-  it('rend une ligne condensée + bouton « Annuler » inline par réservation', () => {
-    const onCancel = vi.fn()
-    render(
-      <MyReservationsPanel
-        variant="compact"
-        reservations={[activeBooking]}
-        onCancel={onCancel}
-      />,
-    )
-
-    const compact = screen.getByTestId('my-reservations-panel-compact')
-    expect(compact).toBeInTheDocument()
-    // 1 ligne/réservation
-    expect(screen.getByTestId('reservation-compact-slot-active')).toBeInTheDocument()
-    // Bouton « Annuler » inline
-    const cancelBtn = screen.getByTestId('reservation-cancel-slot-active')
-    expect(cancelBtn).toBeInTheDocument()
-  })
-
-  it('affiche le récap « N créneau(x) · Xh »', () => {
-    // activeBooking = 12:00→14:00 = 120 min = 2h
-    render(
-      <MyReservationsPanel
-        variant="compact"
-        reservations={[activeBooking]}
-        onCancel={vi.fn()}
-      />,
-    )
-    expect(screen.getByText(/1 créneau · 2h/)).toBeInTheDocument()
-  })
-
   it('le bouton « Annuler » appelle onCancel(slotId)', async () => {
     const userEvent = (await import('@testing-library/user-event')).default
     const onCancel = vi.fn()

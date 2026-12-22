@@ -170,24 +170,17 @@ describe('Organization Settings API', () => {
       expect(stored.rowCount).toBe(0)
     })
 
-    it('trim le nom', async () => {
+    it.each([
+      ['  Mon Club  ', 'Mon Club'],
+      ['   ', '']
+    ])('trim le nom (%j → %j)', async (input, expected) => {
       const res = await request(testServer())
         .put('/api/admin/settings/organization')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ name: '  Mon Club  ' })
+        .send({ name: input })
 
       expect(res.status).toBe(200)
-      expect(res.body.data.name).toBe('Mon Club')
-    })
-
-    it('un nom composé uniquement d’espaces devient un nom vide après trim', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/settings/organization')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ name: '   ' })
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.name).toBe('')
+      expect(res.body.data.name).toBe(expected)
     })
 
     it('accepte un nom vide et enregistre la description : identité non affichée, pas non enregistrable', async () => {

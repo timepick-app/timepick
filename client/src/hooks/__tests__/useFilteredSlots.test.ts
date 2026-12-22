@@ -61,15 +61,6 @@ describe('useFilteredSlots', () => {
     createMockSlot('slot-evening-partial', 20, 10, 3),   // Soir, partiel
   ]
 
-  describe('DEFAULT_FILTERS', () => {
-    it('should have default values that show all slots', () => {
-      expect(DEFAULT_FILTERS.timeOfDay).toEqual([])
-      expect(DEFAULT_FILTERS.availability).toBe('all')
-      expect(DEFAULT_FILTERS.minDuration).toBeUndefined()
-      expect(DEFAULT_FILTERS.maxDuration).toBeUndefined()
-    })
-  })
-
   describe('No filters (default)', () => {
     it('should return all slots when no filters are applied', () => {
       const { result } = renderHook(() => useFilteredSlots(slots, DEFAULT_FILTERS))
@@ -80,40 +71,20 @@ describe('useFilteredSlots', () => {
   })
 
   describe('Time of day filter (AC2)', () => {
-    it('should filter slots to morning only (6h-12h)', () => {
+    it.each([
+      ['morning', '6h-12h', ['slot-morning-avail', 'slot-morning-partial']],
+      ['afternoon', '12h-18h', ['slot-afternoon-avail', 'slot-afternoon-full']],
+      ['evening', '18h-24h', ['slot-evening-avail', 'slot-evening-partial']],
+    ] as const)('should filter slots to %s only (%s)', (period, _range, expectedIds) => {
       const filters: SlotFilters = {
         ...DEFAULT_FILTERS,
-        timeOfDay: ['morning'],
+        timeOfDay: [period],
       }
 
       const { result } = renderHook(() => useFilteredSlots(slots, filters))
 
       expect(result.current).toHaveLength(2)
-      expect(result.current.map(s => s.id)).toEqual(['slot-morning-avail', 'slot-morning-partial'])
-    })
-
-    it('should filter slots to afternoon only (12h-18h)', () => {
-      const filters: SlotFilters = {
-        ...DEFAULT_FILTERS,
-        timeOfDay: ['afternoon'],
-      }
-
-      const { result } = renderHook(() => useFilteredSlots(slots, filters))
-
-      expect(result.current).toHaveLength(2)
-      expect(result.current.map(s => s.id)).toEqual(['slot-afternoon-avail', 'slot-afternoon-full'])
-    })
-
-    it('should filter slots to evening only (18h-24h)', () => {
-      const filters: SlotFilters = {
-        ...DEFAULT_FILTERS,
-        timeOfDay: ['evening'],
-      }
-
-      const { result } = renderHook(() => useFilteredSlots(slots, filters))
-
-      expect(result.current).toHaveLength(2)
-      expect(result.current.map(s => s.id)).toEqual(['slot-evening-avail', 'slot-evening-partial'])
+      expect(result.current.map(s => s.id)).toEqual(expectedIds)
     })
 
     it('should allow multiple time periods (morning + afternoon)', () => {
@@ -190,17 +161,6 @@ describe('useFilteredSlots', () => {
         'slot-morning-partial',
         'slot-evening-partial',
       ])
-    })
-
-    it('should show all slots when availability is "all"', () => {
-      const filters: SlotFilters = {
-        ...DEFAULT_FILTERS,
-        availability: 'all',
-      }
-
-      const { result } = renderHook(() => useFilteredSlots(slots, filters))
-
-      expect(result.current).toHaveLength(6)
     })
   })
 

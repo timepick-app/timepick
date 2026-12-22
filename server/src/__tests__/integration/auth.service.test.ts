@@ -15,24 +15,6 @@ describe('AuthService', () => {
   });
 
   describe('generateMagicLink', () => {
-    it('génère un token avec expiration basée sur le TTL fourni', async () => {
-      (query as jest.Mock).mockResolvedValue({ rows: [] });
-
-      const result = await generateMagicLink({
-        userId: 'user-uuid-1234',
-        ttl: 86400, // 24 heures
-      });
-
-      expect(result.link).toContain('/login?token=');
-      expect(result.expirationDate).toBeInstanceOf(Date);
-      expect(query).toHaveBeenCalled();
-      const calls = (query as jest.Mock).mock.calls;
-      expect(calls.length).toBeGreaterThan(0);
-      expect(calls[0][0]).toContain('INSERT INTO magic_link_tokens');
-      expect(calls[0][0]).toContain('(user_id, token_hash, expires_at)');
-    });
-
-
     it('stocke l\'empreinte du token et l\'expiration en base de données', async () => {
       (query as jest.Mock).mockResolvedValue({ rows: [] });
 

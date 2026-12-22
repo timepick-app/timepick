@@ -116,13 +116,6 @@ export class MalformedSystemTemplateError extends Error {
   }
 }
 
-export class InvitationCompositionError extends Error {
-  constructor() {
-    super('composeSystemTemplate must not be called with templateKey === "invitation"')
-    this.name = 'InvitationCompositionError'
-  }
-}
-
 // --- Skeletons (canonical — mirrors migration 031 ; salutation intégrée dans la zone intro) ---
 
 interface SystemTemplateSkeleton {

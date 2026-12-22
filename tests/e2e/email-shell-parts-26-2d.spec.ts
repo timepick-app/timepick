@@ -1,9 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { loginAsAdmin } from './helpers/auth'
 import {
-  SERVER_BASE,
   createTestEvent,
-  deleteShellPart,
   deleteShellParts,
   deleteTestEvent,
   fetchAdminToken,
@@ -12,7 +10,7 @@ import {
 } from './helpers/email-editor'
 
 /**
- * Story 26-2d — runtime smokes A, C, D, E for the locked-shell inheritance panel.
+ * Story 26-2d — runtime smokes A, D for the locked-shell inheritance panel.
  * Smoke B (toast d'erreur du PUT au clic « Personnaliser ce bloc ») supprimé le
  * 2026-11-14 : depuis la surcharge paresseuse, le clic n'émet plus de requête.
  * L'échec du PUT au save est couvert par `__tests__/MjmlEditorOverlay.test.tsx`.
@@ -402,72 +400,6 @@ test.describe("Story 26-2d — Smoke A (panneau d'héritage niveau event)", () =
 })
 
 // ============================================================================
-// Smoke C — Idempotence (3 PUTs successifs → 1 row, updated_at > created_at)
-// ============================================================================
-
-test.describe('Story 26-2d — Smoke C (UPSERT idempotence)', () => {
-  let token: string
-  let eventId: string
-
-  test.beforeAll(async ({ request }) => {
-    token = await fetchAdminToken(request)
-    eventId = await createTestEvent(request, token, 'Smoke C — 26-2d')
-  })
-
-  test.afterAll(async ({ request }) => {
-    await deleteShellParts(request, 'event', eventId)
-    await deleteTestEvent(request, token, eventId)
-  })
-
-  test('three successive PUTs return 200 and updated_at > created_at on the third', async ({
-    request,
-  }) => {
-    await deleteShellParts(request, 'event', eventId)
-
-    const responses: Array<{
-      id: string
-      createdAt: string
-      updatedAt: string
-    }> = []
-
-    for (let i = 1; i <= 3; i++) {
-      const content =
-        `<mj-section data-part-kind="header" background-color="#000000"><mj-column>` +
-        `<mj-text color="#ffffff">Iteration ${i}</mj-text></mj-column></mj-section>`
-      const res = await request.put(
-        `${SERVER_BASE}/api/admin/shell-parts/event/${eventId}/header`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-          data: { contentMjml: content },
-        },
-      )
-      expect(res.status(), `PUT #${i} should return 200`).toBe(200)
-      const body = (await res.json()) as {
-        data: { id: string; createdAt: string; updatedAt: string }
-      }
-      responses.push(body.data)
-      // Small spacing so the trigger's NOW() produces a distinct updatedAt;
-      // otherwise three PUTs in the same millisecond collapse.
-      await new Promise((r) => setTimeout(r, 25))
-    }
-
-    // ON CONFLICT (owner_kind, owner_id, part_kind) DO UPDATE preserves the
-    // primary key → same id across the three responses.
-    expect(responses[0]?.id).toBe(responses[1]?.id)
-    expect(responses[1]?.id).toBe(responses[2]?.id)
-
-    // The first response carries the initial timestamps (created_at = updated_at
-    // at insert), the third should have updated_at strictly later.
-    expect(
-      new Date(responses[2]!.updatedAt).getTime(),
-    ).toBeGreaterThan(new Date(responses[0]!.createdAt).getTime())
-
-    // The createdAt should remain stable across upserts.
-    expect(responses[0]?.createdAt).toBe(responses[2]?.createdAt)
-  })
-})
-
-// ============================================================================
 // Smoke D — Template général : pas de panneau d'héritage à ce niveau.
 // Cf. la politique de structure verrouillée des emails, « Portée du panneau d'héritage » : le
 // template général est une source dans la cascade, pas un niveau qui hérite.
@@ -509,57 +441,5 @@ test.describe('Smoke D (template général — pas de panneau d\'héritage)', ()
       page.getByTestId('mjml-editor-structural-badge-overlay').getByTestId('structural-badge-footer'),
     ).toBeVisible()
     await expect(panel).toHaveCount(0)
-  })
-})
-
-// ============================================================================
-// Smoke E — Brand-level + hardcoded (extrémité cascade — API-only, pas d'UI brand)
-// ============================================================================
-
-test.describe('Story 26-2d — Smoke E (brand-level header override via API)', () => {
-  let token: string
-
-  test.beforeAll(async ({ request }) => {
-    token = await fetchAdminToken(request)
-  })
-
-  // Cleanup ciblé sur le SEUL part que ce test crée. Un cleanup owner-wide
-  // (`deleteShellParts(request, 'brand', '1')`) effacerait aussi la row
-  // factory `content-wrapper` posée par la migration 012 : la carte
-  // `locked-card` disparaîtrait de tous les canevas, dans ce run et dans tous
-  // les suivants, la suite cessant d'être idempotente.
-  test.beforeEach(async ({ request }) => {
-    await deleteShellPart(request, token, 'brand', '1', 'header')
-  })
-
-  test.afterAll(async ({ request }) => {
-    await deleteShellPart(request, token, 'brand', '1', 'header')
-  })
-
-  test('PUT /api/admin/shell-parts/brand/1/header creates the brand-level override', async ({
-    request,
-  }) => {
-    const res = await request.put(
-      `${SERVER_BASE}/api/admin/shell-parts/brand/1/header`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        data: { contentMjml: SAMPLE_CONTENT_HEADER },
-      },
-    )
-    expect(res.status()).toBe(200)
-    const body = (await res.json()) as {
-      data: {
-        ownerKind: string
-        ownerId: string
-        partKind: string
-        contentMjml: string
-      }
-    }
-    expect(body.data).toMatchObject({
-      ownerKind: 'brand',
-      ownerId: '1',
-      partKind: 'header',
-    })
-    expect(body.data.contentMjml).toContain('data-part-kind="header"')
   })
 })

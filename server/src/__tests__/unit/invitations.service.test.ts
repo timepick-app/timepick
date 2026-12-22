@@ -350,31 +350,6 @@ describe('invitationsService', () => {
         .rejects.toMatchObject({ statusCode: 409, code: 'INVITATIONS_NOT_SENDABLE' })
     })
 
-    it('[P1] appelle calculateInvitationTTL une seule fois avant la boucle', async () => {
-      setupValidEventMocks()
-      mockQuery.mockResolvedValueOnce({
-        rows: [
-          { id: 'user-1', email: 'user1@example.com', first_name: 'User One' },
-          { id: 'user-2', email: 'user2@example.com', first_name: 'User Two' }
-        ]
-      })
-      mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate, slot_count: '5', upcoming_slot_count: '5' }]
-      }) // validateEventForInvitations
-      mockQuery.mockResolvedValueOnce({
-        rows: [{ end: futureDate }]
-      }) // calculateInvitationTTL event end
-      mockQuery.mockResolvedValue({ rows: [] })
-
-      await invitationsService.sendInvitations(eventId, ['user-1', 'user-2'])
-
-      // validateEventForInvitations called once
-      const validateCalls = mockQuery.mock.calls.filter(call =>
-        call[0].includes('slot_count')
-      )
-      expect(validateCalls.length).toBeGreaterThanOrEqual(1)
-    })
-
     it('[P0] enregistre les invitations en base de données', async () => {
       setupValidEventMocks()
       mockQuery.mockResolvedValueOnce({
@@ -672,28 +647,6 @@ describe('invitationsService', () => {
       expect(sqlCall[0]).toMatch(/clicked_at\s+IS\s+NOT\s+NULL\s+THEN\s+'clicked'/)
       expect(sqlCall[0]).not.toMatch(/i\.status\s*,/)
     })
-
-    it('[P0] clicked_at non nul + status=\'failed\' → \'clicked\' dans le résultat', async () => {
-      mockQuery.mockResolvedValueOnce({ rows: [{ id: 'event-123' }] })
-      mockQuery.mockResolvedValueOnce({
-        rows: [{
-          id: 'inv-1',
-          sent_at: new Date(),
-          clicked_at: new Date(),
-          // Le CASE SQL retourne 'clicked' même si le status brut est 'failed'
-          status: 'clicked',
-          user_id: 'user-1',
-          email: 'u@example.com',
-          first_name: 'U',
-          last_name: null
-        }]
-      })
-
-      const result = await invitationsService.getEventInvitations('event-123')
-
-      expect(result[0].status).toBe('clicked')
-    })
-
   })
 
   describe('getEventUsersInvitationStatus', () => {
@@ -817,29 +770,6 @@ describe('invitationsService', () => {
       expect(clickedIdx).toBeLessThan(failedIdx)
     })
 
-    it('[P0] clicked_at non nul + status=\'failed\' → \'clicked\' (clicked prioritaire)', async () => {
-      mockQuery.mockResolvedValueOnce({ rows: [{ id: 'event-123' }] })
-      mockQuery.mockResolvedValueOnce({
-        rows: [{
-          id: 'user-1',
-          email: 'u@example.com',
-          first_name: 'U',
-          last_name: null,
-          phone: null,
-          role: 'user',
-          selected_at: new Date(),
-          // Le CASE SQL retourne 'clicked' car clicked_at IS NOT NULL
-          invitation_status: 'clicked',
-          sent_at: new Date(),
-          clicked_at: new Date()
-        }]
-      })
-
-      const result = await invitationsService.getEventUsersInvitationStatus('event-123')
-
-      expect(result[0].invitationStatus).toBe('clicked')
-    })
-
     it('[P0] expose sendCount et firstSentAt (created_at) ; sendCount défaut 0 si pending', async () => {
       mockQuery.mockResolvedValueOnce({ rows: [{ id: 'event-123' }] })
       const first = new Date('2026-06-10T09:00:00Z')
@@ -872,7 +802,6 @@ describe('invitationsService', () => {
       expect(sqlCall[0]).toContain('i.send_count')
       expect(sqlCall[0]).toContain('i.created_at')
     })
-
   })
 
   describe('resendInvitation', () => {

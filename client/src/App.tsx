@@ -10,6 +10,7 @@ import Admin from './pages/Admin';
 import EventsListPage from './pages/admin/EventsListPage';
 import { EventEditPage } from './pages/admin/EventEditPage';
 import HoursPage from './pages/admin/HoursPage';
+import FeedbackPage from './pages/admin/FeedbackPage';
 import Users from './pages/Users';
 import Settings from './pages/Settings';
 import Profile from './pages/Profile';
@@ -35,6 +36,8 @@ import { PrototypesView } from './pages/design-system/PrototypesView';
 import { ListDirectionsView } from './pages/design-system/ListDirectionsView';
 import { HoursPrototypeApp } from './pages/design-system/HoursPrototypeApp';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FeedbackHost } from './components/feedback/FeedbackHost';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { useMediaQuery } from './hooks/useMediaQuery';
 
 function App() {
@@ -49,6 +52,7 @@ function App() {
           <ErrorBoundary>
             <AuthProvider>
             <SetupRedirect />
+            <FeedbackHost />
             <Routes>
               {/* Setup Wizard - accessible seulement si needsSetup est true */}
               <Route path="/setup" element={
@@ -58,6 +62,7 @@ function App() {
               {/* Routes d'authentification */}
               <Route path="/login" element={<Login />} />
               <Route path="/emergency-login" element={<EmergencyLogin />} />
+              <Route path="/confidentialite" element={<PrivacyPage />} />
 
               {/* Racine : aiguilleur par rôle — cf. docs/2026-07-26-note-page-racine-identite-organisation.md */}
               <Route path="/" element={<RootRedirect />} />
@@ -71,6 +76,7 @@ function App() {
                 <Route path="/admin/events/:id/edit" element={<EventEditPage />} />
                 <Route path="/admin/users" element={<Users />} />
                 <Route path="/admin/heures" element={<HoursPage />} />
+                <Route path="/admin/feedback" element={<FeedbackPage />} />
                 <Route path="/admin/settings" element={<Settings />} />
                 <Route path="/admin/profile" element={<Profile />} />
               </Route>
@@ -112,12 +118,12 @@ function App() {
             </AuthProvider>
           </ErrorBoundary>
         </BrowserRouter>
-        {/* Au-dessus de 600 px : en bas au centre, hors du titre et des actions d'en-tête de page,
-            à gauche du pied d'un panneau latéral (actions à droite). Sous 600 px, le panneau occupe
-            toute la largeur : en haut, décalé sous l'en-tête collant (69 px) pour laisser
-            « Ouvrir le menu » cliquable. */}
+        {/* Position unique des toasts (R15), jamais surchargée par un appel : en bas à droite
+            au-dessus de 600 px ; un toast peut y couvrir quelques secondes le pied d'un panneau,
+            il ne porte qu'une information qu'on peut manquer. Sous 600 px : en haut, décalé sous
+            l'en-tête collant (69 px) pour laisser « Ouvrir le menu » cliquable. */}
         <Toaster
-          position={isMobile ? 'top-center' : 'bottom-center'}
+          position={isMobile ? 'top-center' : 'bottom-right'}
           mobileOffset={{ top: 80 }}
           richColors
           theme="light"

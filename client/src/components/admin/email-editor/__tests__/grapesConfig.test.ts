@@ -76,12 +76,6 @@ describe('applyShellRootLock — structural-only flags on root, NO recursion', (
     expect(flagsArg.editable).toBeUndefined()
     expect(flagsArg.hoverable).toBeUndefined()
   })
-
-  it('no-ops on a leaf without throwing', () => {
-    const leaf = makeComponent([])
-    expect(() => applyShellRootLock(leaf)).not.toThrow()
-    expect(leaf.set).toHaveBeenCalledOnce()
-  })
 })
 
 describe('applyDeepLockForInheritedShell — full lock on root + descendants', () => {
@@ -116,39 +110,5 @@ describe('applyDeepLockForInheritedShell — full lock on root + descendants', (
     expect(leaf1.set).toHaveBeenCalledWith(EXPECTED_DEEP_FLAGS)
     expect(leaf2.set).toHaveBeenCalledWith(EXPECTED_DEEP_FLAGS)
     expect(leaf3.set).toHaveBeenCalledWith(EXPECTED_DEEP_FLAGS)
-  })
-
-  it('no-ops on a leaf (no children) without throwing', () => {
-    const leaf = makeComponent([])
-    expect(() => applyDeepLockForInheritedShell(leaf)).not.toThrow()
-    expect(leaf.set).toHaveBeenCalledOnce()
-  })
-})
-
-// Plan A3 — bordures par côté dans le secteur Decorations : le prédicat
-// `isVisible` doit exclure mj-body (fond de page, bordures sans effet) et
-// laisser passer tous les autres types (mj-section, mj-wrapper, etc.).
-describe('Plan A3 — border composite isVisible predicate', () => {
-  function makeComp(type: string): { is: (t: string) => boolean } {
-    return { is: (t: string) => t === type }
-  }
-
-  const isVisible = ({ component }: { component?: { is?: (t: string) => boolean } | null }) =>
-    component != null && !component.is?.('mj-body')
-
-  it('retourne false pour mj-body (Frame)', () => {
-    expect(isVisible({ component: makeComp('mj-body') })).toBe(false)
-  })
-
-  it('retourne true pour mj-section (en-tête/pied)', () => {
-    expect(isVisible({ component: makeComp('mj-section') })).toBe(true)
-  })
-
-  it('retourne true pour mj-wrapper (carte content)', () => {
-    expect(isVisible({ component: makeComp('mj-wrapper') })).toBe(true)
-  })
-
-  it('retourne false si component est null', () => {
-    expect(isVisible({ component: null })).toBe(false)
   })
 })

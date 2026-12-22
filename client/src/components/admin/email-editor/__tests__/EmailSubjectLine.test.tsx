@@ -306,20 +306,6 @@ describe('EmailSubjectLine — aperçu mononyme', () => {
     { name: 'user_full_name', label: 'Nom complet', previewValue: 'Alex Dupont' },
   ]
 
-  it("absent quand l'objet ne dépend d'aucun jeton de nom", async () => {
-    const user = userEvent.setup()
-    render(
-      <EmailSubjectLine
-        {...baseProps}
-        variables={NAME_VARIABLES}
-        subject="Invitation - {{event_name}}"
-        onStateChange={vi.fn()}
-      />,
-    )
-    await user.click(screen.getByTestId('email-subject-line'))
-    expect(screen.queryByTestId('email-subject-mononym-preview')).not.toBeInTheDocument()
-  })
-
   it('présent avec {{user_full_name}} : ne montre que le prénom, jamais le nom de famille de démonstration', async () => {
     const user = userEvent.setup()
     render(

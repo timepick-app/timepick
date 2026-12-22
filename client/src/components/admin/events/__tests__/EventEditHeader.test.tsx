@@ -91,16 +91,13 @@ describe('EventEditHeader', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('affiche le chip de statut « Brouillon » quand l\'événement n\'est pas publié', () => {
-    renderHeader({ event: makeEvent({ isPublished: false }) })
-    expect(screen.getByText('Brouillon')).toBeInTheDocument()
-    expect(screen.queryByText('Publié')).not.toBeInTheDocument()
-  })
-
-  it('affiche le chip de statut « Publié » quand l\'événement est publié', () => {
-    renderHeader({ event: makeEvent({ isPublished: true }) })
-    expect(screen.getByText('Publié')).toBeInTheDocument()
-    expect(screen.queryByText('Brouillon')).not.toBeInTheDocument()
+  it.each([
+    ['Brouillon', 'Publié', false],
+    ['Publié', 'Brouillon', true],
+  ])('affiche le chip de statut « %s » (sans « %s ») quand isPublished=%s', (shown, hidden, isPublished) => {
+    renderHeader({ event: makeEvent({ isPublished }) })
+    expect(screen.getByText(shown)).toBeInTheDocument()
+    expect(screen.queryByText(hidden)).not.toBeInTheDocument()
   })
 
   it('délègue les actions : boutons Enregistrer et Publier présents (brouillon)', () => {

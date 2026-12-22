@@ -474,11 +474,6 @@ describe('renderEmail()', () => {
 })
 
 describe('runRenderEmailHealthcheck()', () => {
-  it('resolves when all four templates compile (green path)', async () => {
-    installMocks(freshState())
-    await expect(runRenderEmailHealthcheck()).resolves.toBeUndefined()
-  })
-
   it('reads email_brand_settings exactly once for the whole healthcheck (H1 fix)', async () => {
     installMocks(freshState())
     await runRenderEmailHealthcheck()

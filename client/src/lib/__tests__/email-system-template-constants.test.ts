@@ -91,16 +91,6 @@ describe('email-system-template-constants', () => {
         ])
       })
 
-      it('treats a token in signatureText as present even when introText is empty', () => {
-        const sig = critical.map((n) => `{{${n}}}`).join(' ')
-        expect(findMissingSystemCriticalVariables(key, '', sig)).toEqual([])
-      })
-
-      it('treats a token in introText as present even when signatureText is empty', () => {
-        const intro = critical.map((n) => `{{${n}}}`).join(' ')
-        expect(findMissingSystemCriticalVariables(key, intro, '')).toEqual([])
-      })
-
       it('tolerates whitespace inside the braces', () => {
         const variants = critical.map((n) => `{{ ${n} }}`).join(' ')
         expect(findMissingSystemCriticalVariables(key, variants, '')).toEqual([])

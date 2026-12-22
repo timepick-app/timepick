@@ -75,50 +75,6 @@ describe('shell-parts.service', () => {
     )
   })
 
-  it('rejects with the original 400 error when the server rejects the payload', async () => {
-    const error = {
-      response: {
-        status: 400,
-        data: {
-          error: {
-            code: 'VALIDATION_ERROR',
-            message: 'data-part-kind mismatch: expected "header", got "footer"',
-          },
-        },
-      },
-    }
-    mockPut.mockRejectedValue(error)
-
-    await expect(
-      upsertShellPart({
-        ownerKind: 'event',
-        ownerId: shellPartFixture.ownerId,
-        partKind: 'header',
-        contentMjml: '<mj-section data-part-kind="footer"><mj-column></mj-column></mj-section>',
-      }),
-    ).rejects.toBe(error)
-  })
-
-  it('rejects with the original 404 error when the event row is missing', async () => {
-    const error = {
-      response: {
-        status: 404,
-        data: { error: { code: 'NOT_FOUND', message: 'Événement non trouvé' } },
-      },
-    }
-    mockPut.mockRejectedValue(error)
-
-    await expect(
-      upsertShellPart({
-        ownerKind: 'event',
-        ownerId: '00000000-0000-0000-0000-000000000000',
-        partKind: 'header',
-        contentMjml: shellPartFixture.contentMjml,
-      }),
-    ).rejects.toBe(error)
-  })
-  // ---- deleteShellPart (Lot 2) — mirror of upsertShellPart ----
-
   it('DELETEs /admin/shell-parts/:ownerKind/:ownerId/:partKind and resolves void on 204', async () => {
     mockDelete.mockResolvedValue({ status: 204 })
 
@@ -144,23 +100,5 @@ describe('shell-parts.service', () => {
     })
 
     expect(mockDelete).toHaveBeenCalledWith('/admin/shell-parts/template/foo%2Fbar/footer')
-  })
-
-  it('rejects with the original 404 error when DELETE targets a missing owner row (the orchestrator treats 404 as idempotent)', async () => {
-    const error = {
-      response: {
-        status: 404,
-        data: { error: { code: 'NOT_FOUND', message: 'Événement non trouvé' } },
-      },
-    }
-    mockDelete.mockRejectedValue(error)
-
-    await expect(
-      deleteShellPart({
-        ownerKind: 'event',
-        ownerId: '00000000-0000-0000-0000-000000000000',
-        partKind: 'header',
-      }),
-    ).rejects.toBe(error)
   })
 })

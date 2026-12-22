@@ -4,11 +4,6 @@ import { categoryDotMeta } from '../category-dot.meta'
 import { __categoryDotShapeKeys, categoryColorLabels } from '../category-dot'
 
 describe('categoryDotMeta', () => {
-  it('declares the correct top-level fields', () => {
-    expect(categoryDotMeta.name).toBe('CategoryDot')
-    expect(categoryDotMeta.importPath).toBe('@/components/ui/category-dot')
-  })
-
   it('variants list the series of @timepick/shared, in order (drift guard)', () => {
     expect(categoryDotMeta.variants.map((v) => v.name)).toEqual([...HOUR_TYPE_COLORS])
   })
@@ -26,10 +21,5 @@ describe('categoryDotMeta', () => {
   it('shape axis matches the shape keys (drift guard)', () => {
     const axis = categoryDotMeta.extraAxes?.find((a) => a.name === 'shape')
     expect(axis?.items.map((i) => i.name).sort()).toEqual([...__categoryDotShapeKeys].sort())
-  })
-
-  it('has at least one guideline and one example', () => {
-    expect(categoryDotMeta.guidelines.length).toBeGreaterThan(0)
-    expect(categoryDotMeta.examples.length).toBeGreaterThan(0)
   })
 })

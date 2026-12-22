@@ -96,11 +96,6 @@ describe('UsersDataTable', () => {
     expect(container.textContent).toContain('Aucun membre trouvé')
   })
 
-  it("n'affiche pas le message vide pendant le chargement", () => {
-    const { container } = renderTable({ users: [], isLoading: true })
-    expect(container.textContent).not.toContain('Aucun membre trouvé')
-  })
-
   it('remonte la saisie de recherche via onSearchChange', () => {
     const { props } = renderTable()
     fireEvent.change(
@@ -211,15 +206,13 @@ describe('UsersDataTable', () => {
     expect(screen.queryByText('Aucun membre trouvé')).not.toBeInTheDocument()
   })
 
-  it('T7 - trigger du filtre rôle affiche "Administrateurs" quand role=admin', () => {
+  it.each<['admin' | '', string]>([
+    ['admin', 'Administrateurs'],
+    ['', 'Tous les rôles'],
+  ])('T7 - trigger du filtre rôle affiche la valeur courante (role=%j → "%s")', (role, label) => {
     // Repli jsdom : on vérifie la valeur affichée sans ouvrir le popover Radix
-    renderTable({ role: 'admin' })
-    expect(screen.getByLabelText('Filtrer par rôle')).toHaveTextContent('Administrateurs')
-  })
-
-  it('T7 - trigger du filtre rôle affiche "Tous les rôles" quand role vide', () => {
-    renderTable({ role: '' })
-    expect(screen.getByLabelText('Filtrer par rôle')).toHaveTextContent('Tous les rôles')
+    renderTable({ role })
+    expect(screen.getByLabelText('Filtrer par rôle')).toHaveTextContent(label)
   })
 
   it('T8 - cellule Nom affiche "-" et Réservations "0" pour un user sans nom ni bookingCount', () => {
@@ -247,6 +240,7 @@ describe('UsersDataTable', () => {
     // DataTableContent(skeletonRows=5) génère 5 <tr> dans <tbody>
     const skeletonRows = container.querySelectorAll('tbody tr')
     expect(skeletonRows.length).toBeGreaterThanOrEqual(5)
+    expect(container.textContent).not.toContain('Aucun membre trouvé')
   })
 
   it('T12 - le bouton Effacer la recherche appelle onSearchChange avec chaîne vide', () => {

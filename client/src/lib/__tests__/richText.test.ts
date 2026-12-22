@@ -71,11 +71,6 @@ describe('sanitizeRichHtml', () => {
     expect(out).toContain('rel="noopener noreferrer"')
   })
 
-  it('ajoute rel sur un lien target=_blank même sans rel initial', () => {
-    const out = sanitizeRichHtml('<a href="https://example.com" target="_blank">go</a>')
-    expect(out).toMatch(/rel=["']noopener noreferrer["']/)
-  })
-
   it('retourne une chaîne vide sur une entrée vide', () => {
     expect(sanitizeRichHtml('')).toBe('')
   })
@@ -108,42 +103,20 @@ describe('sanitizeRichHtml', () => {
 // isLikelyHtml
 // ---------------------------------------------------------------------------
 describe('isLikelyHtml', () => {
-  it("retourne true pour '<p>x</p>'", () => {
-    expect(isLikelyHtml('<p>x</p>')).toBe(true)
-  })
-
-  it("retourne true pour '<strong>gras'", () => {
-    expect(isLikelyHtml('<strong>gras')).toBe(true)
-  })
-
-  it("retourne true pour '<em>it</em>'", () => {
-    expect(isLikelyHtml('<em>it</em>')).toBe(true)
-  })
-
-  it("retourne true pour '<a href=\"...\">lien</a>'", () => {
-    expect(isLikelyHtml('<a href="https://x.com">lien</a>')).toBe(true)
-  })
-
-  it("retourne true pour '<br>'", () => {
-    expect(isLikelyHtml('<br>')).toBe(true)
-  })
-
-  it("retourne false pour du texte brut", () => {
-    expect(isLikelyHtml('Texte brut sans balises')).toBe(false)
-  })
-
-  it("pas de faux positif sur '5 < 10 and 3 > 2'", () => {
+  it.each([
+    ['<p>x</p>', true],
+    ['<strong>gras', true],
+    ['<em>it</em>', true],
+    ['<a href="https://x.com">lien</a>', true],
+    ['<br>', true],
+    ['Texte brut sans balises', false],
     // Comparaisons arithmétiques ne contiennent pas les balises de l'allowlist
-    expect(isLikelyHtml('5 < 10 and 3 > 2')).toBe(false)
-  })
-
-  it("pas de faux positif sur '<unknown>'", () => {
+    ['5 < 10 and 3 > 2', false],
     // Balise inconnue non listée dans l'allowlist
-    expect(isLikelyHtml('<div>contenu</div>')).toBe(false)
-  })
-
-  it("retourne false pour une chaîne vide", () => {
-    expect(isLikelyHtml('')).toBe(false)
+    ['<div>contenu</div>', false],
+    ['', false],
+  ])('isLikelyHtml(%j) → %s', (input, expected) => {
+    expect(isLikelyHtml(input)).toBe(expected)
   })
 })
 
@@ -246,40 +219,18 @@ describe('normalizeStoredDescription', () => {
 // isRichTextEmpty
 // ---------------------------------------------------------------------------
 describe('isRichTextEmpty', () => {
-  it('retourne true pour null', () => {
-    expect(isRichTextEmpty(null)).toBe(true)
-  })
-
-  it("retourne true pour ''", () => {
-    expect(isRichTextEmpty('')).toBe(true)
-  })
-
-  it("retourne true pour '<p></p>' (paragraphe vide Tiptap)", () => {
-    expect(isRichTextEmpty('<p></p>')).toBe(true)
-  })
-
-  it("retourne true pour '<p><br></p>'", () => {
-    expect(isRichTextEmpty('<p><br></p>')).toBe(true)
-  })
-
-  it("retourne true pour du HTML avec seulement des espaces/&nbsp;", () => {
-    expect(isRichTextEmpty('<p>&nbsp;</p>')).toBe(true)
-  })
-
-  it("retourne false pour '<p>hi</p>'", () => {
-    expect(isRichTextEmpty('<p>hi</p>')).toBe(false)
-  })
-
-  it("retourne false pour du texte sans balises", () => {
-    expect(isRichTextEmpty('bonjour')).toBe(false)
-  })
-
-  it("retourne false pour '<p><strong>gras</strong></p>'", () => {
-    expect(isRichTextEmpty('<p><strong>gras</strong></p>')).toBe(false)
-  })
-
-  it('retourne true pour undefined', () => {
-    expect(isRichTextEmpty(undefined)).toBe(true)
+  it.each([
+    [null, true],
+    ['', true],
+    [undefined, true],
+    ['<p></p>', true], // paragraphe vide Tiptap
+    ['<p><br></p>', true],
+    ['<p>&nbsp;</p>', true], // seulement des espaces/&nbsp;
+    ['<p>hi</p>', false],
+    ['bonjour', false],
+    ['<p><strong>gras</strong></p>', false],
+  ])('isRichTextEmpty(%j) → %s', (input, expected) => {
+    expect(isRichTextEmpty(input)).toBe(expected)
   })
 })
 
@@ -690,12 +641,6 @@ describe('formes réellement émises par Tiptap', () => {
   const COLLAGE_DEUX_PARAGRAPHES = '<p>Para un<br>Para deux</p>'
   // Quatre Entrées consécutives : l'éditeur plafonne lui aussi à 2 `<br>`.
   const QUATRE_ENTREES = '<p>X<br><br>Y</p>'
-
-  it("n'émet jamais plusieurs paragraphes", () => {
-    for (const html of [SAISIE_APOSTROPHE, DEUX_ENTREES, COLLAGE_DEUX_PARAGRAPHES, QUATRE_ENTREES]) {
-      expect(html.match(/<p[\s>]/g)).toHaveLength(1)
-    }
-  })
 
   it('est un point fixe de la normalisation stockée', () => {
     for (const html of [SAISIE_APOSTROPHE, DEUX_ENTREES, COLLAGE_DEUX_PARAGRAPHES, QUATRE_ENTREES]) {

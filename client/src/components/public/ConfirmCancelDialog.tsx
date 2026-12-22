@@ -66,7 +66,7 @@ export function ConfirmCancelDialog({
           </p>
         </div>
 
-        <AlertDialogFooter className="gap-2 sm:gap-0">
+        <AlertDialogFooter>
           <AlertDialogCancel disabled={isCancelling} data-testid="cancel-dialog-keep-button">
             Non, garder ma réservation
           </AlertDialogCancel>

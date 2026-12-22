@@ -18,9 +18,4 @@ describe('FillDonut', () => {
     expect(screen.getByText('Remplis (6)')).toBeInTheDocument()
     expect(screen.getByText('Vacants (4)')).toBeInTheDocument()
   })
-
-  it('propage data-testid', () => {
-    render(<FillDonut filled={1} vacant={1} data-testid="donut" />)
-    expect(screen.getByTestId('donut')).toBeInTheDocument()
-  })
 })

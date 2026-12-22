@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { LayoutDashboard, CalendarDays, Users, Clock, Settings, ChevronDown } from 'lucide-react'
+import { LayoutDashboard, CalendarDays, Users, Clock, MessagesSquare, Settings, ChevronDown } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
@@ -81,6 +81,8 @@ const adminItems: NavItem[] = [
   { id: 'nav-events', icon: CalendarDays, label: 'Événements', href: '/admin/events' },
   { id: 'nav-users', icon: Users, label: 'Membres', href: '/admin/users' },
   { id: 'nav-hours', icon: Clock, label: 'Heures', href: '/admin/heures' },
+  // Icône distincte de « Envoyer un retour » (menu du profil) : lire les retours n'est pas en envoyer un.
+  { id: 'nav-feedback', icon: MessagesSquare, label: 'Retours', href: '/admin/feedback' },
   {
     id: 'nav-settings',
     icon: Settings,

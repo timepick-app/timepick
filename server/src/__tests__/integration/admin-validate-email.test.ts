@@ -90,7 +90,9 @@ describe('GET /api/admin/users/validate-email', () => {
       expect(res.body.error?.code).toBe('MISSING_EMAIL')
     })
 
-    it('returns 200 with no warning when the domain has MX records', async () => {
+    it('returns 200 with no warning when the domain has MX records (and does not collide with /users/:id)', async () => {
+      // If the route fell through to /users/:id with id="validate-email", we'd
+      // see a 404 user-not-found shape instead of a validation payload.
       mockResolveMx.mockResolvedValueOnce([{ priority: 10, exchange: 'mx.gmail.com' }])
 
       const res = await request(testServer())
@@ -132,20 +134,6 @@ describe('GET /api/admin/users/validate-email', () => {
 
       expect(res.status).toBe(200)
       expect(res.body).toEqual({ valid: true, warning: 'DNS_UNAVAILABLE' })
-    })
-
-    it('does not collide with the /users/:id route (route ordering)', async () => {
-      mockResolveMx.mockResolvedValueOnce([{ priority: 10, exchange: 'mx.example.com' }])
-
-      const res = await request(testServer())
-        .get('/api/admin/users/validate-email')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .query({ email: 'alice@example.com' })
-
-      // If the route fell through to /users/:id with id="validate-email", we'd
-      // see a 404 user-not-found shape instead of a validation payload.
-      expect(res.status).toBe(200)
-      expect(res.body.valid).toBe(true)
     })
   })
 })

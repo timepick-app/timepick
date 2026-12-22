@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { ERROR_CODES } from '@timepick/shared';
+import { recordApiError } from '@/lib/recentErrors';
 
 /**
  * Type générique pour les réponses API standardisées
@@ -60,6 +61,8 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // Retenue pour un signalement de l'utilisateur, avant une éventuelle redirection.
+    recordApiError(error);
     if (error.response?.status === 401) {
       // Pas d'appel à revokeSessionOnServer() ici : un 401 prouve que le serveur a déjà
       // invalidé ce jeton (session révoquée ou expirée) — révoquer de nouveau serait un

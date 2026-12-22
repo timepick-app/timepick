@@ -60,44 +60,75 @@ describe('useAdminSlots Hook', () => {
     queryClient.clear()
   })
 
-  describe('createSlotMutation', () => {
-    it('[P1] devrait invalider les queries public-slots après création', async () => {
-      const mockSlot = {
-        id: 'slot-123',
-        startTime: '2026-03-15T10:00:00Z',
-        endTime: '2026-03-15T11:00:00Z',
-        capacity: 5,
-        currentBookings: 0,
-      }
-
-      mockApiPost.mockResolvedValueOnce({
-        data: { data: mockSlot },
-      })
-
-      // Espionner invalidateQueries
+  describe('invalidation des public-slots', () => {
+    it.each([
+      [
+        'création',
+        async (hook: ReturnType<typeof useAdminSlots>) => {
+          mockApiPost.mockResolvedValueOnce({
+            data: {
+              data: {
+                id: 'slot-123',
+                startTime: '2026-03-15T10:00:00Z',
+                endTime: '2026-03-15T11:00:00Z',
+                capacity: 5,
+                currentBookings: 0,
+              },
+            },
+          })
+          await hook.createSlotAsync({
+            startTime: '2026-03-15T10:00:00Z',
+            endTime: '2026-03-15T11:00:00Z',
+            capacity: 5,
+          })
+        },
+      ],
+      [
+        'mise à jour',
+        async (hook: ReturnType<typeof useAdminSlots>) => {
+          mockApiPut.mockResolvedValueOnce({
+            data: {
+              data: {
+                id: 'slot-123',
+                startTime: '2026-03-15T10:00:00Z',
+                endTime: '2026-03-15T11:30:00Z',
+                capacity: 8,
+                currentBookings: 2,
+              },
+            },
+          })
+          hook.updateSlot('slot-123', { capacity: 8 })
+        },
+      ],
+      [
+        'suppression',
+        async (hook: ReturnType<typeof useAdminSlots>) => {
+          mockApiDelete.mockResolvedValueOnce({
+            data: { data: { cancelled: true, hadReservations: false, notified: 0, failed: 0 } },
+          })
+          await hook.deleteSlotAsync('slot-123')
+        },
+      ],
+    ])('[P1] devrait invalider les queries public-slots après %s', async (_label, mutate) => {
       const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
 
       const { result } = renderHook(() => useAdminSlots(testEventId), { wrapper: createWrapper() })
 
       await act(async () => {
-        await result.current.createSlotAsync({
-          startTime: '2026-03-15T10:00:00Z',
-          endTime: '2026-03-15T11:00:00Z',
-          capacity: 5,
-        })
+        await mutate(result.current)
       })
 
       await waitFor(() => {
         expect(result.current.isCreating).toBe(false)
+        expect(result.current.isUpdating).toBe(false)
+        expect(result.current.isDeleting).toBe(false)
       })
 
-      // Vérifier que invalidateQueries a été appelé avec predicate pour public-slots
       const predicateCalls = invalidateSpy.mock.calls.filter(call =>
         call[0]?.predicate && typeof call[0].predicate === 'function'
       )
 
       expect(predicateCalls.length).toBeGreaterThan(0)
-      // Vérifier que le predicate matche 'public-slots'
       const predicate = getInvalidatePredicate(predicateCalls)
       expect(predicate({ queryKey: ['public-slots', 'any-uuid'] })).toBe(true)
       expect(predicate({ queryKey: ['other-key'] })).toBe(false)
@@ -105,40 +136,6 @@ describe('useAdminSlots Hook', () => {
   })
 
   describe('updateSlotMutation', () => {
-    it('[P1] devrait invalider les queries public-slots après mise à jour', async () => {
-      const mockSlot = {
-        id: 'slot-123',
-        startTime: '2026-03-15T10:00:00Z',
-        endTime: '2026-03-15T11:30:00Z',
-        capacity: 8,
-        currentBookings: 2,
-      }
-
-      mockApiPut.mockResolvedValueOnce({
-        data: { data: mockSlot },
-      })
-
-      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
-
-      const { result } = renderHook(() => useAdminSlots(testEventId), { wrapper: createWrapper() })
-
-      await act(async () => {
-        result.current.updateSlot('slot-123', { capacity: 8 })
-      })
-
-      await waitFor(() => {
-        expect(result.current.isUpdating).toBe(false)
-      })
-
-      // Vérifier predicate invalidation
-      const predicateCalls = invalidateSpy.mock.calls.filter(call =>
-        call[0]?.predicate && typeof call[0].predicate === 'function'
-      )
-
-      expect(predicateCalls.length).toBeGreaterThan(0)
-      const predicate = getInvalidatePredicate(predicateCalls)
-      expect(predicate({ queryKey: ['public-slots', 'any-uuid'] })).toBe(true)
-    })
 
     it('changement de type d’heures : invalide les heures reclassées ; sans type, rien de plus', async () => {
       mockApiPut.mockResolvedValue({ data: { data: { id: 'slot-123' }, notified: 0, failed: 0 } })
@@ -166,32 +163,6 @@ describe('useAdminSlots Hook', () => {
   })
 
   describe('deleteSlotMutation', () => {
-    it('[P1] devrait invalider les queries public-slots après suppression', async () => {
-      mockApiDelete.mockResolvedValueOnce({
-        data: { data: { cancelled: true, hadReservations: false, notified: 0, failed: 0 } },
-      })
-
-      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
-
-      const { result } = renderHook(() => useAdminSlots(testEventId), { wrapper: createWrapper() })
-
-      await act(async () => {
-        await result.current.deleteSlotAsync('slot-123')
-      })
-
-      await waitFor(() => {
-        expect(result.current.isDeleting).toBe(false)
-      })
-
-      // Vérifier predicate invalidation
-      const predicateCalls = invalidateSpy.mock.calls.filter(call =>
-        call[0]?.predicate && typeof call[0].predicate === 'function'
-      )
-
-      expect(predicateCalls.length).toBeGreaterThan(0)
-      const predicate = getInvalidatePredicate(predicateCalls)
-      expect(predicate({ queryKey: ['public-slots', 'any-uuid'] })).toBe(true)
-    })
 
     it('[P0] toast.warning spécifique quand une notification d\'annulation a échoué (failed > 0)', async () => {
       mockApiDelete.mockResolvedValueOnce({
@@ -252,7 +223,7 @@ describe('useAdminSlots Hook', () => {
       act(() => put.resolve({ data: { data: { bookingId: 'b1', isAbsent: true, changed: true } } }))
 
       await waitFor(() =>
-        expect(mockToast.success).toHaveBeenCalledWith('Absence enregistrée pour Alice Bernard', expect.anything()),
+        expect(mockToast.success).toHaveBeenCalledWith('Absence enregistrée pour Alice Bernard'),
       )
       await waitFor(() => expect(result.current.attendancePendingBookingId).toBeNull())
       expect(mockApiPut).toHaveBeenCalledWith('/admin/bookings/b1/attendance', { absent: true })
@@ -269,7 +240,7 @@ describe('useAdminSlots Hook', () => {
       act(() => result.current.setAttendance('b1', false, 'Alice Bernard'))
 
       await waitFor(() =>
-        expect(mockToast.info).toHaveBeenCalledWith('Aucun changement : Alice Bernard était déjà noté présent.', expect.anything()),
+        expect(mockToast.info).toHaveBeenCalledWith('Aucun changement : Alice Bernard était déjà noté présent.'),
       )
       expect(mockToast.success).not.toHaveBeenCalled()
     })
@@ -284,7 +255,7 @@ describe('useAdminSlots Hook', () => {
 
       act(() => result.current.setAttendance('b1', true, 'Alice Bernard'))
 
-      await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith(message, expect.anything()))
+      await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith(message))
       expect(invalidatedKeys(invalidateSpy)).toEqual(expect.arrayContaining([['slots', testEventId]]))
     })
   })

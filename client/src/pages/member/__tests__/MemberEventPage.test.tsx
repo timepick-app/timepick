@@ -132,15 +132,11 @@ describe('MemberEventPage (AC1 / AC3 — garde de rattachement)', () => {
     expect(openHourEntryForm).toHaveBeenCalledWith({ eventId: 'evt-1', day: '2026-05-03' })
   })
 
-  it('membre NON rattaché (uuid différent) → EventNotFound neutre (AC3)', () => {
-    myEventsState.data = [{ ...ATTACHED, uuid: 'autre-uuid' }]
-    renderPage('evt-1')
-    expect(screen.getByText('Événement non trouvé')).toBeInTheDocument()
-    expect(screen.queryByTestId('event-calendar-content')).toBeNull()
-  })
-
-  it('uuid inexistant (liste vide) → EventNotFound neutre — pas de fuite (AC3)', () => {
-    myEventsState.data = []
+  it.each([
+    ['membre NON rattaché (uuid différent) → EventNotFound neutre (AC3)', [{ ...ATTACHED, uuid: 'autre-uuid' }]],
+    ['uuid inexistant (liste vide) → EventNotFound neutre — pas de fuite (AC3)', []],
+  ])('%s', (_label, data) => {
+    myEventsState.data = data
     renderPage('evt-1')
     expect(screen.getByText('Événement non trouvé')).toBeInTheDocument()
     expect(screen.queryByTestId('event-calendar-content')).toBeNull()

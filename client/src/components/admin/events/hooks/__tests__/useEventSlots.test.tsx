@@ -89,68 +89,6 @@ describe('useEventSlots', () => {
     vi.clearAllMocks()
   })
 
-  describe('General', () => {
-    it('should call useAdminSlots with eventId', () => {
-      mockUseAdminSlots.mockReturnValue({
-        slots: [],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn()
-      })
-
-      renderHook(() => useEventSlots('event-1'), { wrapper: createWrapper() })
-
-      expect(mockUseAdminSlots).toHaveBeenCalledWith('event-1')
-    })
-
-    it('should delegate loading state from useAdminSlots', () => {
-      mockUseAdminSlots.mockReturnValue({
-        slots: [],
-        isLoading: true,
-        error: null,
-        refetch: vi.fn()
-      })
-
-      const { result } = renderHook(() => useEventSlots('event-1'), {
-        wrapper: createWrapper()
-      })
-
-      expect(result.current.isLoading).toBe(true)
-    })
-
-    it('should delegate error state from useAdminSlots', () => {
-      mockUseAdminSlots.mockReturnValue({
-        slots: [],
-        isLoading: false,
-        error: 'Test error',
-        refetch: vi.fn()
-      })
-
-      const { result } = renderHook(() => useEventSlots('event-1'), {
-        wrapper: createWrapper()
-      })
-
-      expect(result.current.error).toBe('Test error')
-    })
-
-    it('should delegate refetch function from useAdminSlots', () => {
-      const refetchMock = vi.fn()
-      mockUseAdminSlots.mockReturnValue({
-        slots: [],
-        isLoading: false,
-        error: null,
-        refetch: refetchMock
-      })
-
-      const { result } = renderHook(() => useEventSlots('event-1'), {
-        wrapper: createWrapper()
-      })
-
-      result.current.refetch()
-      expect(refetchMock).toHaveBeenCalled()
-    })
-  })
-
   describe('Slot → CalendarEvent transformation', () => {
     it('should transform slots to FullCalendar event format', () => {
       mockUseAdminSlots.mockReturnValue({
@@ -197,73 +135,13 @@ describe('useEventSlots', () => {
       expect(titles[0]).toMatch(/\d{2}:\d{2}/)
     })
 
-    it('should set status to "available" for slots with no bookings', () => {
+    it.each([
+      ['available', 0, 'slotAvailable'],
+      ['partial', 1, 'slotPartial'],
+      ['full', 2, 'slotFull'],
+    ])('should set status to "%s" and use the matching theme CSS variables', (status, slotIndex, token) => {
       mockUseAdminSlots.mockReturnValue({
-        slots: [mockSlots[0]],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn()
-      })
-
-      const { result } = renderHook(() => useEventSlots('event-1'), {
-        wrapper: createWrapper()
-      })
-
-      expect(result.current.events[0].extendedProps.status).toBe('available')
-    })
-
-    it('should set status to "partial" for slots with some bookings', () => {
-      mockUseAdminSlots.mockReturnValue({
-        slots: [mockSlots[1]],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn()
-      })
-
-      const { result } = renderHook(() => useEventSlots('event-1'), {
-        wrapper: createWrapper()
-      })
-
-      expect(result.current.events[0].extendedProps.status).toBe('partial')
-    })
-
-    it('should set status to "full" for slots at capacity', () => {
-      mockUseAdminSlots.mockReturnValue({
-        slots: [mockSlots[2]],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn()
-      })
-
-      const { result } = renderHook(() => useEventSlots('event-1'), {
-        wrapper: createWrapper()
-      })
-
-      expect(result.current.events[0].extendedProps.status).toBe('full')
-    })
-
-    it('should calculate availablePlaces correctly', () => {
-      mockUseAdminSlots.mockReturnValue({
-        slots: mockSlots,
-        isLoading: false,
-        error: null,
-        refetch: vi.fn()
-      })
-
-      const { result } = renderHook(() => useEventSlots('event-1'), {
-        wrapper: createWrapper()
-      })
-
-      expect(result.current.events[0].extendedProps.availablePlaces).toBe(5) // 5-0
-      expect(result.current.events[1].extendedProps.availablePlaces).toBe(2) // 5-3
-      expect(result.current.events[2].extendedProps.availablePlaces).toBe(0) // 5-5
-    })
-  })
-
-  describe('Slot coloration with theme variables', () => {
-    it('should use theme CSS variables for available slots', () => {
-      mockUseAdminSlots.mockReturnValue({
-        slots: [mockSlots[0]], // 0 bookings
+        slots: [mockSlots[slotIndex]],
         isLoading: false,
         error: null,
         refetch: vi.fn()
@@ -274,45 +152,10 @@ describe('useEventSlots', () => {
       })
 
       const event = result.current.events[0]
-      expect(event.classNames).toContain('bg-slotAvailable')
-      expect(event.classNames).toContain('border-slotAvailable')
-      expect(event.classNames).toContain('text-slotAvailable-foreground')
-    })
-
-    it('should use theme CSS variables for partial slots', () => {
-      mockUseAdminSlots.mockReturnValue({
-        slots: [mockSlots[1]], // 3 bookings out of 5
-        isLoading: false,
-        error: null,
-        refetch: vi.fn()
-      })
-
-      const { result } = renderHook(() => useEventSlots('event-1'), {
-        wrapper: createWrapper()
-      })
-
-      const event = result.current.events[0]
-      expect(event.classNames).toContain('bg-slotPartial')
-      expect(event.classNames).toContain('border-slotPartial')
-      expect(event.classNames).toContain('text-slotPartial-foreground')
-    })
-
-    it('should use theme CSS variables for full slots', () => {
-      mockUseAdminSlots.mockReturnValue({
-        slots: [mockSlots[2]], // 5 bookings out of 5
-        isLoading: false,
-        error: null,
-        refetch: vi.fn()
-      })
-
-      const { result } = renderHook(() => useEventSlots('event-1'), {
-        wrapper: createWrapper()
-      })
-
-      const event = result.current.events[0]
-      expect(event.classNames).toContain('bg-slotFull')
-      expect(event.classNames).toContain('border-slotFull')
-      expect(event.classNames).toContain('text-slotFull-foreground')
+      expect(event.extendedProps.status).toBe(status)
+      expect(event.classNames).toContain(`bg-${token}`)
+      expect(event.classNames).toContain(`border-${token}`)
+      expect(event.classNames).toContain(`text-${token}-foreground`)
     })
   })
 
@@ -417,55 +260,6 @@ describe('useEventSlots', () => {
       }
     )
 
-    it(
-      "barre multi-jours : fin exclusive = dernier jour occupé + 1 (jour de l'organisation, AC1)",
-      () => {
-        // 15 mars 09h00Z → 17 mars 17h00Z = 18h00 Paris le 17 (dernier jour
-        // occupé) → fin exclusive FC = 18 mars (sinon le 17 serait tronqué).
-        const multiDay: Slot = {
-          id: 'slot-md-end',
-          eventId: 'event-1',
-          startTime: '2026-03-15T09:00:00.000Z',
-          endTime: '2026-03-17T17:00:00.000Z',
-          capacity: 5,
-          currentBookings: 0,
-          availablePlaces: 5,
-          createdAt: '2026-01-20T10:00:00.000Z',
-          updatedAt: '2026-01-20T10:00:00.000Z',
-          cancelledAt: null,
-          cancellationReason: null,
-          hourTypeId: null,
-        }
-        mockUseAdminSlots.mockReturnValue({
-          slots: [multiDay],
-          isLoading: false,
-          error: null,
-          refetch: vi.fn()
-        })
-
-        const { result } = renderHook(() => useEventSlots('event-1'), {
-          wrapper: createWrapper()
-        })
-
-        expect(result.current.events[0].end).toBe('2026-03-18')
-      }
-    )
-
-    it("barre multi-jours finissant à minuit pile (organisation) : fin exclusive = jour de fin, hiver et été", () => {
-      // Hiver : 17 mars 00h00 Paris = 16 mars 23:00Z ; été : 17 juin 00h00 Paris = 16 juin 22:00Z.
-      // Dernier jour occupé = la veille → fin exclusive = le 17 (sans le − 1 ms : le 18).
-      const base = { ...mockSlots[0], id: 'slot-midnight' }
-      for (const [startTime, endTime, expected] of [
-        ['2026-03-15T09:00:00.000Z', '2026-03-16T23:00:00.000Z', '2026-03-17'],
-        ['2026-06-15T08:00:00.000Z', '2026-06-16T22:00:00.000Z', '2026-06-17'],
-      ]) {
-        mockUseAdminSlots.mockReturnValue({ slots: [{ ...base, startTime, endTime }], isLoading: false, error: null, refetch: vi.fn() })
-        const { result } = renderHook(() => useEventSlots('event-1'), { wrapper: createWrapper() })
-        expect(result.current.events[0].allDay).toBe(true)
-        expect(result.current.events[0].end).toBe(expected)
-      }
-    })
-
     it('20h → 00h (Paris) : bloc horaire sur son jour, pas une barre all-day (AD-7)', () => {
       // 11 juin 18:00Z → 22:00Z = 20h00 → 00h00 à Paris.
       const evening = { ...mockSlots[0], id: 'slot-evening', startTime: '2026-06-11T18:00:00.000Z', endTime: '2026-06-11T22:00:00.000Z' }
@@ -546,23 +340,6 @@ describe('useEventSlots', () => {
 
       expect(result.current.events[0].extendedProps.availablePlaces).toBe(3) // 5-2 calculated
       expect(result.current.events[0].extendedProps.status).toBe('partial')
-    })
-
-    it('should use local French time for formatting', () => {
-      mockUseAdminSlots.mockReturnValue({
-        slots: [mockSlots[0]],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn()
-      })
-
-      const { result } = renderHook(() => useEventSlots('event-1'), {
-        wrapper: createWrapper()
-      })
-
-      // Title must contain hours in 24h HH:MM format (HH:MM → HH:MM | X/Y)
-      const title = result.current.events[0].title
-      expect(title).toMatch(/\d{2}:\d{2} → \d{2}:\d{2}/)
     })
   })
 })

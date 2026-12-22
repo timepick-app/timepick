@@ -473,19 +473,5 @@ describe('runRenderEmailHealthcheck() — integration (E1.S2)', () => {
       expect(html).toMatch(/padding-top:\s*10px|padding-top="10"/i)
       expect(html).not.toMatch(/padding-top:\s*40px|padding-top="40"/i)
     })
-
-    it('healthcheck stays green when invitation.mj-body is promoted to system templates', async () => {
-      await query(
-        `INSERT INTO shell_parts (owner_kind, owner_id, part_kind, content_mjml)
-         VALUES ('template', 'invitation', 'mj-body', $1)
-         ON CONFLICT (owner_kind, owner_id, part_kind)
-         DO UPDATE SET content_mjml = EXCLUDED.content_mjml`,
-        [`<mj-body background-color="#ffffff" padding-top="40px" padding-bottom="0"></mj-body>`],
-      )
-
-      // Les 3 modèles système consomment le row invitation via promotion γ ;
-      // le pipeline boot ne doit pas crasher sur le MJML composé résultant.
-      await expect(runRenderEmailHealthcheck()).resolves.toBeUndefined()
-    })
   })
 })

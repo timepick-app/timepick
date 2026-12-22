@@ -503,19 +503,6 @@ describe('Slots API - Integration Tests', () => {
       await query(`DELETE FROM users WHERE id = $1`, [user.id])
     })
 
-    it('supprime un créneau vide ; un 2ᵉ DELETE renvoie 404 (ligne absente)', async () => {
-      await request(testServer())
-        .delete(`/api/admin/slots/${slotId}`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .expect(200)
-
-      const res = await request(testServer())
-        .delete(`/api/admin/slots/${slotId}`)
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(404)
-    })
-
     it('retourne 404 pour un ID inexistant', async () => {
       const fakeId = '00000000-0000-0000-0000-000000000000'
       const res = await request(testServer())

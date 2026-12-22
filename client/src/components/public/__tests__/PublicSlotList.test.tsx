@@ -58,27 +58,6 @@ describe('PublicSlotList', () => {
       expect(text).toContain('15 mars')
       expect(text).toContain('16 mars')
     })
-
-    it('porte le data-testid racine', () => {
-      render(<PublicSlotList slots={[makeSlot()]} />)
-      expect(screen.getByTestId('public-slot-list')).toBeInTheDocument()
-    })
-  })
-
-  describe('Description complète (jamais tronquée)', () => {
-    it('affiche la description entière même au-delà de 50 caractères', () => {
-      // L'ancien SlotCard tronquait à 50 caractères ; le composant partagé
-      // SlotAgendaList rend la description complète (break-words).
-      const longDescription =
-        'Atelier de poterie céramique pour débutants et initiés, tout le matériel est fourni sur place.'
-      expect(longDescription.length).toBeGreaterThan(50)
-
-      render(<PublicSlotList slots={[makeSlot({ description: longDescription })]} />)
-
-      // Texte intégral présent — pas d'ellipsis « ... ».
-      expect(screen.getByText(longDescription)).toBeInTheDocument()
-      expect(screen.queryByText(/Atelier de poterie céramique pour débutants et init\.\.\./)).not.toBeInTheDocument()
-    })
   })
 
   describe('Bouton d action membre', () => {

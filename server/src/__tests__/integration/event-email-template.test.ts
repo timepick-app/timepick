@@ -131,15 +131,6 @@ describe('Event Email Template API (E3.S2)', () => {
       expect(res.body.data.eventId).toBe(testEventId)
     })
 
-    it('returns 404 for an unknown but valid UUID', async () => {
-      const res = await request(testServer())
-        .get(`/api/admin/events/${UNKNOWN_BUT_VALID_UUID}/email-template`)
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(404)
-      expect(res.body.error).toMatchObject({ code: 'EVENT_NOT_FOUND' })
-    })
-
     it('returns 400 for an invalid UUID format', async () => {
       const res = await request(testServer())
         .get(`/api/admin/events/not-a-uuid/email-template`)
@@ -147,20 +138,6 @@ describe('Event Email Template API (E3.S2)', () => {
 
       expect(res.status).toBe(400)
       expect(res.body.error).toMatchObject({ code: 'VALIDATION_ERROR' })
-    })
-
-    it('returns 401 without auth', async () => {
-      const res = await request(testServer()).get(
-        `/api/admin/events/${testEventId}/email-template`,
-      )
-      expect(res.status).toBe(401)
-    })
-
-    it('returns 403 with non-admin token', async () => {
-      const res = await request(testServer())
-        .get(`/api/admin/events/${testEventId}/email-template`)
-        .set('Authorization', `Bearer ${userToken}`)
-      expect(res.status).toBe(403)
     })
   })
 
@@ -282,30 +259,6 @@ describe('Event Email Template API (E3.S2)', () => {
       expect(res.status).toBe(400)
       expect(res.body.error).toMatchObject({ code: 'VALIDATION_ERROR' })
     })
-
-    it('returns 401 without auth', async () => {
-      const res = await request(testServer())
-        .patch(`/api/admin/events/${testEventId}/email-template`)
-        .send({ bodyMjml: VALID_MJML_BODY })
-      expect(res.status).toBe(401)
-    })
-
-    it('returns 403 with non-admin token', async () => {
-      const res = await request(testServer())
-        .patch(`/api/admin/events/${testEventId}/email-template`)
-        .set('Authorization', `Bearer ${userToken}`)
-        .send({ bodyMjml: VALID_MJML_BODY })
-      expect(res.status).toBe(403)
-    })
-
-    it('returns 404 for an unknown UUID', async () => {
-      const res = await request(testServer())
-        .patch(`/api/admin/events/${UNKNOWN_BUT_VALID_UUID}/email-template`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ bodyMjml: VALID_MJML_BODY })
-      expect(res.status).toBe(404)
-      expect(res.body.error).toMatchObject({ code: 'EVENT_NOT_FOUND' })
-    })
   })
 
   describe('POST /api/admin/events/:id/email-template/preview', () => {
@@ -348,15 +301,6 @@ describe('Event Email Template API (E3.S2)', () => {
       expect(res.body.data.templateKey).toBe('invitation')
     })
 
-    it('returns 404 for an unknown but valid UUID', async () => {
-      const res = await request(testServer())
-        .post(`/api/admin/events/${UNKNOWN_BUT_VALID_UUID}/email-template/preview`)
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(404)
-      expect(res.body.error).toMatchObject({ code: 'EVENT_NOT_FOUND' })
-    })
-
     it('returns 400 for an invalid UUID format', async () => {
       const res = await request(testServer())
         .post(`/api/admin/events/not-a-uuid/email-template/preview`)
@@ -364,20 +308,6 @@ describe('Event Email Template API (E3.S2)', () => {
 
       expect(res.status).toBe(400)
       expect(res.body.error).toMatchObject({ code: 'VALIDATION_ERROR' })
-    })
-
-    it('returns 401 without auth', async () => {
-      const res = await request(testServer()).post(
-        `/api/admin/events/${testEventId}/email-template/preview`,
-      )
-      expect(res.status).toBe(401)
-    })
-
-    it('returns 403 with non-admin token', async () => {
-      const res = await request(testServer())
-        .post(`/api/admin/events/${testEventId}/email-template/preview`)
-        .set('Authorization', `Bearer ${userToken}`)
-      expect(res.status).toBe(403)
     })
   })
 
@@ -564,27 +494,36 @@ describe('Event Email Template API (E3.S2)', () => {
       )
       expect(parseInt(testEventRows[0].n, 10)).toBe(0)
     })
+  })
 
-    it('returns 404 for an unknown UUID', async () => {
-      const res = await request(testServer())
-        .post(`/api/admin/events/${UNKNOWN_BUT_VALID_UUID}/email-template/reset`)
-        .set('Authorization', `Bearer ${adminToken}`)
-      expect(res.status).toBe(404)
-      expect(res.body.error).toMatchObject({ code: 'EVENT_NOT_FOUND' })
-    })
+  describe('garde-fous d\'accès (auth, rôle, événement inconnu)', () => {
+    type Method = 'get' | 'patch' | 'post'
+    const routes: ReadonlyArray<readonly [string, Method, string, object | undefined]> = [
+      ['GET', 'get', 'email-template', undefined],
+      ['PATCH', 'patch', 'email-template', { bodyMjml: VALID_MJML_BODY }],
+      ['POST preview', 'post', 'email-template/preview', undefined],
+      ['POST reset', 'post', 'email-template/reset', undefined],
+    ]
+    const call = (method: Method, eventId: string, suffix: string, token?: string, body?: object) => {
+      let req = request(testServer())[method](`/api/admin/events/${eventId}/${suffix}`)
+      if (token) req = req.set('Authorization', `Bearer ${token}`)
+      return body ? req.send(body) : req
+    }
 
-    it('returns 401 without auth', async () => {
-      const res = await request(testServer()).post(
-        `/api/admin/events/${testEventId}/email-template/reset`,
-      )
+    it.each(routes)('%s returns 401 without auth', async (_label, method, suffix, body) => {
+      const res = await call(method, testEventId, suffix, undefined, body)
       expect(res.status).toBe(401)
     })
 
-    it('returns 403 with non-admin token', async () => {
-      const res = await request(testServer())
-        .post(`/api/admin/events/${testEventId}/email-template/reset`)
-        .set('Authorization', `Bearer ${userToken}`)
+    it.each(routes)('%s returns 403 with non-admin token', async (_label, method, suffix, body) => {
+      const res = await call(method, testEventId, suffix, userToken, body)
       expect(res.status).toBe(403)
+    })
+
+    it.each(routes)('%s returns 404 for an unknown but valid UUID', async (_label, method, suffix, body) => {
+      const res = await call(method, UNKNOWN_BUT_VALID_UUID, suffix, adminToken, body)
+      expect(res.status).toBe(404)
+      expect(res.body.error).toMatchObject({ code: 'EVENT_NOT_FOUND' })
     })
   })
 })

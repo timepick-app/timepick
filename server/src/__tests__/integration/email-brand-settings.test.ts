@@ -141,80 +141,23 @@ describe('Email Brand Settings API', () => {
   // PATCH /email-brand — validation
   // ===================================================
   describe('PATCH /email-brand — validation', () => {
-    it('rejette un body vide avec erreur de validation', async () => {
+    it.each([
+      ['un body vide', {}, 'Au moins un champ'],
+      ['un hex invalide pour primaryColor', { primaryColor: '#zzzzzz' }, 'hexadécimal'],
+      ['un hex invalide pour buttonTextColor', { buttonTextColor: '#zzzzzz' }, 'hexadécimal'],
+      ['un radius négatif', { buttonBorderRadius: -1 }, 'négatif'],
+      ['un radius supérieur à 32', { buttonBorderRadius: 33 }, '32'],
+      ['une police non supportée', { fontFamily: 'Comic Sans MS' }, 'police'],
+      ['une URL trop longue', { logoUrl: `https://example.com/${'a'.repeat(2040)}` }, '2048'],
+    ])('rejette %s', async (_label, payload, messagePart) => {
       const res = await request(testServer())
         .patch('/api/admin/settings/email-brand')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({})
+        .send(payload)
 
       expect(res.status).toBe(400)
       expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('Au moins un champ')
-    })
-
-    it('rejette un hex invalide pour primaryColor', async () => {
-      const res = await request(testServer())
-        .patch('/api/admin/settings/email-brand')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ primaryColor: '#zzzzzz' })
-
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('hexadécimal')
-    })
-
-    it('rejette un hex invalide pour buttonTextColor', async () => {
-      const res = await request(testServer())
-        .patch('/api/admin/settings/email-brand')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ buttonTextColor: '#zzzzzz' })
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('hexadécimal')
-    })
-
-    it('rejette un radius négatif', async () => {
-      const res = await request(testServer())
-        .patch('/api/admin/settings/email-brand')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ buttonBorderRadius: -1 })
-
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('négatif')
-    })
-
-    it('rejette un radius supérieur à 32', async () => {
-      const res = await request(testServer())
-        .patch('/api/admin/settings/email-brand')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ buttonBorderRadius: 33 })
-
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('32')
-    })
-
-    it('rejette une police non supportée', async () => {
-      const res = await request(testServer())
-        .patch('/api/admin/settings/email-brand')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ fontFamily: 'Comic Sans MS' })
-
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('police')
-    })
-
-    it('rejette une URL trop longue', async () => {
-      const res = await request(testServer())
-        .patch('/api/admin/settings/email-brand')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ logoUrl: `https://example.com/${'a'.repeat(2040)}` })
-
-      expect(res.status).toBe(400)
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toContain('2048')
+      expect(res.body.error.message).toContain(messagePart)
     })
 
     it('rejette une clé snake_case (convention wire camelCase)', async () => {

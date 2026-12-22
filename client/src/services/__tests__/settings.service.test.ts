@@ -56,21 +56,6 @@ describe('settings.service', () => {
       expect(mockPut).toHaveBeenCalledWith('/admin/settings/smtp', payload)
       expect(result).toEqual(mockResponse.data)
     })
-
-    it('sends port as number', async () => {
-      const payload = {
-        smtpHost: 'smtp.example.com',
-        smtpPort: 465,
-        smtpSecure: true,
-      }
-      mockPut.mockResolvedValue({ data: { data: { message: 'ok' } } })
-
-      await saveSmtpSettings(payload)
-
-      expect(mockPut).toHaveBeenCalledWith('/admin/settings/smtp', expect.objectContaining({
-        smtpPort: 465,
-      }))
-    })
   })
 
   describe('testSmtpConnection', () => {

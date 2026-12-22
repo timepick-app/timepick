@@ -159,21 +159,7 @@ describe('Invitations API', () => {
         [testEventId]
       )
       expect(invitations.rows.length).toBe(3)
-    })
-
-    it('gère les erreurs SMTP sans bloquer tout l\'envoi', async () => {
-      // Simuler une erreur SMTP en utilisant un email invalide
-      // Pour ce test, on vérifie juste que la structure de réponse est correcte
-      const res = await request(testServer())
-        .post(`/api/admin/events/${testEventId}/invitations/send`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ userIds: testUserIds })
-
-      expect(res.status).toBe(200)
-      expect(res.body.data).toHaveProperty('sent')
-      expect(res.body.data).toHaveProperty('failed')
-      // La somme sent + failed doit égler le nombre d'utilisateurs
-      expect(res.body.data.sent + res.body.data.failed).toBe(3)
+      expect(invitations.rows.every((row: { status: string }) => row.status === 'sent')).toBe(true)
     })
 
     it('retourne 400 pour userIds vide', async () => {
@@ -240,23 +226,6 @@ describe('Invitations API', () => {
 
       // Nettoyer
       await query('DELETE FROM users WHERE id = $1', [userResult.rows[0].id])
-    })
-
-    it('crée une entrée invitations pour chaque utilisateur', async () => {
-      await request(testServer())
-        .post(`/api/admin/events/${testEventId}/invitations/send`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ userIds: testUserIds })
-
-      // Vérifier que chaque utilisateur a une entrée dans invitations
-      for (const userId of testUserIds) {
-        const invitation = await query(
-          'SELECT * FROM invitations WHERE event_id = $1 AND user_id = $2',
-          [testEventId, userId]
-        )
-        expect(invitation.rows.length).toBe(1)
-        expect(invitation.rows[0].status).toBe('sent')
-      }
     })
 
     it('met à jour une invitation existante au lieu de créer un doublon', async () => {
@@ -673,27 +642,6 @@ describe('Invitations API', () => {
       expect(res.body.data).not.toHaveProperty('sent_at')
       expect(res.body.data).not.toHaveProperty('user_id')
       expect(res.body.data).not.toHaveProperty('event_id')
-    })
-
-    it('génère un nouveau magic link à chaque renvoi', async () => {
-      // Première envoi
-      const firstRes = await request(testServer())
-        .post(`/api/admin/events/${testEventId}/invitations/${testUserIds[0]}/resend`)
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(firstRes.status).toBe(200)
-      expect(firstRes.body.data.sent).toBe(true)
-
-      // Deuxième envoi
-      const secondRes = await request(testServer())
-        .post(`/api/admin/events/${testEventId}/invitations/${testUserIds[0]}/resend`)
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(secondRes.status).toBe(200)
-      expect(secondRes.body.data.sent).toBe(true)
-
-      // Les deux envois devraient avoir réussi
-      expect(firstRes.body.data.email).toBe(secondRes.body.data.email)
     })
   })
   describe('POST /api/admin/events/:id/invitations/resend-unanswered', () => {

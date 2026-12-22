@@ -41,6 +41,7 @@ describe('SidebarContent', () => {
     expect(screen.getByText('Événements')).toBeInTheDocument()
     expect(screen.getByText('Membres')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Heures' })).toHaveAttribute('href', '/admin/heures')
+    expect(screen.getByRole('link', { name: 'Retours' })).toHaveAttribute('href', '/admin/feedback')
     expect(screen.getByText('Paramètres')).toBeInTheDocument()
   })
 
@@ -67,10 +68,6 @@ describe('SidebarContent', () => {
     dashboardLink?.click()
 
     expect(onNavigate).toHaveBeenCalledTimes(1)
-  })
-
-  it('should not error when onNavigate is undefined', () => {
-    expect(() => render(<SidebarContent onNavigate={undefined} />)).not.toThrow()
   })
 
   it('should render navigation with aria-label', () => {

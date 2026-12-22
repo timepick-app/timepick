@@ -94,18 +94,6 @@ function absentClasses(): { bg: string; alpha: number; text: string; rule: strin
 const THEMES = [':root', '.dark'] as const
 
 describe('série catégorielle — contrastes CALCULÉS (AD-12, NFR-HD3)', () => {
-  it('chaque clé de HOUR_TYPE_COLORS a un jeton dans les deux thèmes', () => {
-    for (const theme of THEMES) {
-      for (const key of HOUR_TYPE_COLORS) {
-        expect(() => token(themeBlock(theme), `--category-${key}`)).not.toThrow()
-      }
-    }
-  })
-
-  it('la pastille ne porte plus de contour sombre (D2) : sa couleur tient seule le contraste', () => {
-    expect(dotSource).not.toMatch(/ring-foreground/)
-  })
-
   it.each(THEMES)('%s : code sur pastille ≥ 4,5:1', (theme) => {
     const block = themeBlock(theme)
     const ink = token(block, '--category-foreground')

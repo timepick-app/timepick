@@ -243,12 +243,4 @@ describe('systemCanvas — htmlToPlainText (round-trip serveur)', () => {
     // parse(compose(x)) === x : sauts + entités survivent au round-trip.
     expect(htmlToPlainText(introInner)).toBe(x)
   })
-
-  it('round-trip compose(escape) → extract(decode) est neutre', () => {
-    const body = composeSystemCanvasBody('magic_link_login', 'Tom & <nom>', 'sig')
-    // Extrait le contenu de la zone intro tel que GrapesJS le restituerait
-    // (les entités survivent dans getInnerHTML), puis décode → texte d'origine.
-    const introInner = /tp-edit-intro[^>]*>([\s\S]*?)<\/mj-text>/.exec(body)![1]
-    expect(htmlToPlainText(introInner)).toBe('Tom & <nom>')
-  })
 })

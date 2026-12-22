@@ -874,6 +874,55 @@ export function renderSmtpTestEmail(): Promise<{ html: string; text: string }> {
       </mj-column></mj-section>`)
 }
 
+/** Texte saisi par un utilisateur, échappé pour un `<mj-text>` ; sauts de ligne en `<br/>`. */
+function escapeUserText(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/\n/g, '<br/>')
+}
+
+/**
+ * Accusé de réception d'un signalement, copie du message comprise. Corps fixe,
+ * hors système de modèles : c'est un reçu de ce que l'utilisateur a écrit, pas
+ * une communication de l'organisation. Le prénom et le message sont échappés
+ * et intégrés au fragment, SANS substitution de variables : un message
+ * contenant `{{event_name}}` doit être recopié tel quel.
+ */
+export async function renderFeedbackAcknowledgementEmail(params: {
+  firstName: string
+  typeLabel: string
+  message: string
+  /** Transmis à l'équipe technique de l'application (bug, idée, transfert actif). */
+  forwarded: boolean
+}): Promise<{ html: string; text: string }> {
+  const readers = params.forwarded
+    ? "Il sera lu par l'équipe de votre organisation et transmis à l'équipe technique de l'application."
+    : "Il sera lu par l'équipe de votre organisation."
+  const { html } = await renderHardcodedBody(`<mj-section padding="20px">
+  <mj-column>
+    <mj-text padding-bottom="16px">Bonjour ${escapeUserText(params.firstName)},</mj-text>
+    <mj-text padding-bottom="8px">nous avons bien reçu votre message (${escapeUserText(params.typeLabel)}). ${escapeUserText(readers)}</mj-text>
+    <mj-text padding-bottom="8px">Voici la copie de votre message :</mj-text>
+    <mj-text padding="12px 16px" container-background-color="#f4f4f5" line-height="22px">${escapeUserText(params.message)}</mj-text>
+    <mj-text color="#999999" font-size="13px" padding-top="16px">Cet e-mail confirme seulement la réception : inutile d'y répondre.</mj-text>
+  </mj-column>
+</mj-section>`)
+  // Texte brut écrit ici, pas dérivé du HTML : `htmlToText` replie tous les
+  // blancs, et la copie du message y perdrait ses sauts de ligne.
+  const text = [
+    `Bonjour ${params.firstName},`,
+    `nous avons bien reçu votre message (${params.typeLabel}). ${readers}`,
+    'Voici la copie de votre message :',
+    params.message,
+    "Cet e-mail confirme seulement la réception : inutile d'y répondre.",
+  ].join('\n\n')
+  return { html, text }
+}
+
 /**
  * Email de setup du premier admin : corps DÉDIÉ, distinct du template
  * `magic_link_login`. Cet email part exactement une fois par instance, AVANT

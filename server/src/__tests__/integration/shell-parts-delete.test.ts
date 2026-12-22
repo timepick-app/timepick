@@ -161,25 +161,6 @@ describe('DELETE /api/admin/shell-parts/:ownerKind/:ownerId/:partKind', () => {
       expect(res.status).toBe(204)
     })
 
-    it('204 × 2 in a row stays 204 (idempotent)', async () => {
-      await seedShellPart({
-        ownerKind: 'brand',
-        ownerId: '1',
-        partKind: 'footer',
-        contentMjml: VALID_HEADER,
-      })
-
-      const first = await request(testServer())
-        .delete('/api/admin/shell-parts/brand/1/footer')
-        .set('Authorization', `Bearer ${adminToken}`)
-      const second = await request(testServer())
-        .delete('/api/admin/shell-parts/brand/1/footer')
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(first.status).toBe(204)
-      expect(second.status).toBe(204)
-    })
-
     it('targets only the requested partKind (leaves siblings intact)', async () => {
       await seedShellPart({
         ownerKind: 'event',

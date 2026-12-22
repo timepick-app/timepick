@@ -69,14 +69,6 @@ describe('useMagicLinkConfig', () => {
         memberSessionTTL: 2592000, // 30 jours (AD-9)
       })
     })
-
-    it('a un cache de 5 minutes', () => {
-      const { result } = renderHook(() => useMagicLinkConfig(), { wrapper })
-
-      // staleTime est utilisé pour déterminer quand les données sont "frais"
-      // On ne peut pas facilement tester la valeur exacte, mais on vérifie que le hook fonctionne
-      expect((result.current as Record<string, unknown>).staleTime).toBeUndefined() // Non exposé publiquement
-    })
   })
 })
 
@@ -99,6 +91,8 @@ describe('useUpdateMagicLinkConfig', () => {
 
   describe('mise à jour de la configuration', () => {
     it('met à jour sessionTTL avec adminTTL et userTTL', async () => {
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+
       vi.mocked(api.put).mockResolvedValue({
         data: {
           data: {
@@ -127,32 +121,6 @@ describe('useUpdateMagicLinkConfig', () => {
         sessionTTL: 3600,
         memberSessionTTL: 2592000,
       })
-    })
-
-    it('invalide le cache après succès', async () => {
-      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
-
-      vi.mocked(api.put).mockResolvedValue({
-        data: {
-          data: {
-            adminTTL: 86400,
-            userTTL: 604800,
-            sessionTTL: 7200,
-            memberSessionTTL: 2592000,
-          },
-        },
-      })
-
-      const { result } = renderHook(() => useUpdateMagicLinkConfig(), { wrapper })
-
-      result.current.mutate({
-        adminTTL: 86400,
-        userTTL: 604800,
-        sessionTTL: 7200,
-        memberSessionTTL: 2592000,
-      })
-
-      await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: ['config', 'magic-link'],

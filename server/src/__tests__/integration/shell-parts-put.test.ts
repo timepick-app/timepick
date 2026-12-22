@@ -415,56 +415,10 @@ describe('PUT /api/admin/shell-parts/:ownerKind/:ownerId/:partKind', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // AC6 — error envelope
-  // ---------------------------------------------------------------------------
-
-  describe('AC6 — error envelope', () => {
-    it('path validation error → error.code=VALIDATION_ERROR', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/shell-parts/brand/42/header')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ contentMjml: VALID_HEADER })
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-    })
-
-    it('body validation error → error.code=VALIDATION_ERROR', async () => {
-      const res = await request(testServer())
-        .put('/api/admin/shell-parts/brand/1/header')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ contentMjml: '' })
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-    })
-
-    it('partKind coherence violation → error.code=VALIDATION_ERROR + “data-part-kind mismatch”', async () => {
-      const fragment = `<mj-section data-part-kind="footer"><mj-column><mj-text>X</mj-text></mj-column></mj-section>`
-      const res = await request(testServer())
-        .put('/api/admin/shell-parts/brand/1/header')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ contentMjml: fragment })
-      expect(res.body.error.code).toBe('VALIDATION_ERROR')
-      expect(res.body.error.message).toMatch(/data-part-kind mismatch/)
-    })
-  })
-
-  // ---------------------------------------------------------------------------
   // idempotence
   // ---------------------------------------------------------------------------
 
   describe('idempotence', () => {
-    it('PUT × 3 with identical content yields a single row', async () => {
-      for (let i = 0; i < 3; i++) {
-        const res = await request(testServer())
-          .put('/api/admin/shell-parts/brand/1/header')
-          .set('Authorization', `Bearer ${adminToken}`)
-          .send({ contentMjml: VALID_HEADER })
-        expect(res.status).toBe(200)
-      }
-      const { rows } = await query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM shell_parts WHERE owner_kind='brand' AND owner_id='1' AND part_kind='header'`,
-      )
-      expect(rows[0].count).toBe('1')
-    })
-
     it('PUT × 2 with identical content bumps updated_at (upsert semantics, P21)', async () => {
       // The `ON CONFLICT … DO UPDATE SET updated_at = NOW()` clause refreshes
       // the timestamp on every write, including identical content. Locking
@@ -483,23 +437,6 @@ describe('PUT /api/admin/shell-parts/:ownerKind/:ownerId/:partKind', () => {
         secondUpdatedAt = new Date(second.body.data.updatedAt).getTime()
       }
       expect(secondUpdatedAt).toBeGreaterThan(firstUpdatedAt)
-    })
-
-    it('PUT successifs avec contenu différent → contentMjml final correct', async () => {
-      const v1 = VALID_HEADER
-      const v2 = `<mj-section data-part-kind="header"><mj-column><mj-text>v2</mj-text></mj-column></mj-section>`
-      const v3 = `<mj-section data-part-kind="header"><mj-column><mj-text>v3 final</mj-text></mj-column></mj-section>`
-      for (const content of [v1, v2, v3]) {
-        const res = await request(testServer())
-          .put('/api/admin/shell-parts/brand/1/header')
-          .set('Authorization', `Bearer ${adminToken}`)
-          .send({ contentMjml: content })
-        expect(res.status).toBe(200)
-      }
-      const { rows } = await query<{ content_mjml: string }>(
-        `SELECT content_mjml FROM shell_parts WHERE owner_kind='brand' AND owner_id='1' AND part_kind='header'`,
-      )
-      expect(rows[0].content_mjml).toBe(v3)
     })
   })
 
@@ -605,16 +542,6 @@ describe('PUT /api/admin/shell-parts/:ownerKind/:ownerId/:partKind', () => {
 
       expect(res.status).toBe(400)
       expect(res.body.error.message).toMatch(/exactly one <mj-body> root/)
-    })
-
-    it('404 — ownerKind=event avec event UUID absent', async () => {
-      const res = await request(testServer())
-        .put(`/api/admin/shell-parts/event/${GHOST_EVENT_ID}/mj-body`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ contentMjml: VALID_MJ_BODY })
-
-      expect(res.status).toBe(404)
-      expect(res.body.error.code).toBe('EVENT_NOT_FOUND')
     })
 
     it('idempotence — PUT × 2 mj-body identique → une seule row', async () => {

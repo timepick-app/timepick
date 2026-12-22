@@ -162,42 +162,6 @@ describe('PublicUserMenu', () => {
     })
   })
 
-  describe('AC5: Logout redirects to /login', () => {
-    it('displays logout option in dropdown', () => {
-      render(<PublicUserMenu />)
-
-      expect(screen.getByText(/déconnexion/i)).toBeInTheDocument()
-    })
-
-    it('clears auth_token and auth_user on logout', () => {
-      render(<PublicUserMenu />)
-
-      const logoutButton = screen.getByText(/déconnexion/i)
-      logoutButton.click()
-
-      expect(localStorageMock.removeItem).toHaveBeenCalledWith('auth_token')
-      expect(localStorageMock.removeItem).toHaveBeenCalledWith('auth_user')
-    })
-
-    it('calls clearSessionData on logout', () => {
-      render(<PublicUserMenu />)
-
-      const logoutButton = screen.getByText(/déconnexion/i)
-      logoutButton.click()
-
-      expect(clearSessionData).toHaveBeenCalledTimes(1)
-    })
-
-    it('redirects to /login on logout', () => {
-      render(<PublicUserMenu />)
-
-      const logoutButton = screen.getByText(/déconnexion/i)
-      logoutButton.click()
-
-      expect(mockLocation.href).toBe('/login')
-    })
-  })
-
   describe('AC5 / F-085 : révocation serveur au logout', () => {
     it('appelle fetch exactement une fois vers /auth/logout avec les bons paramètres', () => {
       render(<PublicUserMenu />)

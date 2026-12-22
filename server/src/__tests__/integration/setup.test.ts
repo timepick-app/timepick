@@ -31,7 +31,7 @@ describe('Setup API - Integration Tests', () => {
   beforeEach(async () => {
     await startTestTransaction()
     // Setup tests require a clean state (no admins)
-    // We use query (not testQuery) because API calls need to see the empty state
+    // We use query because API calls need to see the empty state
     await query("DELETE FROM users WHERE role = 'admin'")
   })
 
@@ -60,7 +60,7 @@ describe('Setup API - Integration Tests', () => {
      * AC1.2: Returns needsSetup: false when admin exists
      */
     it('AC1.2: should return needsSetup: false when admin exists', async () => {
-      // Use query (not testQuery) because API needs to see this data
+      // Use query because API needs to see this data
       // API calls bypass the transaction, so we create data outside transaction
       const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(7)}`
       await query(

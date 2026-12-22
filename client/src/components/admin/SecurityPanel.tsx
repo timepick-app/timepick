@@ -159,7 +159,7 @@ function CodesDisplayModal({ codes, onClose }: CodesDisplayModalProps) {
           </p>
         )}
 
-        <DialogFooter className="gap-2">
+        <DialogFooter>
           <Button variant="outline" onClick={handleCopy}>Copier</Button>
           <Button onClick={onClose}>J'ai noté mes codes</Button>
         </DialogFooter>

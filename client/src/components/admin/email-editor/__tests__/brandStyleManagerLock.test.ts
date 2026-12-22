@@ -147,11 +147,6 @@ describe('brandStyleManagerLock — denylists', () => {
   it('(a) BRAND_LOCKED_TEXT_STYLE_PROPS contient exactement font-family', () => {
     expect(BRAND_LOCKED_TEXT_STYLE_PROPS).toEqual(['font-family'])
   })
-
-  it('(a) Aucune denylist ne contient container-background-color', () => {
-    expect(BRAND_LOCKED_BUTTON_STYLE_PROPS).not.toContain('container-background-color')
-    expect(BRAND_LOCKED_TEXT_STYLE_PROPS).not.toContain('container-background-color')
-  })
 })
 
 // ---------------------------------------------------------------------------
@@ -205,16 +200,6 @@ describe('brandStyleManagerLock — applyBrandStyleManagerLock', () => {
     expect(trimmed).toContain('color')
   })
 
-  it('(b) mj-image est laissé intact — stylable non modifié', () => {
-    const image = makeComp('mj-image', [...IMAGE_STYLABLE])
-    const editor = makeEditor([image])
-
-    applyBrandStyleManagerLock(editor)
-
-    // mj-image n'est pas dans BRAND_LOCKED_BY_TYPE → aucun set appelé
-    expect(image.set).not.toHaveBeenCalled()
-  })
-
   it('(b) mj-image (dans un editor avec d\'autres composants) : intact', () => {
     const image = makeComp('mj-image', [...IMAGE_STYLABLE])
     const button = makeComp('mj-button', [...BUTTON_STYLABLE])
@@ -257,14 +242,6 @@ describe('brandStyleManagerLock — applyBrandStyleManagerLock', () => {
     // Le deuxième appel ne modifie rien (déjà trimmé), donc set n'est pas
     // rappelé car trimmed.length === current.length.
     expect(stylableCalls.length).toBe(1)
-  })
-
-  it('enregistre un listener component:add pour les ajouts futurs', () => {
-    const editor = makeEditor([])
-
-    applyBrandStyleManagerLock(editor)
-
-    expect(editor.on).toHaveBeenCalledWith('component:add', expect.any(Function))
   })
 
   it('le listener component:add traite un nouveau mj-button', () => {

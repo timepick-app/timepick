@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Banner, BannerDescription } from '@/components/ui/banner'
+import { ReportProblemButton } from '@/components/feedback/ReportProblemButton'
 import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
@@ -57,7 +58,11 @@ export function ExercisesPanel() {
       <CardContent>
         {error ? (
           <Banner variant="destructive">
-            <BannerDescription>Les exercices n'ont pas pu être chargés. Rechargez la page.</BannerDescription>
+            <BannerDescription>
+              <p>
+                Les exercices n'ont pas pu être chargés. Rechargez la page. <ReportProblemButton inline />
+              </p>
+            </BannerDescription>
           </Banner>
         ) : isLoading ? (
           <p className="text-sm text-muted-foreground">Chargement...</p>

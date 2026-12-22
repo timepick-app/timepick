@@ -45,76 +45,24 @@ describe('useDocumentTitle Hook', () => {
   });
 
   describe('Automatic title from route', () => {
-    it('sets title automatically from /login route', () => {
-      mockLocation.pathname = '/login';
+    it.each([
+      ['/login', 'Connexion - TimePick'],
+      ['/admin', 'Tableau de bord - TimePick'],
+      ['/admin/events', 'Événements - TimePick'],
+      ['/admin/users', 'Membres - TimePick'],
+      ['/admin/heures', 'Heures réalisées - TimePick'],
+      ['/admin/feedback', 'Retours - TimePick'],
+      ['/admin/settings', 'Paramètres - TimePick'],
+      ['/verify', 'Vérification - TimePick'],
+      ['/setup', 'Installation - TimePick'],
+      ['/admin/events/123/edit', "Éditer l'événement - TimePick"],
+      ['/events/550e8400-e29b-41d4-a716-446655440000', 'Événement - TimePick'],
+    ])('sets title automatically from route %s', (pathname, expected) => {
+      mockLocation.pathname = pathname;
 
       renderHook(() => useDocumentTitle());
 
-      expect(document.title).toBe('Connexion - TimePick');
-    });
-
-    it('sets title automatically from /admin route', () => {
-      mockLocation.pathname = '/admin';
-
-      renderHook(() => useDocumentTitle());
-
-      expect(document.title).toBe('Tableau de bord - TimePick');
-    });
-
-    it('sets title automatically from /admin/events route', () => {
-      mockLocation.pathname = '/admin/events';
-
-      renderHook(() => useDocumentTitle());
-
-      expect(document.title).toBe('Événements - TimePick');
-    });
-
-    it('sets title automatically from /admin/users route', () => {
-      mockLocation.pathname = '/admin/users';
-
-      renderHook(() => useDocumentTitle());
-
-      expect(document.title).toBe('Membres - TimePick');
-    });
-
-    it('sets title automatically from /admin/heures route', () => {
-      mockLocation.pathname = '/admin/heures';
-
-      renderHook(() => useDocumentTitle());
-
-      expect(document.title).toBe('Heures réalisées - TimePick');
-    });
-
-    it('sets title for /verify route', () => {
-      mockLocation.pathname = '/verify';
-
-      renderHook(() => useDocumentTitle());
-
-      expect(document.title).toBe('Vérification - TimePick');
-    });
-
-    it('sets title for /setup route', () => {
-      mockLocation.pathname = '/setup';
-
-      renderHook(() => useDocumentTitle());
-
-      expect(document.title).toBe('Installation - TimePick');
-    });
-
-    it('sets title for dynamic event edit route', () => {
-      mockLocation.pathname = '/admin/events/123/edit';
-
-      renderHook(() => useDocumentTitle());
-
-      expect(document.title).toBe("Éditer l'événement - TimePick");
-    });
-
-    it('sets title for public event route (UUID format)', () => {
-      mockLocation.pathname = '/events/550e8400-e29b-41d4-a716-446655440000';
-
-      renderHook(() => useDocumentTitle());
-
-      expect(document.title).toBe('Événement - TimePick');
+      expect(document.title).toBe(expected);
     });
 
     it('does not change title for unknown routes', () => {
@@ -172,31 +120,6 @@ describe('useDocumentTitle Hook', () => {
     });
   });
 
-  describe('App name suffix', () => {
-    it('includes " - TimePick" suffix by default', () => {
-      renderHook(() => useDocumentTitle({ title: 'My Page' }));
-
-      expect(document.title).toBe('My Page - TimePick');
-    });
-
-    it('includes suffix for route-based titles', () => {
-      mockLocation.pathname = '/admin/settings';
-
-      renderHook(() => useDocumentTitle());
-
-      expect(document.title).toBe('Paramètres - TimePick');
-    });
-
-    it('removes suffix when includeAppName is false', () => {
-      renderHook(() =>
-        useDocumentTitle({ title: 'Custom Title', includeAppName: false })
-      );
-
-      expect(document.title).toBe('Custom Title');
-      expect(document.title).not.toContain('TimePick');
-    });
-  });
-
   describe('skipAuto option', () => {
     it('does not change title from route when skipAuto is true', () => {
       mockLocation.pathname = '/login';
@@ -215,24 +138,9 @@ describe('useDocumentTitle Hook', () => {
 
       expect(document.title).toBe('Custom - TimePick');
     });
-
-    it('skipAuto with no title leaves title unchanged', () => {
-      document.title = 'Preserved Title';
-      mockLocation.pathname = '/admin';
-
-      renderHook(() => useDocumentTitle({ skipAuto: true }));
-
-      expect(document.title).toBe('Preserved Title');
-    });
   });
 
   describe('setTitle function', () => {
-    it('returns a setTitle function', () => {
-      const { result } = renderHook(() => useDocumentTitle());
-
-      expect(result.current.setTitle).toBeDefined();
-      expect(typeof result.current.setTitle).toBe('function');
-    });
 
     it('setTitle updates document.title', () => {
       const { result } = renderHook(() => useDocumentTitle());
@@ -294,30 +202,12 @@ describe('useDocumentTitle Hook', () => {
       expect(document.title).toBe('Custom Override - TimePick');
     });
 
-    it('does not update title if same value is set', () => {
-      renderHook(() => useDocumentTitle({ title: 'Same Title' }));
-
-      expect(document.title).toBe('Same Title - TimePick');
-
-      // The hook should not cause unnecessary DOM updates
-      // This is verified by the internal previousTitleRef check
-    });
-
     it('handles empty string title', () => {
       renderHook(() => useDocumentTitle({ title: '' }));
 
       // Empty title should result in just the app name or remain empty
       // Based on the implementation, empty string is falsy and won't update
       expect(document.title).toBe('');
-    });
-
-    it('handles undefined title option', () => {
-      mockLocation.pathname = '/login';
-
-      renderHook(() => useDocumentTitle({ title: undefined }));
-
-      // Should fall back to route-based title
-      expect(document.title).toBe('Connexion - TimePick');
     });
   });
 

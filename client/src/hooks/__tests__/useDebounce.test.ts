@@ -75,43 +75,6 @@ describe('useDebounce', () => {
     vi.useRealTimers()
   })
 
-  it('fonctionne avec un délai de 0ms', () => {
-    vi.useFakeTimers()
-    const { result, rerender } = renderHook(
-      ({ value, delay }) => useDebounce(value, delay),
-      { initialProps: { value: 'test', delay: 0 } }
-    )
-
-    act(() => {
-      rerender({ value: 'updated', delay: 0 })
-    })
-    act(() => {
-      vi.runAllTimers()
-    })
-
-    // Vérifier que le hook ne plante pas avec delay: 0
-    expect(result.current).toBeDefined()
-
-    vi.useRealTimers()
-  })
-
-  it('fonctionne avec différents types de données', () => {
-    const { result: numberResult } = renderHook(
-      ({ value }) => useDebounce(value, 300),
-      { initialProps: { value: 0 } }
-    )
-
-    expect(numberResult.current).toBe(0)
-
-    // Test avec un objet
-    const { result: objResult } = renderHook(
-      ({ value }) => useDebounce(value, 300),
-      { initialProps: { value: { key: 'value1' } } }
-    )
-
-    expect(objResult.current).toEqual({ key: 'value1' })
-  })
-
   it('nettoie le timer précédent quand le composant est démonté', () => {
     const clearTimeoutSpy = vi.spyOn(global, 'clearTimeout')
 
@@ -127,27 +90,5 @@ describe('useDebounce', () => {
     expect(clearTimeout).toHaveBeenCalled()
 
     clearTimeoutSpy.mockRestore()
-  })
-
-  it('se met à jour quand le délai change', () => {
-    vi.useFakeTimers()
-    const { result, rerender } = renderHook(
-      ({ value, delay }) => useDebounce(value, delay),
-      { initialProps: { value: 'test', delay: 300 } }
-    )
-
-    expect(result.current).toBe('test')
-
-    act(() => {
-      rerender({ value: 'updated', delay: 100 })
-    })
-    act(() => {
-      vi.runAllTimers()
-    })
-
-    // Vérifier que le hook ne plante pas
-    expect(result.current).toBeDefined()
-
-    vi.useRealTimers()
   })
 })

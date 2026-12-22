@@ -224,18 +224,6 @@ describe('shell-parts.service', () => {
   })
 
   describe('seedShellPart', () => {
-    it('is functionally equivalent to upsertShellPart (alias for tests)', async () => {
-      const row = await seedShellPart({
-        ownerKind: 'template',
-        ownerId: 'invitation',
-        partKind: 'header',
-        contentMjml: '<mj-section>seed</mj-section>',
-      })
-
-      const fetched = await getShellParts('template', 'invitation')
-      expect(fetched).toHaveLength(1)
-      expect(fetched[0].id).toBe(row.id)
-    })
   })
   // ===================================================
   // isInvitationShellCustomized — flag de coque invitation (lot 3b)

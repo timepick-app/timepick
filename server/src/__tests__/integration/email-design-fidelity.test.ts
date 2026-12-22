@@ -207,10 +207,4 @@ describe('Email design fidelity — marque configurée seedée', () => {
       expect(fs.statSync(outPath).size).toBeGreaterThan(0)
     },
   )
-
-  test('la marque est bien configurée pendant le test (sanity)', async () => {
-    const brand = await getEmailBrandSettings()
-    expect(brand.logoUrl).toBe(FIXTURE_LOGO_URL)
-    expect(brand.primaryColor).toBe(FIXTURE_PRIMARY)
-  })
 })

@@ -14,7 +14,7 @@ import { RichTextEditor, MAX_LINK_URL_LENGTH } from '../rich-text-editor'
 const INITIAL_HTML = '<p>Bonjour <strong>monde</strong></p>'
 
 describe('RichTextEditor — rendu statique', () => {
-  it('affiche les trois boutons de la barre d\'outils', async () => {
+  it('rend la barre d\'outils, la zone d\'édition (role=textbox) et le texte initial', async () => {
     render(
       <RichTextEditor
         value={INITIAL_HTML}
@@ -28,34 +28,10 @@ describe('RichTextEditor — rendu statique', () => {
     expect(screen.getByRole('button', { name: 'Gras' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Italique' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lien' })).toBeInTheDocument()
-  })
-
-  it('rend la zone d\'édition avec role=textbox et aria-multiline=true', async () => {
-    render(
-      <RichTextEditor
-        value={INITIAL_HTML}
-        onChange={vi.fn()}
-        maxLength={5000}
-        aria-labelledby="lbl"
-      />,
-    )
 
     const textbox = await screen.findByRole('textbox')
     expect(textbox).toBeInTheDocument()
     expect(textbox).toHaveAttribute('aria-multiline', 'true')
-  })
-
-  it('contient le texte initial dans le contenteditable', async () => {
-    render(
-      <RichTextEditor
-        value={INITIAL_HTML}
-        onChange={vi.fn()}
-        maxLength={5000}
-        aria-labelledby="lbl"
-      />,
-    )
-
-    const textbox = await screen.findByRole('textbox')
     await waitFor(() => {
       expect(textbox.textContent).toContain('Bonjour')
       expect(textbox.textContent).toContain('monde')

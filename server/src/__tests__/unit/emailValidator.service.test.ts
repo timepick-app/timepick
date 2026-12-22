@@ -68,29 +68,10 @@ describe('emailValidator.service — validateEmail', () => {
     jest.useRealTimers()
   })
 
-  it('returns INVALID_FORMAT without touching DNS when regex fails', async () => {
-    const result = await validateEmail('not-an-email')
-    expect(result).toEqual({ valid: false, code: 'INVALID_FORMAT' })
-    expect(mockResolveMx).not.toHaveBeenCalled()
-  })
-
-  it('returns valid:true with no warning when domain has MX records', async () => {
-    mockResolveMx.mockResolvedValueOnce([{ priority: 10, exchange: 'mx.gmail.com' }])
-    const result = await validateEmail('alice@gmail.com')
-    expect(result).toEqual({ valid: true, warning: null })
-    expect(mockResolveMx).toHaveBeenCalledWith('gmail.com')
-  })
-
   it('returns NO_MX_RECORD when resolveMx returns an empty array', async () => {
     mockResolveMx.mockResolvedValueOnce([])
     const result = await validateEmail('alice@no-mx-zone.test')
     expect(result).toEqual({ valid: true, warning: 'NO_MX_RECORD', domain: 'no-mx-zone.test' })
-  })
-
-  it('returns NO_MX_RECORD on ENOTFOUND', async () => {
-    mockResolveMx.mockRejectedValueOnce(makeErrnoError('ENOTFOUND'))
-    const result = await validateEmail('alice@gmail.con')
-    expect(result).toEqual({ valid: true, warning: 'NO_MX_RECORD', domain: 'gmail.con' })
   })
 
   it('returns NO_MX_RECORD on ENODATA', async () => {

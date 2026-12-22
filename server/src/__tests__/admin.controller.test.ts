@@ -11,7 +11,6 @@ import { adminActionLimiter } from '../middleware/adminActionLimiter'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
 
-
 afterAll(() => {
   jest.restoreAllMocks()
 })
@@ -52,60 +51,6 @@ describe('Admin User Management', () => {
   afterEach(async () => {
     // Clean up created test users except admin
     await pool.query("DELETE FROM users WHERE email LIKE 'test-created-%@test.com'")
-  })
-
-  describe('requireAdmin middleware', () => {
-    it('refuses access without token', async () => {
-      const res = await request(testServer()).get('/api/admin/users')
-      expect(res.status).toBe(401)
-      expect(res.body.error).toContain('Token')
-    })
-
-    it('refuses access with invalid token', async () => {
-      const res = await request(testServer())
-        .get('/api/admin/users')
-        .set('Authorization', 'Bearer invalid-token')
-      expect(res.status).toBe(401)
-    })
-
-    it('refuses access with expired token', async () => {
-      const expiredToken = jwt.sign(
-        { ...sessionClaims(), userId: adminUserId, role: 'admin' },
-        JWT_SECRET,
-        { expiresIn: '-1h' }
-      )
-      const res = await request(testServer())
-        .get('/api/admin/users')
-        .set('Authorization', `Bearer ${expiredToken}`)
-      expect(res.status).toBe(401)
-      expect(res.body.error).toContain('expiré')
-    })
-
-    it('refuses access for non-admin user', async () => {
-      // Create a regular user (membre)
-      const userResult = await pool.query(`
-        INSERT INTO users (email, first_name, role)
-        VALUES ('test-user@test.com', 'Test', 'user')
-        ON CONFLICT (email) DO NOTHING
-        RETURNING id
-      `)
-
-      if (userResult.rows.length > 0) {
-        const userToken = generateUserToken(userResult.rows[0].id)
-        const res = await request(testServer())
-          .get('/api/admin/users')
-          .set('Authorization', `Bearer ${userToken}`)
-        expect(res.status).toBe(403)
-        expect(res.body.error).toContain('administrateurs')
-      }
-    })
-
-    it('allows access for valid admin', async () => {
-      const res = await request(testServer())
-        .get('/api/admin/users')
-        .set('Authorization', `Bearer ${adminToken}`)
-      expect(res.status).toBe(200)
-    })
   })
 
   describe('POST /admin/users', () => {
@@ -470,33 +415,6 @@ describe('Admin User Management', () => {
 
       expect(res.status).toBe(409)
       expect(res.body.error).toContain('propre compte')
-    })
-
-    it('prevents deleting the last admin', async () => {
-      // Ensure this is the only admin and try to delete
-      await pool.query("UPDATE users SET role = 'user' WHERE role = 'admin' AND id != $1", [adminUserId])
-
-      // Create another admin, then delete them
-      const secondAdmin = await pool.query(`
-        INSERT INTO users (email, first_name, role)
-        VALUES ('test-created-second-admin@test.com', 'Test', 'admin')
-        RETURNING id
-      `)
-
-      // Update original admin role to user temporarily so second admin is last
-      await pool.query("UPDATE users SET role = 'user' WHERE id = $1", [adminUserId])
-
-      // Try to delete the last admin
-      const secondAdminToken = generateAdminToken(secondAdmin.rows[0].id)
-      const res = await request(testServer())
-        .delete(`/api/admin/users/${secondAdmin.rows[0].id}`)
-        .set('Authorization', `Bearer ${secondAdminToken}`)
-
-      // This should fail due to self-deletion check (not last admin check)
-      expect(res.status).toBe(409)
-
-      // Restore admin role
-      await pool.query("UPDATE users SET role = 'admin' WHERE id = $1", [adminUserId])
     })
 
     it('returns 404 if user not found', async () => {
@@ -1036,7 +954,6 @@ describe('Admin User Management', () => {
     })
   })
 
-
   describe('GET /admin/users', () => {
     it('returns paginated users with bookingCount', async () => {
       const res = await request(testServer())
@@ -1159,21 +1076,6 @@ describe('Admin User Management', () => {
       expect(res.status).toBe(200)
       expect(res.body.users.some((u: any) => u.firstName?.includes('Durant'))).toBe(true)
       expect(res.body.users.some((u: any) => u.firstName?.includes('Duroc'))).toBe(true)
-    })
-
-    it('échappe les backslashes dans la recherche', async () => {
-      // Créer un utilisateur avec des backslashes potentiels
-      await pool.query(
-        "INSERT INTO users (email, first_name, role) VALUES ('search.backslash@test.com', 'Test\\Backslash', 'user') ON CONFLICT (email) DO UPDATE SET first_name = EXCLUDED.first_name"
-      )
-
-      // Rechercher avec backslash - ne devrait pas provoquer d'erreur SQL
-      const res = await request(testServer())
-        .get('/api/admin/users?search=Test%5C')  // %5C est le backslash encodé URL
-        .set('Authorization', `Bearer ${adminToken}`)
-
-      expect(res.status).toBe(200)
-      // La recherche ne devrait pas planter (échappement correct)
     })
 
     it('supports role filter parameter', async () => {

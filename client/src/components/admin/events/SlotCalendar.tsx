@@ -40,6 +40,7 @@ import {
   type OrgDay,
 } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
+import { ReportProblemButton } from '@/components/feedback/ReportProblemButton'
 
 interface SlotCalendarProps {
   eventId: string
@@ -939,6 +940,7 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
         <AlertCircle className="h-12 w-12 text-destructive mb-3" />
         <h2 className="text-lg font-medium text-destructive mb-2">Erreur</h2>
         <p className="text-destructive text-center">{errorMessage}</p>
+        <ReportProblemButton className="mt-4" />
       </div>
     )
   }
@@ -949,6 +951,7 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
       <AlertCircle className="h-12 w-12 text-destructive mb-3" />
       <h2 className="text-lg font-medium text-destructive mb-2">Erreur de calendrier</h2>
       <p className="text-destructive text-center">Le calendrier n'a pas pu être affiché. Veuillez rafraîchir la page.</p>
+      <ReportProblemButton className="mt-4" />
     </div>
   )
 

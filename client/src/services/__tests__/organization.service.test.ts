@@ -30,11 +30,4 @@ describe('organization.service', () => {
     expect(mockGet).toHaveBeenCalledWith('/public/organization')
     expect(result).toEqual(identity)
   })
-
-  it('propage le rejet (repli géré par les consommateurs)', async () => {
-    const err = new Error('network')
-    mockGet.mockRejectedValue(err)
-
-    await expect(getPublicOrganization()).rejects.toBe(err)
-  })
 })

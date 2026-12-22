@@ -21,12 +21,11 @@ describe('RecoveryAttentionItem', () => {
     expect(screen.getByRole('link', { name: /Gérer mes codes de secours/ }))
       .toHaveAttribute('href', '/admin/profile')
   })
-  it('ton ambre (warning) pour tous les cas (missing, low, expiring, emergency)', () => {
-    renderItem(payload({ kind: 'missing', tone: 'amber' }))
-    expect(screen.getByTestId('recovery-attention-item').className).toMatch(/bg-amber-50/)
-  })
-  it('ton ambre (warning) pour expiring/emergency', () => {
-    renderItem(payload({ kind: 'expiring', tone: 'amber', message: 'Vos codes expirent bientôt.' }))
+  it.each([
+    payload({ kind: 'missing', tone: 'amber' }),
+    payload({ kind: 'expiring', tone: 'amber', message: 'Vos codes expirent bientôt.' }),
+  ])('ton ambre (warning) pour tous les cas ($kind)', (item) => {
+    renderItem(item)
     expect(screen.getByTestId('recovery-attention-item').className).toMatch(/bg-amber-50/)
   })
   it('aucune croix de fermeture pour un cas non-ignorable', () => {

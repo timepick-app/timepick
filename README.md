@@ -84,7 +84,7 @@ timepick/
 │   │   ├── middleware/     # Auth, rate limiting…
 │   │   ├── validators/     # Schémas Zod
 │   │   ├── db/             # Accès DB, advisory locks
-│   │   ├── migrations/     # Migrations SQL (001→053)
+│   │   ├── migrations/     # Migrations SQL (001→054)
 │   │   ├── config/         # Constantes (identité email…)
 │   │   ├── migrate.ts      # Runner de migrations
 │   │   └── index.ts
@@ -317,7 +317,7 @@ Toutes les réponses de succès utilisent l'enveloppe `{ "data": … }`. Exemple
 
 ### Système de migrations
 
-Les migrations SQL sont numérotées de `001` à `053` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
+Les migrations SQL sont numérotées de `001` à `054` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
 
 ```bash
 cd server
@@ -342,6 +342,7 @@ npm run migrate   # applique les migrations non encore exécutées
 | `recovery_audit_log` | Journal d'audit des utilisations de codes de secours |
 | `hour_types` | Types d'heures (`code` court, `color` ; au moins un, exactement un par défaut) |
 | `hour_entries` | Heures déclarées hors créneau (membre, type, événement facultatif, début et fin, commentaire, trace d'auteur) |
+| `feedback` | Signalements envoyés depuis l'application (type, message, contexte technique joint, statut de traitement) |
 | `schema_migrations` | Suivi des migrations appliquées |
 
 Pour le détail des migrations (DDL, ordre, historique), voir [`https://docs.timepick.app/reference/modele-de-donnees.html`](https://docs.timepick.app/reference/modele-de-donnees.html).

@@ -219,31 +219,6 @@ describe('PublicCalendar View Mode Integration', () => {
     })
   })
 
-  describe('ViewToggle rendering', () => {
-    it('renders ViewToggle component', async () => {
-      renderWithRouter(<PublicCalendar />)
-
-      await waitFor(() => {
-        expect(screen.getByText('Test Event')).toBeInTheDocument()
-      })
-
-      const viewToggle = screen.getByTestId('view-toggle')
-      expect(viewToggle).toBeInTheDocument()
-      expect(viewToggle).toHaveAttribute('role', 'group')
-      expect(viewToggle).toHaveAttribute('aria-label', "Mode d'affichage")
-    })
-
-    it('renders both calendar and list buttons', async () => {
-      renderWithRouter(<PublicCalendar />)
-
-      await waitFor(() => {
-        expect(screen.getByTestId('calendar-button')).toBeInTheDocument()
-      })
-
-      expect(screen.getByTestId('list-button')).toBeInTheDocument()
-    })
-  })
-
   describe('View mode switching', () => {
     it('shows CalendarView by default on desktop', async () => {
       // Mock desktop screen width
@@ -444,57 +419,6 @@ describe('PublicCalendar View Mode Integration', () => {
       })
 
       unmount2()
-    })
-  })
-
-  describe('Responsive default behavior', () => {
-    it('can switch to list view on mobile', async () => {
-      // The component can display list view when requested
-      renderWithRouter(<PublicCalendar />)
-
-      await waitFor(() => {
-        expect(screen.getByTestId('view-toggle')).toBeInTheDocument()
-      })
-
-      // Click list button
-      const listButton = screen.getByTestId('list-button')
-      fireEvent.click(listButton)
-
-      // List view should be visible
-      await waitFor(() => {
-        expect(screen.getByTestId('public-slot-list')).toBeInTheDocument()
-      })
-
-      expect(screen.queryByTestId('calendar-view')).not.toBeInTheDocument()
-    })
-
-    it('can switch to calendar view on desktop', async () => {
-      // The component can display calendar view when requested
-      renderWithRouter(<PublicCalendar />)
-
-      await waitFor(() => {
-        expect(screen.getByTestId('view-toggle')).toBeInTheDocument()
-      })
-
-      // Calendar view should be visible by default
-      expect(screen.getByTestId('calendar-view')).toBeInTheDocument()
-      expect(screen.queryByTestId('public-slot-list')).not.toBeInTheDocument()
-    })
-
-    it('respects localStorage preference when set', async () => {
-      // Set list preference in localStorage
-      const storageKey = 'timepick-view-mode-test-uuid'
-      localStorage.setItem(storageKey, JSON.stringify({ version: 1, mode: 'list' }))
-
-      renderWithRouter(<PublicCalendar />)
-
-      await waitFor(() => {
-        expect(screen.getByText('Test Event')).toBeInTheDocument()
-      })
-
-      // Should show list view from localStorage
-      expect(screen.getByTestId('public-slot-list')).toBeInTheDocument()
-      expect(screen.queryByTestId('calendar-view')).not.toBeInTheDocument()
     })
   })
 

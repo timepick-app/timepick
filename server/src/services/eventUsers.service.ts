@@ -161,18 +161,5 @@ export const eventUsersService = {
       [eventId, userId]
     )
     return result.rows.length > 0
-  },
-
-  /**
-   * Compter le nombre d'utilisateurs autorisés pour un événement
-   * @param eventId - UUID de l'événement
-   * @returns Nombre d'utilisateurs autorisés
-   */
-  async countEventUsers(eventId: string): Promise<number> {
-    const result = await query(
-      'SELECT COUNT(*) as count FROM event_users WHERE event_id = $1',
-      [eventId]
-    )
-    return parseInt(result.rows[0].count, 10)
   }
 }

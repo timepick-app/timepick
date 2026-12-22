@@ -4,11 +4,6 @@ import { Badge } from '../badge'
 import type { BadgeVariant } from '../badge'
 
 describe('Badge', () => {
-  it('renders children text', () => {
-    render(<Badge>Active</Badge>)
-    expect(screen.getByText('Active')).toBeInTheDocument()
-  })
-
   it('renders with default variant and sm size by default', () => {
     render(<Badge>Default</Badge>)
     const badge = screen.getByText('Default')
@@ -37,16 +32,12 @@ describe('Badge', () => {
   })
 
   describe('sizes', () => {
-    it('size="sm" applies small classes', () => {
-      render(<Badge size="sm">Small</Badge>)
-      const badge = screen.getByText('Small')
-      expect(badge).toHaveClass('px-2', 'py-0.5', 'text-xs')
-    })
-
-    it('size="md" applies medium classes', () => {
-      render(<Badge size="md">Medium</Badge>)
-      const badge = screen.getByText('Medium')
-      expect(badge).toHaveClass('px-2.5', 'py-0.5', 'text-sm')
+    it.each([
+      ['sm', 'Small', ['px-2', 'py-0.5', 'text-xs']],
+      ['md', 'Medium', ['px-2.5', 'py-0.5', 'text-sm']],
+    ] as const)('size="%s" applies its classes', (size, label, classes) => {
+      render(<Badge size={size}>{label}</Badge>)
+      expect(screen.getByText(label)).toHaveClass(...classes)
     })
   })
 

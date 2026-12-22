@@ -178,52 +178,34 @@ test.describe('Email pipeline via Mailpit @slow', () => {
   })
 
   // -----------------------------------------------------------------------
-  // Flow 1: Admin magic link
+  // Flows 1 & 2: Admin / user magic link
   // -----------------------------------------------------------------------
-  test('Flow 1: admin magic link email', async ({ request }) => {
-    const res = await request.post(`${SERVER_BASE}/api/auth/login`, {
-      data: { email: TEST_ADMIN.email },
+  const MAGIC_LINK_FLOWS = [
+    { name: 'Flow 1: admin magic link email', account: TEST_ADMIN, subject: /administration|connexion/ },
+    { name: 'Flow 2: user magic link email', account: TEST_USER, subject: /connexion/ },
+  ]
+
+  for (const { name, account, subject } of MAGIC_LINK_FLOWS) {
+    test(name, async ({ request }) => {
+      const res = await request.post(`${SERVER_BASE}/api/auth/login`, {
+        data: { email: account.email },
+      })
+      expect(res.ok(), `auth/login should succeed: ${res.status()}`).toBeTruthy()
+
+      const email = await waitForMailpitEmail(request, {
+        recipient: account.email,
+        timeout: 20000,
+      })
+
+      expect(email.subject.toLowerCase()).toMatch(subject)
+
+      // HTML body should be non-empty
+      expect(email.html.length).toBeGreaterThan(0)
+
+      // Body should contain the magic link URL
+      expect(email.body).toContain('/login?token=')
     })
-    expect(res.ok(), `auth/login should succeed: ${res.status()}`).toBeTruthy()
-
-    const email = await waitForMailpitEmail(request, {
-      recipient: TEST_ADMIN.email,
-      timeout: 20000,
-    })
-
-    // Subject should mention admin/connexion
-    expect(email.subject.toLowerCase()).toMatch(/administration|connexion/)
-
-    // HTML body should be non-empty
-    expect(email.html.length).toBeGreaterThan(0)
-
-    // Body should contain the magic link URL
-    expect(email.body).toContain('/login?token=')
-  })
-
-  // -----------------------------------------------------------------------
-  // Flow 2: User magic link
-  // -----------------------------------------------------------------------
-  test('Flow 2: user magic link email', async ({ request }) => {
-    const res = await request.post(`${SERVER_BASE}/api/auth/login`, {
-      data: { email: TEST_USER.email },
-    })
-    expect(res.ok(), `auth/login should succeed: ${res.status()}`).toBeTruthy()
-
-    const email = await waitForMailpitEmail(request, {
-      recipient: TEST_USER.email,
-      timeout: 20000,
-    })
-
-    // Subject should mention connexion
-    expect(email.subject.toLowerCase()).toMatch(/connexion/)
-
-    // HTML body should be non-empty
-    expect(email.html.length).toBeGreaterThan(0)
-
-    // Body should contain the magic link URL
-    expect(email.body).toContain('/login?token=')
-  })
+  }
 
   // -----------------------------------------------------------------------
   // Flow 3: Event invitation

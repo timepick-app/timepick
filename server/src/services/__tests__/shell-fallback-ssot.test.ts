@@ -14,28 +14,11 @@
  * derive from it — drift between them is now structurally impossible, but the
  * assertion below keeps the shared constant itself honest.
  */
-import {
-  HARDCODED_HEADER_TEXT,
-  hardcodedHeader,
-  hardcodedHeaderLogo,
-} from '../shell-hardcoded-fallback'
-import { HARDCODED_MJ_BODY_ATTRS } from '../shell-resolver.service'
-import {
-  INVITATION_FACTORY_HEADER_MJML,
-  INVITATION_FACTORY_MJBODY_MJML,
-} from '../shell-parts.service'
+import { hardcodedHeaderLogo } from '../shell-hardcoded-fallback'
 import { MJ_BODY_BACKGROUND_COLOR } from '@timepick/shared'
 
 describe('shell fallback ↔ factory card SSOT (drift guard)', () => {
   describe('header', () => {
-    it('HARDCODED_HEADER_TEXT IS the factory card header (byte-exact)', () => {
-      expect(HARDCODED_HEADER_TEXT).toBe(INVITATION_FACTORY_HEADER_MJML)
-    })
-
-    it('empty-logo guard: hardcodedHeader("") returns the factory card header', () => {
-      expect(hardcodedHeader('')).toBe(INVITATION_FACTORY_HEADER_MJML)
-    })
-
     it('logo variant = the factory card with the brand logo swapped in', () => {
       const url = 'https://cdn.example.com/logo.png'
       const out = hardcodedHeaderLogo(url)

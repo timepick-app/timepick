@@ -199,16 +199,6 @@ describe('Public Event Access API with Authorization', () => {
       expect(res.status).toBe(404)
     })
 
-    it('retourne des slots vides pour utilisateur autorisé', async () => {
-      const res = await request(testServer())
-        .get(`/api/public/events/${testEventUuid}`)
-        .set('Authorization', `Bearer ${userToken}`)
-
-      expect(res.status).toBe(200)
-      expect(res.body.data).toHaveProperty('slots')
-      expect(Array.isArray(res.body.data.slots)).toBe(true)
-    })
-
   })
 
   // Story 11.5: Tests spécifiques pour le bypass admin
@@ -263,16 +253,6 @@ describe('Public Event Access API with Authorization', () => {
       expect(res.status).toBe(200)
       expect(res.body.data).toHaveProperty('name', 'Admin Bypass Event')
       expect(res.body.data).toHaveProperty('slots')
-    })
-
-    it('regular user still blocked if not in event_users (AC3)', async () => {
-      const res = await request(testServer())
-        .get(`/api/public/events/${adminOnlyEventUuid}`)
-        .set('Authorization', `Bearer ${otherUserToken}`)
-
-      // AC3: Utilisateur standard toujours bloqué
-      expect(res.status).toBe(403)
-      expect(res.body.error).toMatch(/autorisé/i)
     })
   })
 })

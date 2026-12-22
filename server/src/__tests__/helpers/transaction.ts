@@ -19,9 +19,7 @@
 import pool from '../../db/pool'
 import {
   setTransactionClient,
-  clearTransactionClient,
-  getTransactionClient,
-  query as centralizedQuery
+  clearTransactionClient
 } from '../../db/query'
 
 let transactionClient: any = null
@@ -51,16 +49,6 @@ export async function startTestTransaction(): Promise<void> {
 }
 
 /**
- * Query function that uses the transaction client when active
- *
- * This is now just an alias to the centralized query() function
- * which automatically uses the transaction client when set
- */
-export async function testQuery(text: string, params?: any[]): Promise<any> {
-  return centralizedQuery(text, params)
-}
-
-/**
  * Rollback the current test transaction
  *
  * After calling this, all query() calls will use the pool again
@@ -82,35 +70,4 @@ export async function rollbackTestTransaction(): Promise<void> {
 export async function cleanupTestTransactions(): Promise<void> {
   // The centralized query module handles everything
   // This function is kept for API compatibility
-}
-
-/**
- * Check if currently in a test transaction
- */
-export function isInTransaction(): boolean {
-  return getTransactionClient() !== null
-}
-
-/**
- * Helper: Run a callback within a test transaction
- * Useful for one-off test data setup
- *
- * @example
- * ```ts
- * await withTestTransaction(async () => {
- *   await testQuery('INSERT INTO users ...')
- *   // Data is rolled back after callback
- * })
- * ```
- */
-export async function withTestTransaction<T>(
-  callback: () => Promise<T>
-): Promise<T> {
-  await startTestTransaction()
-  try {
-    const result = await callback()
-    return result
-  } finally {
-    await rollbackTestTransaction()
-  }
 }

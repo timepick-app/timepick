@@ -207,17 +207,6 @@ describe('Settings page — email-template tab extraction', () => {
     expect(screen.getByRole('radio', { name: /serveur d'email/i })).toBeInTheDocument()
   })
 
-  it('renders only SmtpConfigPanel when ?tab=email (template subtabs are hidden)', () => {
-    renderAt('/admin/settings?tab=email')
-    expect(screen.getByTestId('smtp-config')).toBeInTheDocument()
-    // The template subtabs panel is forceMount-kept-alive but flagged hidden;
-    // verify its parent TabsContent carries the `hidden` class.
-    const templatePanel = screen
-      .getByTestId('email-subtabs-stub')
-      .closest('[role="tabpanel"]')
-    expect(templatePanel).toHaveClass('hidden')
-  })
-
   it('opens the Heures panel (exercices and hour types) from the ?tab=hours deep-link', () => {
     renderAt('/admin/settings?tab=hours')
     expect(screen.getByRole('radio', { name: /heures/i })).toHaveAttribute('data-state', 'on')

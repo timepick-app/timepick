@@ -106,12 +106,15 @@ export default defineConfig([
   {
     // Garde AD-4, niveau erreur, partout (ui/ et design-system/ compris) sauf
     // le détenteur du fuseau et ses tests, et le test qui vérifie le fuseau du
-    // process lui-même (il doit le lire : c'est son objet).
+    // process lui-même (il doit le lire : c'est son objet), et le contexte d'un
+    // signalement, qui relève le fuseau et l'heure du navigateur de l'auteur
+    // pour le diagnostic (même raison).
     files: ['**/*.{ts,tsx}'],
     ignores: [
       'src/lib/orgTime.ts',
       'src/lib/__tests__/orgTime.test.ts',
       'src/__tests__/process-timezone.test.ts',
+      'src/lib/feedbackContext.ts',
     ],
     rules: {
       'no-restricted-imports': ['error', {

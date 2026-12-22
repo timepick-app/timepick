@@ -176,22 +176,6 @@ describe('SlotFiltersPanel', () => {
   })
 
   describe('Component rendering', () => {
-    it('should render with all required props', () => {
-      const { container } = render(
-        <SlotFiltersPanel
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-          onReset={mockOnReset}
-          filteredCount={5}
-          totalCount={10}
-          hasActiveFilters={false}
-          activeFilterCount={0}
-        />
-      )
-
-      expect(container.firstChild).toBeInTheDocument()
-    })
-
     it('should accept optional className prop', () => {
       const { container } = render(
         <SlotFiltersPanel
@@ -205,85 +189,6 @@ describe('SlotFiltersPanel', () => {
       )
 
       expect(container.firstChild).toHaveClass('custom-class')
-    })
-  })
-
-  describe('AC5: Mes réservations toggle in dropdown', () => {
-    const mockOnShowMyReservationsChange = vi.fn()
-
-    beforeEach(() => {
-      mockOnShowMyReservationsChange.mockClear()
-    })
-
-    it('should render component with my reservations props', () => {
-      // This test verifies the component accepts the new props without crashing
-      const { container } = render(
-        <SlotFiltersPanel
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-          onReset={mockOnReset}
-          filteredCount={5}
-          totalCount={10}
-          showMyReservations={false}
-          onShowMyReservationsChange={mockOnShowMyReservationsChange}
-          myReservationsCount={3}
-        />
-      )
-
-      expect(container.firstChild).toBeInTheDocument()
-      // Filter button should be rendered
-      expect(screen.getByRole('button', { name: /filtres/i })).toBeInTheDocument()
-    })
-
-    it('should render without my reservations section when props are not provided', () => {
-      // This test verifies backward compatibility
-      const { container } = render(
-        <SlotFiltersPanel
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-          onReset={mockOnReset}
-          filteredCount={5}
-          totalCount={10}
-        />
-      )
-
-      expect(container.firstChild).toBeInTheDocument()
-    })
-
-    it('should accept showMyReservations=true prop', () => {
-      // This test verifies the component accepts showMyReservations=true
-      const { container } = render(
-        <SlotFiltersPanel
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-          onReset={mockOnReset}
-          filteredCount={5}
-          totalCount={10}
-          showMyReservations={true}
-          onShowMyReservationsChange={mockOnShowMyReservationsChange}
-          myReservationsCount={3}
-        />
-      )
-
-      expect(container.firstChild).toBeInTheDocument()
-    })
-
-    it('should accept myReservationsCount prop with different values', () => {
-      // This test verifies the component accepts different count values
-      const { container } = render(
-        <SlotFiltersPanel
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-          onReset={mockOnReset}
-          filteredCount={5}
-          totalCount={10}
-          showMyReservations={false}
-          onShowMyReservationsChange={mockOnShowMyReservationsChange}
-          myReservationsCount={0}
-        />
-      )
-
-      expect(container.firstChild).toBeInTheDocument()
     })
   })
 })

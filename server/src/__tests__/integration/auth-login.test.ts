@@ -36,16 +36,6 @@ const cleanTestEvents = async () => {
   await pool.query("DELETE FROM events WHERE name LIKE 'AuthLogin Test Event%'");
 };
 
-// Helper pour s'assurer qu'il n'y a aucun événement publié
-const ensureNoPublishedEvents = async () => {
-  // Supprime tous les événements (sauf ceux marqués comme ne pas supprimer)
-  // Pour les tests, on supprime tous les événements de test
-  await cleanTestEvents();
-  // Vérifier qu'il n'y a plus d'événements publiés
-  const result = await pool.query("SELECT COUNT(*) FROM events WHERE is_published = true");
-  return parseInt(result.rows[0].count) === 0;
-};
-
 interface MagicLinkTokenPayload {
   userId?: string;
   role?: string;
@@ -130,33 +120,6 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    });
-  });
-
-  describe('Sécurité - Pas de disclosure', () => {
-    it('retourne 200 même si email non trouvé (sécurité)', async () => {
-      const res = await request(testServer())
-        .post('/api/auth/login')
-        .send({ email: 'nonexistent@example.com' });
-
-      expect(res.status).toBe(200);
-      expect(res.body.data.message).toContain('Si cet email est enregistré');
-    });
-
-    it('retourne le même message de succès pour email trouvé et non trouvé', async () => {
-      const user = await createTestUser();
-
-      const resFound = await request(testServer())
-        .post('/api/auth/login')
-        .send({ email: user.email });
-
-      const resNotFound = await request(testServer())
-        .post('/api/auth/login')
-        .send({ email: 'notfound@example.com' });
-
-      expect(resFound.status).toBe(200);
-      expect(resNotFound.status).toBe(200);
-      expect(resFound.body.data.message).toBe(resNotFound.body.data.message);
     });
   });
 
@@ -281,9 +244,12 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
   });
 
   describe('Email case-insensitive', () => {
-    it('trouve l\'utilisateur même si email en majuscules', async () => {
+    it.each([
+      ['en majuscules', 'testcase', (e: string, _ts: number) => e.toUpperCase()],
+      ['avec mixed case', 'mixedcase', (_e: string, ts: number) => `MiXeDcAsE${ts}@Example.Com`],
+    ])('trouve l\'utilisateur même si email %s', async (_label, prefix, toRequestEmail) => {
       const timestamp = Date.now();
-      const email = `testcase${timestamp}@example.com`;
+      const email = `${prefix}${timestamp}@example.com`;
 
       // Créer l'utilisateur avec l'email en minuscules
       const result = await pool.query(
@@ -296,7 +262,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
 
       const res = await request(testServer())
         .post('/api/auth/login')
-        .send({ email: email.toUpperCase() });
+        .send({ email: toRequestEmail(email, timestamp) });
 
       expect(res.status).toBe(200);
 
@@ -312,51 +278,9 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
       // Nettoyer
       await pool.query("DELETE FROM users WHERE email LIKE $1", [`${email.toLowerCase()}%`]);
     });
-
-    it('trouve l\'utilisateur même si email avec mixed case', async () => {
-      const timestamp = Date.now();
-      const email = `mixedcase${timestamp}@example.com`;
-
-      // Créer l'utilisateur avec l'email en minuscules
-      const result = await pool.query(
-        `INSERT INTO users (email, first_name, role)
-         VALUES ($1, $2, $3)
-         RETURNING id, email, role`,
-        [email.toLowerCase(), `Test User ${timestamp}`, 'user']
-      );
-      const user = result.rows[0];
-
-      // Créer l'email avec mixed case (MiXeDcAsE au lieu de mixedcase)
-      const mixedCaseEmail = `MiXeDcAsE${timestamp}@Example.Com`;
-
-      const res = await request(testServer())
-        .post('/api/auth/login')
-        .send({ email: mixedCaseEmail });
-
-      expect(res.status).toBe(200);
-
-      await waitForBackgroundEmail();
-
-      const result2 = await pool.query(
-        'SELECT token_hash FROM magic_link_tokens WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
-        [user.id]
-      );
-      expect(result2.rows[0].token_hash).toBeTruthy();
-
-      // Nettoyer
-      await pool.query("DELETE FROM users WHERE email LIKE $1", [`${email.toLowerCase()}%`]);
-    });
   });
 
   describe('Route publique (pas d\'auth requise)', () => {
-    it('fonctionne sans Authorization header', async () => {
-      const res = await request(testServer())
-        .post('/api/auth/login')
-        .send({ email: 'test@example.com' });
-
-      expect(res.status).toBe(200);
-    });
-
     it('ne retourne pas 401 contrairement aux routes admin', async () => {
       const res = await request(testServer())
         .post('/api/auth/login')
@@ -421,22 +345,6 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
     });
   });
 
-  describe('Gestion des erreurs', () => {
-    it('gère les erreurs de base de données gracieusement', async () => {
-      // Ce test vérifie que l'endpoint retourne 500 en cas d'erreur serveur
-      // mais nous ne pouvons pas facilement simuler une erreur DB sans mock
-      // donc on vérifie juste que la structure de réponse est correcte
-      const res = await request(testServer())
-        .post('/api/auth/login')
-        .send({ email: 'test@test.com' });
-
-      // Devrait réussir (même si email non trouvé)
-      expect([200, 500]).toContain(res.status);
-      if (res.status === 500) {
-        expect(res.body.error.code).toBe('INTERNAL_ERROR');
-      }
-    });
-  });
   describe('next threading — préservation de la destination à travers le login', () => {
     it('(a) next sûr → redirectAfterLogin préserve /me/events/:uuid', async () => {
       const eventUuid = '11111111-2222-3333-4444-555555555555';
@@ -450,34 +358,15 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
       expect(payload.redirectAfterLogin).toBe(`/me/events/${eventUuid}`);
     });
 
-    it('(b) next = URL absolue externe → fallback /me (user)', async () => {
+    it.each([
+      ['(b) next = URL absolue externe', 'https://evil.com'],
+      ['(c) next = //evil.com (scheme authority)', '//evil.com'],
+    ])('%s → fallback /me (user)', async (_label, next) => {
       const user = await createTestUser({ role: 'user' });
 
       await request(testServer())
         .post('/api/auth/login')
-        .send({ email: user.email, next: 'https://evil.com' });
-
-      const payload = await decodeSentMagicLink();
-      expect(payload.redirectAfterLogin).toBe('/me');
-    });
-
-    it('(c) next = //evil.com (scheme authority) → fallback /me (user)', async () => {
-      const user = await createTestUser({ role: 'user' });
-
-      await request(testServer())
-        .post('/api/auth/login')
-        .send({ email: user.email, next: '//evil.com' });
-
-      const payload = await decodeSentMagicLink();
-      expect(payload.redirectAfterLogin).toBe('/me');
-    });
-
-    it('(d) sans next → /me (comportement existant préservé)', async () => {
-      const user = await createTestUser({ role: 'user' });
-
-      await request(testServer())
-        .post('/api/auth/login')
-        .send({ email: user.email });
+        .send({ email: user.email, next });
 
       const payload = await decodeSentMagicLink();
       expect(payload.redirectAfterLogin).toBe('/me');

@@ -4,6 +4,7 @@ import app from './app';
 import { runRenderEmailHealthcheck, TEMPLATE_KEYS } from './services/render-email.service';
 import { loadOrganizationTimezone } from './services/timezone-settings.service';
 import { getOrgTimezone } from './utils/orgTimezone';
+import { getFeedbackForwarding, startFeedbackForwardSweep } from './services/feedback-forward.service';
 
 const PORT = process.env.PORT || 3000;
 
@@ -20,8 +21,12 @@ async function bootServer(): Promise<void> {
   // helper de date ne répond avec le défaut sur une instance réglée.
   await loadOrganizationTimezone();
   console.log(`[orgTimezone] ${getOrgTimezone()}`);
+  // Configuration partielle du transfert des retours : refus de démarrer.
+  const forwarding = getFeedbackForwarding();
+  console.log(`[feedbackForwarding] ${forwarding ? `${forwarding.config.owner}/${forwarding.config.repo}` : 'désactivé'}`);
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
+    startFeedbackForwardSweep();
   });
 }
 

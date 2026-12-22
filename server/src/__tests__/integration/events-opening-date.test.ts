@@ -52,17 +52,17 @@ describe('Events Opening Date API', () => {
   })
 
   describe('PUT /api/admin/events/:id/opening-date', () => {
-    it('définit une date d\'ouverture', async () => {
-      const opensAt = '2026-02-01T09:00:00.000Z'
+    it.each([
+      ["définit une date d'ouverture", '2026-02-01T09:00:00.000Z'],
+      ['accepte les dates passées (warning seulement)', '2020-01-01T09:00:00.000Z'],
+    ])('%s', async (_label, opensAt) => {
       const res = await request(testServer())
         .put(`/api/admin/events/${testEventId}/opening-date`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ opensAt })
 
       expect(res.status).toBe(200)
-      expect(res.body.data).toMatchObject({
-        opensAt: '2026-02-01T09:00:00.000Z'
-      })
+      expect(res.body.data).toMatchObject({ opensAt })
     })
 
     it('supprime la date d\'ouverture (null)', async () => {
@@ -119,17 +119,6 @@ describe('Events Opening Date API', () => {
         .send({ opensAt: '2026-02-01T09:00:00.000Z' })
 
       expect(res.status).toBe(404)
-    })
-
-    it('accepte les dates passées (warning seulement)', async () => {
-      const pastDate = '2020-01-01T09:00:00.000Z'
-      const res = await request(testServer())
-        .put(`/api/admin/events/${testEventId}/opening-date`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ opensAt: pastDate })
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.opensAt).toBe(pastDate)
     })
 
     it('valide le format de date', async () => {

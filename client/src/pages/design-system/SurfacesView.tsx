@@ -86,7 +86,7 @@ export function SurfacesView() {
                     Cette action est irréversible et supprimera également les créneaux et réservations associés.
                   </DialogDescription>
                 </DialogHeader>
-                <DialogFooter className="flex-col-reverse sm:flex-row gap-3">
+                <DialogFooter>
                   <Button variant="outline" onClick={() => setDialogDemoOpen(false)}>
                     Fermer
                   </Button>

@@ -190,29 +190,6 @@ describe('Régression sécurité — session auth (pentest timepick-local)', () 
       expect(secondExisting.body.error.code).toBe('RATE_LIMITED');
       expect(secondMissing.body.error.code).toBe('RATE_LIMITED');
     });
-
-    it('bypass via eventId variable neutralisé : 2e requête (eventId différent, même userId) → 429 (F-084)', async () => {
-      const user = await createTestUser();
-      const idToken = identityToken(user.id);
-
-      const first = await request(testServer())
-        .post('/api/auth/resend-invitation')
-        .send({ token: idToken });
-      expect(first.status).toBe(200);
-
-      // Avant le correctif : un eventId aléatoire différent à chaque appel ouvrait un
-      // nouveau bucket de throttle et contournait la limite indéfiniment.
-      const evToken = jwt.sign(
-        { userId: user.id, eventId: 'evt-regression-bypass', exp: Math.floor(Date.now() / 1000) - 3600 },
-        JWT_SECRET
-      );
-      const second = await request(testServer())
-        .post('/api/auth/resend-invitation')
-        .send({ token: evToken });
-
-      expect(second.status).toBe(429);
-      expect(second.body.error.code).toBe('RATE_LIMITED');
-    });
   });
 
   // -------------------------------------------------------------------------

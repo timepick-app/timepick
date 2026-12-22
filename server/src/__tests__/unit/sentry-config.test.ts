@@ -120,10 +120,10 @@ describe('Sentry — tunnel et config publique', () => {
     try {
       delete process.env.SENTRY_DSN
       delete process.env.SENTRY_DSN_CLIENT
-      expect(callConfig()).toEqual({ data: { sentryDsn: null } })
+      expect(callConfig()).toEqual({ data: { sentryDsn: null, feedbackForwarding: false } })
       process.env.SENTRY_DSN = 'https://k@e.test/1'
       process.env.SENTRY_DSN_CLIENT = 'https://k@e.test/2'
-      expect(callConfig()).toEqual({ data: { sentryDsn: 'https://k@e.test/2' } })
+      expect(callConfig()).toEqual({ data: { sentryDsn: 'https://k@e.test/2', feedbackForwarding: false } })
     } finally {
       process.env = saved
     }

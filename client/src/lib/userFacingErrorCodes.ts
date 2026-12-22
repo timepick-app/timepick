@@ -63,6 +63,10 @@ export const USER_FACING_ERROR_CODES = {
   // Limitation de débit — message dynamique (« patienter N secondes »),
   // impossible à reproduire côté client sans perdre le décompte.
   [ERROR_CODES.RATE_LIMITED]: "Délai d'attente dynamique, non reproductible côté client",
+  [ERROR_CODES.FEEDBACK_NOT_FOUND]: 'Signalement disparu — dit pourquoi et de recharger la liste',
+  [ERROR_CODES.FEEDBACK_QUOTA_EXCEEDED]: 'Quota de signalements atteint — dit que le message est conservé et quand réessayer',
+  [ERROR_CODES.FEEDBACK_FORWARD_RATE_LIMITED]: 'Plafond horaire de transmission — dit que la transmission reprendra seule',
+  [ERROR_CODES.FEEDBACK_FORWARD_NOT_ALLOWED]: 'Retour non transmissible — dit pourquoi',
 
   // Authentification par lien magique — l'état du lien n'est connu que du
   // serveur.

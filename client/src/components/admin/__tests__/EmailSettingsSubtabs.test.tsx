@@ -355,6 +355,8 @@ describe('EmailSettingsSubtabs', () => {
         expect.stringContaining('Présence rétablie'),
       ]),
     )
+    // Liste exacte : aucune option supplémentaire (ex. « Identité visuelle », dissoute en Plan 2).
+    expect(options).toHaveLength(10)
   })
 
   it('exports a VALID_EMAIL_SUBTABS list of exactly the ten canonical ids', () => {
@@ -386,56 +388,18 @@ describe('EmailSettingsSubtabs', () => {
     )
   })
 
-  it('renders the invitation template panel when the template-invitation sub-tab is active', () => {
-    renderWith('template-invitation')
-    const panel = screen.getByTestId('email-invitation-template-panel-stub')
-    expect(panel.closest('[role="tabpanel"]')).not.toHaveClass('hidden')
-  })
-
-  it('renders the magic_link_login system panel when that sub-tab is active', () => {
-    renderWith('emails-systeme-magic-link-login')
-    const panel = screen.getByTestId(
-      'email-system-template-panel-stub-magic_link_login',
-    )
-    expect(panel.closest('[role="tabpanel"]')).not.toHaveClass('hidden')
-  })
-
-  it('renders the confirmation host panel when that sub-tab is active', () => {
-    renderWith('emails-systeme-confirmation')
-    const panel = screen.getByTestId('email-reservation-confirmation-panel-stub')
-    expect(panel.closest('[role="tabpanel"]')).not.toHaveClass('hidden')
-  })
-
-  it('renders the account_created system panel when that sub-tab is active', () => {
-    renderWith('emails-systeme-account-created')
-    const panel = screen.getByTestId(
-      'email-system-template-panel-stub-account_created',
-    )
-    expect(panel.closest('[role="tabpanel"]')).not.toHaveClass('hidden')
-  })
-
-  it('renders the cancellation_confirmation system panel when that sub-tab is active', () => {
-    renderWith('emails-systeme-annulation')
-    const panel = screen.getByTestId(
-      'email-system-template-panel-stub-cancellation_confirmation',
-    )
-    expect(panel.closest('[role="tabpanel"]')).not.toHaveClass('hidden')
-  })
-
-  it('renders the unregistration_confirmation system panel when that sub-tab is active', () => {
-    renderWith('emails-systeme-desinscription')
-    const panel = screen.getByTestId(
-      'email-system-template-panel-stub-unregistration_confirmation',
-    )
-    expect(panel.closest('[role="tabpanel"]')).not.toHaveClass('hidden')
-  })
-
   it.each([
-    ['emails-systeme-absence', 'attendance_absent'],
-    ['emails-systeme-presence-retablie', 'attendance_restored'],
-  ] as const)('renders the %s sub-tab as the %s system panel', (subtab, templateKey) => {
+    ['template-invitation', 'email-invitation-template-panel-stub'],
+    ['emails-systeme-magic-link-login', 'email-system-template-panel-stub-magic_link_login'],
+    ['emails-systeme-confirmation', 'email-reservation-confirmation-panel-stub'],
+    ['emails-systeme-account-created', 'email-system-template-panel-stub-account_created'],
+    ['emails-systeme-annulation', 'email-system-template-panel-stub-cancellation_confirmation'],
+    ['emails-systeme-desinscription', 'email-system-template-panel-stub-unregistration_confirmation'],
+    ['emails-systeme-absence', 'email-system-template-panel-stub-attendance_absent'],
+    ['emails-systeme-presence-retablie', 'email-system-template-panel-stub-attendance_restored'],
+  ] as const)('renders the %s sub-tab as its panel (%s)', (subtab, testId) => {
     renderWith(subtab)
-    const panel = screen.getByTestId(`email-system-template-panel-stub-${templateKey}`)
+    const panel = screen.getByTestId(testId)
     expect(panel.closest('[role="tabpanel"]')).not.toHaveClass('hidden')
   })
 
@@ -496,16 +460,6 @@ describe('EmailSettingsSubtabs', () => {
     ).toHaveClass('hidden')
     expect(panelOf('email-system-template-panel-stub-attendance_absent')).toHaveClass('hidden')
     expect(panelOf('email-system-template-panel-stub-attendance_restored')).toHaveClass('hidden')
-  })
-
-  it('does NOT expose an identite-visuelle option (Plan 2 — dissolved into the email editor menu)', async () => {
-    const user = userEvent.setup()
-    renderWith('template-invitation')
-    await user.click(screen.getByRole('combobox'))
-    const options = await screen.findAllByRole('option')
-    expect(
-      options.some((o) => /Identité visuelle/.test(o.textContent ?? '')),
-    ).toBe(false)
   })
 
   it('renders the common header/identity note above the sub-tabs', () => {
@@ -586,11 +540,6 @@ describe('EmailSettingsSubtabs', () => {
       const overlay = await screen.findByTestId('mjml-editor-overlay-stub')
       expect(overlay).toHaveAttribute('data-switcher-value', 'template-invitation')
       expect(overlay).toHaveAttribute('data-switcher-options-count', '10')
-    })
-
-    it('does NOT render the overlay until a panel opens it', () => {
-      renderWith('template-invitation')
-      expect(screen.queryByTestId('mjml-editor-overlay-stub')).toBeNull()
     })
 
     it('re-keys the overlay (template + mode) when the switcher requests a switch', async () => {

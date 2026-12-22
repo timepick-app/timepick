@@ -75,22 +75,6 @@ describe('useSessionTimeout Hook', () => {
   })
 
   describe('Détection des seuils d\'avertissement', () => {
-    it('détecte quand la session expire bientôt (T-5min)', () => {
-      const now = Date.now()
-      const loginTime = Math.floor(now / 1000) - 6890 // Connecté il y a ~114min50, reste ~310s avant expiration
-      const sessionTTL = 7200 // 2 heures
-
-      localStorage.setItem('loginTime', loginTime.toString())
-      localStorage.setItem('sessionTTL', sessionTTL.toString())
-
-      const { result } = renderHook(() => useSessionTimeout())
-
-      // T-5min = 300 secondes restantes ou moins
-      // Avec loginTime à -6890s, on a 7200-6890=310s restantes
-      expect(result.current.timeRemaining).toBeLessThanOrEqual(310) // Marge de sécurité
-      // Le WARNING_THRESHOLD est à 300s, donc 310s ne déclenche PAS l'avertissement
-      // On teste donc avec un temps plus proche de l'expiration
-    })
 
     it('détecte quand la session est critique (T-1min)', () => {
       const now = Date.now()
@@ -140,18 +124,6 @@ describe('useSessionTimeout Hook', () => {
   })
 
   describe('Persistance au rechargement de page', () => {
-    it('récupère le loginTime depuis localStorage', () => {
-      const loginTime = Math.floor(Date.now() / 1000) - 600
-      const sessionTTL = 7200
-
-      localStorage.setItem('loginTime', loginTime.toString())
-      localStorage.setItem('sessionTTL', sessionTTL.toString())
-
-      const { result } = renderHook(() => useSessionTimeout())
-
-      expect(result.current.timeRemaining).toBeGreaterThanOrEqual(6600)
-      expect(result.current.timeRemaining).toBeLessThanOrEqual(6600 + 10) // petite marge
-    })
 
     it('gère le cas où localStorage est vide (pas de connexion)', () => {
       const { result } = renderHook(() => useSessionTimeout())

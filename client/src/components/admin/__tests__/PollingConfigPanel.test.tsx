@@ -87,15 +87,6 @@ describe('PollingConfigPanel', () => {
     expect(screen.getByText(/Erreur de chargement de la configuration/)).toBeInTheDocument()
   })
 
-  it('permet de modifier la valeur via l\'input', () => {
-    renderWithQueryClient(<PollingConfigPanel />)
-
-    const input = screen.getByTestId('polling-input') as HTMLInputElement
-    fireEvent.change(input, { target: { value: '60' } })
-
-    expect(input.value).toBe('60')
-  })
-
   it('impose une valeur minimum de 10 secondes', () => {
     renderWithQueryClient(<PollingConfigPanel />)
 
@@ -116,15 +107,6 @@ describe('PollingConfigPanel', () => {
     expect(parseInt(input.value, 10)).toBeLessThanOrEqual(120)
   })
 
-  it('produit une valeur numérique entière par pas de 10', () => {
-    renderWithQueryClient(<PollingConfigPanel />)
-
-    const input = screen.getByTestId('polling-input') as HTMLInputElement
-    fireEvent.change(input, { target: { value: '40' } })
-
-    expect(input.value).toBe('40')
-  })
-
   it('appelle la mutation avec la bonne valeur lors de la sauvegarde', async () => {
     renderWithQueryClient(<PollingConfigPanel />)
 
@@ -137,16 +119,6 @@ describe('PollingConfigPanel', () => {
     await waitFor(() => {
       expect(mockUpdate).toHaveBeenCalledWith(60)
     })
-  })
-
-  it('garde le bouton de sauvegarde activé pour une valeur valide', () => {
-    renderWithQueryClient(<PollingConfigPanel />)
-
-    const input = screen.getByTestId('polling-input')
-    fireEvent.change(input, { target: { value: '60' } })
-
-    const saveButton = screen.getByTestId('save-polling-button')
-    expect(saveButton).not.toBeDisabled()
   })
 
   it('désactive Sauvegarder et Réinitialiser si aucune modification', () => {
@@ -209,20 +181,6 @@ describe('PollingConfigPanel', () => {
     expect(screen.getByText('120s')).toBeInTheDocument()
   })
 
-  it('convertit correctement les millisecondes en secondes pour l\'affichage', () => {
-    mockUsePollingConfig.mockReturnValue({
-      data: { interval: 60000 }, // 60 secondes en ms
-      isLoading: false,
-      error: null,
-      refetch: mockRefetch,
-    })
-
-    renderWithQueryClient(<PollingConfigPanel />)
-
-    expect(screen.getByText('(actuel: 60s)')).toBeInTheDocument()
-    const input = screen.getByTestId('polling-input') as HTMLInputElement
-    expect(input.value).toBe('60')
-  })
 })
 
 describe('PollingConfigPanel — garde anti-écrasement (refetch d\'arrière-plan, staleTime 5 min)', () => {

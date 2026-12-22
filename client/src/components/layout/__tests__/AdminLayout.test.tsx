@@ -109,18 +109,6 @@ describe('AdminLayout', () => {
     expect(screen.getByTestId('test-content')).toBeInTheDocument()
   })
 
-  it('should render mobile header on small screens', () => {
-    render(
-      <AdminLayout>
-        <div>Content</div>
-      </AdminLayout>
-    )
-
-    // Check that the mobile menu button is rendered (part of mobile header)
-    const menuButton = screen.getByLabelText('Ouvrir le menu')
-    expect(menuButton).toBeInTheDocument()
-  })
-
   it('should render sidebar on desktop', () => {
     render(
       <AdminLayout>
@@ -143,17 +131,6 @@ describe('AdminLayout', () => {
     // Title appears twice (desktop + mobile), so use getAllByText
     const titles = screen.getAllByText('Tableau de bord')
     expect(titles.length).toBeGreaterThan(0)
-  })
-
-  it('should have mobile menu button with aria-label', () => {
-    render(
-      <AdminLayout>
-        <div>Content</div>
-      </AdminLayout>
-    )
-
-    const menuButton = screen.getByLabelText('Ouvrir le menu')
-    expect(menuButton).toBeInTheDocument()
   })
 
   it("affiche le toast d'avertissement pendant la fenêtre T-5min", () => {

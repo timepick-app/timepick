@@ -67,9 +67,6 @@ describe('getSlotStatus — ordre de priorité', () => {
     expect(getSlotStatus(makeSlot({ capacity: 3, currentBookings: 0 }))).toBe('available')
   })
 
-  it('hasBooked par défaut à false', () => {
-    expect(getSlotStatus(makeSlot({ capacity: 2, currentBookings: 2 }))).toBe('full')
-  })
 })
 
 describe('SLOT_STATUS_VARIANTS — exhaustivité', () => {

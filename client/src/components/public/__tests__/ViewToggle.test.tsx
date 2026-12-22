@@ -2,7 +2,6 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ViewToggle } from '../ViewToggle'
 import { useViewMode } from '@/hooks/useViewMode'
-import type { ViewMode } from '@/hooks/useViewMode'
 
 // Integration test: ViewToggle with useViewMode hook
 describe('ViewToggle + useViewMode Integration', () => {
@@ -102,33 +101,6 @@ describe('ViewToggle + useViewMode Integration', () => {
 })
 
 describe('ViewToggle', () => {
-  describe('Rendering', () => {
-    it('renders all three toggle buttons (Story 19.5: 3 buttons)', () => {
-      render(<ViewToggle viewMode="calendar" onChange={vi.fn()} />)
-
-      // Vérifier que le groupe a le bon aria-label
-      expect(screen.getByRole('group', { name: /mode d'affichage/i })).toBeInTheDocument()
-    })
-
-    it('renders month toggle button', () => {
-      render(<ViewToggle viewMode="calendar" onChange={vi.fn()} />)
-
-      expect(screen.getByRole('radio', { name: /vue calendrier mensuel/i })).toBeInTheDocument()
-    })
-
-    it('renders week toggle button (Story 19.5)', () => {
-      render(<ViewToggle viewMode="calendar" onChange={vi.fn()} />)
-
-      expect(screen.getByRole('radio', { name: /vue semaine/i })).toBeInTheDocument()
-    })
-
-    it('renders list toggle button', () => {
-      render(<ViewToggle viewMode="calendar" onChange={vi.fn()} />)
-
-      expect(screen.getByRole('radio', { name: /vue liste/i })).toBeInTheDocument()
-    })
-  })
-
   describe('Active state', () => {
     it('highlights month mode when active', () => {
       render(<ViewToggle viewMode="calendar" onChange={vi.fn()} />)
@@ -198,17 +170,6 @@ describe('ViewToggle', () => {
       expect(handleChange).toHaveBeenCalledWith('list')
       expect(handleChange).toHaveBeenCalledTimes(1)
     })
-
-    it('calls onChange even when clicking already active option', () => {
-      const handleChange = vi.fn()
-      render(<ViewToggle viewMode="list" onChange={handleChange} />)
-
-      // Radix ToggleGroup (type="single") fires onValueChange when selecting
-      // a different option; clicking the already-active item deselects to "" which
-      // the component intentionally swallows. We assert the click → onChange path.
-      fireEvent.click(screen.getByRole('radio', { name: /vue calendrier mensuel/i }))
-      expect(handleChange).toHaveBeenCalledWith('calendar')
-    })
   })
 
   describe('Accessibility', () => {
@@ -271,14 +232,6 @@ describe('ViewToggle', () => {
       expect(container.textContent).toContain('Liste')
     })
 
-    it('displays French text labels', () => {
-      const { container } = render(<ViewToggle viewMode="calendar" onChange={vi.fn()} />)
-
-      expect(container.textContent).toContain('Mois')
-      expect(container.textContent).toContain('Semaine')
-      expect(container.textContent).toContain('Liste')
-    })
-
     it('uses lucide-react icons (Calendar, Clock, and List)', () => {
       const { container } = render(<ViewToggle viewMode="calendar" onChange={vi.fn()} />)
 
@@ -299,24 +252,6 @@ describe('ViewToggle', () => {
       const group = container.querySelector('[role="group"]')
       expect(group).toHaveClass('inline-flex', 'flex-nowrap', 'rounded-md', 'border', 'p-1')
       expect(group?.className).not.toMatch(/border-gray-/)
-    })
-  })
-
-  describe('TypeScript types', () => {
-    it('accepts valid viewMode values', () => {
-      const onChange = vi.fn()
-
-      // Ces tests vérifient que les types TypeScript sont corrects
-      expect(() => render(<ViewToggle viewMode="calendar" onChange={onChange} />)).not.toThrow()
-      expect(() => render(<ViewToggle viewMode="list" onChange={onChange} />)).not.toThrow()
-      // Story 19.5: week is now a valid mode
-      expect(() => render(<ViewToggle viewMode="week" onChange={onChange} />)).not.toThrow()
-
-      const TestComponent = () => {
-        const validMode: ViewMode = 'calendar'
-        return <ViewToggle viewMode={validMode} onChange={onChange} />
-      }
-      expect(() => render(<TestComponent />)).not.toThrow()
     })
   })
 })

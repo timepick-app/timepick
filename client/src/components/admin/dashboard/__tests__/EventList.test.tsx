@@ -40,33 +40,21 @@ describe('sortEvents', () => {
 
 describe('EventList', () => {
   describe('état vide (events=[])', () => {
-    it('affiche « Aucun événement »', () => {
+    it('affiche « Aucun événement », masque les pills « Trier par » et n\'affiche aucune ligne', () => {
       render(<EventList events={[]} stats={[]} />)
       expect(screen.getByText('Aucun événement')).toBeInTheDocument()
-    })
-
-    it('masque les pills « Trier par »', () => {
-      render(<EventList events={[]} stats={[]} />)
       expect(screen.queryByText('Trier par')).toBeNull()
-    })
-
-    it('n\'affiche aucune ligne événement', () => {
-      render(<EventList events={[]} stats={[]} />)
       expect(screen.queryAllByTestId('event-row')).toHaveLength(0)
     })
   })
 
   describe('état non vide (events.length > 0)', () => {
-    it('affiche les pills « Trier par » et les lignes événement', () => {
+    it('affiche les pills « Trier par » et les lignes événement, sans message vide', () => {
       const events = [ev({ id: 'a' }), ev({ id: 'b' })]
       const stats = [st({ eventId: 'a' }), st({ eventId: 'b' })]
       render(<EventList events={events} stats={stats} />)
       expect(screen.getByText('Trier par')).toBeInTheDocument()
       expect(screen.getAllByTestId('event-row')).toHaveLength(2)
-    })
-
-    it('n\'affiche pas le message vide', () => {
-      render(<EventList events={[ev({ id: 'a' })]} stats={[st({ eventId: 'a' })]} />)
       expect(screen.queryByText('Aucun événement')).toBeNull()
     })
   })

@@ -6,6 +6,7 @@ import * as meController from '../controllers/me.controller'
 import * as hourEntriesController from '../controllers/hour-entries.controller'
 import { listExercises } from '../controllers/exercises.controller'
 import { getPollingInterval } from '../controllers/config.controller'
+import { createMyFeedback } from '../controllers/feedback.controller'
 
 const router = Router()
 
@@ -34,6 +35,26 @@ const hourEntryWriteLimiter = rateLimit({
   },
 })
 
+/**
+ * Signalements : 5 envois par 15 minutes et par utilisateur, membre ou admin.
+ * Le quota de 20 par 24 h glissantes est compté en base par le service ; ce
+ * limiteur arrête seulement une rafale (double envoi, script).
+ */
+const feedbackLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `feedback:${req.user!.userId}`,
+  message: {
+    error: {
+      code: ERROR_CODES.RATE_LIMITED,
+      message:
+        "Trop de messages envoyés en peu de temps. Votre message est toujours à l'écran : patientez quelques minutes, puis réessayez.",
+    },
+  },
+})
+
 router.get('/events', meController.getMyEvents)
 router.get('/profile', meController.getMyProfile)
 router.patch('/profile', meController.updateMyProfile)
@@ -49,5 +70,6 @@ router.get('/exercises', listExercises)
 // L'écriture reste réservée à `PUT /api/admin/config/polling-interval`.
 router.get('/config/polling-interval', getPollingInterval)
 router.get('/available-slots', meController.getMyAvailableSlots)
+router.post('/feedback', feedbackLimiter, createMyFeedback)
 
 export default router

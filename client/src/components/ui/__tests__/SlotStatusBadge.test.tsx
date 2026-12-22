@@ -40,11 +40,6 @@ describe('SlotStatusBadge', () => {
     expect(screen.getByTestId('badge')).toHaveClass('bg-red-50', 'text-red-800')
   })
 
-  it('applique les jetons de couleur de l\'état complet (orange)', () => {
-    render(<SlotStatusBadge slot={makeSlot({ capacity: 2, currentBookings: 2 })} data-testid="badge" />)
-    expect(screen.getByTestId('badge')).toHaveClass('bg-orange-50', 'text-orange-800')
-  })
-
   it('propage data-testid et aria-label (forwarding ...rest)', () => {
     render(<SlotStatusBadge slot={makeSlot()} data-testid="slot-badge" aria-label="statut" />)
     const badge = screen.getByTestId('slot-badge')

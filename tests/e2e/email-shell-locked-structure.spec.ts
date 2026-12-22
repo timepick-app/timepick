@@ -50,11 +50,6 @@ import { waitForGrapesEditorReady } from './helpers/email-editor'
  * `core:component-delete` sont sans effet et sa barre d'outils est vide.
  */
 
-interface GrapesComponentSnapshot {
-  partKindCount: { header: number; footer: number }
-  lockedShellCount: number
-}
-
 test.describe.configure({ timeout: 60_000 })
 test.describe('@slow Story 26-4 — Email Shell verrou structurel', () => {
   test.beforeEach(async ({ page }) => {
@@ -67,36 +62,6 @@ test.describe('@slow Story 26-4 — Email Shell verrou structurel', () => {
     await page.getByTestId('mjml-editor-inner').waitFor()
     await waitForGrapesEditorReady(page)
   }
-
-  test('les 2 blocs header/footer sont présents et identifiables', async ({
-    page,
-  }) => {
-    await openEditor(page)
-
-    const snapshot = await page.evaluate((): GrapesComponentSnapshot => {
-      interface GrapesWrapper {
-        find(sel: string): unknown[]
-      }
-      interface GrapesEditor {
-        getWrapper(): GrapesWrapper
-      }
-      const win = window as unknown as { __grapesEditor?: GrapesEditor }
-      const ed = win.__grapesEditor
-      if (!ed) throw new Error('__grapesEditor non exposé sur window')
-      const wrapper = ed.getWrapper()
-      return {
-        partKindCount: {
-          header: wrapper.find('[data-part-kind="header"]').length,
-          footer: wrapper.find('[data-part-kind="footer"]').length,
-        },
-        lockedShellCount: wrapper.find('[css-class~="locked-shell"]').length,
-      }
-    })
-
-    expect(snapshot.partKindCount.header).toBe(1)
-    expect(snapshot.partKindCount.footer).toBe(1)
-    expect(snapshot.lockedShellCount).toBe(2)
-  })
 
   test('les sections en-tête/pied sont figées structurellement (removable/copyable/draggable=false, barre d\'outils vide)', async ({
     page,
@@ -134,12 +99,21 @@ test.describe('@slow Story 26-4 — Email Shell verrou structurel', () => {
       })
       const card = wrapper.find('[css-class~="locked-card"]')[0]
       return {
+        partKindCount: {
+          header: wrapper.find('[data-part-kind="header"]').length,
+          footer: wrapper.find('[data-part-kind="footer"]').length,
+        },
+        lockedShellCount: wrapper.find('[css-class~="locked-shell"]').length,
         shellFlags,
         cardFound: !!card,
         cardRemovable: card ? card.get('removable') : null,
         cardDraggable: card ? card.get('draggable') : null,
       }
     })
+
+    expect(result.partKindCount.header).toBe(1)
+    expect(result.partKindCount.footer).toBe(1)
+    expect(result.lockedShellCount).toBe(2)
 
     for (const f of result.shellFlags) {
       expect(f.found, `section ${f.kind} introuvable dans le canvas`).toBe(true)
@@ -162,37 +136,6 @@ test.describe('@slow Story 26-4 — Email Shell verrou structurel', () => {
     expect(result.cardFound, 'la carte content-wrapper doit être présente').toBe(true)
     expect(result.cardRemovable, 'locked-card doit avoir removable=false').toBe(false)
     expect(result.cardDraggable, 'locked-card doit avoir draggable=false').toBe(false)
-  })
-
-  test('les 2 sections header/footer ne sont pas réordonnables (draggable=false)', async ({
-    page,
-  }) => {
-    await openEditor(page)
-
-    const draggables = await page.evaluate(() => {
-      interface GrapesComp {
-        get(key: string): unknown
-      }
-      interface GrapesWrapper {
-        find(sel: string): GrapesComp[]
-      }
-      interface GrapesEditor {
-        getWrapper(): GrapesWrapper
-      }
-      const win = window as unknown as { __grapesEditor?: GrapesEditor }
-      const ed = win.__grapesEditor
-      if (!ed) throw new Error('__grapesEditor non exposé sur window')
-      const wrapper = ed.getWrapper()
-      const partKinds: Array<'header' | 'footer'> = ['header', 'footer']
-      return partKinds.map((kind) => {
-        const comp = wrapper.find(`[data-part-kind="${kind}"]`)[0]
-        return { kind, draggable: comp?.get('draggable') ?? null }
-      })
-    })
-
-    for (const d of draggables) {
-      expect(d.draggable, `${d.kind} doit avoir draggable=false`).toBe(false)
-    }
   })
 
   // Contre-partie du verrou de racine : à ce niveau la coque a une cible de

@@ -15,9 +15,9 @@ describe('useMediaQuery', () => {
     vi.restoreAllMocks()
   })
 
-  it('should return true when media query matches', () => {
+  it.each([true, false])('should return %s when the media query matches is %s', (matches) => {
     const mockMatchMedia = vi.fn().mockReturnValue({
-      matches: true,
+      matches,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     })
@@ -25,21 +25,8 @@ describe('useMediaQuery', () => {
 
     const { result } = renderHook(() => useMediaQuery('(max-width: 768px)'))
 
-    expect(result.current).toBe(true)
+    expect(result.current).toBe(matches)
     expect(mockMatchMedia).toHaveBeenCalledWith('(max-width: 768px)')
-  })
-
-  it('should return false when media query does not match', () => {
-    const mockMatchMedia = vi.fn().mockReturnValue({
-      matches: false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })
-    window.matchMedia = mockMatchMedia
-
-    const { result } = renderHook(() => useMediaQuery('(max-width: 768px)'))
-
-    expect(result.current).toBe(false)
   })
 
   it('should update when media query changes', () => {

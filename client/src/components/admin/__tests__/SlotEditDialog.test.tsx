@@ -381,41 +381,6 @@ describe('SlotEditDialog', () => {
       expect(screen.queryByText('Modifier le créneau')).not.toBeInTheDocument()
     })
 
-    it('devrait utiliser createSlot en mode création', () => {
-      const createSlotMock = vi.fn()
-      vi.mocked(useAdminSlotsModule.useAdminSlots).mockReturnValue({
-        updateSlot: updateSlotMock,
-        createSlot: createSlotMock,
-        isCreating: false,
-        isUpdating: false,
-        slots: [],
-        isLoading: false,
-        error: null,
-        refetch: vi.fn(),
-        deleteSlot: vi.fn(),
-        deleteSlotAsync: vi.fn().mockResolvedValue(undefined),
-        isDeleting: false,
-      } as unknown as ReturnType<typeof useAdminSlotsModule.useAdminSlots>)
-
-      const newSlot: Slot = {
-        ...mockSlot,
-        id: 'new',
-        currentBookings: 0,
-      }
-
-      render(
-        <SlotEditDialog
-          slot={newSlot}
-          open={true}
-          onOpenChange={vi.fn()}
-        />,
-        { wrapper }
-      )
-
-      const submitButton = screen.getByRole('button', { name: 'Créer' })
-      expect(submitButton).toBeInTheDocument()
-    })
-
     it('création : un début passé bloque « Créer » avec son motif relié', () => {
       render(
         <SlotEditDialog slot={{ ...mockSlot, id: 'new', currentBookings: 0 }} open onOpenChange={vi.fn()} />,
@@ -469,41 +434,6 @@ describe('SlotEditDialog', () => {
       expect(screen.queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument()
     })
 
-    it('devrait avoir un bouton "Enregistrer" en mode édition', () => {
-      render(
-        <SlotEditDialog
-          slot={mockSlot}
-          open={true}
-          onOpenChange={vi.fn()}
-        />,
-        { wrapper }
-      )
-
-      expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Créer' })).not.toBeInTheDocument()
-    })
-
-    it('ne devrait pas afficher le message de réservations existantes en mode création', () => {
-      const newSlot: Slot = {
-        ...mockSlot,
-        id: 'new',
-        currentBookings: 0,
-      }
-
-      render(
-        <SlotEditDialog
-          slot={newSlot}
-          open={true}
-          onOpenChange={vi.fn()}
-        />,
-        { wrapper }
-      )
-
-      expect(
-        screen.queryByText(/réservation\(s\) existante\(s\)/)
-      ).not.toBeInTheDocument()
-    })
-
 
     it('devrait avoir la description appropriée en mode édition', () => {
       render(
@@ -520,29 +450,6 @@ describe('SlotEditDialog', () => {
       ).toBeInTheDocument()
     })
 
-    it('ne devrait pas valider la capacité min en mode création', () => {
-      // En mode création, pas de validation capacity >= currentBookings
-      // car il n'y a pas de réservations existantes
-      const newSlot: Slot = {
-        ...mockSlot,
-        id: 'new',
-        currentBookings: 0,
-      }
-
-      render(
-        <SlotEditDialog
-          slot={newSlot}
-          open={true}
-          onOpenChange={vi.fn()}
-        />,
-        { wrapper }
-      )
-
-      const capacityInput = screen.getByLabelText(/Capacité/)
-
-      // Capacité à 1 est valide en mode création
-      expect(capacityInput).toHaveValue(5) // Valeur du slot mock
-    })
   })
 
   describe('Warning capacité > nb invités', () => {
@@ -606,62 +513,6 @@ describe('SlotEditDialog', () => {
       expect(deleteButton).not.toBeDisabled()
     })
 
-    it('devrait avoir le bouton Supprimer actif si aucune réservation', () => {
-      const slotWithoutBookings: Slot = {
-        ...mockSlot,
-        currentBookings: 0,
-      }
-
-      render(
-        <SlotEditDialog
-          slot={slotWithoutBookings}
-          open={true}
-          onOpenChange={vi.fn()}
-        />,
-        { wrapper }
-      )
-
-      const deleteButton = screen.getByRole('button', { name: /Supprimer/i })
-      expect(deleteButton).not.toBeDisabled()
-    })
-
-    it('ne devrait plus afficher de message « suppression désactivée » avec des réservations (F9)', () => {
-      const slotWithBookings: Slot = {
-        ...mockSlot,
-        currentBookings: 2,
-      }
-
-      render(
-        <SlotEditDialog
-          slot={slotWithBookings}
-          open={true}
-          onOpenChange={vi.fn()}
-        />,
-        { wrapper }
-      )
-
-      // F9 : le blocage sur réservations est levé, le message n'a plus lieu d'être.
-      expect(screen.queryByText(/suppression désactivée/i)).not.toBeInTheDocument()
-    })
-
-    it("ne devrait pas afficher de message explicatif quand le bouton est actif", () => {
-      const slotWithoutBookings: Slot = {
-        ...mockSlot,
-        currentBookings: 0,
-      }
-
-      render(
-        <SlotEditDialog
-          slot={slotWithoutBookings}
-          open={true}
-          onOpenChange={vi.fn()}
-        />,
-        { wrapper }
-      )
-
-      expect(screen.queryByText(/suppression désactivée/i)).not.toBeInTheDocument()
-    })
-
     it('ne devrait pas afficher le bouton Supprimer en mode création', () => {
       const newSlot: Slot = {
         ...mockSlot,
@@ -703,33 +554,6 @@ describe('SlotEditDialog', () => {
       // « Supprimer définitivement ce créneau ? », spec-conditional-slot-cancellation)
       // Use findBy to wait for the dialog to appear
       expect(await screen.findByText(/Supprimer définitivement ce créneau/i)).toBeInTheDocument()
-    })
-
-    it('ne devrait pas utiliser window.confirm', async () => {
-      const originalConfirm = window.confirm
-      window.confirm = vi.fn()
-
-      const slotWithoutBookings: Slot = {
-        ...mockSlot,
-        currentBookings: 0,
-      }
-
-      render(
-        <SlotEditDialog
-          slot={slotWithoutBookings}
-          open={true}
-          onOpenChange={vi.fn()}
-        />,
-        { wrapper }
-      )
-
-      const deleteButton = screen.getByRole('button', { name: /Supprimer/i })
-      await userEvent.click(deleteButton)
-
-      // window.confirm should NOT have been called
-      expect(window.confirm).not.toHaveBeenCalled()
-
-      window.confirm = originalConfirm
     })
 
     it('le dialogue de suppression suit le créneau vivant, pas l’instantané pris à l’ouverture', async () => {

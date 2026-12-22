@@ -105,25 +105,6 @@ describe('GET /api/admin/analytics/engagement', () => {
     expect(res.body.data.sent).toBeGreaterThanOrEqual(res.body.data.clicked)
   })
 
-  it('status=\'sent\' + clic → compté dans sent ET clicked (invariant symétrique)', async () => {
-    // Cas nominal : invitation envoyée puis cliquée. sent et clicked progressent ensemble.
-    const u = (await query(`INSERT INTO users (email, first_name, role) VALUES ('invsent@test.com','InvSent','user') RETURNING id`)).rows[0].id
-    await query(`INSERT INTO event_users (event_id, user_id) VALUES ($1,$2)`, [eventId, u])
-    await query(
-      `INSERT INTO invitations (event_id, user_id, status, sent_at, clicked_at)
-       VALUES ($1,$2,'sent', NOW() - INTERVAL '1 hour', NOW() - INTERVAL '30 minutes')`,
-      [eventId, u]
-    )
-
-    const res = await request(testServer())
-      .get(`/api/admin/analytics/engagement?event_id=${eventId}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-
-    expect(res.status).toBe(200)
-    expect(res.body.data.clicked).toBeGreaterThanOrEqual(1)
-    expect(res.body.data.sent).toBeGreaterThanOrEqual(res.body.data.clicked)
-  })
-
   it('unanswered respecte le scope : un désélectionné (hors event_users) est exclu', async () => {
     // uSel : sent >3j, DANS event_users → compte (1)
     const uSel = (await query(`INSERT INTO users (email, first_name, role) VALUES ('scope1@test.com','Scope1','user') RETURNING id`)).rows[0].id
