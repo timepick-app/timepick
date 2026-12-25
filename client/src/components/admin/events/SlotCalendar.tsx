@@ -8,6 +8,7 @@ import { fullCalendarFr } from '@/lib/fullCalendarLocale'
 import type { EventClickArg, EventMountArg } from '@fullcalendar/core'
 import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
+import { portalContainer } from '@/lib/portalContainer'
 import { useEventSlots } from './hooks/useEventSlots'
 import { useAdminSlots } from '@/hooks/useAdminSlots'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -190,7 +191,7 @@ function FloatingPortalTooltip({ title, description, slot, targetElement, visibl
         ? 'text-amber-700 font-medium'
         : 'text-muted-foreground'
 
-  // Render tooltip in a Portal at document.body level
+  // Render tooltip in the shared portal container
   // Uses custom CSS animation for subtle fade-in with small upward slide
   return createPortal(
     <div
@@ -243,7 +244,7 @@ function FloatingPortalTooltip({ title, description, slot, targetElement, visibl
         )}
       </div>
     </div>,
-    document.body
+    portalContainer() ?? document.body
   )
 }
 

@@ -3,6 +3,7 @@
 import * as React from "react"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 
+import { portalContainer } from "@/lib/portalContainer"
 import { cn } from "@/lib/utils"
 
 const Popover = PopoverPrimitive.Root
@@ -15,7 +16,7 @@ const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> & { container?: Element | null }
 >(({ className, align = "center", sideOffset = 4, container, ...props }, ref) => (
-  <PopoverPrimitive.Portal container={container ?? undefined}>
+  <PopoverPrimitive.Portal container={container ?? portalContainer()}>
     <PopoverPrimitive.Content
       ref={ref}
       align={align}

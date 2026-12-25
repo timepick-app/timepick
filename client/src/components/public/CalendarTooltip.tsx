@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, type JSX } from 'react'
 import { createPortal } from 'react-dom'
+import { portalContainer } from '@/lib/portalContainer'
 import { useFloating, autoUpdate, offset, flip, shift } from '@floating-ui/react-dom'
 import type { Slot } from '@/types/slot'
 import { formatSlotRange } from '@/lib/utils'
@@ -182,7 +183,7 @@ export function CalendarTooltip({
         </div>
       </div>
     </div>,
-    document.body
+    portalContainer() ?? document.body
   )
 }
 
