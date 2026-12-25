@@ -1,6 +1,7 @@
 import { Request, Response } from 'express'
 import { exportService } from '../services/export.service'
 import { NotFoundError } from '../errors/NotFoundError'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Contrôleur pour les routes d'export
@@ -56,6 +57,7 @@ export const exportEventReservations = async (req: Request, res: Response): Prom
       return
     }
     console.error('[Export] Error exporting reservations:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la génération du CSV' })
   }
 }

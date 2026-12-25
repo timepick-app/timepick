@@ -5,6 +5,7 @@ import { NotFoundError } from '../errors/NotFoundError'
 import { ConflictError } from '../errors/ConflictError'
 import { z } from 'zod'
 import { ERROR_CODES } from '@timepick/shared'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Envoie les invitations aux utilisateurs sélectionnés pour un événement
@@ -42,6 +43,7 @@ export const sendInvitations = async (req: Request, res: Response): Promise<void
       return
     }
     console.error('Error sending invitations:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de l\'envoi des invitations' })
   }
 }
@@ -60,6 +62,7 @@ export const getEventInvitations = async (req: Request, res: Response): Promise<
       return
     }
     console.error('Error getting invitations:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération des invitations' })
   }
 }
@@ -78,6 +81,7 @@ export const getEventUsersInvitationStatus = async (req: Request, res: Response)
       return
     }
     console.error('Error getting invitation status:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération du statut des invitations' })
   }
 }
@@ -108,6 +112,7 @@ export const resendInvitation = async (req: Request, res: Response): Promise<voi
       return
     }
     console.error('Error resending invitation:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors du renvoi de l\'invitation' })
   }
 }
@@ -129,6 +134,7 @@ export const resendUnanswered = async (req: Request, res: Response): Promise<voi
       return
     }
     console.error('Error resending unanswered invitations:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la relance des invitations sans réponse' })
   }
 }
@@ -152,6 +158,7 @@ export const checkInvitationEligibility = async (req: Request, res: Response): P
       return
     }
     console.error('Error checking invitation eligibility:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la vérification de l\'éligibilité' })
   }
 }

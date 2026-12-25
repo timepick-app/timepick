@@ -1,12 +1,13 @@
 {
   "name": "timepick",
-  "version": "0.43.1",
+  "version": "0.50.0",
   "license": "FSL-1.1-MIT",
   "type": "module",
   "workspaces": [
     "client",
     "server",
-    "shared"
+    "shared",
+    "mailbox"
   ],
   "overrides": {
     "react": "19.2.4",
@@ -27,15 +28,17 @@
     "dev": "npm run build:shared && concurrently \"npm run dev:shared\" \"npm run dev:client\" \"npm run dev:server\" --names \"SHARED,CLIENT,SERVER\" --prefix-colors \"yellow,blue,green\"",
     "dev:client": "cd client && npm run dev",
     "dev:server": "cd server && npm run dev",
-    "build": "npm run build:shared && npm run build:client && npm run build:server",
+    "build": "npm run build:shared && npm run build:client && npm run build:server && npm run build:mailbox",
     "build:shared": "cd shared && npm run build",
     "dev:shared": "cd shared && npm run build:watch",
     "build:client": "cd client && npm run build",
     "build:server": "cd server && npm run build",
+    "build:mailbox": "cd mailbox && npm run build",
     "pretest": "npm run cleanup",
-    "test": "npm run test:client && npm run test:server",
+    "test": "npm run test:client && npm run test:server && npm run test:mailbox",
     "test:client": "node scripts/run-vitest-single.js --client",
     "test:server": "npm run cleanup && cd server && npm run test",
+    "test:mailbox": "cd mailbox && npm run test",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report",

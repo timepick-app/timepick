@@ -3,12 +3,14 @@ import { cn } from '@/lib/utils'
 import { Typography } from '@/components/ui/typography'
 import { Banner, BannerDescription } from '@/components/ui/banner'
 import type { EmailTransportSource } from '@/services/encryption-key.service'
+import type { SetupStepItem } from './setupSteps'
 
-export type SetupStepKey = 'key' | 'organization' | 'smtp' | 'admin' | 'sent'
+/** `sharing` n'est jamais une étape courante du wizard : elle se répond après le clic du lien. */
+export type SetupStepKey = Exclude<SetupStepItem, 'sharing'> | 'sent'
 
 interface Props {
-  current: SetupStepKey
-  steps: ('key' | 'organization' | 'smtp' | 'admin')[]
+  current: SetupStepKey | 'sharing'
+  steps: SetupStepItem[]
   /** A1 : signal `emailDeliverable` — l'étape SMTP reste visible mais devient
    *  non bloquante ; seule la copie contextuelle en tient compte ici (le
    *  caractère « sautable » proprement dit vit dans SetupSmtpStep). */
@@ -18,7 +20,7 @@ interface Props {
   smtpTransportSource?: EmailTransportSource | null
 }
 
-const STEP_META: Record<'key' | 'organization' | 'smtp' | 'admin', { label: string; description: string }> = {
+const STEP_META: Record<SetupStepItem, { label: string; description: string }> = {
   key: {
     label: 'Clé de chiffrement',
     description:
@@ -38,6 +40,11 @@ const STEP_META: Record<'key' | 'organization' | 'smtp' | 'admin', { label: stri
     label: 'Administrateur',
     description:
       'Créez le premier compte administrateur. Son lien de connexion étant envoyé par email, la configuration SMTP doit être faite au préalable.',
+  },
+  sharing: {
+    label: 'Vos choix',
+    description:
+      "Dernière étape : choisissez ce que votre organisation transmet à l'équipe TimePick. Rien n'est transmis sans votre accord.",
   },
 }
 
@@ -60,11 +67,11 @@ const SKIPPABLE_ADMIN =
   'Créez le premier compte administrateur. Son lien de connexion lui sera envoyé par email — l\'envoi est déjà opérationnel, aucune configuration SMTP supplémentaire n\'est requise.'
 
 function getStepMeta(
-  key: 'key' | 'organization' | 'smtp' | 'admin',
+  key: SetupStepItem,
   smtpSkippable: boolean,
   smtpTransportSource: EmailTransportSource | null,
 ) {
-  if (!smtpSkippable || key === 'key' || key === 'organization') return STEP_META[key]
+  if (!smtpSkippable || (key !== 'smtp' && key !== 'admin')) return STEP_META[key]
   if (key === 'admin') return { ...STEP_META.admin, description: SKIPPABLE_ADMIN }
   const description =
     (smtpTransportSource && SKIPPABLE_SMTP_BY_SOURCE[smtpTransportSource]) || SKIPPABLE_SMTP_GENERIC
@@ -72,9 +79,11 @@ function getStepMeta(
 }
 
 /**
- * Stepper de l'assistant d'installation : pastilles numérotées + connecteur.
- * États tokenisés DS (fait / actif / à venir). Labels masqués sous le seuil sm.
- * Le nombre d'étapes est dynamique (2 ou 3) selon la présence de l'étape 'key'.
+ * Stepper de l'assistant d'installation : pastilles numérotées + connecteur,
+ * libellé dessous (cinq libellés ne tiennent pas à côté de leur pastille).
+ * États tokenisés DS (fait / actif / à venir). Sous le seuil sm, les
+ * libellés ne restent que pour les lecteurs d'écran.
+ * Le nombre d'étapes dépend de la présence de l'étape 'key' (`setupSteps`).
  */
 export function SetupStepper({ current, steps, smtpSkippable = false, smtpTransportSource = null }: Props) {
   const activeKey = current === 'sent' ? 'admin' : current
@@ -83,7 +92,7 @@ export function SetupStepper({ current, steps, smtpSkippable = false, smtpTransp
   return (
     <div className="mb-6">
       <nav aria-label="Étapes d'installation">
-        <ol className="flex items-center gap-3">
+        <ol className="flex items-start">
           {steps.map((key, index) => {
             const meta = getStepMeta(key, smtpSkippable, smtpTransportSource)
             const isDone = index < activeIndex
@@ -92,10 +101,10 @@ export function SetupStepper({ current, steps, smtpSkippable = false, smtpTransp
             return (
               <li
                 key={key}
-                className={cn('flex items-center gap-2.5', !isLast && 'flex-1')}
+                className="relative flex flex-1 justify-center"
               >
                 <span
-                  className="flex items-center gap-2.5"
+                  className="flex flex-col items-center gap-2 px-1 text-center"
                   aria-current={isActive ? 'step' : undefined}
                 >
                   <span
@@ -109,11 +118,11 @@ export function SetupStepper({ current, steps, smtpSkippable = false, smtpTransp
                     {isDone ? <Check className="h-4 w-4" aria-hidden="true" /> : index + 1}
                   </span>
                   <Typography
+                    as="span"
                     variant="body-sm"
-                    className={cn(
-                      'hidden font-medium sm:inline',
-                      isActive ? 'text-foreground' : 'text-muted-foreground',
-                    )}
+                    weight="medium"
+                    color={isActive ? 'default' : 'muted'}
+                    className="max-sm:sr-only"
                   >
                     {meta.label}
                   </Typography>
@@ -121,7 +130,10 @@ export function SetupStepper({ current, steps, smtpSkippable = false, smtpTransp
                 {!isLast && (
                   <span
                     aria-hidden="true"
-                    className={cn('h-px flex-1 transition-colors', isDone ? 'bg-primary' : 'bg-border')}
+                    className={cn(
+                      'absolute left-[calc(50%+1.375rem)] right-[calc(-50%+1.375rem)] top-3.5 h-px transition-colors',
+                      isDone ? 'bg-primary' : 'bg-border',
+                    )}
                   />
                 )}
               </li>

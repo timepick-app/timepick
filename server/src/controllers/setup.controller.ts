@@ -5,6 +5,7 @@ import { query } from '../db';
 import { sendSetupAdminEmail } from '../services/email.service';
 import { adminEmailSchema } from '../utils/email-validation';
 import { generateBootstrapAdminLink } from '../services/setup.service';
+import { captureServerError } from '../utils/captureServerError';
 
 /**
  * Validation schema pour la création du premier admin
@@ -41,6 +42,7 @@ export const getSetupStatus = async (req: Request, res: Response): Promise<void>
     res.json({ needsSetup });
   } catch (err) {
     console.error('Error checking setup status:', err);
+    captureServerError(res.req, err);
     res.status(500).json({ error: 'Server Error' });
   }
 };
@@ -69,6 +71,7 @@ export async function checkSetupNotDone(req: Request, res: Response, next: NextF
   } catch (err) {
     console.error('Error checking setup status in middleware:', err);
     // En cas d'erreur, on bloque la route par sécurité
+    captureServerError(res.req, err);
     res.status(500).json({ error: 'Server Error' });
     return;
   }
@@ -97,6 +100,7 @@ export const createFirstAdmin = async (req: Request, res: Response): Promise<voi
       return
     }
     console.error('Error issuing first-admin bootstrap link:', err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Erreur lors de la création du compte administrateur' })
   }
 }

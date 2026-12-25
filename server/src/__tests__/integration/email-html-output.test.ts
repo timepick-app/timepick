@@ -510,16 +510,17 @@ describe('renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0)', () => {
       expect(text).toContain('ligne 1\n<script>alert(1)</script> {{event_name}} & co')
     })
 
-    it("transmis : annonce aussi l'équipe technique de l'application", async () => {
+    it("transmis : annonce la copie sans identité à l'équipe TimePick", async () => {
       const { html, text } = await renderFeedbackAcknowledgementEmail({
         firstName: 'Camille',
         typeLabel: 'Quelque chose ne marche pas',
         message: 'Le bouton ne répond pas',
         forwarded: true,
       })
-      const sentence = "Il sera lu par l'équipe de votre organisation et transmis à l'équipe technique de l'application."
+      const sentence =
+        "Il sera lu par l'équipe de votre organisation. Une copie sans votre nom ni votre e-mail est transmise à l'équipe TimePick."
       expect(text).toContain(sentence)
-      expect(html).toContain('transmis à l&#39;équipe technique de l&#39;application')
+      expect(html).toContain('est transmise à l&#39;équipe TimePick.')
     })
   })
 })

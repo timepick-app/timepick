@@ -10,6 +10,7 @@ import {
   RECOVERY_CODES_PER_BATCH,
   generateAndStoreCodes,
 } from '../services/recovery.service'
+import { captureServerError } from '../utils/captureServerError'
 
 // Pre-computed padding hash. Generated synchronously at module load so the
 // constant-time compare loop on /emergency-login never has to hash-on-demand.
@@ -88,6 +89,7 @@ export const generateCodes = async (req: Request, res: Response): Promise<void> 
     res.status(200).json({ codes })
   } catch (err) {
     console.error('[RecoveryController] generateCodes error:', err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Erreur lors de la génération des codes de secours' })
   }
 }
@@ -131,6 +133,7 @@ export const getStatus = async (req: Request, res: Response): Promise<void> => {
     })
   } catch (err) {
     console.error('[RecoveryController] getStatus error:', err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Erreur lors de la lecture du statut' })
   }
 }
@@ -157,6 +160,7 @@ export const dismissBanner = async (req: Request, res: Response): Promise<void> 
     res.status(200).json({ ok: true })
   } catch (err) {
     console.error('[RecoveryController] dismissBanner error:', err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Erreur lors de la mise à jour' })
   }
 }
@@ -356,6 +360,7 @@ export const emergencyLogin = async (req: Request, res: Response): Promise<void>
     })
   } catch (err) {
     console.error('[RecoveryController] emergencyLogin error:', err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Erreur interne' })
   }
 }

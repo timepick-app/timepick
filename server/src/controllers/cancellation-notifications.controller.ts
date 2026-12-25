@@ -2,6 +2,7 @@ import { Request, Response } from 'express'
 import { z } from 'zod'
 import { cancellationNotificationService } from '../services/cancellation-notification.service'
 import { ERROR_CODES } from '@timepick/shared'
+import { captureServerError } from '../utils/captureServerError'
 
 // `eventId` optionnel et validé en UUID : absent = global, présent = un seul
 // événement. Le cast SQL `$1::uuid` exige un UUID bien formé — on rejette en
@@ -32,6 +33,7 @@ export const cancellationNotificationsController = {
         res.status(400).json({ error: error.issues[0].message, code: ERROR_CODES.VALIDATION_ERROR })
       } else {
         console.error('Error fetching cancellation notifications:', error)
+        captureServerError(res.req, error)
         res.status(500).json({ error: 'Erreur lors de la récupération des notifications en attente' })
       }
     }
@@ -56,6 +58,7 @@ export const cancellationNotificationsController = {
         res.status(400).json({ error: error.issues[0].message, code: ERROR_CODES.VALIDATION_ERROR })
       } else {
         console.error('Error resending cancellation notifications:', error)
+        captureServerError(res.req, error)
         res.status(500).json({ error: 'Erreur lors du renvoi des notifications' })
       }
     }

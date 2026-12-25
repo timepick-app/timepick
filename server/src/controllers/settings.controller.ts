@@ -17,6 +17,7 @@ import {
   needsStoredCredentialLookup,
   resolveProviderCredentials,
 } from '../services/email-transport/provider-credentials'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Récupérer les paramètres SMTP
@@ -44,6 +45,7 @@ export const getSmtpSettingsHandler = async (req: Request, res: Response): Promi
     })
   } catch (error) {
     console.error('[SettingsController] Error fetching SMTP settings:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Erreur lors de la récupération des paramètres SMTP' } })
   }
 }
@@ -213,6 +215,7 @@ export const deleteSmtpSettingsHandler = async (_req: Request, res: Response): P
     res.status(204).send()
   } catch (error) {
     console.error('[SettingsController] Error clearing SMTP settings:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Erreur lors de la suppression des paramètres SMTP' } })
   }
 }

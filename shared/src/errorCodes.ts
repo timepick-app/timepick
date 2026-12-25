@@ -171,8 +171,15 @@ export const ERROR_CODES = {
   /** Suppression du dernier type d'heures : il en faut au moins un. */
   HOUR_TYPE_LAST: 'HOUR_TYPE_LAST',
   /**
-   * Nouvel essai de transmission d'un retour refusé : transfert non configuré,
-   * retour jamais transmissible (question, reçu transfert éteint) ou déjà transmis.
+   * Réponse à un texte d'accord qui a changé depuis son affichage : rien n'est
+   * enregistré, on n'accepte pas un texte qui n'a pas été lu.
+   */
+  SHARING_VERSION_OUTDATED: 'SHARING_VERSION_OUTDATED',
+  /** Première réponse envoyée depuis l'écran d'accord alors qu'un autre administrateur vient de répondre. */
+  SHARING_ALREADY_ANSWERED: 'SHARING_ALREADY_ANSWERED',
+  /**
+   * Nouvel essai de transmission d'un retour refusé : transmission inactive,
+   * retour resté dans l'organisation (question, sans accord) ou déjà transmis.
    */
   FEEDBACK_FORWARD_NOT_ALLOWED: 'FEEDBACK_FORWARD_NOT_ALLOWED',
 
@@ -223,7 +230,7 @@ export const ERROR_CODES = {
    * Le message dit que le texte reste à l'écran et quand réessayer.
    */
   FEEDBACK_QUOTA_EXCEEDED: 'FEEDBACK_QUOTA_EXCEEDED',
-  /** Plafond horaire de transmissions de l'instance atteint ; le balayage reprendra. */
+  /** Trop de retours transmis récemment, selon l'équipe TimePick ; les envois reprendront seuls. */
   FEEDBACK_FORWARD_RATE_LIMITED: 'FEEDBACK_FORWARD_RATE_LIMITED',
 
   // --- Envoi d'e-mail -------------------------------------------------------

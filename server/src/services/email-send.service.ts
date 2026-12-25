@@ -855,7 +855,7 @@ export interface FeedbackAcknowledgementEmailData {
   /** Libellé du type, tel que l'utilisateur l'a choisi dans la fenêtre. */
   typeLabel: string
   message: string
-  /** Retour transmis à l'équipe technique de l'application : l'e-mail le dit. */
+  /** Copie transmise à l'équipe TimePick : l'e-mail le dit. */
   forwarded: boolean
 }
 

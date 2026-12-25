@@ -8,17 +8,22 @@ import { scrubBreadcrumb, scrubEvent } from '@timepick/shared'
  * Configuration du suivi d'erreurs (SDK Sentry → GlitchTip auto-hébergé).
  * Module pur : aucun effet de bord à l'import. `instrument.ts` appelle `Sentry.init`.
  *
- * `SENTRY_DSN` est le seul interrupteur : absent ⇒ SDK jamais initialisé (aucun
- * appel réseau, route tunnel en 404). `SENTRY_DSN_CLIENT` est le DSN servi au
+ * `SENTRY_DSN` désigne le suivi propre à l'exploitant, qui prime. Absent, les
+ * erreurs vont à l'équipe TimePick si un administrateur l'a accepté, sinon nulle
+ * part (`error-report.service.ts`). `SENTRY_DSN_CLIENT` est le DSN servi au
  * navigateur à l'exécution ; il passe par le tunnel du serveur, donc exige que
  * le SDK serveur soit actif.
  */
+
+/** Exigé par le SDK, jamais contacté : le transport ou le tunnel décide de l'envoi. */
+export const RELAY_DSN = 'https://relais@timepick.invalid/1'
+
 export class SentryConfigError extends Error {}
 
 export interface SentryEnv {
-  /** DSN serveur ; `undefined` ⇒ suivi d'erreurs désactivé. */
+  /** DSN serveur ; `undefined` ⇒ pas de suivi propre à l'exploitant. */
   dsn?: string
-  /** DSN servi au navigateur ; `undefined` ⇒ client inactif. */
+  /** DSN servi au navigateur ; `undefined` ⇒ erreurs du navigateur non suivies par l'exploitant. */
   clientDsn?: string
 }
 

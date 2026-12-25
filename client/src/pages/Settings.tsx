@@ -7,6 +7,7 @@ import {
   ExercisesPanel,
   HourTypesPanel,
   OrganizationConfigPanel,
+  SharingConfigPanel,
   MagicLinkTTLCard,
   SessionTTLCard,
   SmtpConfigPanel,
@@ -160,7 +161,10 @@ export default function Settings() {
 
         <Tabs value={activeTab} onValueChange={(v) => handleTabChange(v as TabId)}>
           <TabsContent value="organization" forceMount className={cn('mt-6', activeTab !== 'organization' && 'hidden')}>
-            <OrganizationConfigPanel />
+            <div className="space-y-6">
+              <OrganizationConfigPanel />
+              <SharingConfigPanel />
+            </div>
           </TabsContent>
           <TabsContent value="calendar" forceMount className={cn('mt-6', activeTab !== 'calendar' && 'hidden')}>
             <div className="space-y-6">

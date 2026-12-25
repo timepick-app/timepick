@@ -12,6 +12,7 @@ import {
 } from '../services/organization-logo.service'
 import { organizationSettingsSchema } from '../validators/organization.validator'
 import { formatApiError } from '../validators/config.validator'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * GET /api/public/organization, /api/admin/settings/organization and the
@@ -29,6 +30,7 @@ export const getOrganizationHandler = async (_req: Request, res: Response): Prom
     res.json({ data: { name, logo, description, homepageFacade, timezone } })
   } catch (error) {
     console.error('[Organization] Error fetching settings:', error)
+    captureServerError(res.req, error)
     res.status(500).json({
       error: { code: ERROR_CODES.INTERNAL_ERROR, message: "Erreur lors de la récupération de l'organisation" },
     })
@@ -93,6 +95,7 @@ export const uploadOrganizationLogoHandler = async (req: Request, res: Response)
       return
     }
     console.error('[Organization] Unexpected error uploading logo:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors du traitement du logo' })
   }
 }
@@ -118,6 +121,7 @@ export const deleteOrganizationLogoHandler = async (_req: Request, res: Response
     res.status(204).send()
   } catch (error) {
     console.error('[Organization] Error deleting logo:', error)
+    captureServerError(res.req, error)
     res.status(500).json({
       error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Erreur lors de la suppression du logo' },
     })

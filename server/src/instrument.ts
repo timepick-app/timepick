@@ -1,9 +1,12 @@
 /**
  * Instrumentation Sentry — importé juste après `./bootstrap-env` (dotenv d'abord)
- * et avant `./app` (instrumentation d'Express ensuite). Sans `SENTRY_DSN`, le SDK
- * n'est jamais initialisé.
+ * et avant `./app` (instrumentation d'Express ensuite).
+ *
+ * Avec `SENTRY_DSN` : envoi au suivi de l'exploitant. Sans : relais vers
+ * l'équipe TimePick, selon l'accord de l'administrateur (`sentryRelay.ts`).
  */
 import * as Sentry from '@sentry/node'
+import { getMailboxUrl } from './config/mailbox'
 import {
   SENTRY_DATA_COLLECTION,
   beforeBreadcrumb,
@@ -11,6 +14,7 @@ import {
   readSentryEnv,
   resolveRelease,
 } from './config/sentry'
+import { relayOptions } from './config/sentryRelay'
 
 const { dsn } = readSentryEnv()
 
@@ -25,4 +29,6 @@ if (dsn) {
     beforeSend,
     beforeBreadcrumb,
   })
+} else if (getMailboxUrl()) {
+  Sentry.init(relayOptions())
 }

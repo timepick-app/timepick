@@ -13,6 +13,7 @@ import {
   needsStoredCredentialLookup,
   resolveProviderCredentials,
 } from '../services/email-transport/provider-credentials'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Vérifie si l'hôte SMTP est une adresse IP privée/loopback/link-local littérale.
@@ -65,6 +66,7 @@ export const getSetupSmtpConfigHandler = async (_req: Request, res: Response): P
     })
   } catch (e) {
     console.error('[SetupSmtp] get error:', e)
+    captureServerError(res.req, e)
     res.status(500).json({
       error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Erreur lors de la récupération de la configuration SMTP' },
     })

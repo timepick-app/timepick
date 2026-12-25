@@ -42,16 +42,20 @@ const GONE = "Ce retour n'existe plus : son auteur a été supprimé entre-temps
 
 /** Annonce de l'issue d'un nouvel essai, selon l'état renvoyé par le serveur. */
 const RETRY_OUTCOMES: Partial<Record<FeedbackForwardStatus, { kind: 'success' | 'error' | 'info'; text: string }>> = {
-  sent: { kind: 'success', text: "Retour transmis à l'équipe technique." },
+  sent: { kind: 'success', text: "Retour transmis à l'équipe TimePick." },
   failed: {
     kind: 'error',
     text: "La transmission a de nouveau échoué. Le retour est conservé : réessayez plus tard.",
+  },
+  pending: {
+    kind: 'info',
+    text: "La transmission n'a pas encore abouti. Le retour est conservé : de nouveaux essais auront lieu automatiquement.",
   },
   sending: { kind: 'info', text: 'Une transmission de ce retour est déjà en cours.' },
 }
 
 /**
- * « Réessayer » : nouvel essai immédiat de transmission à l'équipe technique.
+ * « Réessayer » : nouvel essai immédiat de transmission à l'équipe TimePick.
  * Le détail renvoyé remplace celui du cache ; un 404 (auteur supprimé
  * entre-temps) ferme le panneau, comme pour le changement de statut.
  */

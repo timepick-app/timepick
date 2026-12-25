@@ -86,15 +86,15 @@ describe('Sentry — configuration d’environnement', () => {
 })
 
 describe('Sentry — tunnel et config publique', () => {
-  it('tunnel inactif sans DSN client : route absente (404)', async () => {
+  it('exploitant qui ne suit que le serveur : route absente (404)', async () => {
     const app = express()
-    expect(mountTelemetry(app, {})).toBe(false)
+    mountTelemetry(app, { SENTRY_DSN: 'https://k@e.test/1' })
     await request(app).post('/api/telemetry').send('x').expect(404)
   })
 
   it('tunnel monté avec DSN client ; enveloppe d’un autre DSN refusée', async () => {
     const app = express()
-    expect(mountTelemetry(app, { SENTRY_DSN: 'https://k@e.test/1', SENTRY_DSN_CLIENT: 'https://k@e.test/2' })).toBe(true)
+    mountTelemetry(app, { SENTRY_DSN: 'https://k@e.test/1', SENTRY_DSN_CLIENT: 'https://k@e.test/2' })
     const res = await request(app)
       .post('/api/telemetry')
       .set('content-type', 'text/plain')
@@ -103,27 +103,32 @@ describe('Sentry — tunnel et config publique', () => {
     expect(res.status).not.toBe(404)
   })
 
-  it('tunnel : corps au-delà du plafond ⇒ 413', async () => {
+  it.each([
+    ['suivi de l’exploitant', { SENTRY_DSN: 'https://k@e.test/1', SENTRY_DSN_CLIENT: 'https://k@e.test/2' }],
+    ['relais vers l’équipe TimePick', {}],
+  ])('tunnel, %s : corps au-delà du plafond ⇒ 413', async (_label, env) => {
     const app = express()
-    mountTelemetry(app, { SENTRY_DSN: 'https://k@e.test/1', SENTRY_DSN_CLIENT: 'https://k@e.test/2' })
+    mountTelemetry(app, env)
     await request(app).post('/api/telemetry').set('content-type', 'text/plain').send('x'.repeat(200 * 1024)).expect(413)
   })
 
-  function callConfig(): unknown {
+  async function callConfig(): Promise<unknown> {
     let body: unknown
-    getPublicConfigHandler({} as Request, { json: (b: unknown) => { body = b } } as unknown as Response)
+    await getPublicConfigHandler({} as Request, { json: (b: unknown) => { body = b } } as unknown as Response)
     return body
   }
 
-  it('config publique : DSN client seulement s’il est configuré', () => {
+  it('config publique : DSN client seulement s’il est configuré', async () => {
     const saved = { ...process.env }
     try {
       delete process.env.SENTRY_DSN
       delete process.env.SENTRY_DSN_CLIENT
-      expect(callConfig()).toEqual({ data: { sentryDsn: null, feedbackForwarding: false } })
+      expect(await callConfig()).toEqual({ data: { sentryDsn: null, errorTracking: 'off', errorCopies: false, feedbackForwarding: 'off' } })
       process.env.SENTRY_DSN = 'https://k@e.test/1'
       process.env.SENTRY_DSN_CLIENT = 'https://k@e.test/2'
-      expect(callConfig()).toEqual({ data: { sentryDsn: 'https://k@e.test/2', feedbackForwarding: false } })
+      expect(await callConfig()).toEqual({
+        data: { sentryDsn: 'https://k@e.test/2', errorTracking: 'operator', errorCopies: false, feedbackForwarding: 'off' },
+      })
     } finally {
       process.env = saved
     }

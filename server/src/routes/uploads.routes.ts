@@ -7,6 +7,7 @@ import {
   processEmailImage,
   UnsupportedImageError,
 } from '../services/email-upload.service'
+import { captureServerError } from '../utils/captureServerError'
 
 const router = Router()
 
@@ -63,6 +64,7 @@ router.post(
         return
       }
       console.error('[EmailUpload] Unexpected error:', err)
+      captureServerError(res.req, err)
       res.status(500).json({ error: "Erreur lors du traitement de l'image" })
     }
   }
@@ -77,6 +79,7 @@ router.use((err: unknown, _req: express.Request, res: express.Response, _next: N
     return res.status(400).json({ error: 'Erreur upload — fichier invalide', code: ERROR_CODES.UPLOAD_INVALID_FILE })
   }
   console.error('[EmailUpload] Unhandled error:', err)
+  captureServerError(res.req, err)
   return res.status(500).json({ error: 'Erreur upload' })
 })
 

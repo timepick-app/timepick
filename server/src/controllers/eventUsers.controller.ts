@@ -4,6 +4,7 @@ import { eventUsersService } from '../services/eventUsers.service'
 import { setEventUsersSchema, formatZodError } from '../validators/eventUsers.validator'
 import { NotFoundError } from '../errors/NotFoundError'
 import { ERROR_CODES } from '@timepick/shared'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Définir les utilisateurs autorisés pour un événement
@@ -28,6 +29,7 @@ export const setEventUsers = async (req: Request, res: Response): Promise<void> 
       return
     }
     console.error('Error setting event users:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la mise à jour des utilisateurs' })
   }
 }
@@ -42,6 +44,7 @@ export const getEventUsers = async (req: Request, res: Response): Promise<void> 
     res.json({ data: users })
   } catch (error) {
     console.error('Error fetching event users:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération des utilisateurs' })
   }
 }
@@ -60,6 +63,7 @@ export const addEventUser = async (req: Request, res: Response): Promise<void> =
       return
     }
     console.error('Error adding event user:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: "Erreur lors de l'ajout de l'utilisateur" })
   }
 }
@@ -78,6 +82,7 @@ export const removeEventUser = async (req: Request, res: Response): Promise<void
       return
     }
     console.error('Error removing event user:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors du retrait de l\'utilisateur' })
   }
 }

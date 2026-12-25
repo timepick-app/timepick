@@ -9,7 +9,14 @@ import { query, withTransaction } from '../db'
 import { HttpError } from '../errors/HttpError'
 import { NotFoundError } from '../errors/NotFoundError'
 import { sendFeedbackAcknowledgementEmail } from './email.service'
-import { forwardFeedback, forwardFeedbackInBackground, getFeedbackForwarding, isForwardedType } from './feedback-forward.service'
+import {
+  FORWARD_WINDOW,
+  forwardFeedback,
+  inBackground,
+  isForwardedType,
+  isForwardingActive,
+} from './feedback-forward.service'
+import { ADVISORY_LOCKS } from '../db/advisory-locks'
 import type { ParsedFeedbackInput } from '../validators/feedback.validator'
 
 /** Quota de signalements par utilisateur, sur 24 h glissantes. */
@@ -43,7 +50,7 @@ interface FeedbackDetailRow {
   message: string
   context: Record<string, unknown>
   forward_status: FeedbackForwardStatus
-  github_issue_number: number | null
+  forward_number: number | null
   closed_at: Date | null
   created_at: Date
   updated_at: Date
@@ -59,17 +66,17 @@ interface FeedbackDetailRow {
  * l'enregistrement, il est seulement rapporté (`acknowledgementSent`), pour
  * que la confirmation affichée n'annonce pas un e-mail qui n'est pas parti.
  *
- * Bug et idée, transfert configuré : `pending`, puis transmission lancée
- * sans l'attendre (`forwarded: true`). Sinon `disabled`, pour toujours : un
- * retour reçu transfert éteint n'est jamais rattrapé, son auteur a lu qu'il
- * restait dans l'organisation.
+ * Bug et idée, transmission active ET annoncée par la fenêtre : `pending`,
+ * puis envoi lancé sans l'attendre (`forwarded: true`). Sinon `disabled`, pour
+ * toujours : son auteur a lu que le message restait dans l'organisation. Le
+ * verrou partagé fait passer un retrait de l'accord avant ou après, jamais pendant.
  */
 export async function createFeedback(
   actor: { userId: string; role: string },
   input: ParsedFeedbackInput,
 ): Promise<{ id: string; acknowledgementSent: boolean; forwarded: boolean }> {
-  const forwarded = isForwardedType(input.type)
-  const { id, email, firstName } = await withTransaction(async (client) => {
+  const { id, email, firstName, forwarded } = await withTransaction(async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock_shared($1)', [ADVISORY_LOCKS.SHARING_CONSENT])
     const author = await client.query<{ email: string; first_name: string }>(
       'SELECT email, first_name FROM users WHERE id = $1 FOR UPDATE',
       [actor.userId],
@@ -86,13 +93,15 @@ export async function createFeedback(
         ERROR_CODES.FEEDBACK_QUOTA_EXCEEDED,
       )
     }
+    const forwarded = input.forwardingAnnounced && isForwardedType(input.type) && (await isForwardingActive(client))
     // Le rôle vient de la session (relu en base par requireAuth), jamais du corps.
     const inserted = await client.query<{ id: string }>(
-      `INSERT INTO feedback (user_id, type, message, context, forward_status)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [actor.userId, input.type, input.message, { ...input.context, role: actor.role }, forwarded ? 'pending' : 'disabled'],
+      `INSERT INTO feedback (user_id, type, message, context, forward_status, forward_next_at, forward_until)
+       VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN now() END, CASE WHEN $6 THEN now() + ${FORWARD_WINDOW} END)
+       RETURNING id`,
+      [actor.userId, input.type, input.message, { ...input.context, role: actor.role }, forwarded ? 'pending' : 'disabled', forwarded],
     )
-    return { id: inserted.rows[0].id, email: author.rows[0].email, firstName: author.rows[0].first_name }
+    return { id: inserted.rows[0].id, email: author.rows[0].email, firstName: author.rows[0].first_name, forwarded }
   })
 
   let acknowledgementSent = false
@@ -115,31 +124,44 @@ export async function createFeedback(
       ...(failure !== undefined && { error: failure instanceof Error ? failure.message : failure }),
     })
   }
-  if (forwarded) forwardFeedbackInBackground(id)
+  if (forwarded) inBackground(forwardFeedback(id))
   return { id, acknowledgementSent, forwarded }
 }
 
 /**
- * « Réessayer » de l'admin : transmet tout de suite un retour en attente ou en
- * échec, sans délai croissant ni plafond de tentatives, mais sous la même
- * réclamation et le même plafond horaire. Renvoie le détail à jour ; déjà en
- * cours ailleurs ⇒ détail en `sending`.
+ * « Réessayer » de l'admin : envoie tout de suite un retour en attente ou
+ * abandonné, et rouvre 7 jours d'essais automatiques. Renvoie le détail à jour :
+ * `pending` si l'envoi n'a pas abouti ou si l'inscription est en attente,
+ * `sending` s'il est en cours ailleurs.
  */
 export async function retryFeedbackForward(id: string): Promise<FeedbackDetailRow> {
   const current = await getFeedback(id)
-  if (!getFeedbackForwarding() || !['pending', 'failed', 'sending'].includes(current.forward_status)) {
+  if (current.forward_status === 'sent' || current.forward_status === 'disabled') {
     throw new HttpError(
       409,
       current.forward_status === 'sent'
         ? 'Ce retour a déjà été transmis.'
-        : "Ce retour n'est pas transmissible : le transfert vers l'équipe technique n'est pas configuré, ou le retour est resté dans votre organisation.",
+        : 'Ce retour reste dans votre organisation : il ne peut pas être transmis.',
       ERROR_CODES.FEEDBACK_FORWARD_NOT_ALLOWED,
     )
   }
-  if ((await forwardFeedback(id)) === 'capped') {
+  if (!(await withTransaction(isForwardingActive))) {
+    throw new HttpError(
+      409,
+      "La transmission à l'équipe TimePick est arrêtée : son état est affiché dans Paramètres › Organisation.",
+      ERROR_CODES.FEEDBACK_FORWARD_NOT_ALLOWED,
+    )
+  }
+  await query(
+    `UPDATE feedback
+        SET forward_status = 'pending', forward_attempts = 0, forward_next_at = now(), forward_until = now() + ${FORWARD_WINDOW}
+      WHERE id = $1 AND forward_status IN ('pending', 'failed')`,
+    [id],
+  )
+  if ((await forwardFeedback(id)) === 'paused') {
     throw new HttpError(
       429,
-      'Beaucoup de retours ont été transmis cette dernière heure. Celui-ci est conservé : réessayez plus tard.',
+      'Beaucoup de retours ont été transmis récemment. Celui-ci est conservé : il partira automatiquement.',
       ERROR_CODES.FEEDBACK_FORWARD_RATE_LIMITED,
     )
   }
@@ -162,7 +184,7 @@ export async function listFeedback(): Promise<FeedbackListRow[]> {
 /** Détail d'un signalement ; inconnu ⇒ 404 `FEEDBACK_NOT_FOUND`. */
 export async function getFeedback(id: string): Promise<FeedbackDetailRow> {
   const result = await query<FeedbackDetailRow>(
-    `SELECT f.id, f.type, f.status, f.message, f.context, f.forward_status, f.github_issue_number, f.closed_at,
+    `SELECT f.id, f.type, f.status, f.message, f.context, f.forward_status, f.forward_number, f.closed_at,
             f.created_at, f.updated_at,
             json_build_object('id', u.id, 'email', u.email, 'first_name', u.first_name, 'last_name', u.last_name) AS author
        FROM feedback f

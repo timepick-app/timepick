@@ -59,7 +59,7 @@ Points forts : gestion **multi-événements** avec workflow brouillon → publi�
 | Images | Sharp (traitement du logo) |
 | Tests | Vitest · Jest · Playwright |
 | Qualité | Knip · ESLint · Husky + lint-staged |
-| Monorepo | npm workspaces (`client` / `server` / `shared`) |
+| Monorepo | npm workspaces (`client` / `server` / `shared` / `mailbox`) |
 
 ---
 
@@ -90,10 +90,11 @@ timepick/
 │   │   └── index.ts
 │   └── scripts/            # Scripts (create-admin, seed…)
 ├── shared/                 # Types & constantes partagés (@timepick/shared)
+├── mailbox/                # Service du mainteneur recevant les retours et relayant les erreurs (inutile à une instance)
 ├── tests/e2e/              # Tests Playwright
 ├── scripts/                # Scripts racine (changelog, design system…)
 ├── Dockerfile              # Build multi-stage (production)
-└── package.json            # npm workspaces (client / server / shared)
+└── package.json            # npm workspaces (client / server / shared / mailbox)
 ```
 
 ---
@@ -114,7 +115,7 @@ cd timepick
 npm install
 ```
 
-> `npm install` à la racine installe les dépendances des trois workspaces (`client`, `server`, `shared`) en une seule commande. Ne pas faire d'installation séparée par dossier.
+> `npm install` à la racine installe les dépendances des quatre workspaces (`client`, `server`, `shared`, `mailbox`) en une seule commande. Ne pas faire d'installation séparée par dossier.
 
 ### 2. Base de données
 
@@ -199,13 +200,16 @@ Au premier démarrage, aucun compte admin n'existe. L'application détecte autom
 1. **Détection automatique** — l'app appelle `GET /api/setup/status` ; si aucun admin n'existe, elle redirige vers `/setup`.
 
 2. **Assistant multi-étapes** :
-   - **(a)** Configuration du **serveur d'email (SMTP)**
-   - **(b)** Saisie du **prénom, nom et email** du premier admin
-   - **(c)** Confirmation
+   - **(a)** Identité et fuseau horaire de l'**organisation**
+   - **(b)** Configuration du **serveur d'email (SMTP)**
+   - **(c)** Saisie du **prénom, nom et email** du premier admin
+   - **(d)** Confirmation
 
 3. **Lien d'amorçage** — `POST /api/setup/create-admin` envoie un email contenant un **lien bootstrap** (JWT, valable **24 h**) qui transporte les noms saisis. ⚠️ Le compte admin n'est **pas** créé à cette étape.
 
-4. **Création atomique** — au clic sur le lien, l'admin est créé de façon atomique (transaction PostgreSQL + advisory lock empêchant toute création simultanée d'un second admin), puis redirection vers le dashboard.
+4. **Création atomique** — au clic sur le lien, l'admin est créé de façon atomique (transaction PostgreSQL + advisory lock empêchant toute création simultanée d'un second admin).
+
+5. **Vos choix** — dernière étape : l'admin accepte ou refuse de transmettre les retours et les erreurs techniques à l'équipe TimePick, puis accède au dashboard. Rien n'est transmis sans son accord.
 
 ### Sécurité
 
@@ -343,6 +347,9 @@ npm run migrate   # applique les migrations non encore exécutées
 | `hour_types` | Types d'heures (`code` court, `color` ; au moins un, exactement un par défaut) |
 | `hour_entries` | Heures déclarées hors créneau (membre, type, événement facultatif, début et fin, commentaire, trace d'auteur) |
 | `feedback` | Signalements envoyés depuis l'application (type, message, contexte technique joint, statut de traitement) |
+| `sharing_consents` | Réponses des administrateurs à l'écran « Aider à améliorer TimePick » |
+| `mailbox_registrations` | Inscriptions auprès du service de l'équipe TimePick qui reçoit les retours et les erreurs |
+| `feedback_erasures` | Copies de signalements à faire effacer |
 | `schema_migrations` | Suivi des migrations appliquées |
 
 Pour le détail des migrations (DDL, ordre, historique), voir [`https://docs.timepick.app/reference/modele-de-donnees.html`](https://docs.timepick.app/reference/modele-de-donnees.html).
@@ -388,14 +395,15 @@ Pour le détail des migrations (DDL, ordre, historique), voir [`https://docs.tim
 
 ## 🧪 Tests
 
-TimePick dispose de trois suites de tests complémentaires. Pour la configuration détaillée, les variables requises et les stratégies de test, voir [`https://docs.timepick.app/exploitation/tests-et-qualite.html`](https://docs.timepick.app/exploitation/tests-et-qualite.html).
+TimePick dispose de quatre suites de tests complémentaires. Pour la configuration détaillée, les variables requises et les stratégies de test, voir [`https://docs.timepick.app/exploitation/tests-et-qualite.html`](https://docs.timepick.app/exploitation/tests-et-qualite.html).
 
 | Suite | Outil | Commande (racine) |
 |---|---|---|
 | **Frontend** | Vitest + React Testing Library | `npm run test:client` |
 | **Backend** | Jest + Supertest (3 projets : `unit`, `integration`, `migrations`) | `npm run test:server` |
+| **Boîte aux lettres** | Jest + Supertest (base `timepick_mailbox_test`) | `npm run test:mailbox` |
 | **E2E** | Playwright (`tests/e2e/`) | `npm run test:e2e` |
-| **Tout** | Client + serveur | `npm test` |
+| **Tout** | Client + serveur + boîte aux lettres | `npm test` |
 
 **Notes :**
 
@@ -415,13 +423,15 @@ TimePick dispose de trois suites de tests complémentaires. Pour la configuratio
 | `dev:client` | Démarre uniquement le frontend Vite |
 | `dev:server` | Démarre uniquement le serveur Express |
 | `dev:shared` | Build watch du package partagé |
-| `build` | Build de production (shared + client + server) |
+| `build` | Build de production (shared + client + server + mailbox) |
 | `build:client` | Build Vite du frontend |
 | `build:server` | Compilation TypeScript du serveur |
+| `build:mailbox` | Compilation de la boîte aux lettres |
 | `build:shared` | Compilation du package partagé |
-| `test` | Lance les tests client et serveur |
+| `test` | Lance les tests client, serveur et boîte aux lettres |
 | `test:client` | Tests Vitest du frontend |
 | `test:server` | Tests Jest du backend |
+| `test:mailbox` | Tests Jest de la boîte aux lettres |
 | `test:e2e` | Tests Playwright |
 | `test:e2e:ui` | Tests Playwright en mode interface graphique |
 | `test:e2e:report` | Affiche le rapport HTML des derniers tests Playwright |

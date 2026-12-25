@@ -2,6 +2,7 @@ import { ERROR_CODES } from '@timepick/shared'
 import type { Request, Response } from 'express'
 import { configService } from '../services/config.service'
 import { updatePollingIntervalSchema, updateMagicLinkConfigSchema, formatApiError } from '../validators/config.validator'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Récupérer la configuration de polling
@@ -18,6 +19,7 @@ export const getPollingInterval = async (req: Request, res: Response): Promise<v
     res.json({ data: config })
   } catch (error) {
     console.error('Error fetching polling config:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Erreur lors de la récupération de la configuration' } })
   }
 }
@@ -66,6 +68,7 @@ export const getMagicLinkConfig = async (req: Request, res: Response): Promise<v
     res.json({ data: config })
   } catch (error) {
     console.error('Error fetching magic link config:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Erreur lors de la récupération de la configuration' } })
   }
 }

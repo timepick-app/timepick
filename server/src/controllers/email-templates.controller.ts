@@ -11,6 +11,7 @@ import { formatApiError } from '../validators/config.validator'
 import { sendTemplateTestEmail } from '../services/email.service'
 import { ValidationError } from '../errors/ValidationError'
 import { query } from '../db'
+import { captureServerError } from '../utils/captureServerError'
 
 export const getEmailTemplateHandler = async (
   req: Request,
@@ -23,6 +24,7 @@ export const getEmailTemplateHandler = async (
   } catch (error) {
     console.error('[EmailTemplates] Error fetching template:', error)
     if (error instanceof MalformedSystemTemplateError) {
+      captureServerError(res.req, error)
       res.status(500).json({
         error: {
           code: ERROR_CODES.INTERNAL_ERROR,
@@ -57,6 +59,7 @@ export const patchEmailTemplateHandler = async (
       return
     }
     if (error instanceof MalformedSystemTemplateError) {
+      captureServerError(res.req, error)
       res.status(500).json({
         error: {
           code: ERROR_CODES.INTERNAL_ERROR,

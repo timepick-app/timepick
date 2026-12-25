@@ -1,70 +1,106 @@
-import { FEEDBACK_FORWARDED_TYPES, type FeedbackType } from '@timepick/shared'
-import { query } from '../db'
-import { readFeedbackForwardingEnv, type FeedbackForwardingConfig } from '../config/feedbackForwarding'
-import { createGitHubAppClient, type GitHubAppClient } from './github-app.client'
+import {
+  FEEDBACK_FORWARDED_TYPES,
+  type FeedbackForwarding,
+  type FeedbackType,
+  type SharingPurpose,
+  type SharingTransmission,
+} from '@timepick/shared'
+import type { PoolClient } from '../db/pool'
+import { query, withTransaction } from '../db'
+import { getMailboxUrl } from '../config/mailbox'
+import { sweepErasures } from './feedback-erasure.service'
+import { backoffMinutes, putFeedback } from './mailbox.client'
+import {
+  consentTo,
+  ensureRegistration,
+  pauseSends,
+  probeBlockedRegistration,
+  readRegistrations,
+  recordRefusal,
+  type Registration,
+} from './mailbox-registration.service'
 
 /**
- * Transfert des retours (bug, idée) vers le dépôt GitHub privé de l'équipe
- * technique. Hors du chemin de la requête : l'enregistrement et l'accusé de
- * réception ne dépendent jamais de GitHub.
+ * Transmission des retours (bug, idée) à l'équipe TimePick par la boîte aux
+ * lettres. Hors du chemin de la requête : l'enregistrement et l'accusé de
+ * réception ne dépendent jamais de la boîte.
  *
- * Sans doublon ni concurrence : seul le processus qui gagne la réclamation
- * atomique appelle GitHub (requête, balayage, « Réessayer », et deux
- * conteneurs pendant un déploiement progressif). Une tentative qui a pu créer
- * l'issue sans en enregistrer le numéro est rattrapée par le marqueur.
+ * Seul le processus qui gagne la réclamation appelle la boîte (requête,
+ * balayage, « Réessayer », deux conteneurs pendant un déploiement), et la boîte
+ * rend le même numéro si un envoi est rejoué. La décision se prend sur le code
+ * de refus, jamais sur le statut HTTP seul.
  */
 
-/** Plafond de créations d'issue par heure glissante et par instance (GitHub : 500). */
-const HOURLY_CAP = 30
-/** Tentatives automatiques ; au-delà, seul « Réessayer » relance. */
-const AUTO_ATTEMPTS_MAX = 5
-/** Délai avant la première reprise, puis entre deux balayages. */
+/** Durée des essais automatiques, depuis la réception ou le dernier « Réessayer ». */
+export const FORWARD_WINDOW = `interval '7 days'`
+/** Durée au bout de laquelle l'équipe TimePick n'a plus aucune copie. */
+const COPY_RETENTION = `interval '12 months'`
 const SWEEP_FIRST_DELAY_MS = 30_000
 const SWEEP_INTERVAL_MS = 5 * 60_000
-/** Retours traités par balayage, au plus. */
-const SWEEP_BATCH = HOURLY_CAP
-/** Longueur gardée de l'erreur (contrainte de la colonne). */
+const SWEEP_BATCH = 30
+/** Contrainte de la colonne. */
 const FORWARD_ERROR_MAX = 500
 
-interface Forwarding {
-  config: FeedbackForwardingConfig
-  client: GitHubAppClient
+/** Envoi abandonné par un processus arrêté : l'appel est borné à une minute. */
+const STALE_SENDING = `(f.forward_status = 'sending' AND f.forward_claimed_at < now() - interval '10 minutes')`
+/** Un retour reçu avant un refus ne part jamais, même après un nouvel accord. */
+const REFUSED_SINCE = `EXISTS (
+  SELECT 1 FROM sharing_consents c WHERE c.purpose = 'feedback' AND NOT c.granted AND c.answered_at >= f.created_at)`
+
+/** État de la transmission pour un choix, tel qu'affiché à l'administrateur. */
+export async function readTransmission(client: PoolClient, purpose: SharingPurpose): Promise<SharingTransmission> {
+  if (!getMailboxUrl()) return 'off'
+  const { rows } = await client.query<{ granted: boolean; closed: boolean }>(
+    `SELECT ${consentTo(purpose)} AS granted,
+            EXISTS (SELECT 1 FROM mailbox_registrations WHERE label IS NULL AND last_refusal = 'REGISTRATION_CLOSED') AS closed`,
+  )
+  if (!rows[0].granted) return 'off'
+  const [current] = await readRegistrations(client)
+  if (current) return current.blocked ? 'blocked' : 'active'
+  return rows[0].closed ? 'closed' : 'registering'
 }
 
-let memo: { key: string; value: Forwarding | null } | undefined
+/** Un problème ou une idée reçu maintenant partirait-il ? Inscription en attente comprise. */
+export async function isForwardingActive(client: PoolClient): Promise<boolean> {
+  const transmission = await readTransmission(client, 'feedback')
+  return transmission === 'active' || transmission === 'registering'
+}
+
+export const isForwardedType = (type: FeedbackType): boolean => FEEDBACK_FORWARDED_TYPES.includes(type)
+
+/** Ce que les membres doivent lire : transmission active, arrêtée après des envois, ou jamais active. */
+export async function getPublicForwarding(): Promise<FeedbackForwarding> {
+  return withTransaction(async (client) => {
+    if (await isForwardingActive(client)) return 'active'
+    const { rows } = await client.query<{ copies: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM feedback
+          WHERE forward_status = 'sent' AND forward_label IS NOT NULL AND updated_at > now() - ${COPY_RETENTION}) AS copies`,
+    )
+    return rows[0].copies ? 'stopped' : 'off'
+  })
+}
 
 /**
- * Transfert configuré pour ce processus, ou `null`. Mémorisé tant que les
- * variables ne changent pas (le jeton d'installation vit dans le client).
- * Lève une `FeedbackForwardingConfigError` sur une configuration partielle.
+ * Retours reçus avant un refus et pas encore transmis : `disabled`, et demande
+ * d'effacement pour ceux dont un envoi a été tenté (une réponse perdue a pu
+ * laisser une copie). Un envoi en cours se termine ; s'il échoue, il est repris ici.
  */
-export function getFeedbackForwarding(): Forwarding | null {
-  const key = [
-    process.env.FEEDBACK_GITHUB_REPO,
-    process.env.FEEDBACK_GITHUB_APP_ID,
-    process.env.FEEDBACK_GITHUB_PRIVATE_KEY_BASE64,
-    process.env.FEEDBACK_INSTANCE_LABEL,
-  ].join('\n')
-  if (memo?.key !== key) {
-    const config = readFeedbackForwardingEnv()
-    memo = { key, value: config && { config, client: createGitHubAppClient(config) } }
-  }
-  return memo.value
+export async function disableWithdrawn(client: PoolClient): Promise<void> {
+  await client.query(
+    `WITH target AS (
+       SELECT f.id, f.forward_label FROM feedback f
+        WHERE (f.forward_status IN ('pending', 'failed') OR ${STALE_SENDING}) AND ${REFUSED_SINCE}
+        FOR UPDATE
+     ), erasure AS (
+       INSERT INTO feedback_erasures (feedback_id, label)
+       SELECT id, forward_label FROM target WHERE forward_label IS NOT NULL
+       ON CONFLICT DO NOTHING
+     )
+     UPDATE feedback SET forward_status = 'disabled', forward_label = NULL, forward_next_at = NULL, forward_until = NULL
+       FROM target WHERE feedback.id = target.id`,
+  )
 }
-
-/** Le retour d'un tel type part-il vers l'équipe technique, dans la configuration actuelle ? */
-export function isForwardedType(type: FeedbackType): boolean {
-  return getFeedbackForwarding() !== null && FEEDBACK_FORWARDED_TYPES.includes(type)
-}
-
-/** Clôture de bloc de code plus longue que toute suite de backticks du texte : rien n'en sort. */
-function fenced(text: string, info = ''): string {
-  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length))
-  const fence = '`'.repeat(Math.max(3, longest + 1))
-  return `${fence}${info}\n${text}\n${fence}`
-}
-
-const markerOf = (id: string) => `<!-- timepick-feedback:${id} -->`
 
 interface ClaimedRow {
   id: string
@@ -73,150 +109,181 @@ interface ClaimedRow {
   context: Record<string, unknown>
   created_at: Date
   forward_attempts: number
+  /** Étiquette d'un envoi précédent. */
+  forward_label: string | null
 }
 
-/**
- * Issue d'un retour : titre neutre (jamais les mots du message), marqueur en
- * première ligne, message et contexte en blocs de code (ni mention, ni
- * référence, ni HTML interprétés). Aucune donnée d'identité : ni nom, ni
- * e-mail, ni identifiant d'utilisateur, ni adresse de l'instance.
- */
-export function buildIssue(row: ClaimedRow, instanceLabel: string): { title: string; body: string; labels: string[] } {
-  // Tout ce qui vient du navigateur (version comprise) reste dans les blocs de code.
-  const body = [
-    markerOf(row.id),
-    `**Type** : ${row.type} · **Instance** : ${instanceLabel} · **Signalement** : \`${row.id}\``,
-    `**Reçu le** : ${row.created_at.toISOString()}`,
-    '',
-    '### Message',
-    '',
-    fenced(row.message, 'text'),
-    '',
-    '### Contexte',
-    '',
-    fenced(JSON.stringify(row.context, null, 2), 'json'),
-  ].join('\n')
-  return {
-    title: `[${row.type}] Signalement ${instanceLabel} ${row.id.slice(0, 8)}`,
-    body,
-    labels: ['feedback', row.type, 'triage', instanceLabel],
-  }
-}
+/** Corps de `PUT /v1/feedback/:id`. Aucune donnée d'identité : ni nom, ni e-mail, ni identifiant d'utilisateur. */
+export const buildMailboxPayload = (row: Pick<ClaimedRow, 'type' | 'message' | 'context' | 'created_at'>) => ({
+  type: row.type,
+  message: row.message,
+  receivedAt: row.created_at.toISOString(),
+  context: row.context,
+})
 
-type ForwardOutcome = 'sent' | 'failed' | 'busy' | 'capped'
-
-/**
- * Réclame puis transmet un retour. Un échec de GitHub ne lève pas : il est
- * écrit en base (`failed`, `forward_error`) et journalisé ; seule une base
- * injoignable fait lever. `busy` : un autre processus
- * le transmet, ou il n'est plus à transmettre ; `capped` : plafond horaire.
- */
-export async function forwardFeedback(id: string): Promise<ForwardOutcome> {
-  const forwarding = getFeedbackForwarding()
-  if (!forwarding) return 'busy'
-
-  const claimed = await query<ClaimedRow>(
-    `UPDATE feedback
-        SET forward_status = 'sending', forward_claimed_at = now(),
-            forward_attempts = forward_attempts + 1, forward_error = NULL
-      WHERE id = $1
-        AND (forward_status IN ('pending', 'failed')
-             OR (forward_status = 'sending' AND forward_claimed_at < now() - interval '10 minutes'))
-        AND (SELECT count(*) FROM feedback WHERE forward_claimed_at > now() - interval '1 hour') < $2
-      RETURNING id, type, message, context, created_at, forward_attempts`,
-    [id, HOURLY_CAP],
-  )
-  if (claimed.rows.length === 0) return (await hourlyCapReached()) ? 'capped' : 'busy'
-  const row = claimed.rows[0]
-
-  try {
-    // Une tentative précédente a pu créer l'issue sans en enregistrer le numéro.
-    const existing =
-      row.forward_attempts > 1
-        ? await forwarding.client.findIssueByMarker(markerOf(row.id), new Date(row.created_at.getTime() - 60_000))
-        : null
-    const issueNumber = existing ?? (await forwarding.client.createIssue(buildIssue(row, forwarding.config.instanceLabel)))
-    const done = await query(
-      `UPDATE feedback SET forward_status = 'sent', github_issue_number = $2
-        WHERE id = $1 AND forward_status = 'sending'`,
-      [row.id, issueNumber],
+/** Réserve l'envoi et pose l'étiquette AVANT l'appel : dès cet instant, une copie peut exister. */
+async function claimForward(id: string, registration: Registration): Promise<ClaimedRow | null> {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query<ClaimedRow>(
+      `SELECT f.id, f.type, f.message, f.context, f.created_at, f.forward_attempts, f.forward_label
+         FROM feedback f
+        WHERE f.id = $1 AND f.forward_until > now()
+          AND ((f.forward_status = 'pending' AND f.forward_next_at <= now()) OR ${STALE_SENDING})
+          AND ${consentTo('feedback')} AND NOT ${REFUSED_SINCE}
+        FOR UPDATE`,
+      [id],
     )
-    // Réclamation reprise entre-temps par un autre processus : il retrouvera l'issue par son marqueur.
-    return done.rowCount === 0 ? 'busy' : 'sent'
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    console.error('[FeedbackForward] Transmission échouée :', { feedbackId: row.id, attempt: row.forward_attempts, error: message })
-    await query(
-      `UPDATE feedback SET forward_status = 'failed', forward_error = left($2, $3)
-        WHERE id = $1 AND forward_status = 'sending'`,
-      [row.id, message, FORWARD_ERROR_MAX],
+    const row = rows[0]
+    if (!row) return null
+    if (row.forward_label !== null && row.forward_label !== registration.label) {
+      await client.query('INSERT INTO feedback_erasures (feedback_id, label) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
+        id,
+        row.forward_label,
+      ])
+    }
+    await client.query(
+      `UPDATE feedback SET forward_status = 'sending', forward_claimed_at = now(), forward_label = $2, forward_error = NULL
+        WHERE id = $1`,
+      [id, registration.label],
     )
-    return 'failed'
-  }
-}
-
-async function hourlyCapReached(): Promise<boolean> {
-  const result = await query<{ count: number }>(
-    `SELECT count(*)::int AS count FROM feedback WHERE forward_claimed_at > now() - interval '1 hour'`,
-  )
-  return result.rows[0].count >= HOURLY_CAP
-}
-
-/**
- * Lance la transmission sans l'attendre. `forwardFeedback` écrit lui-même ses
- * échecs ; ce filet couvre une base injoignable, car sous Node 22 un rejet non
- * géré termine le processus.
- */
-export function forwardFeedbackInBackground(id: string): void {
-  forwardFeedback(id).catch((error: unknown) => {
-    console.error('[FeedbackForward] Transmission interrompue :', {
-      feedbackId: id,
-      error: error instanceof Error ? error.message : String(error),
-    })
+    return row
   })
 }
 
 /**
- * Un balayage : retours en attente, échecs dont le délai croissant est écoulé
- * (1, 5, 25, 125 minutes) dans la limite des tentatives automatiques, envois
- * interrompus depuis plus de 10 minutes. Séquentiel ; s'arrête au plafond horaire.
+ * `idle` : rien à envoyer, ou envoyé par un autre processus. `stopped` : les
+ * autres envois n'aboutiraient pas non plus (boîte en panne,
+ * installation refusée). `paused` : la boîte demande d'attendre.
  */
-export async function sweepFeedbackForwards(): Promise<void> {
+type ForwardOutcome = 'sent' | 'retry' | 'failed' | 'idle' | 'stopped' | 'paused'
+
+/** Réclame puis transmet un retour. Un échec est écrit en base et journalisé ; seule une base injoignable fait lever. */
+export async function forwardFeedback(id: string): Promise<ForwardOutcome> {
+  if (!getMailboxUrl()) return 'idle'
+  const [registration] = await withTransaction(readRegistrations)
+  if (!registration || registration.blocked) return 'stopped'
+  if (registration.pausedFor > 0) return 'paused'
+  const row = await claimForward(id, registration)
+  if (!row) return 'idle'
+
+  const result = await putFeedback(registration.token, row.id, buildMailboxPayload(row))
+  if (result.ok) {
+    await query(
+      `UPDATE feedback SET forward_status = 'sent', forward_number = $2, forward_next_at = NULL, forward_until = NULL
+        WHERE id = $1 AND forward_status = 'sending'`,
+      [row.id, result.data],
+    )
+    return 'sent'
+  }
+
+  const { code } = result
+  /** Essai suivant, en secondes ; `null` : échec définitif. */
+  let waitSeconds: number | null
+  let attempts = row.forward_attempts
+  let label: string | null = registration.label
+  let outcome: ForwardOutcome
+  switch (code) {
+    case 'IN_PROGRESS':
+      waitSeconds = result.retryAfter
+      outcome = 'retry'
+      break
+    case 'RATE_LIMITED':
+      await pauseSends(registration.id, result.retryAfter)
+      waitSeconds = result.retryAfter
+      outcome = 'paused'
+      break
+    case 'UNKNOWN_TOKEN':
+    case 'INSTALLATION_BLOCKED':
+      await recordRefusal(registration.id, code)
+      waitSeconds = 0
+      // Refusé avant tout dépôt : cet essai n'a créé aucune copie, seul un précédent a pu le faire.
+      label = row.forward_label
+      outcome = 'stopped'
+      break
+    case 'UNREACHABLE':
+    case 'UPSTREAM_UNAVAILABLE':
+    case 'INTERNAL_ERROR':
+      attempts += 1
+      waitSeconds = backoffMinutes(attempts) * 60
+      outcome = code === 'INTERNAL_ERROR' ? 'retry' : 'stopped'
+      break
+    default:
+      attempts += 1
+      waitSeconds = null
+      outcome = 'failed'
+  }
+  console.error('[FeedbackForward] Transmission non aboutie :', { feedbackId: row.id, error: result.detail })
+  await query(
+    `UPDATE feedback
+        SET forward_status = CASE WHEN $2::int IS NULL THEN 'failed' ELSE 'pending' END,
+            forward_next_at = now() + $2::int * interval '1 second',
+            forward_attempts = $3, forward_label = $4, forward_error = left($5, ${FORWARD_ERROR_MAX})
+      WHERE id = $1 AND forward_status = 'sending'`,
+    [row.id, waitSeconds, attempts, label, result.detail],
+  )
+  // Accord retiré pendant l'appel : le retour ne repart pas.
+  await withTransaction(disableWithdrawn)
+  return outcome
+}
+
+/** Fin des essais automatiques, quelle que soit la cause de l'attente : « Réessayer » reste possible. */
+async function abandonExpired(): Promise<void> {
+  await query(
+    `UPDATE feedback f
+        SET forward_status = 'failed', forward_error = COALESCE(f.forward_error, 'Aucun envoi possible pendant 7 jours')
+      WHERE f.forward_until <= now() AND (f.forward_status = 'pending' OR ${STALE_SENDING})`,
+  )
+}
+
+/**
+ * Un passage complet : inscription, effacements, envois. S'arrête dès que la
+ * boîte est injoignable, pour ne pas attendre une minute par retour. Chaque
+ * étape réserve son travail en base : deux passages simultanés sont sans risque.
+ */
+export async function sweepMailbox(): Promise<void> {
+  await withTransaction(disableWithdrawn)
+  await abandonExpired()
+  if (!getMailboxUrl()) return
+  if (!(await ensureRegistration())) return
+  if (!(await probeBlockedRegistration())) return
+  if (!(await sweepErasures())) return
   const due = await query<{ id: string }>(
-    `SELECT id FROM feedback
-      WHERE forward_status = 'pending'
-         OR (forward_status = 'failed' AND forward_attempts < $1
-             AND forward_claimed_at < now() - interval '1 minute' * power(5, forward_attempts - 1))
-         OR (forward_status = 'sending' AND forward_attempts < $1
-             AND forward_claimed_at < now() - interval '10 minutes')
-      ORDER BY created_at
-      LIMIT $2`,
-    [AUTO_ATTEMPTS_MAX, SWEEP_BATCH],
+    `SELECT f.id FROM feedback f
+      WHERE (f.forward_status = 'pending' AND f.forward_next_at <= now()) OR ${STALE_SENDING}
+      ORDER BY f.forward_next_at LIMIT ${SWEEP_BATCH}`,
   )
   for (const { id } of due.rows) {
-    if ((await forwardFeedback(id)) === 'capped') return
+    const outcome = await forwardFeedback(id)
+    if (outcome === 'stopped' || outcome === 'paused') return
   }
 }
 
 /**
- * Balayage périodique, démarré après `app.listen` quand le transfert est
- * configuré : 30 s après le démarrage, puis toutes les 5 minutes. Minuteries
- * `unref` (elles ne retiennent pas le processus) ; jamais deux balayages en
- * même temps dans un processus.
+ * Lance un travail sans l'attendre. Les refus de la boîte sont déjà écrits en
+ * base ; ce filet couvre une base injoignable, car un rejet non géré termine
+ * le processus.
  */
-export function startFeedbackForwardSweep(): void {
-  if (!getFeedbackForwarding()) return
+export function inBackground(work: Promise<unknown>): void {
+  work.catch((error: unknown) => {
+    console.error('[FeedbackForward] Travail interrompu :', error instanceof Error ? error.message : error)
+  })
+}
+
+/**
+ * Balayage périodique, démarré après `app.listen` dans tous les cas : l'accord
+ * peut arriver à tout moment. Minuteries `unref` ; jamais deux balayages
+ * périodiques en même temps dans un processus.
+ */
+export function startMailboxSweep(): void {
   let running = false
   const sweep = () => {
     if (running) return
     running = true
-    sweepFeedbackForwards()
-      .catch((error: unknown) => {
-        console.error('[FeedbackForward] Balayage interrompu :', error instanceof Error ? error.message : error)
-      })
-      .finally(() => {
+    inBackground(
+      sweepMailbox().finally(() => {
         running = false
-      })
+      }),
+    )
   }
   setTimeout(() => {
     sweep()

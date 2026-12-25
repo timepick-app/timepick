@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 import { statsService } from '../services/stats.service'
 import { NotFoundError } from '../errors/NotFoundError'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Récupérer les statistiques de tous les événements
@@ -28,6 +29,7 @@ export const getAllEventsStats = async (req: Request, res: Response): Promise<vo
       return
     }
     console.error('Error fetching all events stats:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération des statistiques' })
   }
 }

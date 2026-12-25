@@ -15,6 +15,7 @@ import { UUID_RE } from '../lib/constants'
 import { canManageHoursOf } from '../services/hoursPolicy'
 import { importUsersCsv, CsvFormatError } from '../services/user-import.service'
 import { ERROR_CODES } from '@timepick/shared'
+import { captureServerError } from '../utils/captureServerError'
 
 export const getDashboardStats = async (req: Request, res: Response) => {
   try {
@@ -44,6 +45,7 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     })
   } catch (err) {
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Server Error' })
   }
 }
@@ -68,6 +70,7 @@ export const createSlots = async (req: Request, res: Response) => {
   } catch (err) {
     await client.query('ROLLBACK')
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Failed to create slots' })
   } finally {
     client.release()
@@ -144,6 +147,7 @@ export const getUsers = async (req: Request, res: Response) => {
     })
   } catch (err) {
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Server Error' })
   }
 }
@@ -167,6 +171,7 @@ export const exportUsers = async (req: Request, res: Response): Promise<void> =>
     res.send(csvContent)
   } catch (err) {
     console.error('[Export Users Error]:', err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Erreur lors de la génération du CSV' })
   }
 }
@@ -201,6 +206,7 @@ export const importUsers = async (req: Request, res: Response): Promise<void> =>
       return
     }
     console.error('[Import Users Error]:', err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: "Erreur lors de l'import" })
   }
 }
@@ -245,6 +251,7 @@ export const getUserDetails = async (req: Request, res: Response) => {
     })
   } catch (err) {
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Server Error' })
   }
 }
@@ -303,6 +310,7 @@ export const createUser = async (req: Request, res: Response) => {
       return
     }
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Server Error' })
   }
 }
@@ -458,6 +466,7 @@ export const updateUser = async (req: Request, res: Response) => {
       return
     }
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Server Error' })
   }
 }
@@ -479,6 +488,7 @@ export const revokeUserSessions = async (req: Request, res: Response) => {
     res.status(204).end()
   } catch (err) {
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Server Error' })
   }
 }
@@ -542,6 +552,7 @@ export const deleteUser = async (req: Request, res: Response) => {
   } catch (err) {
     await client.query('ROLLBACK')
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Server Error' })
   } finally {
     client.release()
@@ -642,6 +653,7 @@ export const bulkDeleteUsers = async (req: Request, res: Response) => {
   } catch (err) {
     await client.query('ROLLBACK')
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Server Error' })
   } finally {
     client.release()

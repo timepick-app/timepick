@@ -3,6 +3,11 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { AdminGuard } from '../AdminGuard'
 
+// L'écran d'accord a sa propre suite : ici, seule la garde de rôle est testée.
+vi.mock('@/components/sharing/SharingGate', () => ({
+  SharingGate: ({ children }: { children: React.ReactNode }) => <div data-testid="sharing-gate">{children}</div>,
+}))
+
 // useAuth est la seule dépendance du garde — on la mocke pour piloter l'état
 // d'authentification. Navigate/Outlet viennent du vrai react-router-dom (jsdom).
 const authState = vi.hoisted(() => ({
@@ -70,6 +75,7 @@ describe('AdminGuard (D9 story 1.4)', () => {
     authState.isAuthenticated = true
     authState.user = { role: 'admin' }
     renderGuard()
-    expect(screen.getByTestId('admin-page')).toBeInTheDocument()
+    // Toute page d'administration passe par l'écran d'accord.
+    expect(screen.getByTestId('sharing-gate')).toContainElement(screen.getByTestId('admin-page'))
   })
 })

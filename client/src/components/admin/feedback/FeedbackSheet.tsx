@@ -80,9 +80,9 @@ function instantOrRaw(value: string): string {
   }
 }
 
-/** Transmission à l'équipe technique ; `disabled` (question, reçu transfert éteint) : rien d'affiché. */
+/** Transmission à l'équipe TimePick ; `disabled` (question, sans accord ou accord retiré) : rien d'affiché. */
 const FORWARD_BADGES: Partial<Record<FeedbackForwardStatus, { variant: BadgeVariant; label: string }>> = {
-  sent: { variant: 'success', label: "Transmis à l'équipe technique" },
+  sent: { variant: 'success', label: "Transmis à l'équipe TimePick" },
   pending: { variant: 'draft', label: 'Transmission en attente' },
   sending: { variant: 'draft', label: 'Transmission en attente' },
   failed: { variant: 'warning', label: 'Échec de la transmission' },
@@ -95,12 +95,12 @@ function ForwardState({ detail, onGone }: { detail: FeedbackDetail; onGone: () =
   // ou au statut si l'essai a réussi et que le bouton a disparu.
   const restoreFocus = () =>
     requestAnimationFrame(() => (retryRef.current ?? document.getElementById('feedback-status'))?.focus())
-  const configured = usePublicConfig().data?.feedbackForwarding === true
+  const configured = usePublicConfig().data?.feedbackForwarding === 'active'
   const badge = FORWARD_BADGES[detail.forwardStatus]
   if (!badge) return null
   const label =
-    detail.forwardStatus === 'sent' && detail.githubIssueNumber !== null
-      ? `${badge.label} · n° ${detail.githubIssueNumber}`
+    detail.forwardStatus === 'sent' && detail.forwardNumber !== null
+      ? `${badge.label} · n° ${detail.forwardNumber}`
       : badge.label
   const canRetry = configured && (detail.forwardStatus === 'failed' || detail.forwardStatus === 'pending')
 

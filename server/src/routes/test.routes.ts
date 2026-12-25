@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { signSessionToken } from '../services/auth.service';
 import pool from '../db/pool';
+import { SHARING_PURPOSES, SHARING_VERSIONS } from '@timepick/shared';
 
 const router = Router();
 
@@ -66,6 +67,19 @@ router.post('/users', async (req, res) => {
        RETURNING id, email, first_name, last_name, role, created_at`,
       [email, full_name || 'Test User', role]
     );
+
+    // L'écran d'accord remplacerait toute page d'administration : refus enregistré
+    // d'office, sauf si une réponse existe déjà.
+    if (role === 'admin') {
+      for (const purpose of SHARING_PURPOSES) {
+        await pool.query(
+          `INSERT INTO sharing_consents (purpose, version, granted, answered_by)
+           SELECT $1::varchar, $2, false, $3
+            WHERE NOT EXISTS (SELECT 1 FROM sharing_consents WHERE purpose = $1::varchar)`,
+          [purpose, SHARING_VERSIONS[purpose], result.rows[0].id]
+        );
+      }
+    }
 
     res.status(201).json({ data: result.rows[0] });
   } catch (err) {
@@ -151,6 +165,26 @@ router.post('/login', async (req, res) => {
     });
   } catch (err) {
     console.error('Error generating test token:', err);
+    res.status(500).json({ error: 'Server Error' });
+  }
+});
+
+/**
+ * DELETE /api/test/sharing
+ * Efface les réponses à l'écran d'accord (il s'affiche de nouveau) et les
+ * demandes d'effacement en attente.
+ */
+router.delete('/sharing', async (_req, res) => {
+  try {
+    if (!areTestRoutesAllowed()) {
+      return res.status(403).json({ error: 'Non disponible en production' });
+    }
+
+    await pool.query('DELETE FROM sharing_consents');
+    await pool.query('DELETE FROM feedback_erasures');
+    res.json({ message: "Réponses à l'écran d'accord effacées" });
+  } catch (err) {
+    console.error('Error clearing sharing consents:', err);
     res.status(500).json({ error: 'Server Error' });
   }
 });

@@ -10,6 +10,7 @@ import { deleteEmailImage, PathOutsideUploadsRootError } from '../services/email
 import { emailBrandSettingsPatchSchema } from '../validators/email-brand-settings.validator'
 import { formatApiError } from '../validators/config.validator'
 import { invalidateEmailBrandCache } from '../lib/email-brand-cache'
+import { captureServerError } from '../utils/captureServerError'
 
 export const getEmailBrandSettingsHandler = async (_req: Request, res: Response): Promise<void> => {
   try {
@@ -18,6 +19,7 @@ export const getEmailBrandSettingsHandler = async (_req: Request, res: Response)
   } catch (error) {
     console.error('[EmailBrandSettings] Error fetching:', error)
     const apiError = formatApiError(error, 'Erreur lors de la récupération des paramètres de marque')
+    captureServerError(res.req, error)
     res.status(500).json({ error: apiError })
   }
 }
@@ -31,6 +33,7 @@ export const patchEmailBrandSettingsHandler = async (req: Request, res: Response
   } catch (error) {
     if (error instanceof EmailBrandSettingsNotFoundError) {
       console.error('[EmailBrandSettings] Singleton row missing:', error)
+      captureServerError(res.req, error)
       res.status(500).json({ error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Erreur lors de la mise à jour des paramètres de marque' } })
       return
     }
@@ -65,6 +68,7 @@ export const resetEmailBrandSettingsHandler = async (_req: Request, res: Respons
   } catch (error) {
     if (error instanceof EmailBrandSettingsNotFoundError) {
       console.error('[EmailBrandSettings] Singleton row missing on reset:', error)
+      captureServerError(res.req, error)
       res.status(500).json({
         error: {
           code: ERROR_CODES.INTERNAL_ERROR,
@@ -75,6 +79,7 @@ export const resetEmailBrandSettingsHandler = async (_req: Request, res: Respons
     }
     console.error('[EmailBrandSettings] Error resetting:', error)
     const apiError = formatApiError(error, "Erreur lors de la réinitialisation de l'identité visuelle")
+    captureServerError(res.req, error)
     res.status(500).json({ error: apiError })
   }
 }

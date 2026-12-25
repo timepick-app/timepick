@@ -19,6 +19,7 @@ import { query } from '../db'
 import { buildPreviewVariables, resolveSubject, sendTemplateTestEmail } from '../services/email.service'
 import { testSendBodySchema } from '../validators/email-templates.validator'
 import { ERROR_CODES } from '@timepick/shared'
+import { captureServerError } from '../utils/captureServerError'
 
 export const readEventEmailTemplateHandler = async (
   req: Request,
@@ -35,6 +36,7 @@ export const readEventEmailTemplateHandler = async (
       return
     }
     if (error instanceof TemplateNotFoundError) {
+      captureServerError(res.req, error)
       res.status(500).json({
         error: {
           code: ERROR_CODES.INVITATION_TEMPLATE_NOT_FOUND,
@@ -76,6 +78,7 @@ export const patchEventEmailTemplateHandler = async (
       return
     }
     if (error instanceof TemplateNotFoundError) {
+      captureServerError(res.req, error)
       res.status(500).json({
         error: {
           code: ERROR_CODES.INVITATION_TEMPLATE_NOT_FOUND,
@@ -107,6 +110,7 @@ export const resetEventEmailTemplateHandler = async (
       return
     }
     if (error instanceof TemplateNotFoundError) {
+      captureServerError(res.req, error)
       res.status(500).json({
         error: {
           code: ERROR_CODES.INVITATION_TEMPLATE_NOT_FOUND,
@@ -160,6 +164,7 @@ export const previewEventEmailTemplateHandler = async (
       return
     }
     if (error instanceof TemplateNotFoundError) {
+      captureServerError(res.req, error)
       res.status(500).json({
         error: {
           code: ERROR_CODES.INVITATION_TEMPLATE_NOT_FOUND,

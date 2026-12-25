@@ -9,6 +9,7 @@ import { NotPublishedError } from '../errors/NotPublishedError'
 import { UUID_RE } from '../lib/constants'
 import { isEventOpen } from '../utils/eventAccess'
 import { ERROR_CODES } from '@timepick/shared'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Vérifie si l'erreur est une violation de contrainte unique PostgreSQL
@@ -46,6 +47,7 @@ export const createEvent = async (req: Request, res: Response): Promise<void> =>
       return
     }
     console.error('Error creating event:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la création de l\'événement' })
   }
 }
@@ -60,6 +62,7 @@ export const getEvents = async (req: Request, res: Response): Promise<void> => {
     res.json({ data: events })
   } catch (error) {
     console.error('Error fetching events:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération des événements' })
   }
 }
@@ -78,6 +81,7 @@ export const getEventById = async (req: Request, res: Response): Promise<void> =
       return
     }
     console.error('Error fetching event:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération de l\'événement' })
   }
 }
@@ -110,6 +114,7 @@ export const updateEvent = async (req: Request, res: Response): Promise<void> =>
       return
     }
     console.error('Error updating event:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la mise à jour de l\'événement' })
   }
 }
@@ -128,6 +133,7 @@ export const deleteEvent = async (req: Request, res: Response): Promise<void> =>
     res.status(204).send()
   } catch (error) {
     console.error('Error deleting event:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la suppression de l\'événement' })
   }
 }
@@ -150,6 +156,7 @@ export const publishEvent = async (req: Request, res: Response): Promise<void> =
       return
     }
     console.error('Error publishing event:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la publication de l\'événement' })
   }
 }
@@ -168,6 +175,7 @@ export const unpublishEvent = async (req: Request, res: Response): Promise<void>
       return
     }
     console.error('Error unpublishing event:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la dépublication de l\'événement' })
   }
 }
@@ -189,6 +197,7 @@ export const getPublicEvent = async (req: Request, res: Response): Promise<void>
       return
     }
     console.error('Error fetching public event:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération de l\'événement' })
   }
 }
@@ -203,6 +212,7 @@ export const getPublicEvents = async (req: Request, res: Response): Promise<void
     res.json({ data: events })
   } catch (error) {
     console.error('Error fetching public events:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération des événements' })
   }
 }
@@ -229,6 +239,7 @@ export const setOpeningDate = async (req: Request, res: Response): Promise<void>
       return
     }
     console.error('Error setting opening date:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la mise à jour de la date d\'ouverture' })
   }
 }
@@ -265,6 +276,7 @@ export const getPublicEventWithAuth = async (req: Request, res: Response): Promi
         return
       }
       console.error('Error fetching public event (admin preview):', error)
+      captureServerError(res.req, error)
       res.status(500).json({ error: 'Erreur lors de la récupération de l\'événement' })
     }
     return
@@ -304,6 +316,7 @@ export const getPublicEventWithAuth = async (req: Request, res: Response): Promi
       return
     }
     console.error('Error fetching public event:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération de l\'événement' })
   }
 }
@@ -329,6 +342,7 @@ export const duplicateEvent = async (req: Request, res: Response): Promise<void>
       return
     }
     console.error('Error duplicating event:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la duplication de l\'événement' })
   }
 }
@@ -360,6 +374,7 @@ export const bulkDeleteEvents = async (req: Request, res: Response): Promise<voi
     res.status(200).json(result)
   } catch (err) {
     console.error('Erreur bulk-delete events:', err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Erreur serveur lors de la suppression groupée des événements' })
   }
 }

@@ -29,7 +29,7 @@ import api from '@/services/api'
 const apiGet = vi.mocked(api.get)
 const apiPatch = vi.mocked(api.patch)
 const apiPost = vi.mocked(api.post)
-/** Transmission à l'équipe technique activée sur l'instance (`/public/config`). */
+/** Transmission à l'équipe TimePick activée sur l'instance (`/public/config`). */
 let forwardingConfigured: boolean
 
 const item = (o: Partial<FeedbackListItem> & { id: string; createdAt: string }): FeedbackListItem => ({
@@ -69,7 +69,7 @@ const detail = (o: Partial<FeedbackDetail> = {}): FeedbackDetail => ({
     recentErrors: [{ kind: 'api', method: 'GET', url: '/api/slots', status: 500, code: 'INTERNAL_ERROR', at: '2026-12-18T09:41:00.000Z' }],
   },
   forwardStatus: 'disabled',
-  githubIssueNumber: null,
+  forwardNumber: null,
   closedAt: null,
   createdAt: '2026-12-18T09:42:00.000Z',
   updatedAt: '2026-12-18T09:42:00.000Z',
@@ -94,7 +94,7 @@ function mockServer() {
       if (listResponse === 'error') throw axiosError(500)
       return { data: { data: listResponse } }
     }
-    if (url === '/public/config') return { data: { data: { sentryDsn: null, feedbackForwarding: forwardingConfigured } } }
+    if (url === '/public/config') return { data: { data: { sentryDsn: null, feedbackForwarding: forwardingConfigured ? 'active' : 'off' } } }
     if (url === '/admin/feedback/f-new') {
       if (detailResponse === 'error') throw axiosError(500)
       return { data: { data: detailResponse } }
@@ -286,7 +286,7 @@ describe('FeedbackPage', () => {
     expect(within(row).getByRole('button', { name: /^Problème · Alice Martin/ })).toHaveFocus()
   })
 
-  describe('transmission à l’équipe technique', () => {
+  describe('transmission à l’équipe TimePick', () => {
     async function openSheet() {
       const user = userEvent.setup({ pointerEventsCheck: 0 })
       renderPage()
@@ -298,9 +298,9 @@ describe('FeedbackPage', () => {
 
     it('transmis : étiquette avec le numéro, sans « Réessayer »', async () => {
       forwardingConfigured = true
-      detailResponse = detail({ forwardStatus: 'sent', githubIssueNumber: 12 })
+      detailResponse = detail({ forwardStatus: 'sent', forwardNumber: 12 })
       const { sheet } = await openSheet()
-      expect(within(sheet).getByText("Transmis à l'équipe technique · n° 12")).toBeInTheDocument()
+      expect(within(sheet).getByText("Transmis à l'équipe TimePick · n° 12")).toBeInTheDocument()
       expect(within(sheet).queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
     })
 
@@ -320,18 +320,19 @@ describe('FeedbackPage', () => {
     it('« Réessayer » relance la transmission et affiche le nouvel état', async () => {
       forwardingConfigured = true
       detailResponse = detail({ forwardStatus: 'failed' })
-      apiPost.mockResolvedValue({ data: { data: detail({ forwardStatus: 'sent', githubIssueNumber: 13 }) } })
+      apiPost.mockResolvedValue({ data: { data: detail({ forwardStatus: 'sent', forwardNumber: 13 }) } })
       const { user, sheet } = await openSheet()
 
       await user.click(await within(sheet).findByRole('button', { name: 'Réessayer' }))
 
       expect(apiPost).toHaveBeenCalledWith('/admin/feedback/f-new/forward')
-      expect(await within(sheet).findByText("Transmis à l'équipe technique · n° 13")).toBeInTheDocument()
-      expect(toastSuccess).toHaveBeenCalledWith("Retour transmis à l'équipe technique.")
+      expect(await within(sheet).findByText("Transmis à l'équipe TimePick · n° 13")).toBeInTheDocument()
+      expect(toastSuccess).toHaveBeenCalledWith("Retour transmis à l'équipe TimePick.")
     })
 
     it.each([
       ['échoue encore', 'failed', 'error', 'La transmission a de nouveau échoué. Le retour est conservé : réessayez plus tard.'],
+      ['n’aboutit pas encore', 'pending', 'info', "La transmission n'a pas encore abouti. Le retour est conservé : de nouveaux essais auront lieu automatiquement."],
       ['est déjà en cours ailleurs', 'sending', 'info', 'Une transmission de ce retour est déjà en cours.'],
     ] as const)('nouvel essai qui %s : message dédié', async (_label, status, kind, text) => {
       forwardingConfigured = true

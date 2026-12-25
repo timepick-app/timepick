@@ -258,7 +258,7 @@ describe('MemberHoursPage', () => {
     expect(screen.getByRole('combobox', { name: 'Événement' })).toHaveTextContent('Tous les événements')
   })
 
-  it('filtre par événement (recherche) puis par type', async () => {
+  it('filtre par événement, avec recherche', async () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByText('Préparation du matériel')
@@ -268,12 +268,24 @@ describe('MemberHoursPage', () => {
     await user.click(screen.getByRole('option', { name: 'Atelier photo' }))
     expect(rows()).toHaveLength(2)
     expect(screen.queryByText('Permanence accueil')).not.toBeInTheDocument()
+  })
 
-    // Heures déclarées sans événement : option « Aucun événement ».
+  it('« Aucun événement » : seulement les heures déclarées sans événement', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Préparation du matériel')
+
     await user.click(screen.getByRole('combobox', { name: 'Événement' }))
     await user.click(screen.getByRole('option', { name: 'Aucun événement' }))
     expect(rows()).toHaveLength(1)
     expect(rows()[0]).toHaveTextContent('Veille')
+  })
+
+  it('combine les filtres événement et type', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Préparation du matériel')
+
     await user.click(screen.getByRole('combobox', { name: 'Événement' }))
     await user.click(screen.getByRole('option', { name: 'Atelier photo' }))
 

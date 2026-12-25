@@ -2,6 +2,7 @@ import { Request, Response } from 'express'
 import { slotService } from '../services/slot.service'
 import { createSlotSchema, updateSlotSchema, deleteSlotBodySchema } from '../validators/slot.validator'
 import { ERROR_CODES } from '@timepick/shared'
+import { captureServerError } from '../utils/captureServerError'
 
 export const slotsController = {
   /**
@@ -25,6 +26,7 @@ export const slotsController = {
         res.status(404).json({ error: error.message, code: error.code })
       } else {
         console.error('Error creating slot:', error)
+        captureServerError(res.req, error)
         res.status(500).json({ error: 'Erreur lors de la création du créneau' })
       }
     }
@@ -41,6 +43,7 @@ export const slotsController = {
       res.json({ data: slots })
     } catch (error: any) {
       console.error('Error fetching slots:', error)
+      captureServerError(res.req, error)
       res.status(500).json({ error: 'Erreur lors de la récupération des créneaux' })
     }
   },
@@ -58,6 +61,7 @@ export const slotsController = {
         res.status(404).json({ error: error.message, code: error.code })
       } else {
         console.error('Error fetching slot:', error)
+        captureServerError(res.req, error)
         res.status(500).json({ error: 'Erreur lors de la récupération du créneau' })
       }
     }
@@ -84,6 +88,7 @@ export const slotsController = {
         res.status(409).json({ error: error.message, code: error.code })
       } else {
         console.error('Error updating slot:', error)
+        captureServerError(res.req, error)
         res.status(500).json({ error: 'Erreur lors de la mise à jour du créneau' })
       }
     }
@@ -118,6 +123,7 @@ export const slotsController = {
         res.status(409).json({ error: error.message, code: error.code })
       } else {
         console.error('Error cancelling slot:', error)
+        captureServerError(res.req, error)
         res.status(500).json({ error: "Erreur lors de l'annulation du créneau" })
       }
     }

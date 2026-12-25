@@ -22,6 +22,10 @@
     },
     "shared": {
       "project": ["src/**/*.ts"]
+    },
+    "mailbox": {
+      "entry": ["src/index.ts", "src/cli.ts"],
+      "project": ["src/**/*.ts"]
     }
   },
   // file-type : importé dynamiquement (server/src/services/email-upload.service.ts),

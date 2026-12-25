@@ -14,14 +14,14 @@ export const FEEDBACK_STATUSES = ['new', 'in_progress', 'closed'] as const
 export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number]
 
 /**
- * Transmission vers le dépôt de retours, pilotée par le serveur :
- * `disabled` (transfert éteint à la réception, ou question), `pending`,
- * `sending`, `sent`, `failed`.
+ * Transmission à l'équipe TimePick, pilotée par le serveur : `disabled` (sans
+ * accord ou accord retiré, ou question), `pending` (essais automatiques en
+ * cours), `sending`, `sent`, `failed` (abandonnée ou refusée).
  */
 export const FEEDBACK_FORWARD_STATUSES = ['disabled', 'pending', 'sending', 'sent', 'failed'] as const
 export type FeedbackForwardStatus = (typeof FEEDBACK_FORWARD_STATUSES)[number]
 
-/** Types transmis à l'équipe technique quand le transfert est actif ; `question` reste dans l'instance. */
+/** Types transmis à l'équipe TimePick quand l'administrateur l'a accepté ; `question` reste dans l'instance. */
 export const FEEDBACK_FORWARDED_TYPES: readonly FeedbackType[] = ['bug', 'idea']
 
 /** Longueur maximale du message, après élagage. */
@@ -75,8 +75,8 @@ export interface FeedbackDetail {
    */
   context: Record<string, unknown>
   forwardStatus: FeedbackForwardStatus
-  /** Numéro de l'issue dans le dépôt de retours, une fois transmis. */
-  githubIssueNumber: number | null
+  /** Numéro du retour chez l'équipe TimePick, une fois transmis. */
+  forwardNumber: number | null
   closedAt: string | null
   createdAt: string
   updatedAt: string

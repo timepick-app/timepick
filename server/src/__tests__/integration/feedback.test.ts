@@ -257,7 +257,7 @@ describe('Signalements', () => {
         id: feedbackId,
         message: 'y'.repeat(300),
         forwardStatus: 'disabled',
-        githubIssueNumber: null,
+        forwardNumber: null,
         context: { path: expect.any(String), role: 'user' },
         closedAt: null,
         createdAt: expect.any(String),

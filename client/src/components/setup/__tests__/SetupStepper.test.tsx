@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { SetupStepper } from '../SetupStepper'
+import { setupSteps } from '../setupSteps'
 
 describe('SetupStepper — flux à 2 étapes (source env)', () => {
   const twoSteps = ['smtp', 'admin'] as const
@@ -41,6 +42,23 @@ describe('SetupStepper — flux à 2 étapes (source env)', () => {
     rerender(<SetupStepper current="admin" steps={[...twoSteps]} />)
     expect(screen.getByText(/premier compte administrateur/i)).toBeInTheDocument()
     expect(screen.queryByText(/achemine tous les emails/i)).toBeNull()
+  })
+})
+
+describe('SetupStepper — dernière étape « Vos choix »', () => {
+  it.each([
+    ['env', 4],
+    ['file', 5],
+    [undefined, 4],
+  ] as const)('source %s : %i étapes, « Vos choix » active et numérotée en dernier', (source, count) => {
+    const { container } = render(<SetupStepper current="sharing" steps={setupSteps(source)} />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(count)
+    expect(container.querySelector('[aria-current="step"]')).toHaveTextContent(`${count}Vos choix`)
+  })
+
+  it("lien envoyé : « Vos choix » reste à venir, « Administrateur » est l'étape active", () => {
+    const { container } = render(<SetupStepper current="sent" steps={setupSteps('env')} />)
+    expect(container.querySelector('[aria-current="step"]')).toHaveTextContent('Administrateur')
   })
 })
 

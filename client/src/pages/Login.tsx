@@ -6,6 +6,7 @@ import { getPublicHealth } from '../services/settings.service';
 import { useAuth, type AuthUser } from '../hooks/useAuth';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { isSafeInternalPath } from '@/lib/safeRedirect';
+import { isBootstrapToken, SETUP_HANDOFF_STATE } from '@/lib/setupHandoff';
 import { MagicLinkLoading } from '@/components/auth/MagicLinkLoading';
 import { MagicLinkSuccess } from '@/components/auth/MagicLinkSuccess';
 import { MagicLinkExpired } from '@/components/auth/MagicLinkExpired';
@@ -129,7 +130,7 @@ export default function Login() {
           } else if (isSafeInternalPath(redirectAfterLogin)) {
             navigate(redirectAfterLogin, { replace: true });
           } else if (user.role === 'admin') {
-            navigate('/admin', { replace: true });
+            navigate('/admin', { replace: true, ...(isBootstrapToken(token) && { state: SETUP_HANDOFF_STATE }) });
           } else {
             navigate('/me', { replace: true });
           }

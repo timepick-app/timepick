@@ -14,6 +14,7 @@ import { EmailDeliveryError } from '../errors/EmailDeliveryError';
 import { frontendBaseUrl } from '../utils/frontendUrl';
 import { isSafeInternalPath } from '../utils/safeRedirect';
 import { createFirstAdminAtomic } from '../services/setup.service';
+import { captureServerError } from '../utils/captureServerError';
 
 const JWT_SECRET = process.env.JWT_SECRET!;
 if (!JWT_SECRET) {
@@ -148,6 +149,7 @@ export const generateToken = async (req: Request, res: Response): Promise<void> 
     }
 
     console.error('Error generating magic link:', error);
+    captureServerError(res.req, error);
     res.status(500).json({
       error: {
         code: ERROR_CODES.INTERNAL_ERROR,
@@ -417,6 +419,7 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
     }
 
     console.error('Error verifying magic link:', error);
+    captureServerError(res.req, error);
     res.status(500).json({
       error: {
         code: ERROR_CODES.INTERNAL_ERROR,
@@ -466,6 +469,7 @@ export const refreshSession = async (req: Request, res: Response): Promise<void>
     res.status(200).json({ data: { token, expiresAt, sessionTTL } });
   } catch (error) {
     console.error('Error refreshing session:', error);
+    captureServerError(res.req, error);
     res.status(500).json({
       error: {
         code: ERROR_CODES.INTERNAL_ERROR,
@@ -508,6 +512,7 @@ export const logout = async (req: Request, res: Response): Promise<void> => {
     });
   } catch (error) {
     console.error('Error logging out:', error);
+    captureServerError(res.req, error);
     res.status(500).json({
       error: {
         code: ERROR_CODES.INTERNAL_ERROR,
@@ -686,6 +691,7 @@ export const requestMagicLink = async (req: Request, res: Response): Promise<voi
     }
 
     console.error('Error requesting magic link:', error);
+    captureServerError(res.req, error);
     res.status(500).json({
       error: {
         code: ERROR_CODES.INTERNAL_ERROR,
@@ -882,6 +888,7 @@ export const resendInvitation = async (req: Request, res: Response): Promise<voi
         return;
       }
       console.error('Resend invitation: erreur inattendue:', resendError);
+      captureServerError(res.req, resendError);
       res.status(500).json({ error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Une erreur est survenue.' } });
       return;
     }
@@ -900,6 +907,7 @@ export const resendInvitation = async (req: Request, res: Response): Promise<voi
     }
 
     console.error('Error resending invitation:', error);
+    captureServerError(res.req, error);
     res.status(500).json({
       error: {
         code: ERROR_CODES.INTERNAL_ERROR,

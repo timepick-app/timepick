@@ -57,7 +57,6 @@ morgan.token<Request>('url', (req) =>
 );
 app.use(morgan('dev'));
 // Tunnel des erreurs du navigateur : lit le corps brut, donc AVANT express.json().
-// 404 tant que SENTRY_DSN_CLIENT n'est pas défini.
 mountTelemetry(app);
 app.use(express.json());
 
@@ -147,7 +146,7 @@ if (process.env.NODE_ENV === 'production') {
     res.sendFile(path.join(clientDist, 'index.html'));
   });
 }
-// Remonte au suivi d'erreurs les erreurs 5xx transmises à Express (no-op sans SENTRY_DSN).
+// Remonte au suivi d'erreurs les erreurs 5xx transmises à Express.
 Sentry.setupExpressErrorHandler(app);
 // Filet de sécurité global : capture toute erreur non gérée — y compris les rejets
 // de promesses des handlers async, qu'Express 5 transmet automatiquement au

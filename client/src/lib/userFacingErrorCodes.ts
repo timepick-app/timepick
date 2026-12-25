@@ -65,8 +65,10 @@ export const USER_FACING_ERROR_CODES = {
   [ERROR_CODES.RATE_LIMITED]: "Délai d'attente dynamique, non reproductible côté client",
   [ERROR_CODES.FEEDBACK_NOT_FOUND]: 'Signalement disparu — dit pourquoi et de recharger la liste',
   [ERROR_CODES.FEEDBACK_QUOTA_EXCEEDED]: 'Quota de signalements atteint — dit que le message est conservé et quand réessayer',
-  [ERROR_CODES.FEEDBACK_FORWARD_RATE_LIMITED]: 'Plafond horaire de transmission — dit que la transmission reprendra seule',
+  [ERROR_CODES.FEEDBACK_FORWARD_RATE_LIMITED]: 'Trop de retours transmis récemment — dit que la transmission reprendra seule',
   [ERROR_CODES.FEEDBACK_FORWARD_NOT_ALLOWED]: 'Retour non transmissible — dit pourquoi',
+  [ERROR_CODES.SHARING_VERSION_OUTDATED]: "Texte d'accord modifié depuis l'affichage — dit que rien n'est enregistré et de recharger",
+  [ERROR_CODES.SHARING_ALREADY_ANSWERED]: 'Autre administrateur plus rapide — dit quelle réponse est gardée et où la modifier',
 
   // Authentification par lien magique — l'état du lien n'est connu que du
   // serveur.

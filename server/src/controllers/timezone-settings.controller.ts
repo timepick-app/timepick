@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import { ERROR_CODES } from '@timepick/shared'
 import { ValidationError } from '../errors/ValidationError'
 import { getTimezoneUsage, listAllowedTimezones, saveOrganizationTimezone } from '../services/timezone-settings.service'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * GET /api/admin/settings/timezones (+ miroir `/api/setup/timezones`)
@@ -12,6 +13,7 @@ export const getTimezonesHandler = async (_req: Request, res: Response): Promise
     res.json({ data: await listAllowedTimezones() })
   } catch (error) {
     console.error('[Timezone] Error listing timezones:', error)
+    captureServerError(res.req, error)
     res.status(500).json({
       error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Erreur lors de la récupération des fuseaux horaires' },
     })
@@ -27,6 +29,7 @@ export const getTimezoneUsageHandler = async (_req: Request, res: Response): Pro
     res.json({ data: await getTimezoneUsage() })
   } catch (error) {
     console.error('[Timezone] Error counting slots and exercises:', error)
+    captureServerError(res.req, error)
     res.status(500).json({
       error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'Erreur lors du décompte des créneaux et exercices' },
     })
@@ -49,6 +52,7 @@ export const putTimezoneHandler = async (req: Request, res: Response): Promise<v
       return
     }
     console.error('[Timezone] Error saving timezone:', error)
+    captureServerError(res.req, error)
     res.status(500).json({
       error: { code: ERROR_CODES.INTERNAL_ERROR, message: "Erreur lors de l'enregistrement du fuseau horaire" },
     })

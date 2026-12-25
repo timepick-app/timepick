@@ -11,6 +11,7 @@
  * - 200000000-299999999: Opérations de réservation
  * - 300000000-399999999: Opérations d'export et reporting
  * - 400000000-499999999: Opérations de calendrier
+ * - 500000000-599999999: Transmission à l'équipe TimePick
  *
  * @module db/advisory-locks
  */
@@ -28,5 +29,13 @@ export const ADVISORY_LOCKS = {
    */
   SETUP_FIRST_ADMIN: 100000001,
 
+  /**
+   * Réponses à l'écran d'accord. Exclusif pour écrire une réponse, partagé pour
+   * recevoir un retour : un retour ne se glisse jamais derrière un refus.
+   */
+  SHARING_CONSENT: 500000001,
+
+  /** Inscription auprès de la boîte aux lettres : une seule à la fois. */
+  MAILBOX_REGISTRATION: 500000002,
 } as const;
 

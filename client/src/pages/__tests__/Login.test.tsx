@@ -353,9 +353,9 @@ describe('Login — redirection post-login (priorité D4 : eventId > redirectAft
 
   // Déclenche la vérification du magic link puis attend le setTimeout(500) de
   // redirection (même harnais que le test one-shot ci-dessus : timers réels).
-  const triggerRedirect = async (data: VerifyResponseData) => {
+  const triggerRedirect = async (data: VerifyResponseData, linkToken = 'valid-token') => {
     mockedApiPost.mockResolvedValue({ data: { data, message: 'ok' } });
-    renderLogin('/login?token=valid-token');
+    renderLogin(`/login?token=${linkToken}`);
     await screen.findByText(/Redirection/i);
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 600));
@@ -390,6 +390,18 @@ describe('Login — redirection post-login (priorité D4 : eventId > redirectAft
     });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('/admin', { replace: true });
+  });
+
+  it.each([
+    ['lien d’activation', { bootstrap: true, firstName: 'Zoé' }, { replace: true, state: { fromSetup: true } }],
+    ['lien de connexion ordinaire', { userId: 'u1' }, { replace: true }],
+  ])('%s d’un administrateur : l’arrivée depuis l’installation est signalée ou non', async (_label, payload, options) => {
+    const linkToken = ['x', Buffer.from(JSON.stringify(payload)).toString('base64url'), 'x'].join('.');
+    await triggerRedirect({
+      user: { id: 'u1', email: 'admin@timepick.fr', firstName: 'A', lastName: 'D', role: 'admin' },
+      token: 'session-token',
+    }, linkToken);
+    expect(mockNavigate).toHaveBeenCalledWith('/admin', options);
   });
 
   it('ni eventId ni redirectAfterLogin, rôle user → redirige vers /me (AC2)', async () => {

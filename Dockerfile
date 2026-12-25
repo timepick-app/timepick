@@ -3,12 +3,13 @@
 # ── Stage 1 : build du client React/Vite ───────────────────────────────
 FROM node:22-bookworm-slim AS client-build
 WORKDIR /app
-# npm workspaces : lock unique à la racine + package.json des trois workspaces
+# npm workspaces : lock unique à la racine + package.json des quatre workspaces
 # requis pour que npm résolve correctement les dépendances hoistées.
 COPY package.json package-lock.json ./
 COPY client/package.json ./client/
 COPY server/package.json ./server/
 COPY shared/package.json ./shared/
+COPY mailbox/package.json ./mailbox/
 RUN npm ci
 COPY shared/ ./shared/
 RUN npm run build:shared
@@ -30,6 +31,7 @@ COPY package.json package-lock.json ./
 COPY client/package.json ./client/
 COPY server/package.json ./server/
 COPY shared/package.json ./shared/
+COPY mailbox/package.json ./mailbox/
 RUN npm ci
 COPY shared/ ./shared/
 RUN npm run build:shared
@@ -50,6 +52,7 @@ COPY package.json package-lock.json ./
 COPY client/package.json ./client/
 COPY server/package.json ./server/
 COPY shared/package.json ./shared/
+COPY mailbox/package.json ./mailbox/
 # npm workspaces hoiste les deps dans /app/node_modules.
 RUN npm ci --omit=dev && npm cache clean --force
 

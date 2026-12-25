@@ -8,7 +8,7 @@ vi.mock('sonner', () => ({ toast: { success: toastSuccess, error: vi.fn() } }));
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
 vi.mock('@/services/api', () => ({ default: { post: vi.fn() } }));
 vi.mock('@/services/public-config.service', () => ({
-  getPublicConfig: async () => ({ sentryDsn: null, feedbackForwarding: false }),
+  getPublicConfig: async () => ({ sentryDsn: null, feedbackForwarding: 'off' }),
 }));
 
 import api from '@/services/api';

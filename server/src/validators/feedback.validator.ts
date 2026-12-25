@@ -76,6 +76,11 @@ export const feedbackInputSchema = z.strictObject({
         .regex(/^(?:[^\p{Cc}]|[\n\t])*$/u, 'Le message contient un caractère non autorisé'),
     ),
   context: feedbackContextSchema,
+  /**
+   * La fenêtre annonçait la transmission à l'équipe TimePick. Absent ⇒ non
+   * annoncée : le message reste dans l'organisation, comme son auteur l'a lu.
+   */
+  forwardingAnnounced: z.boolean().default(false),
 })
 
 export type ParsedFeedbackInput = z.infer<typeof feedbackInputSchema>

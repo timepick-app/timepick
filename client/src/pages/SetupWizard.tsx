@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import type {
 import { SetupSmtpStep } from '@/components/setup/SetupSmtpStep';
 import { SetupEncryptionKeyStep } from '@/components/setup/SetupEncryptionKeyStep';
 import { SetupStepper } from '@/components/setup/SetupStepper';
+import { setupSteps } from '@/components/setup/setupSteps';
 import type { SetupStepKey } from '@/components/setup/SetupStepper';
 import { createFirstAdmin, getSetupOrganization } from '@/services/setup.service';
 import { getAllowedTimezones } from '@/services/settings.service';
@@ -34,6 +35,8 @@ type SetupStep = SetupStepKey;
  * Étape 3 : identité de l'admin (prénom, nom, email) — envoi du lien bootstrap.
  *           Les noms voyagent dans le JWT du lien : le compte n'est créé qu'au clic.
  * Étape 4 : confirmation d'envoi
+ * Dernière étape, « Vos choix » : annoncée ici, répondue après le clic du lien
+ * (`SharingGate`), quand un administrateur existe pour signer la réponse.
  * Affichée uniquement lorsque needsSetup est true (aucun admin en base).
  *
  * Le wizard détient les champs de saisie des étapes qui en ont (admin,
@@ -129,9 +132,7 @@ export function SetupWizard() {
     setSavedTimezone(organizationSettings.timezone);
   }, [organizationSettings, savedOrganization]);
 
-  const steps = keyStatus
-    ? (keyStatus.source === 'file' ? (['key', 'organization', 'smtp', 'admin'] as const) : (['organization', 'smtp', 'admin'] as const))
-    : null;
+  const steps = keyStatus ? setupSteps(keyStatus.source) : null;
   // A1 : l'étape SMTP reste toujours visible dans `steps` (jamais retirée comme
   // `key` peut l'être) ; seul son caractère bloquant dépend du signal serveur.
   const smtpSkippable = keyStatus?.emailDeliverable === true;
@@ -140,7 +141,7 @@ export function SetupWizard() {
   // Navigation arrière : un seul modèle pour tout le wizard. L'étape précédente
   // se lit dans `steps`, déjà source de vérité de l'ordre — `undefined` sur la
   // première étape, donc aucun bouton « Précédent » rendu là.
-  const previousStep = steps && step ? (steps as readonly SetupStep[])[(steps as readonly SetupStep[]).indexOf(step) - 1] : undefined;
+  const previousStep = steps && step ? (steps as SetupStep[])[(steps as SetupStep[]).indexOf(step) - 1] : undefined;
   const onBack = previousStep ? () => setStep(previousStep) : undefined;
 
   // Étape admin alignée sur la convention de l'application : bouton désactivé tant
@@ -155,7 +156,7 @@ export function SetupWizard() {
 
   useEffect(() => {
     if (steps && step === null) {
-      setStep(steps[0]);
+      setStep(steps[0] as SetupStep);
     }
   }, [steps, step]);
 
@@ -187,13 +188,11 @@ export function SetupWizard() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-2xl">
         <CardHeader>
-          <Typography variant="h1">Bienvenue sur TimePick&nbsp;!</Typography>
-          <Typography variant="body" color="muted">
-            Configurons votre installation
-          </Typography>
+          <CardTitle as="h1" className="leading-tight">Bienvenue sur TimePick&nbsp;!</CardTitle>
+          <CardDescription>Configurons votre installation</CardDescription>
         </CardHeader>
         <CardContent>
           {isKeyStatusLoading && (
@@ -215,7 +214,7 @@ export function SetupWizard() {
 
           {steps && step && (
             <>
-              <SetupStepper current={step} steps={[...steps]} smtpSkippable={smtpSkippable} smtpTransportSource={smtpTransportSource} />
+              <SetupStepper current={step} steps={steps} smtpSkippable={smtpSkippable} smtpTransportSource={smtpTransportSource} />
 
               {step === 'key' && keyStatus && (
                 <SetupEncryptionKeyStep
@@ -348,7 +347,7 @@ export function SetupWizard() {
                   <Typography variant="body">
                     Un lien d'activation a été envoyé à{' '}
                     <strong className="font-semibold">{email}</strong>.<br />
-                    En cliquant ce lien depuis votre boîte mail, votre compte administrateur sera activé et vous accéderez directement à l'interface.
+                    En cliquant ce lien depuis votre boîte mail, votre compte administrateur sera activé. Il vous restera une dernière étape : choisir ce que votre organisation transmet à l'équipe TimePick.
                   </Typography>
                   <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end max-sm:[&>button]:flex-1">
                     <Button

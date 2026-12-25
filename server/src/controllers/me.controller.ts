@@ -12,6 +12,7 @@ import {
   patchMeProfileSchema,
   formatZodError
 } from '../validators/user.validator'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Lister les événements du membre courant.
@@ -31,6 +32,7 @@ export const getMyEvents = async (
     res.json({ data: events })
   } catch (error) {
     console.error('[MeEvents] Error fetching member events:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération des événements' })
   }
 }
@@ -57,6 +59,7 @@ export const getMyProfile = async (
     res.json({ data: profile })
   } catch (error) {
     console.error('[MeProfile] Error fetching profile:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération du profil' })
   }
 }
@@ -92,6 +95,7 @@ export const updateMyProfile = async (
       return
     }
     console.error('[MeProfile] Error updating profile:', err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Erreur lors de la mise à jour du profil' })
   }
 }
@@ -112,6 +116,7 @@ export const getMySlots = async (
     res.json({ data: result })
   } catch (err) {
     console.error('[MeSlots] Error fetching member slots:', err)
+    captureServerError(res.req, err)
     res
       .status(500)
       .json({ error: 'Erreur lors de la récupération des créneaux' })
@@ -166,6 +171,7 @@ export const getMyAvailableSlots = async (
     res.json({ data: slots })
   } catch (err) {
     console.error('[MeAvailableSlots] Error fetching available slots:', err)
+    captureServerError(res.req, err)
     res
       .status(500)
       .json({ error: 'Erreur lors de la récupération des créneaux disponibles' })

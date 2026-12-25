@@ -4,9 +4,10 @@ import { hashUserId } from '../config/sentry'
 
 /**
  * Remonte une erreur 5xx au suivi d'erreurs. No-op tant que le SDK n'est pas
- * initialisé (`SENTRY_DSN` absent). L'utilisateur n'est identifié que par un
- * HMAC salé par instance ; la route est le motif Express (`/slots/:id`), jamais
- * l'URL réelle ; `beforeSend` retire le reste (query string, e-mails).
+ * initialisé. L'utilisateur n'est identifié que par un HMAC salé par instance,
+ * et seulement auprès du suivi propre à l'exploitant ; la route est le motif
+ * Express (`/slots/:id`), jamais l'URL réelle ; `beforeSend` retire le reste
+ * (query string, e-mails).
  */
 export function captureServerError(req: Request | undefined, error: unknown): void {
   if (!Sentry.isEnabled()) return

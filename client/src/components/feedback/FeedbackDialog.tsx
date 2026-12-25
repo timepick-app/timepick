@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { FEEDBACK_MESSAGE_MAX, FEEDBACK_TYPE_LABELS, FEEDBACK_TYPES, type FeedbackType } from '@timepick/shared'
 import { Banner, BannerDescription } from '@/components/ui/banner'
@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
+import { Typography } from '@/components/ui/typography'
 import { buildFeedbackContext } from '@/lib/feedbackContext'
 import { usePublicConfig } from '@/hooks/usePublicConfig'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
@@ -21,9 +22,9 @@ export interface FeedbackDraft {
 
 const TITLE = 'Envoyer un retour'
 const DESCRIPTION = "Un problème, une idée ou une question : votre message sera lu par l'équipe de votre organisation."
-/** Transmission à l'équipe technique activée sur l'instance : seules les questions restent dans l'organisation. */
+/** Transmission à l'équipe TimePick active : seules les questions restent dans l'organisation. */
 const DESCRIPTION_FORWARDING =
-  "Un problème, une idée ou une question. Les problèmes et les idées sont aussi transmis à l'équipe technique de l'application ; les questions restent dans votre organisation."
+  "Un problème, une idée ou une question. Les problèmes et les idées sont aussi transmis à l'équipe TimePick, qui développe l'application ; les questions restent dans votre organisation."
 const SEND_FAILED = "L'envoi a échoué. Votre message est toujours à l'écran, réessayez."
 /**
  * Pas de réponse du serveur (coupure, délai) : on ne sait pas si le message
@@ -40,8 +41,8 @@ function sendFailedMessage(error: unknown): string {
   return userFacingErrorMessage(error, SEND_FAILED)
 }
 const SENT = "Merci, votre message a été transmis à l'équipe de votre organisation."
-const SENT_FORWARDED = "Merci, votre message a été reçu. Il sera transmis à l'équipe technique de l'application."
-const ACKNOWLEDGED = 'Vous allez recevoir une copie par e-mail.'
+const SENT_FORWARDED = "Merci, votre message a été reçu. Une copie sans votre nom ni votre e-mail est transmise à l'équipe TimePick."
+const ACKNOWLEDGED = 'Vous recevrez aussi votre message par e-mail.'
 /** Annonce de la limite à l'approche, pas à chaque frappe. */
 const MESSAGE_WARN = 100
 const ID = 'feedback'
@@ -91,7 +92,7 @@ function FeedbackForm({ container, draft, onDraftChange, onClose, onSent, pendin
     onPendingChange(true)
     let sent: FeedbackSent
     try {
-      sent = await sendFeedback({ type: draft.type, message, context: buildFeedbackContext() })
+      sent = await sendFeedback({ type: draft.type, message, context: buildFeedbackContext(), forwardingAnnounced: forwarding })
     } catch (error) {
       setSendError(sendFailedMessage(error))
       onPendingChange(false)
@@ -146,16 +147,19 @@ function FeedbackForm({ container, draft, onDraftChange, onClose, onSent, pendin
         </p>
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        Votre message est lu par l&apos;équipe de votre organisation et conservé tant que votre compte existe.
-        N&apos;y indiquez pas d&apos;informations personnelles sur d&apos;autres personnes. La page, la version de
-        l&apos;application, votre navigateur, la taille de l&apos;écran, la langue, le fuseau et l&apos;heure, votre
-        rôle et les dernières erreurs rencontrées sont joints automatiquement.{' '}
+      <div className="space-y-2">
+        <Typography variant="body-xs" color="muted">
+          Votre message est lu par l&apos;équipe de votre organisation et conservé tant que votre compte existe.
+          N&apos;y indiquez pas d&apos;informations personnelles sur d&apos;autres personnes. La page, la version de
+          l&apos;application, votre navigateur, la taille de l&apos;écran, la langue, le fuseau et l&apos;heure, votre
+          rôle, les dernières erreurs rencontrées et leur numéro de suivi sont joints automatiquement.
+        </Typography>
         {forwarding && (
-          <>
-            Problèmes et idées : copie sur GitHub (États-Unis), sans votre nom ni votre e-mail, effacée une fois
-            traitée.{' '}
-          </>
+          <Typography variant="body-xs" color="muted">
+            La copie transmise, sans votre nom ni votre e-mail, est gardée sur le serveur de l&apos;équipe TimePick, en
+            France. Elle est effacée une fois traitée, 12 mois au plus ; son effacement est aussi demandé si votre
+            compte est supprimé.
+          </Typography>
         )}
         {/* Nouvel onglet : la saisie en cours reste à l'écran. */}
         <Button asChild variant="link" className="h-auto p-0 text-xs font-normal">
@@ -163,27 +167,34 @@ function FeedbackForm({ container, draft, onDraftChange, onClose, onSent, pendin
             En savoir plus sur la confidentialité
           </a>
         </Button>
-      </p>
+      </div>
 
-      {sendError && (
-        <Banner variant="destructive">
-          <BannerDescription>{sendError}</BannerDescription>
-        </Banner>
-      )}
-      {/* Motif du blocage : frère qui précède le pied, jamais un de ses enfants (R11). */}
-      {reason && (
-        <p id={`${ID}-reason`} className="text-xs text-muted-foreground">
-          {reason}
-        </p>
-      )}
-      <Footer className="max-sm:[&>button]:flex-1">
-        <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
-          Annuler
-        </Button>
-        <Button type="submit" disabled={reason !== null || pending} aria-describedby={reason ? `${ID}-reason` : undefined}>
-          {pending ? 'Envoi…' : 'Envoyer'}
-        </Button>
-      </Footer>
+      {/* Panneau de téléphone : actions et motif toujours visibles, le reste défile dessous. */}
+      <div
+        className={
+          container === 'dialog' ? 'space-y-4' : 'sticky -bottom-6 -mx-6 -mb-6 space-y-3 border-t bg-background px-6 py-4'
+        }
+      >
+        {sendError && (
+          <Banner variant="destructive">
+            <BannerDescription>{sendError}</BannerDescription>
+          </Banner>
+        )}
+        {/* Motif du blocage : frère qui précède le pied, jamais un de ses enfants (R11). */}
+        {reason && (
+          <p id={`${ID}-reason`} className="text-xs text-muted-foreground">
+            {reason}
+          </p>
+        )}
+        <Footer className="max-sm:[&>button]:flex-1">
+          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+            Annuler
+          </Button>
+          <Button type="submit" disabled={reason !== null || pending} aria-describedby={reason ? `${ID}-reason` : undefined}>
+            {pending ? 'Envoi…' : 'Envoyer'}
+          </Button>
+        </Footer>
+      </div>
     </form>
   )
 }
@@ -209,10 +220,27 @@ interface FeedbackDialogProps {
  */
 export function FeedbackDialog({ open, sheet, draft, onDraftChange, onClose, onSent, onCloseAutoFocus }: FeedbackDialogProps) {
   const [pending, setPending] = useState(false)
-  const forwarding = usePublicConfig().data?.feedbackForwarding === true
+  const { data: config, refetch } = usePublicConfig()
+  // Saisie commencée sous « reste dans votre organisation » : cette annonce tient jusqu'à la
+  // fermeture, même si la relecture apprend ensuite que la transmission est active.
+  const [startedPrivate, setStartedPrivate] = useState(false)
+  const forwarding = config?.feedbackForwarding === 'active' && !startedPrivate
+  // L'accord de l'administrateur a pu changer depuis le chargement de l'onglet : relu à chaque
+  // ouverture. Ce qui est affiché à l'envoi part avec le message, et prime côté serveur.
+  useEffect(() => {
+    if (open) void refetch({ cancelRefetch: false })
+  }, [open, refetch])
   const description = forwarding ? DESCRIPTION_FORWARDING : DESCRIPTION
+  const change = (next: FeedbackDraft) => {
+    if (!forwarding) setStartedPrivate(true)
+    onDraftChange(next)
+  }
+  const close = () => {
+    setStartedPrivate(false)
+    onClose()
+  }
   const onOpenChange = (next: boolean) => {
-    if (!next && !pending) onClose()
+    if (!next && !pending) close()
   }
   const focusFirstField = (event: Event) => {
     event.preventDefault()
@@ -223,9 +251,12 @@ export function FeedbackDialog({ open, sheet, draft, onDraftChange, onClose, onS
     <FeedbackForm
       container={container}
       draft={draft}
-      onDraftChange={onDraftChange}
-      onClose={onClose}
-      onSent={onSent}
+      onDraftChange={change}
+      onClose={close}
+      onSent={() => {
+        setStartedPrivate(false)
+        onSent()
+      }}
       pending={pending}
       onPendingChange={setPending}
       forwarding={forwarding}
@@ -234,7 +265,7 @@ export function FeedbackDialog({ open, sheet, draft, onDraftChange, onClose, onS
 
   return sheet ? (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" onOpenAutoFocus={focusFirstField} onCloseAutoFocus={onCloseAutoFocus} className="flex max-h-[92dvh] flex-col gap-6 overflow-y-auto rounded-t-lg">
+      <SheetContent side="bottom" onOpenAutoFocus={focusFirstField} onCloseAutoFocus={onCloseAutoFocus} className="flex max-h-[92dvh] scroll-pb-40 flex-col gap-6 overflow-y-auto rounded-t-lg">
         <SheetHeader>
           <SheetTitle>{TITLE}</SheetTitle>
           <SheetDescription>{description}</SheetDescription>

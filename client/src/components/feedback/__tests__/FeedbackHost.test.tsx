@@ -2,15 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { FEEDBACK_MESSAGE_MAX } from '@timepick/shared'
+import { FEEDBACK_MESSAGE_MAX, type FeedbackForwarding } from '@timepick/shared'
 
 const { toastSuccess, toastError } = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: toastSuccess, error: toastError } }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('@/services/api', () => ({ default: { post: vi.fn() } }))
-const config = vi.hoisted(() => ({ feedbackForwarding: false }))
+const config = vi.hoisted(() => ({ feedbackForwarding: 'off' as FeedbackForwarding, ready: Promise.resolve() }))
 vi.mock('@/services/public-config.service', () => ({
-  getPublicConfig: async () => ({ sentryDsn: null, feedbackForwarding: config.feedbackForwarding }),
+  getPublicConfig: async () => {
+    await config.ready
+    return { sentryDsn: null, feedbackForwarding: config.feedbackForwarding }
+  },
 }))
 
 import api from '@/services/api'
@@ -40,34 +43,34 @@ describe('FeedbackHost — fenêtre de signalement', () => {
     apiPost.mockReset()
     toastSuccess.mockReset()
     toastError.mockReset()
-    config.feedbackForwarding = false
+    config.feedbackForwarding = 'off'
+    config.ready = Promise.resolve()
   })
 
-  it("transmission activée : annonce l'équipe technique, GitHub aux États-Unis et l'effacement", async () => {
-    config.feedbackForwarding = true
+  it("transmission activée : annonce l'équipe TimePick, le lieu et l'effacement", async () => {
+    config.feedbackForwarding = 'active'
     const user = setup()
     await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
 
     const dialog = screen.getByRole('dialog', { name: 'Envoyer un retour' })
     expect(
-      await within(dialog).findByText(/Les problèmes et les idées sont aussi transmis à l'équipe technique de l'application ; les questions restent dans votre organisation\./),
+      await within(dialog).findByText(/Les problèmes et les idées sont aussi transmis à l'équipe TimePick, qui développe l'application ; les questions restent dans votre organisation\./),
     ).toBeInTheDocument()
     expect(
-      within(dialog).getByText(/Problèmes et idées : copie sur GitHub \(États-Unis\), sans votre nom ni votre e-mail, effacée une fois traitée\./),
+      within(dialog).getByText(/La copie transmise, sans votre nom ni votre e-mail, est gardée sur le serveur de l'équipe TimePick, en France\. Elle est effacée une fois traitée, 12 mois au plus/),
     ).toBeInTheDocument()
   })
 
-  it("transmission désactivée : ni équipe technique ni GitHub", async () => {
+  it("transmission désactivée : aucune mention de l'équipe TimePick", async () => {
     const user = setup()
     await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
 
     const dialog = screen.getByRole('dialog', { name: 'Envoyer un retour' })
     expect(within(dialog).getByText(/votre message sera lu par l'équipe de votre organisation\./)).toBeInTheDocument()
-    expect(within(dialog).queryByText(/GitHub/)).not.toBeInTheDocument()
-    expect(within(dialog).queryByText(/équipe technique/)).not.toBeInTheDocument()
+    expect(within(dialog).queryByText(/équipe TimePick/)).not.toBeInTheDocument()
   })
 
-  it('retour transmis selon le serveur : remerciement qui annonce l’équipe technique', async () => {
+  it('retour transmis selon le serveur : remerciement qui annonce la copie à l’équipe TimePick', async () => {
     apiPost.mockResolvedValue({ data: { data: { id: 'f1', acknowledgementSent: true, forwarded: true } } })
     const user = setup()
     await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
@@ -76,8 +79,45 @@ describe('FeedbackHost — fenêtre de signalement', () => {
     await user.click(send())
 
     expect(toastSuccess).toHaveBeenCalledWith(
-      "Merci, votre message a été reçu. Il sera transmis à l'équipe technique de l'application. Vous allez recevoir une copie par e-mail.",
+      "Merci, votre message a été reçu. Une copie sans votre nom ni votre e-mail est transmise à l'équipe TimePick. Vous recevrez aussi votre message par e-mail.",
     )
+  })
+
+  it("accord changé depuis le chargement de l'onglet : relu à l'ouverture, l'envoi porte ce qui était affiché", async () => {
+    apiPost.mockResolvedValue({ data: { data: { id: 'f1', acknowledgementSent: true, forwarded: true } } })
+    const user = setup()
+    await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
+    expect(within(screen.getByRole('dialog')).queryByText(/équipe TimePick/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+
+    config.feedbackForwarding = 'active'
+    await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
+    await within(screen.getByRole('dialog')).findByText(/sont aussi transmis à l'équipe TimePick/)
+    await user.click(screen.getByRole('radio', { name: "J'ai une idée" }))
+    await user.type(screen.getByRole('textbox'), 'Un export')
+    await user.click(send())
+    expect(apiPost).toHaveBeenCalledWith('/me/feedback', expect.objectContaining({ forwardingAnnounced: true }))
+  })
+
+  it("relecture lente : une saisie commencée sans annonce ne devient pas transmise, la réouverture l'annonce", async () => {
+    let answer = () => {}
+    config.ready = new Promise((resolve) => (answer = resolve))
+    config.feedbackForwarding = 'active'
+    apiPost.mockResolvedValue({ data: { data: { id: 'f1', acknowledgementSent: true, forwarded: false } } })
+    const user = setup()
+    await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
+    await user.click(screen.getByRole('radio', { name: "J'ai une idée" }))
+    await act(async () => {
+      answer()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await user.type(screen.getByRole('textbox'), 'Un export')
+    expect(within(screen.getByRole('dialog')).queryByText(/équipe TimePick/)).not.toBeInTheDocument()
+    await user.click(send())
+    expect(apiPost).toHaveBeenCalledWith('/me/feedback', expect.objectContaining({ forwardingAnnounced: false }))
+
+    await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
+    expect(within(screen.getByRole('dialog')).getByText(/sont aussi transmis à l'équipe TimePick/)).toBeInTheDocument()
   })
 
   it("nomme la condition qui bloque l'envoi, le type d'abord puis le message", async () => {
@@ -123,6 +163,7 @@ describe('FeedbackHost — fenêtre de signalement', () => {
       expect.objectContaining({
         type: 'idea',
         message: 'Un export',
+        forwardingAnnounced: false,
         context: expect.objectContaining({
           path: '/me/events/0b6a1f9e-3c1d-4f2a-9b7e-2d4c6e8f0a1b',
           eventId: '0b6a1f9e-3c1d-4f2a-9b7e-2d4c6e8f0a1b',
@@ -132,7 +173,7 @@ describe('FeedbackHost — fenêtre de signalement', () => {
     )
     expect(apiPost.mock.calls[0][1]).not.toHaveProperty('context.role')
     expect(toastSuccess).toHaveBeenCalledWith(
-      "Merci, votre message a été transmis à l'équipe de votre organisation. Vous allez recevoir une copie par e-mail.",
+      "Merci, votre message a été transmis à l'équipe de votre organisation. Vous recevrez aussi votre message par e-mail.",
     )
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 

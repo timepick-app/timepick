@@ -16,6 +16,7 @@ export * from './types/event'
 export * from './types/hours'
 export * from './types/timezone'
 export * from './types/feedback'
+export * from './types/sharing'
 
 // Phase 2 — constantes runtime cross-boundary.
 export * from './constants/cssNamedColors'

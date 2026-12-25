@@ -896,11 +896,11 @@ export async function renderFeedbackAcknowledgementEmail(params: {
   firstName: string
   typeLabel: string
   message: string
-  /** Transmis à l'équipe technique de l'application (bug, idée, transfert actif). */
+  /** Copie transmise à l'équipe TimePick (bug ou idée, accord de l'administrateur). */
   forwarded: boolean
 }): Promise<{ html: string; text: string }> {
   const readers = params.forwarded
-    ? "Il sera lu par l'équipe de votre organisation et transmis à l'équipe technique de l'application."
+    ? "Il sera lu par l'équipe de votre organisation. Une copie sans votre nom ni votre e-mail est transmise à l'équipe TimePick."
     : "Il sera lu par l'équipe de votre organisation."
   const { html } = await renderHardcodedBody(`<mj-section padding="20px">
   <mj-column>

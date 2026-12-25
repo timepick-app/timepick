@@ -6,6 +6,7 @@ import { NotPublishedError } from '../errors/NotPublishedError'
 import { ForbiddenError } from '../errors/ForbiddenError'
 import { createReservationSchema } from '../validators/reservation.validator'
 import { ERROR_CODES } from '@timepick/shared'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Contrôleur pour les routes de réservations
@@ -82,6 +83,7 @@ export const createReservation = async (req: Request, res: Response): Promise<vo
       return
     }
     console.error('[Reservation] Error creating reservation:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la création de la réservation' })
   }
 }
@@ -121,6 +123,7 @@ export const cancelReservation = async (req: Request, res: Response): Promise<vo
       return
     }
     console.error('[Reservation] Error canceling reservation:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de l\'annulation de la réservation' })
   }
 }
@@ -146,6 +149,7 @@ export const getMyReservations = async (req: Request, res: Response): Promise<vo
     res.json({ data: reservations })
   } catch (error) {
     console.error('[Reservation] Error fetching reservations:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération des réservations' })
   }
 }
@@ -186,6 +190,7 @@ export const cancelReservationBySlot = async (req: Request, res: Response): Prom
       return
     }
     console.error('[Reservation] Error canceling reservation by slot:', error)
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de l\'annulation de la réservation' })
   }
 }

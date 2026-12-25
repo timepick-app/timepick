@@ -1,8 +1,9 @@
 import { ERROR_CODES } from '@timepick/shared'
 import { handleTunnelRequest } from '@sentry/node'
-import { Router, type Express, type Request, type Response } from 'express'
+import { Router, text, type Express, type NextFunction, type Request, type Response } from 'express'
 import rateLimit from 'express-rate-limit'
 import { readSentryEnv } from '../config/sentry'
+import { relayError } from '../services/error-report.service'
 
 /** Une enveloppe d'erreur (sans pièce jointe ni replay) tient largement ici. */
 export const TELEMETRY_MAX_BODY_BYTES = 128 * 1024
@@ -62,14 +63,56 @@ export function createTelemetryRouter(clientDsn: string): Router {
   return router
 }
 
+/** Événements d'une enveloppe du SDK : une ligne d'en-tête, puis des paires en-tête / contenu. */
+function eventsOf(envelope: string): unknown[] {
+  const lines = envelope.split('\n')
+  const events: unknown[] = []
+  for (let i = 1; i + 1 < lines.length; i += 2) {
+    const header = JSON.parse(lines[i]) as { type?: unknown } | null
+    const payload: unknown = JSON.parse(lines[i + 1])
+    if (header?.type === 'event') events.push(payload)
+  }
+  return events
+}
+
 /**
- * Monte le tunnel AVANT `express.json()` (le SDK lit le corps brut). Actif
- * seulement si `SENTRY_DSN_CLIENT` est défini ; sinon la route n'existe pas (404).
- * Retourne `true` si montée.
+ * Sans suivi propre à l'exploitant : les erreurs du navigateur rejoignent celles
+ * du serveur, sous le même accord relu à chaque erreur. Réponse identique que
+ * l'erreur parte ou non : un onglet ouvert avant un retrait n'affiche rien.
  */
-export function mountTelemetry(app: Express, env: NodeJS.ProcessEnv = process.env): boolean {
-  const { clientDsn } = readSentryEnv(env)
-  if (!clientDsn) return false
-  app.use('/api/telemetry', createTelemetryRouter(clientDsn))
-  return true
+function createRelayRouter(): Router {
+  const router = Router()
+  router.post(
+    '/',
+    telemetryLimiter,
+    text({ type: () => true, limit: TELEMETRY_MAX_BODY_BYTES }),
+    (req: Request, res: Response) => {
+      let events: unknown[]
+      try {
+        events = eventsOf(String(req.body))
+      } catch {
+        res.status(400).end()
+        return
+      }
+      res.status(202).end()
+      for (const event of events) void relayError('browser', event, req.get('user-agent'))
+    },
+  )
+  // Corps trop gros ou illisible : ce n'est pas une erreur de l'application, elle n'est pas rapportée.
+  router.use((error: { status?: number }, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) return next(error)
+    res.status(error.status === 413 ? 413 : 400).end()
+  })
+  return router
+}
+
+/**
+ * Monte le tunnel AVANT `express.json()` (il lit le corps brut) : vers le suivi
+ * de l'exploitant (`SENTRY_DSN_CLIENT`), ou vers l'équipe TimePick. Avec
+ * `SENTRY_DSN` seul, l'exploitant ne suit que le serveur : pas de route (404).
+ */
+export function mountTelemetry(app: Express, env: NodeJS.ProcessEnv = process.env): void {
+  const { dsn, clientDsn } = readSentryEnv(env)
+  if (clientDsn) app.use('/api/telemetry', createTelemetryRouter(clientDsn))
+  else if (!dsn) app.use('/api/telemetry', createRelayRouter())
 }

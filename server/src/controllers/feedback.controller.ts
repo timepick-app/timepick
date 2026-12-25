@@ -53,7 +53,7 @@ export const getFeedback = async (req: Request, res: Response): Promise<void> =>
 }
 
 /**
- * Nouvel essai de transmission vers l'équipe technique ; réponse : le détail à jour.
+ * Nouvel essai de transmission à l'équipe TimePick ; réponse : le détail à jour.
  * Refus : 409 `FEEDBACK_FORWARD_NOT_ALLOWED`, 429 `FEEDBACK_FORWARD_RATE_LIMITED`.
  * POST /api/admin/feedback/:id/forward
  */

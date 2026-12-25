@@ -20,6 +20,9 @@ vi.mock('@/components/layout/AdminLayout', () => ({
   ),
 }))
 
+vi.mock('@/components/admin/SharingConfigPanel', () => ({
+  SharingConfigPanel: () => <div data-testid="sharing-config" />,
+}))
 vi.mock('@/components/admin/PollingConfigPanel', () => ({
   PollingConfigPanel: () => <div data-testid="polling-config" />,
 }))
@@ -212,6 +215,12 @@ describe('Settings page — email-template tab extraction', () => {
     expect(screen.getByRole('radio', { name: /heures/i })).toHaveAttribute('data-state', 'on')
     expect(screen.getByTestId('exercises-panel').closest('[role="tabpanel"]')).not.toHaveClass('hidden')
     expect(screen.getByTestId('hour-types-panel').closest('[role="tabpanel"]')).not.toHaveClass('hidden')
+    expect(screen.getByTestId('polling-config').closest('[role="tabpanel"]')).toHaveClass('hidden')
+  })
+
+  it('shows the sharing consent card in the Organisation panel', () => {
+    renderAt('/admin/settings?tab=organization')
+    expect(screen.getByTestId('sharing-config').closest('[role="tabpanel"]')).not.toHaveClass('hidden')
     expect(screen.getByTestId('polling-config').closest('[role="tabpanel"]')).toHaveClass('hidden')
   })
 

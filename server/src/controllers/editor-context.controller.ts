@@ -34,6 +34,7 @@ import {
   ShellResolverError,
   TemplateBodyMissingError,
 } from '../services/shell-resolver.service'
+import { captureServerError } from '../utils/captureServerError'
 
 export const getEditorContextHandler = async (
   req: Request,
@@ -77,18 +78,21 @@ export const getEditorContextHandler = async (
       // Mapped to 500 INTERNAL_ERROR (not 404): the row is supposed to exist
       // post-migration 006; its absence is a DB-corruption incident, not a
       // client-side "resource not found". Cohérent avec EmailBrandSettingsNotFoundError.
+      captureServerError(res.req, error)
       res.status(500).json({
         error: { code: ERROR_CODES.INTERNAL_ERROR, message: error.message },
       })
       return
     }
     if (error instanceof EmailBrandSettingsNotFoundError) {
+      captureServerError(res.req, error)
       res.status(500).json({
         error: { code: ERROR_CODES.INTERNAL_ERROR, message: 'email_brand_settings singleton is missing — re-run migration 006' },
       })
       return
     }
     if (error instanceof ShellResolverError) {
+      captureServerError(res.req, error)
       res.status(500).json({
         error: { code: ERROR_CODES.INTERNAL_ERROR, message: error.message },
       })

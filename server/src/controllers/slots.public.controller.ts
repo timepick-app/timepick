@@ -9,6 +9,7 @@ import { VOLUNTEERS_AGG_FRAGMENT } from '../utils/slotSql'
 import { isEventOpen } from '../utils/eventAccess'
 import { UUID_RE } from '../lib/constants'
 import { ERROR_CODES } from '@timepick/shared'
+import { captureServerError } from '../utils/captureServerError'
 
 /**
  * Contrôleur pour les routes publiques de slots
@@ -89,6 +90,7 @@ export const getPublicEventSlots = async (req: Request, res: Response): Promise<
     const errorMessage = error instanceof Error ? error.message : String(error)
     console.error(`[POLLING-ERROR][${errorType}] Failed to fetch slots for event ${uuid}: ${errorMessage}`)
 
+    captureServerError(res.req, error)
     res.status(500).json({ error: 'Erreur lors de la récupération des créneaux' })
   }
 }
@@ -150,6 +152,7 @@ export const getSlots = async (req: Request, res: Response) => {
     res.json(result.rows)
   } catch (err) {
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Internal server error' })
   }
 }
@@ -273,6 +276,7 @@ export const bookSlot = async (req: Request, res: Response): Promise<void> => {
   } catch (err) {
     await client.query('ROLLBACK')
     console.error('Booking transaction error:', err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Booking failed due to server error' })
   } finally {
     client.release()
@@ -300,6 +304,7 @@ export const cancelBooking = async (req: Request, res: Response): Promise<void> 
       return
     }
     console.error(err)
+    captureServerError(res.req, err)
     res.status(500).json({ error: 'Cancellation failed' })
   }
 }

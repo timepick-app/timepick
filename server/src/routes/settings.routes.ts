@@ -35,6 +35,7 @@ import {
   getTimezoneUsageHandler,
   putTimezoneHandler,
 } from '../controllers/timezone-settings.controller'
+import { getSharingSettingsHandler, postReferencesSentHandler, putSharingSettingsHandler } from '../controllers/sharing.controller'
 
 const router = Router()
 
@@ -75,6 +76,11 @@ router.put('/organization', putOrganizationSettingsHandler)
 router.get('/timezones', getTimezonesHandler)
 router.get('/timezone/usage', getTimezoneUsageHandler)
 router.put('/timezone', putTimezoneHandler)
+
+// « Aider à améliorer TimePick » : accord de l'administrateur
+router.get('/sharing', getSharingSettingsHandler)
+router.put('/sharing', putSharingSettingsHandler)
+router.post('/sharing/references-sent', postReferencesSentHandler)
 
 // Même profil que `uploadLimiter` (uploads.routes.ts:18-24) — 30 requêtes/min/IP.
 const organizationLogoLimiter = rateLimit({
