@@ -30,7 +30,7 @@ describe('email-system-template-constants', () => {
     it('exposes the locked critical-token map (skeleton-locked tokens excluded)', () => {
       expect(SYSTEM_TEMPLATE_CRITICAL_VARIABLES).toEqual({
         magic_link_login: ['expiration_date'],
-        reservation_confirmation: ['event_name', 'slot_date', 'slot_time'],
+        reservation_confirmation: [],
         account_created: [],
         cancellation_confirmation: [],
         role_promoted: [],
@@ -112,18 +112,10 @@ describe('email-system-template-constants', () => {
       })
     })
 
-    it('flags only the absent token in reservation_confirmation when only slot_date is removed', () => {
-      const intro = '{{event_name}} {{slot_time}}'
-      expect(
-        findMissingSystemCriticalVariables('reservation_confirmation', intro, ''),
-      ).toEqual(['slot_date'])
-    })
-
     it('treats the bare token name (no braces) as missing', () => {
-      const body = 'event_name slot_date slot_time'
       expect(
-        findMissingSystemCriticalVariables('reservation_confirmation', body, ''),
-      ).toEqual(['event_name', 'slot_date', 'slot_time'])
+        findMissingSystemCriticalVariables('magic_link_login', 'expiration_date', ''),
+      ).toEqual(['expiration_date'])
     })
   })
 })

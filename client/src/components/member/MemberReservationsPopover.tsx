@@ -29,11 +29,6 @@ export interface MemberReservationsPopoverProps {
   onCancelReservation?: (slotId: string) => void
   /** slotId en cours d'annulation (mutation en vol) — pour désactiver/spinner le `[✕]`. */
   cancellingSlotId?: string
-  /**
-   * Palier « icônes » de l'en-tête (dérogation D6) : le libellé reste dans le
-   * DOM en `sr-only`, l'icône et le compteur restent visibles.
-   */
-  iconOnly?: boolean
 }
 
 /**
@@ -62,7 +57,6 @@ export function MemberReservationsPopover({
   eventReservations,
   onCancelReservation,
   cancellingSlotId,
-  iconOnly = false,
 }: MemberReservationsPopoverProps) {
   const [open, setOpen] = useState(false)
   const isMobile = useMediaQuery('(max-width: 768px)')
@@ -96,7 +90,7 @@ export function MemberReservationsPopover({
       aria-expanded={open}
     >
       <CalendarClock aria-hidden="true" />
-      <span className={iconOnly ? 'sr-only' : undefined}>Mes réservations</span>
+      <span>Mes réservations</span>
       <Badge variant="info" size="sm" data-testid="member-reservations-count">
         {activeCount}
       </Badge>

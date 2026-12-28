@@ -104,8 +104,8 @@ describe('Email Templates API', () => {
       ],
       [
         'account_created',
-        'Bonjour {{user_first_name}},\n\nvotre compte vient d\'être créé. Cliquez sur le bouton ci-dessous pour vous connecter à votre espace.',
-        'Saisissez votre adresse email pour recevoir un lien de connexion sécurisé. À bientôt !',
+        'Bonjour {{user_first_name}},\n\nvotre compte vient d\'être créé. Il vous permet de consulter vos événements et de réserver vos créneaux de participation.\n\nPour vous connecter, ouvrez la page de connexion et saisissez votre adresse email : vous recevrez un second email avec votre lien de connexion.',
+        'À bientôt !',
       ],
       [
         'cancellation_confirmation',

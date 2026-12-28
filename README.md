@@ -34,7 +34,7 @@ Points forts : gestion **multi-événements** avec workflow brouillon → publi�
 ### Compléments
 
 - Configuration SMTP depuis l'interface (Paramètres → Serveur d'email).
-- Notifications automatiques par email aux moments clés (réservation, annulation de créneau, désinscription, changement de rôle, création de compte) ; l'annulation d'un créneau déjà réservé est un **soft-delete** qui préserve l'historique et notifie les réservants.
+- Notifications automatiques par email aux moments clés (réservation, annulation de créneau, désinscription, changement de rôle, création de compte) ; l'annulation d'un créneau déjà réservé est un **soft-delete** qui préserve l'historique et notifie les réservants ; la suppression d'un événement prévient aussi les inscrits à un créneau à venir.
 - Intervalles de polling, durées de magic link et de session entièrement configurables.
 - Avertissement d'expiration de session côté client.
 - Limitation de débit (rate limiting) sur les endpoints sensibles.
@@ -84,7 +84,7 @@ timepick/
 │   │   ├── middleware/     # Auth, rate limiting…
 │   │   ├── validators/     # Schémas Zod
 │   │   ├── db/             # Accès DB, advisory locks
-│   │   ├── migrations/     # Migrations SQL (001→054)
+│   │   ├── migrations/     # Migrations SQL (001→060)
 │   │   ├── config/         # Constantes (identité email…)
 │   │   ├── migrate.ts      # Runner de migrations
 │   │   └── index.ts
@@ -321,7 +321,7 @@ Toutes les réponses de succès utilisent l'enveloppe `{ "data": … }`. Exemple
 
 ### Système de migrations
 
-Les migrations SQL sont numérotées de `001` à `054` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
+Les migrations SQL sont numérotées de `001` à `060` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
 
 ```bash
 cd server

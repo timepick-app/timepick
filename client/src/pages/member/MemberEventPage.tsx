@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMyEvents } from '@/hooks/useMyEvents'
 import { EventCalendarContent } from '@/components/public'
 import { MemberEventStickyHeader } from '@/components/member/MemberEventStickyHeader'
@@ -55,6 +56,8 @@ export function MemberEventPage() {
   const { data: events, isLoading: eventsLoading } = useMyEvents()
   const event = events?.find((e) => e.uuid === uuid)
   const { open: openHourEntryForm } = useHourEntryForm()
+  // Aussi pour les états sans calendrier (chargement, non rattaché).
+  useDocumentTitle({ title: event?.name ?? 'Événement' })
 
   // Garde de chargement : cache `useMyEvents` non encore résolu.
   if (eventsLoading || events === undefined) {

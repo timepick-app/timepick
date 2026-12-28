@@ -195,7 +195,9 @@ export function MemberAgendaPage() {
                       <span className="text-sm text-muted-foreground flex-1 truncate">
                         {s.eventName}
                       </span>
-                      <Badge variant="info" appearance="soft">{s.availableSpots} place(s) restante(s)</Badge>
+                      <Badge variant="info" appearance="soft" className="shrink-0 whitespace-nowrap">
+                        {s.availableSpots > 1 ? `${s.availableSpots} places restantes` : '1 place restante'}
+                      </Badge>
                     </li>
                   </Fragment>
                 ))}

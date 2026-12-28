@@ -5,16 +5,15 @@ import { Banner, BannerDescription } from '@/components/ui/banner'
 import { Info } from 'lucide-react'
 
 interface Props {
-  fingerprint: string
   onDone: () => void
 }
 
 /**
  * Étape informative de l'assistant d'installation, affichée uniquement quand
  * la clé de chiffrement provient d'un fichier généré (`source === 'file'`).
- * N'affiche JAMAIS la clé brute — seulement son empreinte non réversible.
+ * N'affiche JAMAIS la clé brute : elle se copie depuis le profil, une fois connecté.
  */
-export function SetupEncryptionKeyStep({ fingerprint, onDone }: Props) {
+export function SetupEncryptionKeyStep({ onDone }: Props) {
   const titleRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -38,16 +37,6 @@ export function SetupEncryptionKeyStep({ fingerprint, onDone }: Props) {
         (notamment le mot de passe SMTP). Elle est enregistrée sur le serveur, dans le fichier{' '}
         <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm">server/data/encryption.key</code>.
       </Typography>
-
-      <div className="space-y-1">
-        <Typography variant="body-sm" className="font-medium">Empreinte</Typography>
-        <code
-          data-testid="encryption-key-fingerprint"
-          className="block rounded bg-muted px-2 py-1 font-mono text-sm break-all"
-        >
-          {fingerprint}
-        </code>
-      </div>
 
       <Banner variant="info" role="status">
         <Info aria-hidden="true" />

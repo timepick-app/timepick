@@ -72,6 +72,32 @@ vi.mock('../../../hooks/useAdminSlots', () => ({
   })
 }))
 
+const rosterOf = (names: string[]): Slot['roster'] =>
+  names.map((name, i) => ({
+    bookingId: `b${i}`,
+    userId: `u${i}`,
+    name,
+    isAbsent: false,
+    isAccountable: false,
+    attendanceChangedAt: null,
+    attendanceChangedBy: null,
+  }))
+
+describe('SlotList — noms des inscrits', () => {
+  it('affiche les noms sans ouvrir le créneau', () => {
+    mockSlots = [{ ...defaultMockSlots[0], currentBookings: 2, roster: rosterOf(['Zoé Martin', 'Bruno Petit']) }]
+    render(<SlotList eventId="event-1" />, { wrapper: createWrapper() })
+    expect(screen.getByText('Zoé Martin, Bruno Petit')).toBeInTheDocument()
+  })
+
+  it('au-delà de huit inscrits, annonce le nombre restant', () => {
+    const names = Array.from({ length: 10 }, (_, i) => `Membre ${i + 1}`)
+    mockSlots = [{ ...defaultMockSlots[0], capacity: 10, currentBookings: 10, roster: rosterOf(names) }]
+    render(<SlotList eventId="event-1" />, { wrapper: createWrapper() })
+    expect(screen.getByText(`${names.slice(0, 8).join(', ')} et 2 autres`)).toBeInTheDocument()
+  })
+})
+
 const createWrapper = () => {
   const queryClient = new QueryClient({
     defaultOptions: {

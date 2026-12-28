@@ -1,12 +1,11 @@
 /**
- * Centralized page title configuration for TimePick
+ * Centralized page title configuration
  *
  * This configuration maps routes to their French display titles.
  * Used by useDocumentTitle hook to automatically set document.title
  * based on the current route.
  */
 
-const APP_NAME = 'TimePick';
 const TITLE_SEPARATOR = ' - ';
 
 /**
@@ -34,21 +33,13 @@ const PAGE_TITLES: Record<string, string> = {
 };
 
 /**
- * Format a title with the app name suffix
- *
- * @param title - The page title
- * @param includeAppName - Whether to append " - TimePick" (default: true)
- * @returns Formatted title string
+ * Suffixe un titre de page par le nom affiché de l'application (`useBrandName`).
  *
  * @example
- * formatTitle('Connexion') // 'Connexion - TimePick'
- * formatTitle('Connexion', false) // 'Connexion'
+ * formatTitle('Connexion', 'Chorale du Marais') // 'Connexion - Chorale du Marais'
  */
-export function formatTitle(title: string, includeAppName = true): string {
-  if (!includeAppName) {
-    return title;
-  }
-  return `${title}${TITLE_SEPARATOR}${APP_NAME}`;
+export function formatTitle(title: string, brandName: string): string {
+  return `${title}${TITLE_SEPARATOR}${brandName}`;
 }
 
 /**

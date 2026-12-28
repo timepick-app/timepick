@@ -31,7 +31,7 @@ describe('Admin encryption-key endpoints - Integration Tests', () => {
       expect(res.status).toBe(401)
     })
 
-    it('returns 200 with source + fingerprint (never the key) for an authenticated admin', async () => {
+    it('returns 200 with the source only (never the key) for an authenticated admin', async () => {
       const adminId = await createAdmin()
       const token = generateTestToken(adminId)
 
@@ -40,9 +40,7 @@ describe('Admin encryption-key endpoints - Integration Tests', () => {
         .set('Authorization', `Bearer ${token}`)
 
       expect(res.status).toBe(200)
-      expect(['env', 'file']).toContain(res.body.data.source)
-      expect(res.body.data.fingerprint).toMatch(/^[0-9a-f]{12}$/)
-      expect(res.body.data.key).toBeUndefined()
+      expect(res.body.data).toEqual({ source: expect.stringMatching(/^(env|file)$/) })
     })
 
     it('returns 403 for an authenticated non-admin user', async () => {

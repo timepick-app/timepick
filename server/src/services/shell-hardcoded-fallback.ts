@@ -55,6 +55,37 @@ export const HARDCODED_FOOTER = `<mj-section padding="20px 20px 0 20px"><mj-colu
       </mj-column></mj-section>`
 
 /**
+ * Pied sans contenu visible. `buildShell` replie un pied VIDE sur
+ * `HARDCODED_FOOTER` et n'émet le padding bas que pour une `<mj-section>` :
+ * d'où une section vide (transparente) plutôt que ''.
+ */
+export const NO_LINK_FOOTER_MJML = '<mj-section padding="0"><mj-column></mj-column></mj-section>'
+
+/** Le corps contient-il un lien réservé à son destinataire (lien magique) ? */
+export function hasPersonalLink(bodyMjml: string): boolean {
+  return bodyMjml.includes('{{magic_link}}')
+}
+
+/**
+ * Remplace le titre d'usine « TimePick » de l'en-tête (texte et `alt` du logo)
+ * par le nom de l'organisation. Un titre réécrit par l'administrateur n'est pas
+ * touché ; sans nom configuré, « TimePick » reste. Les accolades sont échappées :
+ * un nom ne doit jamais former un jeton `{{…}}` substitué à l'envoi.
+ */
+export function applyOrganizationName(headerMjml: string, organizationName: string): string {
+  if (!organizationName) return headerMjml
+  const name = organizationName
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/\{/g, '&#123;')
+  return headerMjml
+    .replace(/>\s*TimePick\s*<\/mj-text>/g, () => `>${name}</mj-text>`)
+    .replace(/alt="TimePick"/g, () => `alt="${name}"`)
+}
+
+/**
  * Hardcoded header dispatch — picks the logo variant when `logoUrl` is
  * a non-empty string, otherwise the text variant. Mirrors the truthy
  * branching in pre-26-1 `buildShell()`: an empty-string logoUrl would

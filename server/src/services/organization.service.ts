@@ -65,6 +65,14 @@ export async function getOrganizationSettings(): Promise<OrganizationSettings> {
   }
 }
 
+/** Nom de l'organisation seul ('' = non configuré), pour l'en-tête des e-mails. */
+export async function getOrganizationName(): Promise<string> {
+  const { rows } = await query<{ value: string }>(
+    `SELECT value FROM app_config WHERE key = 'organization_name'`,
+  )
+  return rows[0]?.value.trim() ?? ''
+}
+
 /**
  * Upsert name/description (+ homepage_mode only when `homepageFacade` is
  * provided) via the standard `app_config` upsert pattern (see

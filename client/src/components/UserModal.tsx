@@ -391,7 +391,7 @@ export const UserModal = ({ mode, user, currentUser, onSave, onClose }: UserModa
                 <span className="text-sm text-gray-700">Envoyer un email d'invitation</span>
               </label>
               <p className="text-xs text-gray-500 mt-1 ml-6">
-                Le membre recevra un email de bienvenue avec un lien de connexion
+                Le membre recevra un email de bienvenue avec un lien vers la page de connexion
               </p>
             </div>
           )}

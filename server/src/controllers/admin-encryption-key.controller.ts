@@ -1,16 +1,14 @@
 import { ERROR_CODES } from '@timepick/shared'
 import type { Request, Response } from 'express'
-import { getEncryptionKeySource, fingerprintKey } from '../utils/secret-bootstrap'
+import { getEncryptionKeySource } from '../utils/secret-bootstrap'
 
 /**
  * GET /api/admin/encryption-key
- * Statut de la clé de chiffrement pour le panneau admin Paramètres → Sécurité
- * (source + empreinte — jamais la clé brute).
+ * Source de la clé de chiffrement (jamais la clé brute) : le profil
+ * administrateur ne montre la carte que pour une clé générée par le serveur.
  */
 export const getAdminEncryptionKeyStatus = (_req: Request, res: Response): void => {
-  const source = getEncryptionKeySource()
-  const key = process.env.ENCRYPTION_KEY
-  res.json({ data: { source, fingerprint: key ? fingerprintKey(key) : '' } })
+  res.json({ data: { source: getEncryptionKeySource() } })
 }
 
 /**

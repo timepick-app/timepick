@@ -70,7 +70,8 @@ export function EventsBulkActions({ table }: EventsBulkActionsProps) {
             <AlertDialogTitle>Supprimer {count} événement(s) ?</AlertDialogTitle>
             <AlertDialogDescription>
               Cette action est irréversible : les créneaux et réservations associés
-              seront aussi supprimés.
+              seront aussi supprimés. Les membres inscrits à un créneau à venir seront
+              prévenus par email.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <HoursImpactWarning {...hoursImpact} />

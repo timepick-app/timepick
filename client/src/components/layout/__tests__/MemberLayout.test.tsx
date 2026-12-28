@@ -80,6 +80,8 @@ const pastEvent: MemberEvent = {
   isUpcoming: false, hourTypeId: 'ht-1',
 }
 
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'TimePick' }))
+
 describe('MemberLayout', () => {
   beforeEach(() => {
     captured.props = null

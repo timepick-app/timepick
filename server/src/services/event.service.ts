@@ -4,7 +4,8 @@ import { NotFoundError } from '../errors/NotFoundError'
 import { NotPublishedError } from '../errors/NotPublishedError'
 import { ValidationError } from '../errors/ValidationError'
 import { deleteShellPartsForOwner } from './shell-parts.service'
-import { ERROR_CODES } from '@timepick/shared'
+import { ERROR_CODES, type EventDeletionNotice } from '@timepick/shared'
+import { collectEventDeletionRecipients, notifyEventDeletion } from './event-deletion-notification.service'
 import { hourTypeNotFound, isUnknownHourType } from './hour-types.service'
 
 /** Exécute une écriture d'événement en traduisant un type d'heures inconnu en 404. */
@@ -225,23 +226,25 @@ export const eventService = {
   },
 
   /**
-   * Supprimer un événement
+   * Supprimer un événement, puis prévenir les inscrits de ses créneaux à venir.
    * @param id - UUID de l'événement
-   * @returns true si supprimé, false si non trouvé
+   * @returns le bilan des e-mails, ou null si l'événement est introuvable
    */
-  async deleteEvent(id: string): Promise<boolean> {
+  async deleteEvent(id: string): Promise<EventDeletionNotice | null> {
     // Story 26.1 / AC2 — wrap the parent DELETE + child shell_parts cleanup
     // in a single transaction so the rows can never become orphaned. The
     // shell-parts service participates via its optional `client` parameter
     // (pattern hérité de email-brand-settings.db.ts:115 `withTransaction`).
-    return withTransaction(async (client) => {
+    const recipients = await withTransaction(async (client) => {
+      const toNotify = await collectEventDeletionRecipients(client, [id])
       await deleteShellPartsForOwner('event', id, client)
       const result = await client.query<{ id: string }>(
         `DELETE FROM events WHERE id = $1 RETURNING id`,
         [id],
       )
-      return (result.rowCount ?? 0) > 0
+      return (result.rowCount ?? 0) > 0 ? toNotify : null
     })
+    return recipients && notifyEventDeletion(recipients)
   },
 
   /**
@@ -357,12 +360,14 @@ export const eventService = {
   /**
    * Supprimer plusieurs événements en masse (bulk-delete)
    * @param ids - UUIDs des événements à supprimer (déjà dédupliqués ou non)
-   * @returns Résultat : nombre supprimés, réservations impactées, introuvables
+   * @returns Résultat : nombre supprimés, réservations impactées, introuvables, bilan des e-mails
    */
-  async bulkDeleteEvents(ids: string[]): Promise<{ deleted: number; deletedBookings: number; notFound: number }> {
+  async bulkDeleteEvents(
+    ids: string[],
+  ): Promise<{ deleted: number; deletedBookings: number; notFound: number } & EventDeletionNotice> {
     const uniqueIds = [...new Set(ids)]
 
-    return withTransaction(async (client) => {
+    const { recipients, ...counts } = await withTransaction(async (client) => {
       // Verrou pessimiste pour éviter les suppressions concurrentes
       const found = await client.query<{ id: string }>(
         'SELECT id FROM events WHERE id = ANY($1) FOR UPDATE',
@@ -373,6 +378,7 @@ export const eventService = {
 
       let deleted = 0
       let deletedBookings = 0
+      const recipients = await collectEventDeletionRecipients(client, foundIds)
 
       if (foundIds.length > 0) {
         const countResult = await client.query<{ count: string }>(
@@ -395,7 +401,8 @@ export const eventService = {
         deleted = foundIds.length
       }
 
-      return { deleted, deletedBookings, notFound }
+      return { deleted, deletedBookings, notFound, recipients }
     })
+    return { ...counts, ...(await notifyEventDeletion(recipients)) }
   }
 }

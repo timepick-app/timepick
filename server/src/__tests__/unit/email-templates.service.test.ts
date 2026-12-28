@@ -21,8 +21,11 @@ const MAGIC_LINK_LOGIN_BODY = `<mj-section padding="20px">
 const RESERVATION_CONFIRMATION_BODY = `<mj-section padding="20px">
   <mj-column>
     <!-- INTRO:START -->
-    <mj-text padding-bottom="8px">Bonjour {{user_first_name}},<br/><br/>votre réservation pour {{event_name}} est confirmée. Créneau : {{slot_date}} {{slot_time}}.</mj-text>
+    <mj-text padding-bottom="8px">Bonjour {{user_first_name}},<br/><br/>votre réservation est confirmée :</mj-text>
     <!-- INTRO:END -->
+    <mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
+    <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
     <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Gérer ma réservation</mj-button>
     <!-- SIG:START -->
     <mj-text color="#999999" font-size="13px" align="center" padding-top="0">À très bientôt !</mj-text>
@@ -110,7 +113,7 @@ describe('email-templates.service', () => {
 
     it('extracts introText and signatureText from reservation_confirmation', () => {
       const result = parseSystemTemplate(RESERVATION_CONFIRMATION_BODY, 'reservation_confirmation')
-      expect(result.introText).toBe('Bonjour {{user_first_name}},\n\nvotre réservation pour {{event_name}} est confirmée. Créneau : {{slot_date}} {{slot_time}}.')
+      expect(result.introText).toBe('Bonjour {{user_first_name}},\n\nvotre réservation est confirmée :')
       expect(result.signatureText).toBe('À très bientôt !')
     })
 
@@ -191,6 +194,17 @@ describe('email-templates.service', () => {
       expect(composed).toContain('{{slot_time}}')
       expect(composed).toContain('{{cancellation_reason}}')
       expect(composed).toContain('<mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Choisir un nouveau créneau</mj-button>')
+    })
+
+    it('reservation_confirmation : compose régénère le bloc figé (événement, date, horaires)', () => {
+      const composed = composeSystemTemplate({
+        templateKey: 'reservation_confirmation',
+        introText: 'intro libre',
+        signatureText: 'sig libre',
+      })
+      expect(composed).toContain('{{event_name}}')
+      expect(composed).toContain('{{slot_date}}')
+      expect(composed).toContain('{{slot_time}}')
     })
 
     it('unregistration_confirmation : compose régénère le bloc figé (variables structurelles, sans cancellation_reason)', () => {

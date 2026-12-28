@@ -33,6 +33,8 @@ vi.mock('../NavUser', () => ({
   NavUser: () => <div data-testid="nav-user" />,
 }))
 
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'École test' }))
+
 describe('SidebarContent', () => {
   it('should render navigation items', () => {
     render(<SidebarContent />)
@@ -48,7 +50,7 @@ describe('SidebarContent', () => {
   it('should render logo and subtitle', () => {
     render(<SidebarContent />)
 
-    expect(screen.getByText('TimePick')).toBeInTheDocument()
+    expect(screen.getByText('École test')).toBeInTheDocument()
     expect(screen.getByText('Administration')).toBeInTheDocument()
   })
 

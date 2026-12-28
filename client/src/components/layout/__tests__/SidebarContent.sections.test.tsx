@@ -62,6 +62,8 @@ const memberItems: NavEntry[] = [
   },
 ]
 
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'TimePick' }))
+
 describe('SidebarContent — branche NavSection (sections membre, D2)', () => {
   beforeEach(() => {
     mockLocation.pathname = '/me'

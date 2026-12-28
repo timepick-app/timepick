@@ -33,6 +33,13 @@ export interface Event {
   periodEnd?: string | null
 }
 
+/** E-mails d'annulation envoyés aux inscrits lors de la suppression d'événements. */
+export interface EventDeletionNotice {
+  notified: number
+  /** Adresses non prévenues : rien ne reste en base pour un renvoi. */
+  failedRecipients: string[]
+}
+
 /** Wire body : POST /api/admin/events. opensAt = ISO 8601 string (serveur coerce en Date). */
 export interface CreateEventInput {
   name: string

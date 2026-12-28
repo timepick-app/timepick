@@ -252,6 +252,30 @@ describe('EventCalendarContent — panneau « Mes réservations » de pied (tâc
     expect(screen.queryByTestId('my-reservations-panel')).toBeNull()
   })
 
+  it.each([
+    [9, 'absents'],
+    [10, 'présents'],
+  ])('%i créneaux → filtres %s', async (count) => {
+    mockUsePublicSlots.mockReturnValue({
+      data: Array.from({ length: count }, (_, i) => ({
+        id: `slot-${i}`,
+        eventId: 'evt-1',
+        startTime: `2099-01-${10 + i}T09:00:00Z`,
+        endTime: `2099-01-${10 + i}T10:00:00Z`,
+        capacity: 2,
+        currentBookings: 0,
+      })),
+      isLoading: false,
+      isRefetching: false,
+      error: null,
+      failureCount: 0,
+      dataUpdatedAt: 0,
+    })
+    renderContent({})
+    await screen.findByTestId('view-toggle')
+    expect(screen.queryAllByTestId('slot-filters-panel')).toHaveLength(count >= 10 ? 1 : 0)
+  })
+
   it('anonyme (isAuthenticated:false) → useMyReservations appelé avec false (gating anti-401)', () => {
     authState.isAuthenticated = false
     renderContent({})

@@ -93,7 +93,7 @@ export function getEventsColumns({
             variant={isCustom ? 'info' : 'default'}
             data-testid="event-template-badge"
             aria-label={
-              isCustom ? 'Template personnalisé' : 'Template par défaut'
+              isCustom ? 'Modèle personnalisé' : 'Modèle par défaut'
             }
           >
             {isCustom ? 'Personnalisé' : 'Défaut'}
@@ -108,7 +108,7 @@ export function getEventsColumns({
       id: 'slots',
       accessorFn: (event) => event.stats?.filledSlots ?? 0,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Créneaux" />
+        <DataTableColumnHeader column={column} title="Créneaux réservés" />
       ),
       cell: ({ row }) => {
         const stats = row.original.stats
@@ -121,7 +121,7 @@ export function getEventsColumns({
           </span>
         )
       },
-      meta: { label: 'Créneaux', className: 'hidden md:table-cell' },
+      meta: { label: 'Créneaux réservés', className: 'hidden md:table-cell' },
     },
     {
       id: 'fillRate',

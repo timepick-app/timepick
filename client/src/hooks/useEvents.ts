@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import api from '../services/api'
 import { toast } from 'sonner'
+import type { EventDeletionNotice } from '@timepick/shared'
 import type { User } from '@/types/user'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { invalidateReclassifiedHours } from '@/hooks/useHours'
@@ -300,6 +301,27 @@ export const usePublicEvent = (uuid: string, pollingInterval?: number) => {
   })
 }
 
+/** Supprimer prévient les inscrits un par un : l'envoi peut dépasser le délai par défaut. */
+const DELETE_EVENTS_TIMEOUT_MS = 180_000
+
+/**
+ * Inscrits non prévenus d'une suppression. Rien n'est conservé côté serveur
+ * pour un renvoi : le message reste affiché jusqu'à ce que l'administrateur le
+ * ferme, le temps de noter les adresses.
+ */
+function warnUnnotifiedMembers({ failedRecipients }: EventDeletionNotice): void {
+  if (failedRecipients.length === 0) return
+  toast.warning(
+    `Email d'annulation non envoyé, à prévenir vous-même : ${failedRecipients.join(', ')}`,
+    { duration: Infinity },
+  )
+}
+
+function notifiedSuffix(notified: number): string {
+  if (notified === 0) return ''
+  return `, ${notified} email${notified > 1 ? 's' : ''} d'annulation envoyé${notified > 1 ? 's' : ''}`
+}
+
 /**
  * useDeleteEvent Hook
  * Supprime un événement (suppression en cascade des créneaux et réservations)
@@ -310,12 +332,13 @@ export const useDeleteEvent = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async (eventId: string) => {
-      await api.delete(`/admin/events/${eventId}`)
-      return eventId
+      const { data } = await api.delete(`/admin/events/${eventId}`, { timeout: DELETE_EVENTS_TIMEOUT_MS })
+      return data.data as EventDeletionNotice
     },
-    onSuccess: () => {
+    onSuccess: (notice) => {
       queryClient.invalidateQueries({ queryKey: ['events'] })
-      toast.success('Événement supprimé avec succès')
+      toast.success(`Événement supprimé${notifiedSuffix(notice.notified)}`)
+      warnUnnotifiedMembers(notice)
     },
     onError: (err) => {
       toast.error(
@@ -417,7 +440,7 @@ export const useDuplicateEvent = (options?: UseDuplicateEventOptions) => {
 /**
  * Type de retour pour la suppression en masse d'événements.
  */
-interface BulkDeleteEventsResult {
+interface BulkDeleteEventsResult extends EventDeletionNotice {
   deleted: number
   deletedBookings: number
   notFound: number
@@ -433,7 +456,7 @@ export const useBulkDeleteEvents = () => {
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      const res = await api.post('/admin/events/bulk-delete', { ids })
+      const res = await api.post('/admin/events/bulk-delete', { ids }, { timeout: DELETE_EVENTS_TIMEOUT_MS })
       return res.data as BulkDeleteEventsResult
     },
     onSuccess: (data) => {
@@ -445,7 +468,8 @@ export const useBulkDeleteEvents = () => {
         : ''
 
       if (data.deleted > 0) {
-        toast.success(`${data.deleted} événement(s) supprimé(s)${bookingMsg}`)
+        toast.success(`${data.deleted} événement(s) supprimé(s)${bookingMsg}${notifiedSuffix(data.notified)}`)
+        warnUnnotifiedMembers(data)
       } else {
         toast.error('Aucune suppression effectuée')
       }

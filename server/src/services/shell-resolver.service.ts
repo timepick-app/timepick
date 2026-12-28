@@ -33,7 +33,14 @@
 import { MJ_BODY_BACKGROUND_COLOR } from '@timepick/shared'
 
 import { query } from '../db'
-import { hardcodedHeader, HARDCODED_FOOTER, recoupleHeaderLogo } from './shell-hardcoded-fallback'
+import {
+  applyOrganizationName,
+  hardcodedHeader,
+  hasPersonalLink,
+  HARDCODED_FOOTER,
+  NO_LINK_FOOTER_MJML,
+  recoupleHeaderLogo,
+} from './shell-hardcoded-fallback'
 import type { TemplateKey } from './render-email.service'
 import { TEMPLATE_KEYS } from './render-email.service'
 import type { OwnerKind, PartKind } from './shell-parts.service'
@@ -122,6 +129,8 @@ export interface ResolveShellPartsInput {
    * `HARDCODED_MJ_BODY_ATTRS` (cf. resolveShellParts).
    */
   brand: { logoUrl: string | null }
+  /** Nom affiché à la place du titre d'usine « TimePick » ; absent ou '' = inchangé. */
+  organizationName?: string
 }
 
 // --- Errors ---
@@ -225,7 +234,7 @@ function pickHighestPriority(
  *      in 26-1.
  */
 export async function resolveShellParts(input: ResolveShellPartsInput): Promise<ResolvedShell> {
-  const { eventId, templateKey, brand } = input
+  const { eventId, templateKey, brand, organizationName = '' } = input
 
   if (!TEMPLATE_KEYS.has(templateKey)) {
     throw new ShellResolverError(`Unknown templateKey: ${templateKey}`)
@@ -292,13 +301,23 @@ export async function resolveShellParts(input: ResolveShellPartsInput): Promise<
   // depuis `brand.logoUrl` en conservant ses attrs structurels. Le fallback
   // `hardcoded` couple déjà via `hardcodedHeader()`, donc on le laisse intact
   // (parité 26-0).
-  const header: ResolvedBlock = headerPick
+  const baseHeader: ResolvedBlock = headerPick
     ? { contentMjml: recoupleHeaderLogo(headerPick.content_mjml, brand.logoUrl), origin: headerPick.owner_kind }
     : { contentMjml: hardcodedHeader(brand.logoUrl), origin: 'hardcoded' }
+  const header: ResolvedBlock = {
+    ...baseHeader,
+    contentMjml: applyOrganizationName(baseHeader.contentMjml, organizationName),
+  }
 
+  const body = await resolveBody(templateKey, eventId)
+
+  // Le pied d'usine (« Ce lien est personnel… ») n'est vrai que pour un lien
+  // magique : ailleurs, les boutons mènent à des pages communes à tous. Règle
+  // posée ici pour que l'éditeur montre exactement ce qui part. Un pied
+  // personnalisé par l'administrateur est toujours conservé.
   const footer: ResolvedBlock = footerPick
     ? { contentMjml: footerPick.content_mjml, origin: footerPick.owner_kind }
-    : { contentMjml: HARDCODED_FOOTER, origin: 'hardcoded' }
+    : { contentMjml: hasPersonalLink(body.contentMjml) ? HARDCODED_FOOTER : NO_LINK_FOOTER_MJML, origin: 'hardcoded' }
 
   // Résolution du fond/marges du <mj-body> (= le « Cadre » de l'e-mail). Ordre :
   //   1. surcharge admin `shell_parts(mj-body)` — éditée via l'éditeur MJML ;
@@ -329,8 +348,6 @@ export async function resolveShellParts(input: ResolveShellPartsInput): Promise<
   const contentWrapper: ResolvedContentWrapper | null = contentWrapperPick
     ? { contentMjml: contentWrapperPick.content_mjml, origin: contentWrapperPick.owner_kind }
     : null
-
-  const body = await resolveBody(templateKey, eventId)
 
   return { header, body, footer, mjBody, contentWrapper }
 }

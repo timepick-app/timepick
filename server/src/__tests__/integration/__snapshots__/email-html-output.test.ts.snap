@@ -328,9 +328,9 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
           <tbody>
             <tr>
               <td
-                 style="direction:ltr;font-size:0px;padding:20px 20px 0 20px;text-align:center;"
+                 style="direction:ltr;font-size:0px;padding:0;text-align:center;"
               >
-                <!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:560px;" ><![endif]-->
+                <!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:600px;" ><![endif]-->
             
       <div
          class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%;"
@@ -341,18 +341,6 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
       >
         <tbody>
           
-              <tr>
-                <td
-                   align="left" style="font-size:0px;padding:10px 25px;padding-top:0;word-break:break-word;"
-                >
-                  
-      <div
-         style="font-family:Inter, Arial, sans-serif;font-size:12px;line-height:22px;text-align:left;color:#999999;"
-      >Ce lien est personnel et ne doit pas être partagé.</div>
-    
-                </td>
-              </tr>
-            
         </tbody>
       </table>
     
@@ -653,7 +641,7 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
                   
       <div
          style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:center;color:#999999;"
-      >Ce lien expire le 31 décembre 2026 à 18h00.</div>
+      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par email.</div>
     
                 </td>
               </tr>
@@ -1596,11 +1584,47 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
                   
       <div
          style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:left;color:#333333;"
-      >Bonjour Jean,<br/><br/>votre réservation pour Soirée Annuelle 2026 est confirmée. Créneau : 15 juin 2026 14h00 → 15h00.</div>
+      >Bonjour Jean,<br/><br/>votre réservation est confirmée :</div>
     
                 </td>
               </tr>
             <!-- INTRO:END -->
+              <tr>
+                <td
+                   align="left" style="font-size:0px;padding:10px 25px;padding-bottom:4px;word-break:break-word;"
+                >
+                  
+      <div
+         style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:left;color:#333333;"
+      ><strong>Événement :</strong> Soirée Annuelle 2026</div>
+    
+                </td>
+              </tr>
+            
+              <tr>
+                <td
+                   align="left" style="font-size:0px;padding:10px 25px;padding-bottom:4px;word-break:break-word;"
+                >
+                  
+      <div
+         style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:left;color:#333333;"
+      ><strong>Date :</strong> 15 juin 2026</div>
+    
+                </td>
+              </tr>
+            
+              <tr>
+                <td
+                   align="left" style="font-size:0px;padding:10px 25px;padding-bottom:8px;word-break:break-word;"
+                >
+                  
+      <div
+         style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:left;color:#333333;"
+      ><strong>Horaires :</strong> 14h00 → 15h00</div>
+    
+                </td>
+              </tr>
+            
               <tr>
                 <td
                    align="center" style="font-size:0px;padding:20px 0;word-break:break-word;"
@@ -1698,9 +1722,9 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
           <tbody>
             <tr>
               <td
-                 style="direction:ltr;font-size:0px;padding:20px 20px 0 20px;text-align:center;"
+                 style="direction:ltr;font-size:0px;padding:0;text-align:center;"
               >
-                <!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:560px;" ><![endif]-->
+                <!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:600px;" ><![endif]-->
             
       <div
          class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%;"
@@ -1711,18 +1735,6 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
       >
         <tbody>
           
-              <tr>
-                <td
-                   align="left" style="font-size:0px;padding:10px 25px;padding-top:0;word-break:break-word;"
-                >
-                  
-      <div
-         style="font-family:Inter, Arial, sans-serif;font-size:12px;line-height:22px;text-align:left;color:#999999;"
-      >Ce lien est personnel et ne doit pas être partagé.</div>
-    
-                </td>
-              </tr>
-            
         </tbody>
       </table>
     

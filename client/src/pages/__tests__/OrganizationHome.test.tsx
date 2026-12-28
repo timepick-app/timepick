@@ -1,8 +1,10 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { OrganizationHome } from '../OrganizationHome'
 import type { OrganizationSettings } from '@/services/organization.service'
+
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'Chorale du Marais' }))
 
 const FULL_IDENTITY: OrganizationSettings = {
   name: 'Chorale du Marais',
@@ -35,10 +37,10 @@ describe('OrganizationHome — façade de la racine (A1)', () => {
     expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/login')
   })
 
-  it("titre le document avec le nom de l'organisation", () => {
+  it("titre le document avec le nom de l'organisation, sans le répéter", () => {
     renderFacade()
 
-    expect(document.title).toBe('Chorale du Marais - TimePick')
+    expect(document.title).toBe('Chorale du Marais')
   })
 
   it('omet le logo quand il est absent, sans casser le reste de la façade', () => {

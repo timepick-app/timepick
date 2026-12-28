@@ -18,6 +18,7 @@ import {
   HARDCODED_FOOTER,
   HARDCODED_HEADER_TEXT,
   hardcodedHeaderLogo,
+  NO_LINK_FOOTER_MJML,
 } from '../../services/shell-hardcoded-fallback'
 import type { TemplateKey } from '../../services/render-email.service'
 
@@ -85,11 +86,15 @@ describe('shell-resolver.service', () => {
 
   describe('header + footer cascade — per templateKey', () => {
     describe.each(TEMPLATES)('templateKey=%s', (templateKey) => {
-      it('hardcoded-only — falls back to HARDCODED_HEADER_TEXT + HARDCODED_FOOTER when no row exists', async () => {
+      it('hardcoded-only — en-tête d\'usine, et pied « lien personnel » seulement si le corps porte un lien magique', async () => {
         const resolved = await resolveShellParts({ templateKey, brand: NO_LOGO_BRAND })
 
         expect(resolved.header).toEqual({ contentMjml: HARDCODED_HEADER_TEXT, origin: 'hardcoded' })
-        expect(resolved.footer).toEqual({ contentMjml: HARDCODED_FOOTER, origin: 'hardcoded' })
+        const personal = templateKey === 'invitation' || templateKey === 'magic_link_login'
+        expect(resolved.footer).toEqual({
+          contentMjml: personal ? HARDCODED_FOOTER : NO_LINK_FOOTER_MJML,
+          origin: 'hardcoded',
+        })
       })
 
       it('hardcoded with logo — picks hardcodedHeaderLogo when brand.logoUrl is non-null', async () => {

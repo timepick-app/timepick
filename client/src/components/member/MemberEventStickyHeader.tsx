@@ -3,6 +3,7 @@ import { CalendarClock, Clock } from 'lucide-react'
 import type { EventCalendarHeaderContext } from '@/components/public'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { useCompactMode } from '@/hooks/useCompactMode'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { MemberReservationsPopover } from './MemberReservationsPopover'
@@ -27,11 +28,12 @@ export interface MemberEventStickyHeaderProps extends EventCalendarHeaderContext
  * desktop / Sheet mobile avec annulation inline). Si `periodFormatted` est
  * `null` (aucun créneau actif), seul le nom s'affiche.
  *
- * Responsive par dégradation au débordement (dérogation D6), jamais par un
- * seuil en pixels : `useCompactMode` mesure un gabarit invisible de la barre
- * en tenue complète (nom, période et libellés à leur largeur naturelle) ; si elle ne tient pas, les
- * DEUX actions passent en icône (aucune exception par bouton), libellés
- * gardés en `sr-only`, et le nom prend le reste de la largeur, tronqué.
+ * Responsive par dégradation au débordement (dérogation D6) : `useCompactMode`
+ * mesure un gabarit invisible de la barre en tenue complète (nom, période et
+ * libellés à leur largeur naturelle) ; si elle ne tient pas, les actions
+ * passent sous le nom. « Mes réservations » garde toujours son libellé ; sur
+ * téléphone, où les deux ne tiennent pas, « Déclarer des heures » se réduit à
+ * son icône (libellé en `sr-only`).
  *
  * **Aucun avatar / menu utilisateur** (AC2, UX-DR2) : l'identité membre est
  * portée par `NavUser` en pied de sidebar.
@@ -80,27 +82,28 @@ export function MemberEventStickyHeader({
             </Button>
           </span>
         </div>
-        <div className="flex min-w-0 items-center gap-2">
-          <h1 className="min-w-0 truncate text-sm sm:text-base font-semibold text-foreground">{eventName}</h1>
-          {periodFormatted && (
-            <>
-              <span className="hidden sm:inline text-muted-foreground" aria-hidden="true">·</span>
-              <span data-testid="event-period" className="hidden shrink-0 text-sm text-muted-foreground whitespace-nowrap sm:inline">
-                {periodFormatted}
-              </span>
-            </>
-          )}
+        <div className={cn('flex min-w-0 gap-2', compact ? 'flex-col' : 'items-center')}>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="min-w-0 truncate text-sm sm:text-base font-semibold text-foreground">{eventName}</h1>
+            {periodFormatted && (
+              <>
+                <span className="hidden sm:inline text-muted-foreground" aria-hidden="true">·</span>
+                <span data-testid="event-period" className="hidden shrink-0 text-sm text-muted-foreground whitespace-nowrap sm:inline">
+                  {periodFormatted}
+                </span>
+              </>
+            )}
+          </div>
           <div className="ml-auto flex shrink-0 items-center gap-2 pl-2" data-testid="member-reservations-slot">
-            <Button type="button" variant="outline" size={compact ? 'icon-sm' : 'sm'} onClick={onDeclareHours}>
+            <Button type="button" variant="outline" size="sm" onClick={onDeclareHours}>
               <Clock aria-hidden="true" />
-              <span className={compact ? 'sr-only' : undefined}>Déclarer des heures</span>
+              <span className={compact ? 'max-sm:sr-only' : undefined}>Déclarer des heures</span>
             </Button>
             <MemberReservationsPopover
               eventName={eventName}
               eventReservations={eventReservations}
               onCancelReservation={onCancelReservation}
               cancellingSlotId={cancellingSlotId}
-              iconOnly={compact}
             />
           </div>
         </div>

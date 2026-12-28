@@ -237,15 +237,4 @@ describe('secret-bootstrap', () => {
     })
   })
 
-  describe('fingerprintKey', () => {
-    it('is deterministic, 12 lowercase hex chars, and never equal to the key', async () => {
-      const { fingerprintKey } = await load()
-      const a = fingerprintKey(VALID_KEY)
-      const b = fingerprintKey(VALID_KEY)
-
-      expect(a).toBe(b)
-      expect(a).toMatch(/^[0-9a-f]{12}$/)
-      expect(a).not.toBe(VALID_KEY)
-    })
-  })
 })

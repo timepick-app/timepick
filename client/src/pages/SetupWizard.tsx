@@ -218,7 +218,6 @@ export function SetupWizard() {
 
               {step === 'key' && keyStatus && (
                 <SetupEncryptionKeyStep
-                  fingerprint={keyStatus.fingerprint}
                   onDone={() => setStep('organization')}
                 />
               )}

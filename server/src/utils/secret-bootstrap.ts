@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -85,11 +85,6 @@ export const JWT_SECRET_SPEC: SecretSpec = {
  */
 export function resolveDataDir(): string {
   return process.env.DATA_DIR ?? path.resolve(__dirname, '..', '..', 'data')
-}
-
-/** Non-reversible 12-lowercase-hex fingerprint — safe to expose over the API. */
-export function fingerprintKey(key: string): string {
-  return createHash('sha256').update(key).digest('hex').slice(0, 12)
 }
 
 // Safe default: 'env'. If `ensureSecret(ENCRYPTION_KEY_SPEC)` never ran (e.g. tests

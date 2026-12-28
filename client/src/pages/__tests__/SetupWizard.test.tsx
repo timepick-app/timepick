@@ -111,7 +111,6 @@ const defaultTimezones = [
 const defaultKeyStatus: SetupEncryptionKeyStatus = {
   configured: true,
   source: 'env',
-  fingerprint: 'abc123def456',
   emailDeliverable: false,
   emailTransportSource: null,
 };
@@ -607,14 +606,14 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
 
 describe('SetupWizard — source file (étape clé de chiffrement conditionnelle)', () => {
   beforeEach(() =>
-    primeSetupMocks({ ...defaultKeyStatus, source: 'file', fingerprint: 'fedcba987654' }),
+    primeSetupMocks({ ...defaultKeyStatus, source: 'file' }),
   );
 
-  it("affiche l'étape clé en premier avec l'empreinte, sans jamais afficher une clé hex 64 caractères", async () => {
+  it("affiche l'étape clé en premier, sans jamais afficher une clé hex 64 caractères", async () => {
     renderWizard();
 
     await waitFor(() => {
-      expect(screen.getByText('fedcba987654')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Clé de chiffrement générée' })).toBeInTheDocument();
     });
     // Pas de champ organisation ni SMTP tant que l'étape clé n'est pas passée
     expect(screen.queryByTestId('org-name-input')).not.toBeInTheDocument();
@@ -701,7 +700,6 @@ describe('SetupWizard — brouillon organisation persistant entre étapes (plan 
     mockedGetSetupEncryptionKey.mockResolvedValue({
       configured: true,
       source: 'file',
-      fingerprint: 'fedcba987654',
       emailDeliverable: false,
       emailTransportSource: null,
     });
@@ -901,7 +899,6 @@ describe('SetupWizard — étape SMTP : blocage sur configuration injoignable et
   const keyStatus = (emailDeliverable: boolean) => ({
     configured: true,
     source: 'env' as const,
-    fingerprint: 'abc123def456',
     emailDeliverable,
     emailTransportSource: emailDeliverable ? ('fallback' as const) : null,
   });
@@ -1089,7 +1086,6 @@ describe('SetupWizard — étape SMTP : blocage sur configuration injoignable et
     mockedGetSetupEncryptionKey.mockResolvedValue({
       configured: true,
       source: 'file' as const,
-      fingerprint: 'fedcba987654',
       emailDeliverable: false,
       emailTransportSource: null,
     });

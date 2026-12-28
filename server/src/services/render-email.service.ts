@@ -45,7 +45,8 @@ import {
   TemplateBodyMissingError,
   type ResolvedMjBodyAttrs,
 } from './shell-resolver.service'
-import { hardcodedHeader, HARDCODED_FOOTER } from './shell-hardcoded-fallback'
+import { hardcodedHeader, HARDCODED_FOOTER, hasPersonalLink, NO_LINK_FOOTER_MJML } from './shell-hardcoded-fallback'
+import { getOrganizationName } from './organization.service'
 import { EMAIL_BRAND_FACTORY_DEFAULTS } from '../config/emailBrandDefaults'
 import { TEMPLATE_KEYS as TEMPLATE_KEY_LIST, type TemplateKey } from '../db/email-templates.db'
 
@@ -237,12 +238,8 @@ async function getValidatedBrand(): Promise<EmailBrandSettings> {
 
 // Règle footer-sans-lien : footer affiché ssi le corps contient un lien
 // (href= couvre mj-button/mj-link/a, y compris les placeholders non-substitués).
-// buildShell replie un footer vide sur HARDCODED_FOOTER et n'émet le padding bas
-// que pour un footer <mj-section> : on passe donc une <mj-section> vide
-// (transparente sur #fafafa, porte le padding) plutôt que '' — contourne le
-// repli sans modifier buildShell (parité éditeur client).
-const NO_LINK_FOOTER_MJML = '<mj-section padding="0"><mj-column></mj-column></mj-section>'
-
+// Le pied d'USINE est plus strict : resolveShellParts ne le fournit que pour un
+// corps à lien magique.
 // Source unique de la règle footer-sans-lien (renderEmailWithBrand pour tous les
 // templates + renderSmtpTestEmail).
 function effectiveFooter(bodyFragment: string, resolvedFooter: string): string {
@@ -751,7 +748,7 @@ export async function renderEmail(
   }
 
   const brand = await getValidatedBrand()
-  return renderEmailWithBrand(params, brand)
+  return renderEmailWithBrand(params, brand, await getOrganizationName())
 }
 
 // Internal pipeline that takes an already-validated brand. Used by
@@ -766,6 +763,7 @@ export async function renderEmail(
 async function renderEmailWithBrand(
   params: RenderEmailParams,
   brand: EmailBrandSettings,
+  organizationName: string,
 ): Promise<RenderEmailOutput> {
   const { templateKey, eventId } = params
   // Lien « Mon espace » : même valeur pour tout destinataire et tout modèle,
@@ -787,6 +785,7 @@ async function renderEmailWithBrand(
       // n'est plus un token de marque (retrait `background_color`, migration 022 —
       // cf. ResolveShellPartsInput dans shell-resolver.service.ts).
       brand: { logoUrl: brand.logoUrl },
+      organizationName,
     })
   } catch (err) {
     if (err instanceof TemplateBodyMissingError) {
@@ -830,8 +829,8 @@ async function renderEmailWithBrand(
 // customisations admin de la coque partagée (la cascade lit la DB). Seul le
 // corps est overridé.
 //
-// Footer de confidentialité : règle `effectiveFooter` partagée avec
-// renderEmailWithBrand — présent ssi le corps contient un lien.
+// Footer de confidentialité : présent ssi le corps contient un lien magique
+// (`hasPersonalLink`) ; il vient de l'invitation, dont le corps est remplacé.
 //
 // `vars` omis = aucune substitution (corps sans placeholder), ce qui préserve
 // à l'identique un `{{...}}` littéral qui viendrait d'une coque customisée.
@@ -847,13 +846,14 @@ async function renderHardcodedBody(
   const resolved = await resolveShellParts({
     templateKey: 'invitation',
     brand: { logoUrl: brand.logoUrl },
+    organizationName: await getOrganizationName(),
   })
 
   const shell = buildShell(
     brand,
     bodyFragment,
     resolved.header.contentMjml,
-    effectiveFooter(bodyFragment, resolved.footer.contentMjml),
+    hasPersonalLink(bodyFragment) ? resolved.footer.contentMjml : NO_LINK_FOOTER_MJML,
     resolved.mjBody.attrs,
     resolved.contentWrapper,
   )
@@ -924,6 +924,35 @@ export async function renderFeedbackAcknowledgementEmail(params: {
 }
 
 /**
+ * Événement supprimé : annonce au membre que ses réservations à venir n'ont
+ * plus lieu. Corps fixe, hors modèles éditables. Le modèle d'annulation d'un
+ * créneau ne convient pas : son bouton mène au calendrier de l'événement, qui
+ * n'existe plus. Valeurs échappées et intégrées sans substitution de variables.
+ */
+export function renderEventCancellationEmail(params: {
+  firstName: string
+  eventName: string
+  slots: { date: string; time: string }[]
+}): Promise<{ html: string; text: string }> {
+  const plural = params.slots.length > 1
+  const intro = plural
+    ? 'vos réservations suivantes sont donc annulées, vous n\'avez pas à vous déplacer :'
+    : 'votre réservation suivante est donc annulée, vous n\'avez pas à vous déplacer :'
+  const slotLines = params.slots
+    .map((s) => `<mj-text padding-bottom="4px"><strong>${escapeUserText(s.date)}</strong>, ${escapeUserText(s.time)}</mj-text>`)
+    .join('\n    ')
+  return renderHardcodedBody(`<mj-section padding="20px">
+  <mj-column>
+    <mj-text padding-bottom="16px">Bonjour ${escapeUserText(params.firstName)},</mj-text>
+    <mj-text padding-bottom="8px">l'événement « ${escapeUserText(params.eventName)} » a été annulé ; ${escapeUserText(intro)}</mj-text>
+    ${slotLines}
+    <mj-button href="${escapeUserText(memberSpaceUrl())}" font-weight="bold" padding="20px 0">Mon espace</mj-button>
+    <mj-text color="#999999" font-size="13px" padding-top="0">Cordialement, L'équipe d'organisation</mj-text>
+  </mj-column>
+</mj-section>`)
+}
+
+/**
  * Email de setup du premier admin : corps DÉDIÉ, distinct du template
  * `magic_link_login`. Cet email part exactement une fois par instance, AVANT
  * que le moindre admin existe — un template DB éditable serait inutilisable
@@ -991,6 +1020,7 @@ export async function runRenderEmailHealthcheck(): Promise<void> {
         await renderEmailWithBrand(
           { templateKey: key, variables: HEALTHCHECK_STUB_VARIABLES },
           brand,
+          '',
         )
         return { key, error: null as Error | null }
       } catch (err) {

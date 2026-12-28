@@ -14,6 +14,7 @@ const { toastSuccess, toastInfo, logout, revoke } = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast: { success: toastSuccess, info: toastInfo, error: vi.fn() } }))
 vi.mock('@/services/api', () => ({ default: { get: vi.fn(), put: vi.fn() } }))
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ logout }) }))
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'École test' }))
 vi.mock('@/services/auth.service', () => ({ revokeSessionOnServer: revoke }))
 
 import api from '@/services/api'
@@ -91,7 +92,7 @@ describe('SharingGate — écran « Aider à améliorer TimePick »', () => {
     expect(await yes()).not.toBeChecked()
     expect(await no()).not.toBeChecked()
     expect(screen.getByRole('heading', { level: 1, name: 'Aider à améliorer TimePick' })).toHaveFocus()
-    expect(document.title).toContain('Aider à améliorer TimePick')
+    expect(document.title).toBe('Aider à améliorer TimePick - École test')
     expect(
       screen.getByRole('radiogroup', { name: 'Lui transmettre les problèmes et les idées de vos membres ?' }),
     ).toHaveAccessibleDescription(/y compris les noms cités.*En France, jusqu'à la fin du traitement, 12 mois au plus/)
@@ -176,7 +177,7 @@ describe('SharingGate — écran « Aider à améliorer TimePick »', () => {
 
   it('après l’installation : l’écran est la dernière étape de l’assistant, clé générée comprise', async () => {
     apiGet.mockImplementation(async (url) =>
-      url === '/admin/encryption-key' ? { data: { data: { source: 'file', fingerprint: 'ab' } } } : reply(settings(null)),
+      url === '/admin/encryption-key' ? { data: { data: { source: 'file' } } } : reply(settings(null)),
     )
     setup(SETUP_HANDOFF_STATE)
     const progress = await screen.findByRole('navigation', { name: "Étapes d'installation" })

@@ -574,7 +574,8 @@ describe('Events API', () => {
         .delete(`/api/admin/events/${eventId}`)
         .set('Authorization', `Bearer ${adminToken}`)
 
-      expect(res.status).toBe(204)
+      expect(res.status).toBe(200)
+      expect(res.body.data).toEqual({ notified: 0, failedRecipients: [] })
 
       // Vérifier que l'événement n'existe plus
       const getRes = await request(testServer())

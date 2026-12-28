@@ -37,8 +37,8 @@ export const useCreateReservation = () => {
       return response.data
     },
     onSuccess: () => {
-      // Toast de confirmation (AC6: "✓ Réservation confirmée")
-      toast.success('✓ Réservation confirmée')
+      // Le toast de succès porte déjà sa coche.
+      toast.success('Réservation confirmée')
       // Invalider les queries slots pour rafraîchir current_bookings
       queryClient.invalidateQueries({ queryKey: SLOTS_QUERY_KEY })
       queryClient.invalidateQueries({ queryKey: PUBLIC_SLOTS_QUERY_KEY })

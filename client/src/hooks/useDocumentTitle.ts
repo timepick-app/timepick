@@ -1,6 +1,7 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { formatTitle, getStaticTitle } from '@/config/pageTitle';
+import { useBrandName } from './useBrandName';
 
 interface UseDocumentTitleOptions {
   /**
@@ -10,7 +11,7 @@ interface UseDocumentTitleOptions {
   title?: string;
 
   /**
-   * Whether to append " - TimePick" suffix
+   * Whether to append the organization name (« TimePick » when none is set)
    * @default true
    */
   includeAppName?: boolean;
@@ -63,7 +64,7 @@ export function useDocumentTitle(options: UseDocumentTitleOptions = {}): UseDocu
   } = options;
 
   const location = useLocation();
-  const previousTitleRef = useRef<string | null>(null);
+  const brandName = useBrandName();
 
   /**
    * Internal function to update document.title
@@ -73,14 +74,8 @@ export function useDocumentTitle(options: UseDocumentTitleOptions = {}): UseDocu
       return;
     }
 
-    const formattedTitle = formatTitle(newTitle, includeAppName);
-
-    // Only update if title has changed (avoid unnecessary DOM updates)
-    if (previousTitleRef.current !== formattedTitle) {
-      document.title = formattedTitle;
-      previousTitleRef.current = formattedTitle;
-    }
-  }, [includeAppName]);
+    document.title = includeAppName ? formatTitle(newTitle, brandName) : newTitle;
+  }, [includeAppName, brandName]);
 
   // Effect: Update title when options or route changes
   useEffect(() => {

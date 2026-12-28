@@ -430,7 +430,14 @@ describe('SlotCalendar', () => {
   })
 
   describe('Story 13.2: Création Rapide via Menu Contextuel (Clic-Droit)', () => {
-    it('should use default times 09:00-10:00 and capacity 1 when creating slot', () => {
+    // Heures de Paris (UTC+2 en août) : le début proposé n'est jamais passé.
+    it.each([
+      ['07:00', '2026-08-10T05:00:00Z', ['2026-08-10', '09:00', '10:00']],
+      ['14:20', '2026-08-10T12:20:00Z', ['2026-08-10', '15:00', '16:00']],
+      ['22:10', '2026-08-10T20:10:00Z', ['2026-08-10', '23:00', '00:00']],
+      ['23:30', '2026-08-10T21:30:00Z', ['2026-08-11', '09:00', '10:00']],
+    ])('à %s, propose la prochaine heure à venir, capacité 1', (_label, now, expected) => {
+      vi.setSystemTime(new Date(now))
       mockUseEventSlots.mockReturnValue({
         events: mockEvents,
         isLoading: false,
@@ -439,18 +446,11 @@ describe('SlotCalendar', () => {
       })
 
       render(<SlotCalendar eventId="event-1" />)
+      fireEvent.click(screen.getByRole('button', { name: /créer un créneau/i }))
 
-      const createButton = screen.getByRole('button', { name: /créer un créneau/i })
-      fireEvent.click(createButton)
-
-      // Vérifier les valeurs par défaut
-      const startTimeInput = screen.getByTestId('start-time-input') as HTMLInputElement
-      const endTimeInput = screen.getByTestId('end-time-input') as HTMLInputElement
-      const capacityInput = screen.getByTestId('capacity-input') as HTMLInputElement
-
-      expect(startTimeInput.value).toBe('09:00')
-      expect(endTimeInput.value).toBe('10:00')
-      expect(capacityInput.value).toBe('1')
+      const valueOf = (testId: string) => (screen.getByTestId(testId) as HTMLInputElement).value
+      expect([valueOf('date-input'), valueOf('start-time-input'), valueOf('end-time-input')]).toEqual(expected)
+      expect(valueOf('capacity-input')).toBe('1')
     })
 
   })

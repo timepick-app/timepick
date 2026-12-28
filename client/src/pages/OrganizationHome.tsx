@@ -29,7 +29,8 @@ export function OrganizationHome({ organization }: OrganizationHomeProps) {
   const { name, logo, description } = organization
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
-  useDocumentTitle({ title: name })
+  // Le nom est déjà le titre : pas de suffixe, il serait répété.
+  useDocumentTitle({ title: name, includeAppName: false })
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-muted/40 px-4 py-12">

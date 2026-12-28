@@ -28,14 +28,13 @@ describe('GET /api/setup/encryption-key - Integration Tests', () => {
     await rollbackTestTransaction()
   })
 
-  it('returns 200 with configured/source/fingerprint, never the raw key, when no admin exists', async () => {
+  it('returns 200 with configured/source, never the raw key, when no admin exists', async () => {
     const res = await request(testServer()).get('/api/setup/encryption-key')
 
     expect(res.status).toBe(200)
     expect(res.body.data).toBeDefined()
     expect(typeof res.body.data.configured).toBe('boolean')
     expect(['env', 'file']).toContain(res.body.data.source)
-    expect(res.body.data.fingerprint).toMatch(/^[0-9a-f]{12}$/)
     expect(typeof res.body.data.emailDeliverable).toBe('boolean')
     // Contrat : la source n'est renseignée que lorsque l'email est délivrable
     // (dépend de l'environnement : intercepteur local présent ou non).

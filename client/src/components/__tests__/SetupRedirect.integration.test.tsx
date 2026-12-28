@@ -19,6 +19,9 @@ import { SetupWizard } from '../../pages/SetupWizard';
 import { RootRedirect } from '../RootRedirect';
 import api from '../../services/api';
 
+// Titre de l'onglet : hors sujet ici, et l'API simulée répond par des réglages SMTP.
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'TimePick' }));
+
 interface Deferred<T> {
   promise: Promise<T>;
   resolve: (value: T) => void;

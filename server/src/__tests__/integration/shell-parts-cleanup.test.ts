@@ -56,17 +56,17 @@ describe('event cleanup — shell_parts', () => {
     expect(await countShellParts('event', EVENT_A)).toBe(3)
 
     const deleted = await eventService.deleteEvent(EVENT_A)
-    expect(deleted).toBe(true)
+    expect(deleted).not.toBeNull()
 
     expect(await countShellParts('event', EVENT_A)).toBe(0)
   })
 
-  it('returns false (no-op) and leaves shell_parts untouched when the event id does not exist', async () => {
+  it('returns null (no-op) and leaves shell_parts untouched when the event id does not exist', async () => {
     const fakeId = '00000000-0000-0000-0000-000000000000'
     await seedShellPart({ ownerKind: 'event', ownerId: EVENT_A, partKind: 'header', contentMjml: 'H' })
 
     const deleted = await eventService.deleteEvent(fakeId)
-    expect(deleted).toBe(false)
+    expect(deleted).toBeNull()
 
     // Event A is untouched
     expect(await countShellParts('event', EVENT_A)).toBe(1)

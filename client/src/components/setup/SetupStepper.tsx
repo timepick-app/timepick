@@ -24,7 +24,7 @@ const STEP_META: Record<SetupStepItem, { label: string; description: string }> =
   key: {
     label: 'Clé de chiffrement',
     description:
-      'Une clé de chiffrement a été générée pour protéger vos secrets (mot de passe SMTP). Notez son empreinte ; une sauvegarde complète est disponible dans votre profil après connexion.',
+      'Une clé de chiffrement a été générée pour protéger vos secrets (mot de passe SMTP). Vous pourrez la copier depuis votre profil après connexion.',
   },
   organization: {
     label: 'Votre organisation',

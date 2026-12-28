@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import EventsListPage from '../EventsListPage'
 
 // Mock des hooks
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'TimePick' }))
 vi.mock('@/hooks/useAdminAuth', () => ({
   useAdminAuth: () => ({ isAuthChecked: true }),
 }))

@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Banner, BannerDescription } from '@/components/ui/banner'
 import {
   getAdminEncryptionKey,
@@ -43,8 +42,12 @@ async function copyToClipboard(value: string): Promise<boolean> {
   }
 }
 
+/**
+ * Sauvegarde de la clé de chiffrement générée par le serveur. Une clé fournie
+ * par l'environnement est déjà entre les mains de l'exploitant : rien à montrer.
+ */
 export function EncryptionKeyPanel() {
-  const { data: status, isLoading, isError } = useQuery<AdminEncryptionKeyStatus>({
+  const { data: status, isError } = useQuery<AdminEncryptionKeyStatus>({
     queryKey: ENCRYPTION_KEY_QUERY_KEY,
     queryFn: getAdminEncryptionKey,
     staleTime: 30_000,
@@ -94,20 +97,7 @@ export function EncryptionKeyPanel() {
     }
   }
 
-  if (isLoading) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle as="h2" className="text-xl">Clé de chiffrement</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">Chargement…</p>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (isError || !status) {
+  if (isError) {
     return (
       <Card>
         <CardHeader>
@@ -120,83 +110,69 @@ export function EncryptionKeyPanel() {
     )
   }
 
+  // Chargement compris : une carte affichée puis retirée ferait sauter la page.
+  if (status?.source !== 'file') return null
+
   return (
     <Card>
       <CardHeader>
         <CardTitle as="h2" className="text-xl">Clé de chiffrement</CardTitle>
         <CardDescription>
-          Cette clé protège vos secrets (notamment le mot de passe SMTP) au repos.
+          Cette clé protège vos secrets (notamment le mot de passe SMTP). Gardez-en une copie en
+          lieu sûr.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="space-y-1">
-          <Label>Empreinte</Label>
-          <code className="block rounded bg-muted px-2 py-1 font-mono text-sm break-all" data-testid="encryption-key-fingerprint">
-            {status.fingerprint}
-          </code>
+      <CardContent className="space-y-3">
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            aria-expanded={revealed}
+            onClick={handleToggleReveal}
+            disabled={revealMutation.isPending}
+          >
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            {revealed && !revealMutation.isError ? 'Masquer la clé' : 'Révéler la clé'}
+          </Button>
         </div>
 
-        {status.source === 'env' && (
-          <p className="text-sm text-muted-foreground">
-            Cette clé est gérée via une variable d'environnement (ENCRYPTION_KEY).
-          </p>
+        {revealed && revealMutation.isPending && (
+          <p className="text-sm text-muted-foreground">Chargement de la clé…</p>
         )}
 
-        {status.source === 'file' && (
-          <div className="space-y-3 border-t pt-4">
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                aria-expanded={revealed}
-                onClick={handleToggleReveal}
-                disabled={revealMutation.isPending}
-              >
-                <KeyRound className="h-4 w-4" aria-hidden="true" />
-                {revealed && !revealMutation.isError ? 'Masquer la clé' : 'Révéler la clé'}
-              </Button>
-            </div>
+        {revealed && revealMutation.isError && (
+          <p className="text-sm text-destructive">Impossible de révéler la clé.</p>
+        )}
 
-            {revealed && revealMutation.isPending && (
-              <p className="text-sm text-muted-foreground">Chargement de la clé…</p>
-            )}
-
-            {revealed && revealMutation.isError && (
-              <p className="text-sm text-destructive">Impossible de révéler la clé.</p>
-            )}
-
-            {revealed && revealedKey && (
-              <div className="flex gap-2">
-                <Input
-                  ref={keyInputRef}
-                  readOnly
-                  value={revealedKey}
-                  className="font-mono select-all break-all"
-                  onFocus={(e) => e.target.select()}
-                  data-testid="encryption-key-revealed"
-                />
-                <Button type="button" variant="outline" onClick={handleCopy}>
-                  {copied ? (
-                    <Check className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-4 w-4" aria-hidden="true" />
-                  )}
-                  {copied ? 'Copié' : 'Copier'}
-                </Button>
-              </div>
-            )}
-
-            <Banner variant="warning" role="status">
-              <AlertTriangle aria-hidden="true" />
-              <BannerDescription>
-                En cas de perte de cette clé, la configuration SMTP devra être ressaisie. Il est
-                recommandé de promouvoir cette clé en variable d'environnement (ENCRYPTION_KEY)
-                dans votre plateforme de déploiement — vous pouvez vérifier qu'il s'agit bien de
-                la même clé via son empreinte.
-              </BannerDescription>
-            </Banner>
+        {revealed && revealedKey && (
+          <div className="flex gap-2">
+            <Input
+              ref={keyInputRef}
+              readOnly
+              value={revealedKey}
+              className="font-mono select-all break-all"
+              onFocus={(e) => e.target.select()}
+              data-testid="encryption-key-revealed"
+            />
+            <Button type="button" variant="outline" onClick={handleCopy}>
+              {copied ? (
+                <Check className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Copy className="h-4 w-4" aria-hidden="true" />
+              )}
+              {copied ? 'Copié' : 'Copier'}
+            </Button>
           </div>
         )}
+
+        <Banner variant="warning" role="status">
+          <AlertTriangle aria-hidden="true" />
+          <BannerDescription>
+            En cas de perte de cette clé, la configuration SMTP devra être ressaisie. Il est
+            recommandé de promouvoir cette clé en variable d'environnement (ENCRYPTION_KEY)
+            dans votre plateforme de déploiement.
+          </BannerDescription>
+        </Banner>
       </CardContent>
     </Card>
   )

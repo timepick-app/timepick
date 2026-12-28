@@ -4,6 +4,6 @@
  *
  * Usage:
  *   import { toast } from '../services/toast.service'
- *   toast.success('✓ Réservation confirmée')
+ *   toast.success('Réservation confirmée')
  */
 export { toast } from 'sonner'

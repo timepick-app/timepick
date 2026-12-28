@@ -12,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Typography } from '@/components/ui/typography'
 import { formatTitle } from '@/config/pageTitle'
 import { useAuth } from '@/hooks/useAuth'
+import { useBrandName } from '@/hooks/useBrandName'
 import { SHARING_QUERY_KEY, useAnswerSharing } from '@/hooks/useSharingSettings'
 import { hasErrorCode } from '@/lib/apiErrorCode'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
@@ -40,6 +41,7 @@ interface SharingConsentScreenProps {
  */
 export function SharingConsentScreen({ choices, steps, onClose }: SharingConsentScreenProps) {
   const { logout } = useAuth()
+  const brandName = useBrandName()
   const queryClient = useQueryClient()
   const answer = useAnswerSharing()
   const [granted, setGranted] = useState<Partial<Record<SharingPurpose, boolean>>>({})
@@ -58,14 +60,14 @@ export function SharingConsentScreen({ choices, steps, onClose }: SharingConsent
   }
   // Remplace la page demandée sans changer d'adresse : le focus dit ce qui est affiché.
   useEffect(() => titleRef.current?.focus(), [])
-  // Titre rendu à la fermeture : l'espace membre ne pose pas le sien.
+  // Titre rendu à la fermeture.
   useEffect(() => {
     const previous = document.title
-    document.title = formatTitle(SHARING_TITLE)
+    document.title = formatTitle(SHARING_TITLE, brandName)
     return () => {
       document.title = previous
     }
-  }, [])
+  }, [brandName])
 
   const asked = choices.filter(sharingNeedsAnswer)
   const settled = choices.filter((choice) => !sharingNeedsAnswer(choice))

@@ -88,6 +88,8 @@ vi.mock('../SessionExpiredModal', () => ({
   SessionExpiredModal: () => null,
 }))
 
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'TimePick' }))
+
 describe('AdminLayout', () => {
   it('transmet pageActions à l’en-tête de page (AppShell)', () => {
     render(

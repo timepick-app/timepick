@@ -70,6 +70,9 @@ export interface EventCalendarHeaderContext {
   cancellingSlotId?: string
 }
 
+/** En dessous, la liste se lit d'un coup d'œil : les filtres n'apportent rien. */
+const MIN_SLOTS_FOR_FILTERS = 10
+
 /**
  * Props pour EventCalendarContent
  */
@@ -355,18 +358,21 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
               />
               <OrgHoursNote />
             </div>
-            <SlotFiltersPanel
-              filters={filters}
-              onFiltersChange={setFilters}
-              onReset={resetFilters}
-              filteredCount={filteredSlots.length}
-              totalCount={slots.length}
-              hasActiveFilters={hasActiveFilters}
-              activeFilterCount={activeFilterCount}
-              showMyReservations={showOnlyMyReservations}
-              onShowMyReservationsChange={setShowOnlyMyReservations}
-              myReservationsCount={myReservationsCount}
-            />
+            {/* Un filtre déjà actif (lien partagé) garde le panneau : il faut pouvoir l'effacer. */}
+            {(slots.length >= MIN_SLOTS_FOR_FILTERS || hasActiveFilters || showOnlyMyReservations) && (
+              <SlotFiltersPanel
+                filters={filters}
+                onFiltersChange={setFilters}
+                onReset={resetFilters}
+                filteredCount={filteredSlots.length}
+                totalCount={slots.length}
+                hasActiveFilters={hasActiveFilters}
+                activeFilterCount={activeFilterCount}
+                showMyReservations={showOnlyMyReservations}
+                onShowMyReservationsChange={setShowOnlyMyReservations}
+                myReservationsCount={myReservationsCount}
+              />
+            )}
           </div>
 
           {/* Contenu principal — Calendrier ou Liste.

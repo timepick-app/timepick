@@ -8,7 +8,6 @@ export type EmailTransportSource = 'db' | 'env' | 'fallback'
 export interface SetupEncryptionKeyStatus {
   configured: boolean
   source: EncryptionKeySource
-  fingerprint: string
   emailDeliverable: boolean
   /** null quand emailDeliverable est faux (étape SMTP requise). */
   emailTransportSource: EmailTransportSource | null
@@ -16,7 +15,6 @@ export interface SetupEncryptionKeyStatus {
 
 export interface AdminEncryptionKeyStatus {
   source: EncryptionKeySource
-  fingerprint: string
 }
 
 export const getSetupEncryptionKey = async (): Promise<SetupEncryptionKeyStatus> =>

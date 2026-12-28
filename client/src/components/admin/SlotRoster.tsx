@@ -115,7 +115,7 @@ export function SlotRoster({ roster, currentBookings, capacity, onSetAttendance,
   // En cas de divergence (agrégat non hydraté / désync), on le signale plutôt
   // que d'affirmer « aucun inscrit » sous un ratio non nul.
   const hiddenCount = currentBookings - list.length
-  const ratioLabel = `${currentBookings} sur ${capacity} place(s)${
+  const ratioLabel = `${currentBookings} sur ${capacity} place${capacity > 1 ? 's' : ''}${
     isOver ? ', surcapacité' : isFull ? ', complet' : ''
   }`
 

@@ -28,6 +28,8 @@ vi.mock('../SidebarContent', () => ({
   SidebarContent: () => <div data-testid="sidebar" />,
 }))
 
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'TimePick' }))
+
 describe('AppShell — slot contentTop + garde pageTitle (Story 1.3)', () => {
   it('rend contentTop en tête de <main> (au-dessus du titre)', () => {
     render(

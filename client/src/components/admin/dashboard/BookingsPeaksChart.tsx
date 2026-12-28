@@ -302,7 +302,7 @@ export function BookingsPeaksChart({ data, isLoading, eventSelector }: BookingsP
         </Typography>
       ) : peak && peak.count > 0 ? (
         <Typography variant="body-sm" color="muted">
-          Pic&nbsp;: {peak.count}&nbsp;réservations en {bucketDurationLabel(granularity)}&nbsp;·&nbsp;{peak.fullLabel}
+          Pic&nbsp;: {peak.count}&nbsp;réservation{peak.count > 1 ? 's' : ''} en {bucketDurationLabel(granularity)}&nbsp;·&nbsp;{peak.fullLabel}
         </Typography>
       ) : null}
     </div>

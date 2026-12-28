@@ -52,7 +52,7 @@ export const SYSTEM_TEMPLATE_CRITICAL_VARIABLES: Record<
   readonly string[]
 > = {
   magic_link_login: ['expiration_date'],
-  reservation_confirmation: ['event_name', 'slot_date', 'slot_time'],
+  reservation_confirmation: [],
   account_created: [],
   cancellation_confirmation: [],
   role_promoted: [],

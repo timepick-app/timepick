@@ -4,6 +4,7 @@ import {
   renderSmtpTestEmail,
   renderSetupAdminEmail,
   renderFeedbackAcknowledgementEmail,
+  renderEventCancellationEmail,
   type TemplateKey,
 } from './render-email.service';
 import { type SlotDiff } from '../utils/slot-diff'
@@ -33,8 +34,8 @@ import {
 // ---------------------------------------------------------------------------
 
 interface LogRenderEmailFailureParams {
-  /** `'setup_admin'`, `'feedback_acknowledgement'` : e-mails hors système de templates DB. */
-  templateKey: TemplateKey | 'setup_admin' | 'feedback_acknowledgement'
+  /** `'setup_admin'`, `'feedback_acknowledgement'`, `'event_cancellation'` : e-mails hors système de templates DB. */
+  templateKey: TemplateKey | 'setup_admin' | 'feedback_acknowledgement' | 'event_cancellation'
   eventId?: string
   slotId?: string
   error: unknown
@@ -92,7 +93,7 @@ export function factorySubjectTemplate(templateKey: TemplateKey, isAdmin: boolea
     case 'cancellation_confirmation':
       return 'Créneau annulé - {{event_name}}'
     case 'unregistration_confirmation':
-      return 'Désinscription confirmée - {{event_name}}'
+      return 'Réservation annulée - {{event_name}}'
     case 'attendance_absent':
       return 'Absence enregistrée - {{event_name}}'
     case 'attendance_restored':
@@ -100,13 +101,13 @@ export function factorySubjectTemplate(templateKey: TemplateKey, isAdmin: boolea
     case 'slot_modification':
       return 'Créneau modifié - {{event_name}}'
     case 'magic_link_login':
-      return isAdmin ? "Connexion à l'administration TimePick" : 'Connexion à TimePick'
+      return isAdmin ? "Votre lien de connexion à l'administration" : 'Votre lien de connexion'
     case 'account_created':
       return 'Bienvenue — votre compte a été créé'
     case 'role_promoted':
-      return "TimePick — Vous avez maintenant accès à l'administration"
+      return "Vous avez maintenant accès à l'administration"
     case 'role_demoted':
-      return 'TimePick — Mise à jour de votre accès'
+      return 'Mise à jour de votre accès'
   }
 }
 
@@ -646,6 +647,39 @@ export const sendSlotCancellationEmail = async (
   })
   if (sent && process.env.NODE_ENV !== 'production') console.log('[EmailService] Slot cancellation email sent to %s', userEmail)
   return sent
+}
+
+export interface EventCancellationEmailData {
+  email: string
+  firstName: string
+  eventName: string
+  /** Créneaux à venir réservés par ce membre, déjà mis en forme. */
+  slots: { date: string; time: string }[]
+}
+
+/** Prévient un inscrit que l'événement a été supprimé. false si l'envoi échoue, jamais levé. */
+export const sendEventCancellationEmail = async (data: EventCancellationEmailData): Promise<boolean> => {
+  let rendered: { html: string; text: string }
+  try {
+    rendered = await renderEventCancellationEmail(data)
+  } catch (err) {
+    logRenderEmailFailure({ templateKey: 'event_cancellation', error: err, recipient: data.email })
+    return false
+  }
+
+  const transporter = await getTransporter()
+  if (!transporter) {
+    console.error('[EmailService] No SMTP transport — event cancellation not sent to', redactEmail(data.email))
+    return false
+  }
+
+  return sendMailWithFallback(transporter, {
+    from: await getFromAddress(),
+    to: data.email,
+    subject: capSubject(normalizeSubject(`Événement annulé - ${data.eventName}`)),
+    text: rendered.text,
+    html: rendered.html,
+  })
 }
 
 /**

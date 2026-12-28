@@ -228,6 +228,10 @@ function installMocks(state: MockState): void {
         rowCount: parts.length,
       })
     }
+    // Nom de l'organisation (en-tête) : non configuré, « TimePick » reste.
+    if (/FROM app_config/i.test(sql)) {
+      return Promise.resolve({ rows: [], command: 'SELECT', rowCount: 0 })
+    }
     throw new Error(`[mock] unhandled SQL in test: ${sql}`)
   }) as unknown as typeof query)
 }

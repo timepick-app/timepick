@@ -22,8 +22,8 @@ const renderPanel = () =>
     </QueryClientProvider>
   )
 
-const fileStatus: AdminEncryptionKeyStatus = { source: 'file', fingerprint: 'abc123def456' }
-const envStatus: AdminEncryptionKeyStatus = { source: 'env', fingerprint: 'fedcba987654' }
+const fileStatus: AdminEncryptionKeyStatus = { source: 'file' }
+const envStatus: AdminEncryptionKeyStatus = { source: 'env' }
 const rawKey = 'a1b2'.repeat(16) // 64 hex chars
 
 describe('EncryptionKeyPanel — source=file', () => {
@@ -33,20 +33,10 @@ describe('EncryptionKeyPanel — source=file', () => {
     mockRevealEncryptionKey.mockResolvedValue({ key: rawKey })
   })
 
-  it('affiche l\'empreinte et le bouton "Révéler la clé"', async () => {
-    renderPanel()
-    await waitFor(() => {
-      expect(screen.getByText('abc123def456')).toBeInTheDocument()
-    })
-    expect(screen.getByRole('button', { name: /révéler la clé/i })).toBeInTheDocument()
-  })
-
   it('cliquer "Révéler la clé" affiche la clé brute renvoyée par revealEncryptionKey', async () => {
     const user = userEvent.setup()
     renderPanel()
-    await waitFor(() => expect(screen.getByText('abc123def456')).toBeInTheDocument())
-
-    await user.click(screen.getByRole('button', { name: /révéler la clé/i }))
+    await user.click(await screen.findByRole('button', { name: /révéler la clé/i }))
 
     await waitFor(() => {
       expect(mockRevealEncryptionKey).toHaveBeenCalledTimes(1)
@@ -65,8 +55,7 @@ describe('EncryptionKeyPanel — source=file', () => {
       configurable: true,
     })
     renderPanel()
-    await waitFor(() => expect(screen.getByText('abc123def456')).toBeInTheDocument())
-    await user.click(screen.getByRole('button', { name: /révéler la clé/i }))
+    await user.click(await screen.findByRole('button', { name: /révéler la clé/i }))
     await waitFor(() => expect(screen.getByTestId('encryption-key-revealed')).toHaveValue(rawKey))
 
     await user.click(screen.getByRole('button', { name: /^copier$/i }))
@@ -83,12 +72,9 @@ describe('EncryptionKeyPanel — source=env', () => {
     mockGetAdminEncryptionKey.mockResolvedValue(envStatus)
   })
 
-  it("n'affiche pas de bouton de révélation et affiche le message géré par l'environnement", async () => {
-    renderPanel()
-    await waitFor(() => {
-      expect(screen.getByText('fedcba987654')).toBeInTheDocument()
-    })
-    expect(screen.queryByRole('button', { name: /révéler la clé/i })).not.toBeInTheDocument()
-    expect(screen.getByText(/gérée via une variable d'environnement/i)).toBeInTheDocument()
+  it("clé réglée sur le serveur : aucune carte, même après la réponse", async () => {
+    const { container } = renderPanel()
+    await waitFor(() => expect(mockGetAdminEncryptionKey.mock.settledResults[0]?.type).toBe('fulfilled'))
+    expect(container).toBeEmptyDOMElement()
   })
 })

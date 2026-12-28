@@ -54,6 +54,8 @@ const sampleItems: NavItem[] = [
   { id: 'n1', label: 'Accueil', href: '/home', icon: Home },
 ]
 
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'École test' }))
+
 describe('AppShell', () => {
   it('rend le contenu de page dans <main>', () => {
     render(
@@ -131,13 +133,13 @@ describe('AppShell', () => {
     expect(onMobileNavigate).toHaveBeenCalledTimes(1)
   })
 
-  it("rend le libellé TimePick dans l'en-tête mobile", () => {
+  it("rend le nom de l'organisation dans l'en-tête mobile", () => {
     render(
       <AppShell>
         <div />
       </AppShell>,
     )
-    expect(screen.getByText('TimePick')).toBeInTheDocument()
+    expect(screen.getByText('École test')).toBeInTheDocument()
   })
 
   it('expose AppShellProps et NavItem/NavSubItem comme interface publique stable', () => {

@@ -32,9 +32,11 @@ import { getInitialCalendarDate } from '@/lib/calendarInitialDate'
 import { renderWeekDayHeader } from '@/lib/calendarDayHeader'
 import { formatSlotRange, formatTimeRangeFrench, isMultiDaySlot } from '@/lib/utils'
 import {
+  addOrgDays,
   formatOrgDay,
   getOrgTimezone,
   orgDayOfMarker,
+  orgDayTimeOf,
   orgInstantOf,
   orgToday,
   orgWallNow,
@@ -65,19 +67,32 @@ function dayCellAriaLabel(dataDate: string): string {
   return formatOrgDay(orgDayOfMarker(dataDate), 'd MMMM yyyy', { locale: fr })
 }
 
+const HOUR_MS = 3_600_000
+
 /**
- * Bornes par défaut d'une création rapide : 09:00 → 10:00 du jour de
- * l'organisation (AD-6). Aucun des 418 fuseaux IANA d'`Intl` ne change d'heure
- * entre 05:00 et 11:59 (relevé 2025-2027 du 2026-11-25) : lever plutôt que
- * deviner si cela arrivait.
+ * Bornes par défaut d'une création rapide, en heure de l'organisation (AD-6) :
+ * 09:00 → 10:00 du jour demandé. Aujourd'hui, 09:00 passé : la prochaine heure
+ * pleine, ou 09:00 le lendemain quand la journée est finie, pour ne jamais
+ * ouvrir le formulaire sur un début refusé. Aucun des 418 fuseaux IANA d'`Intl`
+ * ne change d'heure entre 05:00 et 11:59 (relevé 2025-2027 du 2026-11-25) :
+ * lever plutôt que deviner si l'heure n'existait pas.
  */
 function quickCreateBounds(day: OrgDay): { startTime: string; endTime: string } {
-  const start = orgInstantOf(day, '09:00')
-  const end = orgInstantOf(day, '10:00')
-  if (!start.ok || !end.ok) {
-    throw new Error(`[SlotCalendar] 09:00 ou 10:00 n'existe pas le ${day}`)
+  let startDay = day
+  let time = '09:00'
+  if (day === orgToday()) {
+    const next = orgDayTimeOf(Date.now() + HOUR_MS)
+    if (next.day !== day) startDay = addOrgDays(day, 1)
+    else if (next.time >= '10:00') time = `${next.time.slice(0, 2)}:00`
   }
-  return { startTime: start.instant, endTime: end.instant }
+  const start = orgInstantOf(startDay, time)
+  if (!start.ok) {
+    throw new Error(`[SlotCalendar] ${time} n'existe pas le ${startDay}`)
+  }
+  return {
+    startTime: start.instant,
+    endTime: new Date(Date.parse(start.instant) + HOUR_MS).toISOString(),
+  }
 }
 
 /**

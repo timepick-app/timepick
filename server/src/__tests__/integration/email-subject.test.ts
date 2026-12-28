@@ -204,7 +204,7 @@ describe('email-subject — cascade, replis, nettoyage, F16, variantes, A7, born
       // dérive accidentelle du registre `factorySubjectTemplate` ferait
       // toujours passer cette assertion — les DEUX membres bougeraient
       // ensemble. Le littéral fige ce que l'usine ADMIN dit RÉELLEMENT.
-      expect(subject).toBe("Connexion à l'administration TimePick")
+      expect(subject).toBe("Votre lien de connexion à l'administration")
       expect(subject).not.toBe('Connexion perso membre')
     })
   })

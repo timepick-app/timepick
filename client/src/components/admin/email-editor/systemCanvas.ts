@@ -38,7 +38,10 @@ const MEMBER_SPACE_LINK = `<mj-text align="center" padding-top="0" padding-botto
  */
 const SYSTEM_FIXED_MIDDLE: Record<SystemTemplateKey, string> = {
   magic_link_login: `<mj-button href="{{magic_link}}" font-weight="bold" padding="20px 0">Me connecter</mj-button>`,
-  reservation_confirmation: `<mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Gérer ma réservation</mj-button>
+  reservation_confirmation: `<mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
+    <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
+    <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Gérer ma réservation</mj-button>
     ${MEMBER_SPACE_LINK}`,
   account_created: `<mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Ouvrir la page de connexion</mj-button>
     ${MEMBER_SPACE_LINK}`,

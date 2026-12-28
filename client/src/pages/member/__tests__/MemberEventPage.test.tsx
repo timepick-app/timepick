@@ -22,6 +22,7 @@ vi.mock('@/components/hours/HourEntryFormProvider', () => ({
   useHourEntryForm: () => ({ open: openHourEntryForm }),
 }))
 
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'École test' }))
 vi.mock('@/hooks/useMyEvents', () => ({
   useMyEvents: () => ({
     data: myEventsState.data,

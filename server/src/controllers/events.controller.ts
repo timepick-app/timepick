@@ -125,12 +125,12 @@ export const updateEvent = async (req: Request, res: Response): Promise<void> =>
  */
 export const deleteEvent = async (req: Request, res: Response): Promise<void> => {
   try {
-    const deleted = await eventService.deleteEvent(req.params.id)
-    if (!deleted) {
+    const notice = await eventService.deleteEvent(req.params.id)
+    if (!notice) {
       res.status(404).json({ error: 'Événement non trouvé', code: ERROR_CODES.EVENT_NOT_FOUND })
       return
     }
-    res.status(204).send()
+    res.json({ data: notice })
   } catch (error) {
     console.error('Error deleting event:', error)
     captureServerError(res.req, error)

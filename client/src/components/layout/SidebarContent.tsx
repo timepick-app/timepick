@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useNavigationBlocker } from '@/contexts/NavigationBlockerContext'
+import { useBrandName } from '@/hooks/useBrandName'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -98,7 +99,7 @@ interface SidebarContentProps {
   /** Items de navigation (défaut = nav admin actuelle, D2). Accepte les
    *  sections membre `NavSection` en plus des `NavItem` (D2). */
   items?: NavEntry[]
-  /** En-tête sidebar (défaut = logo TimePick + sous-titre « Administration »). */
+  /** En-tête sidebar (défaut = nom de l'organisation + sous-titre « Administration »). */
   header?: ReactNode
   /** Pied sidebar (défaut = NavUser + version). */
   footer?: ReactNode
@@ -112,6 +113,7 @@ interface SidebarContentProps {
 export function SidebarContent({ onNavigate, items = adminItems, header, footer, profilePath, shell }: SidebarContentProps) {
   const location = useLocation()
   const navigate = useNavigate()
+  const brandName = useBrandName()
   const {
     isBlocked,
     showConfirmDialog,
@@ -200,7 +202,7 @@ export function SidebarContent({ onNavigate, items = adminItems, header, footer,
       {/* En-tête (logo) */}
       {header ?? (
         <div className="p-6 border-b">
-          <h1 className="text-xl font-bold">TimePick</h1>
+          <h1 className="line-clamp-3 break-words text-xl font-bold">{brandName}</h1>
           <p className="text-sm text-muted-foreground">Administration</p>
         </div>
       )}

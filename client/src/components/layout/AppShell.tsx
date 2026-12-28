@@ -4,6 +4,7 @@ import { Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Typography } from '@/components/ui/typography'
+import { useBrandName } from '@/hooks/useBrandName'
 import { SidebarContent } from './SidebarContent'
 import type { NavEntry } from './SidebarContent'
 
@@ -52,6 +53,7 @@ export interface AppShellProps {
  */
 export function AppShell({ items, header, footer, pageTitle, pageTitleAside, pageActions, contentTop, children, onMobileNavigate, profilePath, shell }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const brandName = useBrandName()
 
   const handleMobileNavigate = () => {
     setMobileMenuOpen(false)
@@ -80,7 +82,7 @@ export function AppShell({ items, header, footer, pageTitle, pageTitleAside, pag
             />
           </SheetContent>
         </Sheet>
-        <span className="font-semibold text-lg">TimePick</span>
+        <span className="min-w-0 truncate font-semibold text-lg">{brandName}</span>
       </header>
 
       <div className="lg:grid lg:grid-cols-[240px_1fr]">

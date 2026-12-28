@@ -72,7 +72,7 @@ describe('useReservations Hook', () => {
       })
       // Un seul toast pour une réservation.
       expect(mockToast.success).toHaveBeenCalledTimes(1)
-      expect(mockToast.success).toHaveBeenCalledWith('✓ Réservation confirmée')
+      expect(mockToast.success).toHaveBeenCalledWith('Réservation confirmée')
       expect(mockToast.info).not.toHaveBeenCalled()
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['slots'] })
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['public-slots'] })

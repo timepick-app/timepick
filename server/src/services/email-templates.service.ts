@@ -147,6 +147,9 @@ const SYSTEM_TEMPLATE_SKELETONS: Record<SystemTemplateKey, SystemTemplateSkeleto
     <mj-text padding-bottom="8px">`,
     afterIntroBeforeSig: `</mj-text>
     <!-- INTRO:END -->
+    <mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
+    <mj-text padding-bottom="8px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
     <mj-button href="{{calendar_url}}" font-weight="bold" padding="20px 0">Gérer ma réservation</mj-button>
     <mj-text align="center" padding-top="0" padding-bottom="16px"><a href="{{member_space_url}}" style="display:inline-block;padding:6px 0;color:#333333;text-decoration:underline">Mon espace</a></mj-text>
     <!-- SIG:START -->

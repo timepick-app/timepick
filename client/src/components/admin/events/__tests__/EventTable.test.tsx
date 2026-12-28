@@ -211,7 +211,7 @@ describe('EventTable', () => {
     renderTable()
 
     const headerRow = screen.getAllByRole('row')[0]
-    ;['Événement', 'Statut', 'Modèle', 'Créneaux', 'Taux', 'Période'].forEach((label) => {
+    ;['Événement', 'Statut', 'Modèle', 'Créneaux réservés', 'Taux', 'Période'].forEach((label) => {
       expect(within(headerRow).getByText(label)).toBeInTheDocument()
     })
   })
@@ -227,22 +227,22 @@ describe('EventTable', () => {
 
   // ── 4. Badge Modèle ─────────────────────────────────────────────────────────
 
-  it('badge Modèle : variant info et aria-label "Template personnalisé" quand hasCustomInvitation=true', () => {
+  it('badge Modèle : variant info et aria-label "Modèle personnalisé" quand hasCustomInvitation=true', () => {
     renderTable({ data: [mockEvents[0]] }) // event-1: hasCustomInvitation=true
 
     const badge = screen.getByTestId('event-template-badge')
     expect(badge).toHaveTextContent('Personnalisé')
     expect(badge.className).toContain('badge-info')
-    expect(badge).toHaveAttribute('aria-label', 'Template personnalisé')
+    expect(badge).toHaveAttribute('aria-label', 'Modèle personnalisé')
   })
 
-  it('badge Modèle : variant default et aria-label "Template par défaut" quand hasCustomInvitation=false', () => {
+  it('badge Modèle : variant default et aria-label "Modèle par défaut" quand hasCustomInvitation=false', () => {
     renderTable({ data: [mockEvents[1]] }) // event-2: hasCustomInvitation=false
 
     const badge = screen.getByTestId('event-template-badge')
     expect(badge).toHaveTextContent('Défaut')
     expect(badge.className).toContain('badge-default')
-    expect(badge).toHaveAttribute('aria-label', 'Template par défaut')
+    expect(badge).toHaveAttribute('aria-label', 'Modèle par défaut')
   })
 
   // ── 5. Variants Taux ────────────────────────────────────────────────────────

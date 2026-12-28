@@ -34,6 +34,7 @@ import {
   ShellResolverError,
   TemplateBodyMissingError,
 } from '../services/shell-resolver.service'
+import { getOrganizationName } from '../services/organization.service'
 import { captureServerError } from '../utils/captureServerError'
 
 export const getEditorContextHandler = async (
@@ -48,7 +49,7 @@ export const getEditorContextHandler = async (
       await eventService.getEventById(query.ownerId)
     }
 
-    const brand = await getEmailBrandSettingsCached()
+    const [brand, organizationName] = await Promise.all([getEmailBrandSettingsCached(), getOrganizationName()])
 
     const isEvent = query.ownerKind === 'event'
     const [resolved, parent] = await Promise.all([
@@ -56,9 +57,10 @@ export const getEditorContextHandler = async (
         templateKey: query.templateKey,
         eventId: isEvent ? query.ownerId : undefined,
         brand: { logoUrl: brand.logoUrl },
+        organizationName,
       }),
       isEvent
-        ? resolveShellParts({ templateKey: query.templateKey, brand: { logoUrl: brand.logoUrl } })
+        ? resolveShellParts({ templateKey: query.templateKey, brand: { logoUrl: brand.logoUrl }, organizationName })
         : null,
     ])
 

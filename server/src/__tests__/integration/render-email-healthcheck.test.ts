@@ -139,6 +139,10 @@ async function restoreEmailTemplates(): Promise<void> {
     '052_member_space_link.sql',
     // Idempotente : libellés par destination et lien « Mon espace » stylé.
     '053_email_link_labels.sql',
+    // Idempotente : bienvenue et invitation clarifiées.
+    '059_clarify_welcome_and_invitation.sql',
+    // Idempotente : confirmation et annulation de réservation.
+    '060_booking_emails_wording.sql',
   ]) {
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8')
     await query(sql)

@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useUsers } from '../../hooks/useUsers'
+import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Typography } from '../ui/typography'
@@ -124,9 +125,9 @@ export function UserMultiSelect({ selectedUserIds, onSelectionChange, disabled }
                     {user.email}
                   </div>
                 </label>
-                <span className="ml-2 text-xs px-2 py-1 bg-gray-100 rounded text-gray-600">
-                  {user.role}
-                </span>
+                <Badge size="sm" variant={user.role === 'admin' ? 'default' : 'success'} className="ml-2">
+                  {user.role === 'admin' ? 'Admin' : 'Membre'}
+                </Badge>
               </li>
             ))}
           </ul>

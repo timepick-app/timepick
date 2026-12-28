@@ -14,6 +14,21 @@ interface SlotListProps {
   eventId: string
 }
 
+/** Au-delà, la liste donne le nombre restant ; le détail du créneau montre tout le monde. */
+const MAX_VISIBLE_NAMES = 8
+
+/** « Zoé Martin, Bruno Petit et 3 autres », ou `null` si les noms ne sont pas chargés. */
+function bookedNames(slot: Slot): string | null {
+  const roster = slot.roster ?? []
+  if (roster.length === 0) return null
+  const names = roster
+    .slice(0, MAX_VISIBLE_NAMES)
+    .map((entry) => `${entry.name?.trim() || 'Sans nom renseigné'}${entry.isAbsent ? ' (absent)' : ''}`)
+    .join(', ')
+  const hidden = Math.max(roster.length, slot.currentBookings ?? 0) - Math.min(roster.length, MAX_VISIBLE_NAMES)
+  return hidden > 0 ? `${names} et ${hidden} autre${hidden > 1 ? 's' : ''}` : names
+}
+
 /**
  * SlotList — wrapper admin autour de `SlotAgendaList` (vue « agenda » partagée,
  * Direction A-E2). Conserve `useAdminSlots`, les dialogs Modifier/Supprimer et
@@ -21,7 +36,7 @@ interface SlotListProps {
  * « N places », atténuation passé, tri/groupement chronologique) est délégué au
  * composant partagé ; l'admin n'apporte que ses actions (`renderAction` :
  * Modifier + Supprimer, lecture seule si annulé) et son bloc d'info
- * (`renderExtra` : motif d'annulation / « Y réservation(s) »).
+ * (`renderExtra` : motif d'annulation / réservations et noms des inscrits).
  */
 export function SlotList({ eventId }: SlotListProps) {
   const { slots, isLoading, deleteSlotAsync, isDeleting } = useAdminSlots(eventId)
@@ -144,11 +159,20 @@ export function SlotList({ eventId }: SlotListProps) {
       )
     }
 
-    if ((slot.currentBookings ?? 0) > 0) {
+    const bookings = slot.currentBookings ?? 0
+    if (bookings > 0) {
+      const names = bookedNames(slot)
       return (
-        <Typography variant="body-sm" color="muted">
-          {slot.currentBookings ?? 0} réservation{(slot.currentBookings ?? 0) > 1 ? 's' : ''}
-        </Typography>
+        <div className="space-y-0.5">
+          <Typography variant="body-sm" color="muted">
+            {bookings} réservation{bookings > 1 ? 's' : ''}
+          </Typography>
+          {names && (
+            <Typography variant="body-sm" className="break-words">
+              {names}
+            </Typography>
+          )}
+        </div>
       )
     }
 

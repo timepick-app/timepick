@@ -4,6 +4,8 @@ import { CalendarClock, Clock } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { isSessionPastHalf } from '@/hooks/useSessionTimeout'
 import { useMyEvents } from '@/hooks/useMyEvents'
+import { useBrandName } from '@/hooks/useBrandName'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { getStaticTitle, isMemberEventRoute } from '@/config/pageTitle'
 import { EventSkeleton } from '@/components/EventSkeleton'
 import type { MemberEvent } from '@/types/member'
@@ -78,12 +80,16 @@ function buildMemberItems(events: MemberEvent[]): NavEntry[] {
   return items
 }
 
-/** Action principale des en-têtes de Mon agenda et de Mes heures (D5, dernier enfant, R2). */
-function DeclareHoursButton() {
+/**
+ * Dernière action des en-têtes de Mon agenda et de Mes heures (D5, R2). Principale
+ * sur Mes heures ; secondaire (`outline`) sur Mon agenda, où l'on vient d'abord
+ * voir ses créneaux.
+ */
+function DeclareHoursButton({ variant }: { variant?: 'outline' }) {
   const { open } = useHourEntryForm()
   // Repère du focus après la suppression d'une heure dont la ligne disparaît (HourEntryFormProvider).
   return (
-    <Button data-hour-entry-declare onClick={() => open()}>
+    <Button data-hour-entry-declare variant={variant} onClick={() => open()}>
       Déclarer des heures
     </Button>
   )
@@ -130,12 +136,15 @@ export function MemberLayout() {
   // provider : pas de refetch par nav (staleTime 5 min). `events ?? []` gère le
   // pending gracieusement (sidebar = « Mon agenda » seul puis se peuple, D7/PIège #8).
   const { data: events } = useMyEvents()
+  const brandName = useBrandName()
+  // Page d'événement : elle pose le nom de l'événement, à ne pas écraser.
+  useDocumentTitle({ skipAuto: isMemberEventRoute(pathname) })
 
   // En-tête de la sidebar membre — hoisté pour réutilisation par la branche
   // isLoading (skeleton) et le rendu authentifié.
   const header = (
     <div className="p-6 border-b">
-      <h1 className="text-xl font-bold">TimePick</h1>
+      <h1 className="line-clamp-3 break-words text-xl font-bold">{brandName}</h1>
       <p className="text-sm text-muted-foreground">Espace membre</p>
     </div>
   )
@@ -173,7 +182,7 @@ export function MemberLayout() {
         // sélecteur d'exercice (choix dans l'URL), en dernier enfant (R2).
         pageActions={
           pathname === '/me' ? (
-            <DeclareHoursButton />
+            <DeclareHoursButton variant="outline" />
           ) : pathname === '/me/heures' ? (
             <>
               <MemberExerciseSelect id="hours-exercise" className="sm:w-[320px]" />

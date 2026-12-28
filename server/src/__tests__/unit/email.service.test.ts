@@ -233,7 +233,7 @@ describe('sendUnregistrationEmail', () => {
     )
   })
 
-  it('uses subject "Désinscription confirmée - ${eventName}"', async () => {
+  it('uses subject "Réservation annulée - ${eventName}"', async () => {
     await sendUnregistrationEmail({
       userEmail: 'u@b.com',
       userFirstName: 'Test',
@@ -245,7 +245,7 @@ describe('sendUnregistrationEmail', () => {
 
     expect(mockSendMail).toHaveBeenCalledWith(
       expect.objectContaining({
-        subject: 'Désinscription confirmée - Gala',
+        subject: 'Réservation annulée - Gala',
         text: 'rendered text',
         html: '<html>rendered</html>',
       })
@@ -581,7 +581,7 @@ describe('wired functions — renderEmail contracts', () => {
     }
   })
 
-  it('sendAdminMagicLinkEmail uses subject "Connexion à l\'administration TimePick"', async () => {
+  it('sendAdminMagicLinkEmail uses the admin subject', async () => {
     await sendAdminMagicLinkEmail('a@b.com', 'http://link', 1440, undefined, true)
     expect(mockSendMail).toHaveBeenCalledWith(
       expect.objectContaining({ subject: expect.stringContaining('administration') })
@@ -635,10 +635,10 @@ describe('wired functions — renderEmail contracts', () => {
     expect(call.variables.magic_link).not.toContain('ctx=admin')
   })
 
-  it('sendUserMagicLinkEmail uses subject "Connexion à TimePick"', async () => {
+  it('sendUserMagicLinkEmail uses subject "Votre lien de connexion"', async () => {
     await sendUserMagicLinkEmail('u@b.com', 'http://link')
     expect(mockSendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ subject: 'Connexion à TimePick' })
+      expect.objectContaining({ subject: 'Votre lien de connexion' })
     )
   })
 
@@ -827,7 +827,7 @@ describe('sendTemplateTestEmail', () => {
     expect(mockSendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'dest@example.com',
-        subject: '[Test TimePick] Connexion à TimePick',
+        subject: '[Test TimePick] Votre lien de connexion',
         html: '<html>rendu</html>',
         text: 'rendu texte',
       }),
@@ -887,7 +887,7 @@ describe('sendTemplateTestEmail', () => {
   it('magic_link_login admin : sujet admin + lien ctx=admin', async () => {
     await sendTemplateTestEmail({ templateKey: 'magic_link_login', to: 'dest@example.com', isAdmin: true })
     expect(mockSendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ subject: "[Test TimePick] Connexion à l'administration TimePick" }),
+      expect.objectContaining({ subject: "[Test TimePick] Votre lien de connexion à l'administration" }),
     )
     expect(mockRenderEmail).toHaveBeenCalledWith(
       expect.objectContaining({ variables: expect.objectContaining({ is_admin: 'true', magic_link: expect.stringContaining('ctx=admin') }) }),

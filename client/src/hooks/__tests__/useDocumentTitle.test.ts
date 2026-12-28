@@ -14,6 +14,9 @@ vi.mock('react-router-dom', () => ({
   useLocation: () => mockLocation,
 }));
 
+const brand = vi.hoisted(() => ({ name: 'TimePick' }));
+vi.mock('../useBrandName', () => ({ useBrandName: () => brand.name }));
+
 describe('useDocumentTitle Hook', () => {
   const originalTitle = document.title;
 
@@ -21,6 +24,7 @@ describe('useDocumentTitle Hook', () => {
     // Reset document.title before each test
     document.title = '';
     mockLocation.pathname = '/';
+    brand.name = 'TimePick';
   });
 
   afterEach(() => {
@@ -76,6 +80,30 @@ describe('useDocumentTitle Hook', () => {
   });
 
   describe('Dynamic title changes', () => {
+    it("suit le nom de l'organisation dès qu'il change", () => {
+      const { rerender } = renderHook(() => useDocumentTitle({ title: 'Connexion' }));
+
+      brand.name = 'Chorale du Marais';
+      rerender();
+
+      expect(document.title).toBe('Connexion - Chorale du Marais');
+    });
+
+    it('repose son titre quand un autre composant a changé celui du document entre-temps', () => {
+      mockLocation.pathname = '/me';
+      const { rerender } = renderHook(
+        ({ skipAuto }) => useDocumentTitle({ skipAuto }),
+        { initialProps: { skipAuto: false } }
+      );
+
+      mockLocation.pathname = '/me/events/abc';
+      rerender({ skipAuto: true });
+      document.title = 'Kermesse - TimePick';
+      mockLocation.pathname = '/me';
+      rerender({ skipAuto: false });
+
+      expect(document.title).toBe('Mon agenda - TimePick');
+    });
     it('updates document.title when title option changes reactively', () => {
       const { rerender } = renderHook(
         ({ title }) => useDocumentTitle({ title }),

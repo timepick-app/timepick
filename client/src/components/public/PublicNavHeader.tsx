@@ -1,10 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { usePublicOrganization } from '@/hooks/usePublicOrganization'
+import { useBrandName } from '@/hooks/useBrandName'
 import { PublicUserMenu } from './PublicUserMenu'
-
-/** Repli de marque quand l'organisation n'a pas (encore) de nom configuré. */
-const FALLBACK_BRAND_NAME = 'TimePick'
 
 /**
  * Props pour PublicNavHeader
@@ -33,8 +30,7 @@ export interface PublicNavHeaderProps {
  * @see docs/2026-07-26-note-page-racine-identite-organisation.md §4.3
  */
 export function PublicNavHeader({ eventName, periodFormatted, loginHref = '/login' }: PublicNavHeaderProps) {
-  const { data: organization } = usePublicOrganization()
-  const brandName = organization?.name.trim() || FALLBACK_BRAND_NAME
+  const brandName = useBrandName()
 
   const isAuthenticated = () => {
     const token = localStorage.getItem('auth_token')
