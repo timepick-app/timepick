@@ -16,7 +16,9 @@ import { DataTableBulkActions } from '@/components/ui/data-table'
 import { HoursImpactWarning } from '@/components/admin/HoursImpactWarning'
 import { useHoursImpact } from '@/hooks/useHours'
 import { useBulkDeleteUsers } from '@/hooks/useUsers'
+import { counted } from '@/lib/counted'
 import type { User } from '@/types/user'
+import { BulkGroupDialog } from './BulkGroupDialog'
 
 interface UsersBulkActionsProps {
   table: Table<User>
@@ -59,7 +61,8 @@ export function UsersBulkActions({ table, currentUserId }: UsersBulkActionsProps
 
   return (
     <>
-      <DataTableBulkActions table={table} entityName="membre(s)">
+      <DataTableBulkActions table={table} entityName="membre">
+        <BulkGroupDialog userIds={selectedRows.map((row) => row.original.id)} />
         <Button
           variant="destructive"
           size="sm"
@@ -73,7 +76,7 @@ export function UsersBulkActions({ table, currentUserId }: UsersBulkActionsProps
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer {count} membre(s) ?</AlertDialogTitle>
+            <AlertDialogTitle>Supprimer {counted(count, 'membre')} ?</AlertDialogTitle>
             <AlertDialogDescription>
               Cette action est irréversible : les réservations associées seront
               aussi supprimées. Votre propre compte et le dernier administrateur

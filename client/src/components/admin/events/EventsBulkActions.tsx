@@ -17,6 +17,7 @@ import { HoursImpactWarning } from '@/components/admin/HoursImpactWarning'
 import { useBulkDeleteEvents } from '@/hooks/useEvents'
 import { useHoursImpact } from '@/hooks/useHours'
 import type { EventTableRow } from './eventsColumns'
+import { counted } from '@/lib/counted'
 
 interface EventsBulkActionsProps {
   table: Table<EventTableRow>
@@ -53,7 +54,7 @@ export function EventsBulkActions({ table }: EventsBulkActionsProps) {
 
   return (
     <>
-      <DataTableBulkActions table={table} entityName="événement(s)">
+      <DataTableBulkActions table={table} entityName="événement">
         <Button
           variant="destructive"
           size="sm"
@@ -67,7 +68,7 @@ export function EventsBulkActions({ table }: EventsBulkActionsProps) {
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer {count} événement(s) ?</AlertDialogTitle>
+            <AlertDialogTitle>Supprimer {counted(count, 'événement')} ?</AlertDialogTitle>
             <AlertDialogDescription>
               Cette action est irréversible : les créneaux et réservations associés
               seront aussi supprimés. Les membres inscrits à un créneau à venir seront

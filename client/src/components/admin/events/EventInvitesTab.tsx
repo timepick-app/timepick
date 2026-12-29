@@ -181,7 +181,7 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
             const selected = table.getFilteredSelectedRowModel().rows
             const ids = selected.map((r) => r.original.id)
             return (
-              <DataTableBulkActions table={table} entityName="invité(s)">
+              <DataTableBulkActions table={table} entityName="invité">
                 <Button
                   size="sm"
                   disabled={isMutating || !!sendDisabledReason}

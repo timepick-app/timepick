@@ -44,8 +44,11 @@ export function DataTableToolbar<TData>({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Input
+        type="search"
         size="sm"
         placeholder={searchPlaceholder}
+        aria-label={searchPlaceholder}
+        autoComplete="off"
         value={searchValue}
         onChange={(event) => setSearchValue(event.target.value)}
         className="w-full sm:w-[200px] lg:w-[260px]"

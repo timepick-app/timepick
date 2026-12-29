@@ -26,20 +26,20 @@ interface UsersRowActionsProps {
   /** Ligne de l'administrateur connecté : pas de « Déconnecter partout » (sa « Déconnexion » le fait déjà). */
   isCurrentUser: boolean
   onEdit: (user: User) => void
-  onViewDetails: (userId: string) => void
+  onOpen: (user: User) => void
   onDelete: (user: User) => void
 }
 
 /**
- * Menu d'actions par ligne (•••) du tableau Membres. « Déconnecter partout »
- * (AD-9) ouvre sa confirmation une fois le menu refermé et le focus rendu à son
- * bouton, qui le récupère à la fermeture de la confirmation.
+ * Menu d'actions par ligne (•••) du tableau Membres. La fiche, le formulaire et la
+ * confirmation de « Déconnecter partout » (AD-9) s'ouvrent une fois le menu refermé et
+ * le focus rendu à son bouton, qui le récupère à leur fermeture.
  */
 export function UsersRowActions({
   user,
   isCurrentUser,
   onEdit,
-  onViewDetails,
+  onOpen,
   onDelete,
 }: UsersRowActionsProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -71,13 +71,13 @@ export function UsersRowActions({
             run()
           }}
         >
-          <DropdownMenuItem onClick={() => onEdit(user)}>
+          <DropdownMenuItem onSelect={() => (action.current = () => onOpen(user))}>
+            <Eye className="mr-2 h-4 w-4" />
+            Ouvrir la fiche
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => (action.current = () => onEdit(user))}>
             <Pencil className="mr-2 h-4 w-4" />
             Modifier
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onViewDetails(user.id)}>
-            <Eye className="mr-2 h-4 w-4" />
-            Détails
           </DropdownMenuItem>
           {!isCurrentUser && (
             <DropdownMenuItem onSelect={() => (action.current = () => setConfirmOpen(true))}>

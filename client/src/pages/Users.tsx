@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { UserModal } from '@/components/UserModal'
 import { DeleteConfirmModal } from '@/components/DeleteConfirmModal'
-import { UserDetailsModal } from '@/components/UserDetailsModal'
 import { ExportButton, ImportUsersDialog } from '@/components/admin'
 import { UsersDataTable } from '@/components/admin/users/UsersDataTable'
+import { MemberGroupsDialog } from '@/components/admin/users/MemberGroupsDialog'
 import { useUsers, useDeleteUser } from '@/hooks/useUsers'
+import { useMemberGroups } from '@/hooks/useMemberGroups'
 import { useDebounce } from '@/hooks/useDebounce'
 import { toast } from 'sonner'
 import { useAdminAuth } from '@/hooks/useAdminAuth'
@@ -17,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Typography } from '@/components/ui/typography'
 import { Badge } from '@/components/ui/badge'
 import { UserPlus } from 'lucide-react'
+import { MEMBER_GROUP_NONE } from '@timepick/shared'
 import type { User, ApiCreateUserInput, ApiUpdateUserInput } from '@/types/user'
 
 export default function Users() {
@@ -26,15 +28,21 @@ export default function Users() {
   useDocumentTitle()
 
   // User management state
-  const [showUserModal, setShowUserModal] = useState(false)
-  const [editingUser, setEditingUser] = useState<User | null>(null)
+  const [panel, setPanel] = useState<{ mode: 'create' } | { mode: 'view' | 'edit'; user: User } | null>(null)
   const [deletingUser, setDeletingUser] = useState<User | null>(null)
-  const [viewingUserId, setViewingUserId] = useState<string | null>(null)
 
   // Search and filter state
   const [searchQuery, setSearchQuery] = useState('')
   const debouncedSearchQuery = useDebounce(searchQuery, 300)
   const [roleFilter, setRoleFilter] = useState<'' | 'user' | 'admin'>('')
+  const [groupFilter, setGroupFilter] = useState('')
+  const { data: groupsData, isLoadingError: groupsUnavailable } = useMemberGroups()
+  const groups = groupsData?.groups ?? []
+  // Un groupe supprimé (ou le dernier) ne doit pas continuer à filtrer en silence.
+  const groupId =
+    groups.some((group) => group.id === groupFilter) || (groupFilter === MEMBER_GROUP_NONE && groups.length > 0)
+      ? groupFilter
+      : ''
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
 
@@ -52,6 +60,7 @@ export default function Users() {
     limit: pageSize,
     search: debouncedSearchQuery.trim() || undefined,
     role: roleFilter || undefined,
+    groupId: groupId || undefined,
   })
 
   const { mutate: deleteUser, isPending: isDeletingUser } = useDeleteUser()
@@ -59,9 +68,13 @@ export default function Users() {
   // Reset à la page 1 quand un filtre change. Ajustement pendant le rendu plutôt
   // qu'un setState dans un effet : évite le double rendu. (isAuthChecked conserve le
   // comportement d'origine ; les filtres ne changent pas avant l'auth de toute façon.)
-  const [prevFilters, setPrevFilters] = useState({ search: debouncedSearchQuery, role: roleFilter })
-  if (debouncedSearchQuery !== prevFilters.search || roleFilter !== prevFilters.role) {
-    setPrevFilters({ search: debouncedSearchQuery, role: roleFilter })
+  const [prevFilters, setPrevFilters] = useState({ search: debouncedSearchQuery, role: roleFilter, groupId })
+  if (
+    debouncedSearchQuery !== prevFilters.search ||
+    roleFilter !== prevFilters.role ||
+    groupId !== prevFilters.groupId
+  ) {
+    setPrevFilters({ search: debouncedSearchQuery, role: roleFilter, groupId })
     if (isAuthChecked) {
       setCurrentPage(1)
     }
@@ -78,13 +91,12 @@ export default function Users() {
     toast.success('Membre créé avec succès')
   }
 
-  const handleUpdateUser = async (data: ApiCreateUserInput | ApiUpdateUserInput) => {
-    if (!editingUser) return
-
-    const response = await updateUser(editingUser.id, data as ApiUpdateUserInput)
+  const handleUpdateUser = async (id: string, data: ApiCreateUserInput | ApiUpdateUserInput) => {
+    const response = await updateUser(id, data as ApiUpdateUserInput)
 
     // Check if self-demotion occurred (response contains selfDemoted flag)
     if (response?.selfDemoted) {
+      setPanel(null)
       // Show confirmation toast before logging out
       toast.success('Votre rôle a été modifié. Vous allez être déconnecté...')
       // Small delay to let the toast be seen before logout
@@ -97,7 +109,7 @@ export default function Users() {
       return
     }
 
-    toast.success('Membre modifié avec succès')
+    // Pas de toast : le panneau reste ouvert et la fiche confirme l'enregistrement. Il en couvrirait les boutons.
   }
 
   const handleDeleteUser = async () => {
@@ -118,20 +130,8 @@ export default function Users() {
     }
   }
 
-  const openCreateModal = () => {
-    setEditingUser(null)
-    setShowUserModal(true)
-  }
-
-  const openEditModal = useCallback((user: User) => {
-    setEditingUser(user)
-    setShowUserModal(true)
-  }, [])
-
-  const closeUserModal = () => {
-    setShowUserModal(false)
-    setEditingUser(null)
-  }
+  const openProfile = useCallback((user: User) => setPanel({ mode: 'view', user }), [])
+  const openEdit = useCallback((user: User) => setPanel({ mode: 'edit', user }), [])
 
   const handlePaginationChange = (next: { pageIndex: number; pageSize: number }) => {
     if (next.pageSize !== pageSize) {
@@ -166,16 +166,18 @@ export default function Users() {
             </Typography>
           </div>
           <div className="flex flex-wrap justify-end gap-2 max-sm:[&>button]:flex-1">
+            <MemberGroupsDialog />
             <ImportUsersDialog disabled={usersLoading} />
             <ExportButton
               exportType="users"
               filters={{
                 search: debouncedSearchQuery.trim() || undefined,
                 role: roleFilter || undefined,
+                groupId: groupId || undefined,
               }}
               disabled={usersLoading}
             />
-            <Button onClick={openCreateModal}>
+            <Button onClick={() => setPanel({ mode: 'create' })}>
               <UserPlus />
               Nouveau membre
             </Button>
@@ -194,21 +196,25 @@ export default function Users() {
           onSearchChange={setSearchQuery}
           role={roleFilter}
           onRoleChange={setRoleFilter}
+          groups={groups}
+          groupsUnavailable={groupsUnavailable}
+          groupId={groupId}
+          onGroupChange={setGroupFilter}
           onPaginationChange={handlePaginationChange}
-          onEdit={openEditModal}
-          onViewDetails={setViewingUserId}
+          onEdit={openEdit}
+          onOpen={openProfile}
           onDelete={setDeletingUser}
           currentUserId={currentUser?.id}
         />
 
         {/* Modals */}
-        {showUserModal && (
+        {panel && (
           <UserModal
-            mode={editingUser ? 'edit' : 'create'}
-            user={editingUser || undefined}
+            mode={panel.mode}
+            user={panel.mode === 'create' ? undefined : panel.user}
             currentUser={currentUser}
-            onSave={editingUser ? handleUpdateUser : handleCreateUser}
-            onClose={closeUserModal}
+            onSave={panel.mode === 'create' ? handleCreateUser : (data) => handleUpdateUser(panel.user.id, data)}
+            onClose={() => setPanel(null)}
           />
         )}
         {deletingUser && (
@@ -217,12 +223,6 @@ export default function Users() {
             onConfirm={handleDeleteUser}
             onCancel={() => setDeletingUser(null)}
             isLoading={isDeletingUser}
-          />
-        )}
-        {viewingUserId && (
-          <UserDetailsModal
-            userId={viewingUserId}
-            onClose={() => setViewingUserId(null)}
           />
         )}
       </div>

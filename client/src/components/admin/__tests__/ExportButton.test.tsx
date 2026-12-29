@@ -20,7 +20,7 @@ describe('ExportButton', () => {
   const mockApiSuccess = () => {
     ;(api.get as unknown as Mock).mockResolvedValue({
       data: new Blob(['csv content'], { type: 'text/csv' }),
-      headers: { 'content-disposition': 'attachment; filename="2026-01-21-utilisateurs.csv"' }
+      headers: { 'content-disposition': 'attachment; filename="2026-01-21-membres.csv"' }
     })
   }
 
@@ -102,7 +102,7 @@ describe('ExportButton', () => {
       fireEvent.click(screen.getByText(/Export CSV/))
 
       await waitFor(() => {
-        expect(toast.success).toHaveBeenCalledWith('Export réussi : 2026-01-21-utilisateurs.csv')
+        expect(toast.success).toHaveBeenCalledWith('Export réussi : 2026-01-21-membres.csv')
       })
     })
 
@@ -152,7 +152,7 @@ describe('ExportButton', () => {
 
       await waitFor(() => {
         expect(toast.success).toHaveBeenCalledWith(
-          expect.stringMatching(/^Export réussi : \d{4}-\d{2}-\d{2}-utilisateurs\.csv$/)
+          expect.stringMatching(/^Export réussi : \d{4}-\d{2}-\d{2}-membres\.csv$/)
         )
       })
     })

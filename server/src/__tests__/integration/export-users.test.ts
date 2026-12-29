@@ -2,6 +2,7 @@ import request from 'supertest'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import { generateTestToken } from '../helpers/auth'
+import { importUsersCsv } from '../../services/user-import.service'
 
 describe('GET /api/admin/users/export', () => {
   let adminToken: string
@@ -53,8 +54,8 @@ describe('GET /api/admin/users/export', () => {
 
     const contentDisposition = res.headers['content-disposition']
     expect(contentDisposition).toBeDefined()
-    // Vérifier le format: YYYY-MM-DD-utilisateurs.csv
-    expect(contentDisposition).toMatch(/\d{4}-\d{2}-\d{2}-utilisateurs\.csv/)
+    // Vérifier le format: YYYY-MM-DD-membres.csv
+    expect(contentDisposition).toMatch(/\d{4}-\d{2}-\d{2}-membres\.csv/)
   })
 
   it('respecte le filtre de rôle (admin)', async () => {
@@ -170,7 +171,7 @@ describe('GET /api/admin/users/export', () => {
     const lines = textWithoutBOM.split('\n')
 
     // En-tête exact, jamais asservi auparavant (décision 5 : 2 colonnes séparées)
-    expect(lines[0]).toBe('email;first_name;last_name;phone;role;profession;informations')
+    expect(lines[0]).toBe('email;prénom;nom;téléphone;rôle;profession;informations;groupes')
 
     // Valeurs distinctes : détecte un swap Prénom↔Nom (Prénom=index 1, Nom=index 2)
     const userLine = lines.find(l => l.includes('export-split-name@example.com'))
@@ -232,6 +233,48 @@ describe('GET /api/admin/users/export', () => {
     expect(res.status).toBe(200)
     expect(res.text).toContain('User Marie')
     expect(res.text).not.toContain('Admin Marie')
+  })
+
+  it('neutralise les formules sans altérer l’aller-retour export puis import', async () => {
+    const email = 'export-user-formule@example.com'
+    const values = {
+      first_name: '=1+1',
+      last_name: "'-déjà protégé",
+      phone: '+33 6 12 34 56 78',
+      profession: '@SUM(A1)',
+      informations: '=HYPERLINK("http://exemple.test";"Voir")',
+    }
+    await query(
+      'INSERT INTO users (email, first_name, last_name, phone, profession, informations) VALUES ($1, $2, $3, $4, $5, $6)',
+      [email, ...Object.values(values)],
+    )
+    await query("INSERT INTO member_groups (name) VALUES ('-3 ans \"petits\"')")
+    try {
+      await query(
+        `INSERT INTO member_group_users (group_id, user_id)
+         SELECT g.id, u.id FROM member_groups g, users u WHERE g.name = '-3 ans "petits"' AND u.email = $1`,
+        [email],
+      )
+      const res = await request(testServer())
+        .get('/api/admin/users/export?search=export-user-formule')
+        .set('Authorization', `Bearer ${adminToken}`)
+      const line = res.text.split('\n')[1]
+      expect(line).toBe(
+        `${email};'=1+1;''-déjà protégé;+33 6 12 34 56 78;user;'@SUM(A1);` +
+          `"'=HYPERLINK(""http://exemple.test"";""Voir"")";"'-3 ans ""petits"""`,
+      )
+
+      const result = await importUsersCsv(res.text, { dryRun: false, sendInvitation: false, currentUserId: undefined })
+      expect(result.summary).toMatchObject({ updated: 0, unchanged: 1, errors: 0, newGroups: [] })
+      expect(result.rows[0].removedGroups).toBeUndefined()
+      const { rows } = await query(
+        'SELECT first_name, last_name, phone, profession, informations FROM users WHERE email = $1',
+        [email],
+      )
+      expect(rows[0]).toEqual(values)
+    } finally {
+      await query("DELETE FROM member_groups WHERE name LIKE '%-3 ans%'")
+    }
   })
 
   it('retourne 401 sans authentification', async () => {

@@ -27,7 +27,7 @@ export const radioGroupMeta: ComponentMeta = {
     {
       title: 'Utiliser des `<input type="radio">` natifs au lieu de `<RadioGroup>` + `<RadioGroupItem>`',
       description:
-        'Les `<input type="radio">` natifs imposent une gestion manuelle de l\'attribut `name` partagé, rendent une UI OS-dépendante, n\'exposent pas le focus ring TimePick ni l\'indicateur `fill-primary`, et n\'offrent pas la navigation clavier Radix. Toujours importer `RadioGroup`/`RadioGroupItem` depuis `@/components/ui/radio-group` (cf. `UserModal`).',
+        'Les `<input type="radio">` natifs imposent une gestion manuelle de l\'attribut `name` partagé, rendent une UI OS-dépendante, n\'exposent pas le focus ring TimePick ni l\'indicateur `fill-primary`, et n\'offrent pas la navigation clavier Radix. Toujours importer `RadioGroup`/`RadioGroupItem` depuis `@/components/ui/radio-group` (cf. `UserForm`).',
     },
     {
       title: 'Surcharger la bordure en `border-primary` à la sélection',

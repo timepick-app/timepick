@@ -126,7 +126,12 @@ export function DataTableContent<TData>({
               onClick={
                 onRowClick
                   ? (event) => {
-                      if (!fromControl(event.target)) onRowClick(row.original)
+                      // React fait remonter ici les clics d'un menu ou d'une fenêtre ouverts
+                      // depuis la ligne, rendus ailleurs dans la page. Une sélection de
+                      // texte (copier un email) n'est pas non plus une ouverture.
+                      if (!event.currentTarget.contains(event.target as Node) || fromControl(event.target)) return
+                      if (window.getSelection()?.type === "Range") return
+                      onRowClick(row.original)
                     }
                   : undefined
               }

@@ -27,7 +27,7 @@ export const checkboxMeta: ComponentMeta = {
     {
       title: 'Utiliser un `<input type="checkbox">` natif au lieu de `<Checkbox>`',
       description:
-        'Le `<input type="checkbox">` natif rend une UI OS-dépendante (taille, couleur de coche non maîtrisées), n\'expose pas le focus ring TimePick ni le `rounded-lg`/`bg-primary` du design system, et se pilote via `checked`/`onChange(e.target.checked)` au lieu de l\'API Radix `onCheckedChange`. Toujours importer `<Checkbox>` depuis `@/components/ui/checkbox` (cf. `UserModal`, `UserInvitationStatusList`, `UserMultiSelect`).',
+        'Le `<input type="checkbox">` natif rend une UI OS-dépendante (taille, couleur de coche non maîtrisées), n\'expose pas le focus ring TimePick ni le `rounded-lg`/`bg-primary` du design system, et se pilote via `checked`/`onChange(e.target.checked)` au lieu de l\'API Radix `onCheckedChange`. Toujours importer `<Checkbox>` depuis `@/components/ui/checkbox` (cf. `UserForm`, `UserInvitationStatusList`, `UserMultiSelect`).',
     },
     {
       title: 'Détourner un `<Checkbox>` pour une bascule on/off de réglage',

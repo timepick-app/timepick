@@ -25,6 +25,7 @@ type ExportButtonProps = {
       filters?: {
         search?: string
         role?: 'user' | 'admin'
+        groupId?: string
       }
     }
   | {
@@ -155,7 +156,8 @@ export function ExportButton(props: ExportButtonProps) {
       const params: Record<string, string> = {}
       if (props.filters?.search) params.search = props.filters.search
       if (props.filters?.role) params.role = props.filters.role
-      void handleExport({ url: '/admin/users/export', params, fallbackName: 'utilisateurs' })
+      if (props.filters?.groupId) params.groupId = props.filters.groupId
+      void handleExport({ url: '/admin/users/export', params, fallbackName: 'membres' })
     } else if (props.eventId) {
       void handleExport({
         url: `/admin/events/${props.eventId}/export/reservations`,

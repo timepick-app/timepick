@@ -92,6 +92,8 @@ export const ERROR_CODES = {
   EXERCISE_NOT_FOUND: 'EXERCISE_NOT_FOUND',
   /** Type d'heures supprimé entre-temps ou identifiant inconnu (remplaçant compris). */
   HOUR_TYPE_NOT_FOUND: 'HOUR_TYPE_NOT_FOUND',
+  /** Groupe de membres supprimé entre-temps ou identifiant inconnu. */
+  MEMBER_GROUP_NOT_FOUND: 'MEMBER_GROUP_NOT_FOUND',
   /**
    * Heure déclarée supprimée entre-temps, inconnue, d'un autre membre ou
    * d'identifiant mal formé (jamais distingués : on ne révèle pas la ligne d'un autre).
@@ -170,6 +172,8 @@ export const ERROR_CODES = {
   HOUR_TYPE_DEFAULT_NEEDS_REPLACEMENT: 'HOUR_TYPE_DEFAULT_NEEDS_REPLACEMENT',
   /** Suppression du dernier type d'heures : il en faut au moins un. */
   HOUR_TYPE_LAST: 'HOUR_TYPE_LAST',
+  /** Nom de groupe de membres déjà pris (casse et espaces de bord ignorés). */
+  MEMBER_GROUP_NAME_TAKEN: 'MEMBER_GROUP_NAME_TAKEN',
   /**
    * Réponse à un texte d'accord qui a changé depuis son affichage : rien n'est
    * enregistré, on n'accepte pas un texte qui n'a pas été lu.

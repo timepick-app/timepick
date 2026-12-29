@@ -166,6 +166,16 @@ describe('Export Réservations CSV', () => {
       await query('DELETE FROM events WHERE id = $1', [event.id])
     })
 
+    it('neutralise une formule dans le prénom d’un inscrit', async () => {
+      const slot = await createTestSlot(testEventId, 48, 5)
+      const user = await createTestUser({ firstName: '=1+1' })
+      await query('INSERT INTO bookings (slot_id, user_id) VALUES ($1, $2)', [slot.id, user.id])
+      const res = await request(testServer())
+        .get(`/api/admin/events/${testEventId}/export/reservations`)
+        .set('Authorization', `Bearer ${adminToken}`)
+      expect(res.text.split('\n')[1]).toMatch(/^'=1\+1;/)
+    })
+
     it('inclut les données de réservations quand il y en a', async () => {
       // Créer un créneau et une réservation
       const slot = await createTestSlot(testEventId, 24, 5) // 24h dans le futur
@@ -221,7 +231,7 @@ describe('Export Réservations CSV', () => {
         const users = await request(testServer())
           .get('/api/admin/users/export')
           .set('Authorization', `Bearer ${token}`)
-        expect(users.headers['content-disposition']).toMatch(/2026-06-12-utilisateurs\.csv/)
+        expect(users.headers['content-disposition']).toMatch(/2026-06-12-membres\.csv/)
       } finally {
         jest.useRealTimers()
       }

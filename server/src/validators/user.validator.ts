@@ -1,6 +1,11 @@
 import { z } from 'zod'
 export { formatZodError } from './zod-utils'
 
+/** Groupes du membre : absent = inchangés, liste vide = aucun groupe. */
+const groupIdsSchema = z
+  .array(z.uuid({ error: 'Un groupe sélectionné est invalide' }), { error: 'Les groupes doivent être une liste' })
+  .optional()
+
 export const createUserSchema = z.object({
   email: z
     .string({ error: (issue) => issue.input === undefined ? "L'email est requis" : undefined })
@@ -34,7 +39,8 @@ export const createUserSchema = z.object({
     .enum(['user', 'admin'], {
       error: () => 'Le rôle doit être "user" ou "admin"'
     })
-    .default('user')
+    .default('user'),
+  group_ids: groupIdsSchema
 })
 
 export const updateUserSchema = z.object({
@@ -67,15 +73,16 @@ export const updateUserSchema = z.object({
     .enum(['user', 'admin'], {
       error: () => 'Le rôle doit être "user" ou "admin"'
     })
-    .optional()
+    .optional(),
+  group_ids: groupIdsSchema
 })
 
-// Dérive d'updateUserSchema en retirant 'role' (protection mass-assignment).
+// Dérive d'updateUserSchema en retirant 'role' et 'group_ids' (protection mass-assignment).
 // 'email' est déjà absent d'updateUserSchema (jamais modifiable par qui que ce
 // soit hors flux admin dédié). Utilisé par `PATCH /api/me/profile` : un membre
 // ne peut modifier QUE first_name, last_name, phone, profession, informations.
 // Les clés non déclarées (role, email, id…) sont stripées par Zod `.omit` +
 // l'absence dans le schéma objet → ignorées silencieusement côté parse.
-export const patchMeProfileSchema = updateUserSchema.omit({ role: true })
+export const patchMeProfileSchema = updateUserSchema.omit({ role: true, group_ids: true })
 
 

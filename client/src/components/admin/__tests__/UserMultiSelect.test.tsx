@@ -37,7 +37,6 @@ const mockUsers: User[] = [
 describe('UserMultiSelect', () => {
   const mockOnSelectionChange = vi.fn()
   const defaultProps = {
-    eventId: 'test-event-1',
     selectedUserIds: [],
     onSelectionChange: mockOnSelectionChange
   }
@@ -64,6 +63,19 @@ describe('UserMultiSelect', () => {
     expect(screen.getByText('alice@test.com')).toBeInTheDocument()
     expect(screen.getByText('Bob Martin')).toBeInTheDocument()
     expect(screen.getByText('Charlie Durand')).toBeInTheDocument()
+  })
+
+  it('liste non chargée : dit l’erreur et propose de réessayer', async () => {
+    const refetch = vi.fn()
+    vi.mocked(useUsers).mockReturnValue({
+      users: [], loading: false, error: 'panne', refetch,
+    } as unknown as ReturnType<typeof useUsers>)
+    render(<UserMultiSelect {...defaultProps} selectedUserIds={['1']} />, { wrapper: createWrapper() })
+
+    expect(screen.getByRole('alert')).toHaveTextContent("La liste des membres n'a pas pu être chargée.")
+    expect(screen.queryByText('Les invités apparaîtront ici')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(refetch).toHaveBeenCalled()
   })
 
   it('permet de sélectionner des utilisateurs', async () => {
@@ -104,11 +116,11 @@ describe('UserMultiSelect', () => {
     }
   })
 
-  it('bouton "Sélectionner tout" sélectionne tous les utilisateurs visibles', () => {
+  it('« Sélectionner les N affichés » sélectionne tous les utilisateurs visibles', () => {
     const wrapper = createWrapper()
     render(<UserMultiSelect {...defaultProps} />, { wrapper })
 
-    const selectAllButton = screen.getByRole('button', { name: /Sélectionner tout/i })
+    const selectAllButton = screen.getByRole('button', { name: 'Sélectionner les 3 affichés' })
     fireEvent.click(selectAllButton)
 
     expect(mockOnSelectionChange).toHaveBeenCalled()
@@ -119,28 +131,41 @@ describe('UserMultiSelect', () => {
     expect(selectedIds).toContain('3')
   })
 
-  it('bouton "Tout désélectionner" désélectionne tous les utilisateurs visibles', () => {
+  it('« Désélectionner les N affichés » désélectionne tous les utilisateurs visibles', () => {
     const wrapper = createWrapper()
     render(<UserMultiSelect {...defaultProps} selectedUserIds={['1', '2', '3']} />, { wrapper })
 
-    const deselectAllButton = screen.getByRole('button', { name: /Tout désélectionner/i })
+    const deselectAllButton = screen.getByRole('button', { name: 'Désélectionner les 3 affichés' })
     fireEvent.click(deselectAllButton)
 
     expect(mockOnSelectionChange).toHaveBeenCalledWith([])
   })
 
-  it('affiche le badge de progression avec le nombre d\'invités sélectionnés', () => {
+  it('dit combien de personnes sont sélectionnées', () => {
     const wrapper = createWrapper()
-    const { rerender } = render(<UserMultiSelect {...defaultProps} selectedUserIds={[]} />, { wrapper })
+    const { rerender } = render(<UserMultiSelect {...defaultProps} selectedUserIds={['1']} />, { wrapper })
+    const count = screen.getByText('1 personne sélectionnée').parentElement
+    expect(count).toHaveTextContent('1 personne sélectionnée sur 3')
+    rerender(<UserMultiSelect {...defaultProps} selectedUserIds={['1', '2']} />)
+    expect(count).toHaveTextContent('2 personnes sélectionnées sur 3')
+  })
 
-    // Badge affiche "0/3" (0 sélectionnés sur 3 disponibles)
-    expect(screen.getByText('0/3')).toBeInTheDocument()
-
-    rerender(<UserMultiSelect {...defaultProps} selectedUserIds={['1']} />)
-    expect(screen.getByText('1/3')).toBeInTheDocument()
+  it('« Voir la sélection » n’affiche que les cochés ; une personne décochée reste en place', () => {
+    const wrapper = createWrapper()
+    const { rerender } = render(<UserMultiSelect {...defaultProps} />, { wrapper })
+    expect(screen.queryByRole('button', { name: 'Voir la sélection' })).not.toBeInTheDocument()
 
     rerender(<UserMultiSelect {...defaultProps} selectedUserIds={['1', '2']} />)
-    expect(screen.getByText('2/3')).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText(/Rechercher/i), { target: { value: 'Alice' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Voir la sélection' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(screen.queryByText('Charlie Durand')).not.toBeInTheDocument()
+
+    rerender(<UserMultiSelect {...defaultProps} selectedUserIds={['1']} />)
+    expect(screen.getByLabelText(/Bob Martin/)).not.toBeChecked()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revenir à la liste complète' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
   })
 
   it('affiche "Aucun invité trouvé" quand la recherche ne retourne rien', () => {
@@ -177,7 +202,7 @@ describe('UserMultiSelect', () => {
     const searchInput = screen.getByPlaceholderText(/Rechercher/i)
     expect(searchInput).toBeDisabled()
 
-    const selectAllButton = screen.getByRole('button', { name: /Sélectionner tout/i })
+    const selectAllButton = screen.getByRole('button', { name: 'Sélectionner les 3 affichés' })
     expect(selectAllButton).toBeDisabled()
   })
 })
@@ -185,7 +210,6 @@ describe('UserMultiSelect', () => {
 describe('UserMultiSelect - État de chargement', () => {
   const mockOnSelectionChange = vi.fn()
   const defaultProps = {
-    eventId: 'test-event-1',
     selectedUserIds: [],
     onSelectionChange: mockOnSelectionChange
   }

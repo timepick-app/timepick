@@ -7,6 +7,7 @@ import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { invalidateReclassifiedHours } from '@/hooks/useHours'
 
 import type { Event, CreateEventInput, UpdateEventInput } from '@/types/event'
+import { counted } from '@/lib/counted'
 export type { Event, CreateEventInput, UpdateEventInput }
 
 /**
@@ -204,7 +205,11 @@ export const useSetEventUsers = () => {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['events', variables.eventId, 'users'] })
       queryClient.invalidateQueries({ queryKey: ['invitationStatus', variables.eventId] })
-      toast.success(`Utilisateurs mis à jour (${variables.userIds.length} sélectionné${variables.userIds.length > 1 ? 's' : ''})`)
+      toast.success(
+        variables.userIds.length > 0
+          ? counted(variables.userIds.length, 'invité enregistré', 'invités enregistrés')
+          : "L'événement n'a plus aucun invité"
+      )
     },
     onError: (err) => {
       toast.error(
@@ -464,11 +469,11 @@ export const useBulkDeleteEvents = () => {
       queryClient.invalidateQueries({ queryKey: ['stats'] })
 
       const bookingMsg = data.deletedBookings > 0
-        ? ` (${data.deletedBookings} réservation(s) supprimée(s))`
+        ? ` (${counted(data.deletedBookings, 'réservation supprimée', 'réservations supprimées')})`
         : ''
 
       if (data.deleted > 0) {
-        toast.success(`${data.deleted} événement(s) supprimé(s)${bookingMsg}${notifiedSuffix(data.notified)}`)
+        toast.success(`${counted(data.deleted, 'événement supprimé', 'événements supprimés')}${bookingMsg}${notifiedSuffix(data.notified)}`)
         warnUnnotifiedMembers(data)
       } else {
         toast.error('Aucune suppression effectuée')

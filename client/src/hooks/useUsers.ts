@@ -2,7 +2,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../services/api'
 import { toast } from 'sonner'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
-import type { User, ApiCreateUserInput, ApiUpdateUserInput, PaginatedUsersResponse, UsersQueryParams, BulkDeleteUsersResult, BulkDeleteSkipReason } from '../types/user'
+import { MEMBER_GROUPS_KEY } from '@/hooks/useMemberGroups'
+import type { User, UserWithBookings, ApiCreateUserInput, ApiUpdateUserInput, PaginatedUsersResponse, UsersQueryParams, BulkDeleteUsersResult, BulkDeleteSkipReason } from '../types/user'
+import { counted } from '@/lib/counted'
 
 /** Libellés FR des raisons d'ignorement renvoyées par bulk-delete. */
 const SKIP_REASON_LABELS: Record<BulkDeleteSkipReason, string> = {
@@ -29,10 +31,11 @@ export const useDeleteUser = () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
       // Invalider aussi le cache des détails utilisateurs
       queryClient.invalidateQueries({ queryKey: ['user'] })
+      queryClient.invalidateQueries({ queryKey: MEMBER_GROUPS_KEY })
 
       // Toast de confirmation avec le nombre de réservations supprimées
       const bookingMsg = data.deletedBookings > 0
-        ? ` (${data.deletedBookings} réservation(s) supprimée(s))`
+        ? ` (${counted(data.deletedBookings, 'réservation supprimée', 'réservations supprimées')})`
         : ''
       toast.success(`Utilisateur supprimé avec succès${bookingMsg}`)
     },
@@ -77,9 +80,10 @@ export const useBulkDeleteUsers = () => {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
       queryClient.invalidateQueries({ queryKey: ['user'] })
+      queryClient.invalidateQueries({ queryKey: MEMBER_GROUPS_KEY })
 
       const bookingMsg = data.deletedBookings > 0
-        ? ` (${data.deletedBookings} réservation(s) supprimée(s))`
+        ? ` (${counted(data.deletedBookings, 'réservation supprimée', 'réservations supprimées')})`
         : ''
 
       // Agrège les ignorés par raison pour un message actionnable (qui / pourquoi).
@@ -94,7 +98,7 @@ export const useBulkDeleteUsers = () => {
 
       if (data.deleted > 0) {
         toast.success(
-          `${data.deleted} membre(s) supprimé(s)${bookingMsg}` +
+          `${counted(data.deleted, 'membre supprimé', 'membres supprimés')}${bookingMsg}` +
             (skipDetail ? ` — ignoré(s) : ${skipDetail}` : '')
         )
       } else {
@@ -111,6 +115,18 @@ export const useBulkDeleteUsers = () => {
   })
 }
 
+export const userKey = (id: string) => ['user', id] as const
+
+export const fetchUser = async (id: string): Promise<UserWithBookings> =>
+  (await api.get<UserWithBookings>(`/admin/users/${id}`)).data
+
+/** Fiche complète d'un membre, réservations comprises. */
+export const useUser = (id: string) =>
+  useQuery<UserWithBookings>({
+    queryKey: userKey(id),
+    queryFn: () => fetchUser(id),
+  })
+
 /**
  * useUsers Hook
  * Gestion des utilisateurs avec React Query pour TimePick
@@ -125,6 +141,7 @@ export const useUsers = (params: UsersQueryParams = {}) => {
   if (params.limit) queryParams.append('limit', params.limit.toString())
   if (params.search) queryParams.append('search', params.search)
   if (params.role) queryParams.append('role', params.role)
+  if (params.groupId) queryParams.append('groupId', params.groupId)
 
   const queryString = queryParams.toString()
   const url = `/admin/users${queryString ? `?${queryString}` : ''}`
@@ -166,6 +183,10 @@ export const useUsers = (params: UsersQueryParams = {}) => {
       // Invalider le cache pour recharger la liste
       queryClient.invalidateQueries({ queryKey: ['users'] })
     },
+    // Échec compris : un groupe supprimé ailleurs disparaît de la fiche, qui peut alors être enregistrée.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: MEMBER_GROUPS_KEY })
+    },
   })
 
   // Mutation pour mettre à jour un utilisateur
@@ -177,6 +198,10 @@ export const useUsers = (params: UsersQueryParams = {}) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['user'] })
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: MEMBER_GROUPS_KEY })
     },
   })
 

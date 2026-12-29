@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import bcrypt from 'bcrypt'
+import type { PoolClient } from 'pg'
 import { withTransaction, query } from '../db'
 
 /**
@@ -130,12 +131,14 @@ export async function generateAndStoreCodes(
  * `used_at = NOW()` sur les codes non encore utilisés). Idempotent : un second
  * appel ne touche aucune row (toutes déjà `used_at IS NOT NULL`).
  *
- * Utilisé à la rétrogradation Administrateur → Membre : hygiène, pas urgence —
- * l'emergency login filtre déjà `AND role = 'admin'`, donc un ex-admin ne peut
- * de toute façon plus s'en servir. Idempotent et best-effort côté contrôleur.
+ * Utilisé à la rétrogradation Administrateur → Membre, par la fiche ou par l'import
+ * CSV (`client` : dans sa transaction). L'emergency login filtre déjà
+ * `AND role = 'admin'` : sans cela, les codes resserviraient si la personne
+ * redevenait administrateur.
  */
-export async function invalidateRecoveryCodes(userId: string): Promise<void> {
-  await query(
+export async function invalidateRecoveryCodes(userId: string, client?: PoolClient): Promise<void> {
+  const run = client ? client.query.bind(client) : query
+  await run(
     `UPDATE admin_recovery_codes
      SET used_at = NOW()
      WHERE admin_id = $1 AND used_at IS NULL`,

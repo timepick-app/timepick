@@ -115,7 +115,8 @@ function parseArgs(args) {
  * Exécute une commande git et retourne le résultat
  */
 function gitLog(range) {
-  const args = ['log', '--pretty=format:%H|%s|%an|%ad', '--date=short'];
+  // Séparateur de contrôle (0x1f) : un `|` peut figurer dans un sujet de commit.
+  const args = ['log', '--pretty=format:%H%x1f%s%x1f%an%x1f%ad', '--date=short'];
   if (range) args.push(range);
 
   try {
@@ -124,6 +125,86 @@ function gitLog(range) {
   } catch (error) {
     return [];
   }
+}
+
+/** Compare deux versions `X.Y.Z` (négatif si `a` précède `b`). */
+function compareVersions(a, b) {
+  const left = a.split('.').map(Number);
+  const right = b.split('.').map(Number);
+  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
+}
+
+/**
+ * Bornes de version, de la plus ancienne à la plus récente : les commits qui
+ * changent le champ `version` de `package.json`. Lu dans le diff et non dans le
+ * message du commit, dont la formulation a varié.
+ *
+ * Une borne dont la version dépasse celle de la suivante relève d'une
+ * numérotation abandonnée (1.3.0, suivie de 0.6.0) : elle est écartée, et ses
+ * commits reviennent à la version suivante.
+ */
+function getVersionBounds() {
+  const output = execFileSync(
+    'git',
+    ['log', '--reverse', '--pretty=format:@%H|%ad', '--date=short', '-G^  "version":', '-p', '-U0', '--', 'package.json'],
+    { encoding: 'utf-8' }
+  );
+
+  const bounds = [];
+  let commit = null;
+  for (const line of output.split('\n')) {
+    const header = line.match(/^@([0-9a-f]{40})\|(.+)$/);
+    if (header) {
+      commit = { hash: header[1], date: header[2] };
+      continue;
+    }
+
+    const version = line.match(/^\+ {2}"version": "(\d+\.\d+\.\d+)"/);
+    if (!version) continue;
+
+    while (bounds.length > 0 && compareVersions(bounds[bounds.length - 1].version, version[1]) >= 0) {
+      bounds.pop();
+    }
+    bounds.push({ ...commit, version: version[1] });
+  }
+
+  return bounds;
+}
+
+/**
+ * Découpe l'historique en sections, de la plus récente à la plus ancienne.
+ *
+ * Les commits postérieurs au dernier bump forment la section de tête. Le
+ * CHANGELOG étant régénéré après la modification de `package.json` mais avant
+ * le commit de bump, elle prend la version du fichier si celle-ci est nouvelle,
+ * et reste `[Unreleased]` sinon.
+ */
+function getSections(currentVersion) {
+  const bounds = getVersionBounds();
+  const latest = bounds[bounds.length - 1];
+  const isBumping = latest?.version !== currentVersion;
+
+  const sections = [
+    {
+      version: isBumping ? currentVersion : null,
+      // Locale suédoise : date locale au format AAAA-MM-JJ, comme `git --date=short`.
+      date: isBumping ? new Date().toLocaleDateString('sv-SE') : null,
+      range: latest ? `${latest.hash}..HEAD` : null
+    }
+  ];
+
+  for (let i = bounds.length - 1; i >= 0; i--) {
+    const { hash, version, date } = bounds[i];
+    sections.push({ version, date, range: i > 0 ? `${bounds[i - 1].hash}..${hash}` : hash });
+  }
+
+  return sections.map(({ version, date, range }) => ({
+    version,
+    date,
+    commits: gitLog(range)
+      .map(parseCommit)
+      .filter((commit) => commit && CHANGELOG_TYPES.has(commit.type) && !isReleaseChore(commit))
+  }));
 }
 
 /**
@@ -135,7 +216,7 @@ function gitLog(range) {
  * puis systématiquement retiré de la description (tous les modes).
  */
 function parseCommit(line) {
-  const [hash, subject, author, date] = line.split('|');
+  const [hash, subject, author, date] = line.split('\x1f');
 
   // Pattern pour conventional commits avec scope et rupture optionnels
   // feat(epic-1): message, fix: message, feat(api)!: message
@@ -285,10 +366,26 @@ function formatCommit(commit) {
 }
 
 /**
- * Génère le markdown du CHANGELOG
+ * Génère le markdown du CHANGELOG : une section par version. `[Unreleased]`
+ * n'apparaît que si elle contient des commits.
  */
-function generateMarkdown(commitsByCategory) {
-  let markdown = '# Changelog\n\n## [Unreleased]\n\n';
+function generateMarkdown(sections) {
+  let markdown = '# Changelog\n\n';
+
+  for (const { version, date, commits } of sections) {
+    if (!version && commits.length === 0) continue;
+    markdown += version ? `## [${version}] - ${date}\n\n` : '## [Unreleased]\n\n';
+    markdown += formatSectionBody(categorizeCommits(commits));
+  }
+
+  return markdown;
+}
+
+/**
+ * Corps d'une section : les commits groupés par catégorie
+ */
+function formatSectionBody(commitsByCategory) {
+  let markdown = '';
 
   // Trier les catégories par ordre
   const sortedTypes = Object.keys(commitsByCategory).sort(
@@ -296,8 +393,7 @@ function generateMarkdown(commitsByCategory) {
   );
 
   if (sortedTypes.length === 0) {
-    markdown += '_Aucun commit trouvé._\n';
-    return markdown;
+    return '_Aucun changement à signaler._\n\n';
   }
 
   // Générer chaque section
@@ -322,7 +418,8 @@ function generateMarkdown(commitsByCategory) {
 
 /**
  * Détecte les commits de release (bump de version / régénération du CHANGELOG)
- * à exclure des notes de version.
+ * à exclure des notes de version et du CHANGELOG : le titre de section porte
+ * déjà la version, et une section publiée ne change plus après son bump.
  */
 function isReleaseChore(commit) {
   if (commit.type !== 'chore') return false;
@@ -386,21 +483,18 @@ function main() {
 
   console.log('📝 Génération du CHANGELOG...');
 
-  // Récupérer les commits
-  const commitsRaw = gitLog();
+  const { version } = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf-8'));
+  const sections = getSections(version);
+  const commits = sections.flatMap((section) => section.commits);
 
-  if (commitsRaw.length === 0) {
+  if (commits.length === 0) {
     console.log('⚠️  Aucun commit trouvé.');
     return;
   }
 
-  console.log(`📊 ${commitsRaw.length} commits trouvés.`);
-
-  // Parser et catégoriser
-  const commits = commitsRaw.map(parseCommit).filter(Boolean).filter((commit) => CHANGELOG_TYPES.has(commit.type));
   const commitsByCategory = categorizeCommits(commits);
 
-  console.log(`✅ ${commits.length} commits conventionnels reconnus.`);
+  console.log(`✅ ${commits.length} commits retenus, ${sections.filter((section) => section.version).length} versions.`);
 
   // Afficher les stats par catégorie
   for (const [type, list] of Object.entries(commitsByCategory)) {
@@ -408,7 +502,7 @@ function main() {
   }
 
   // Générer le markdown
-  const markdown = generateMarkdown(commitsByCategory);
+  const markdown = generateMarkdown(sections);
 
   // Créer le dossier de sortie si nécessaire
   const outputPath = args.output || path.join(process.cwd(), 'docs', 'CHANGELOG.md');

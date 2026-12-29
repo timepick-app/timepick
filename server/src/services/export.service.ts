@@ -1,11 +1,13 @@
 import { query } from '../db'
 import { NotFoundError } from '../errors/NotFoundError'
-import { ERROR_CODES, type HoursExportFormat } from '@timepick/shared'
+import { ERROR_CODES, MEMBER_GROUP_NONE, type HoursExportFormat } from '@timepick/shared'
 import * as hoursService from './hours.service'
 import type { DetailHoursDbRow, MemberHoursDbRow } from './hours.service'
 import * as hourTypesService from './hour-types.service'
 import type { HourTypeRow } from './hour-types.service'
+import { protectFromFormula } from '../utils/csvFormula'
 import { formatOrgDateTime, formatOrgTime, orgTodayIso } from '../utils/orgTimezone'
+import { USER_GROUPS_SQL, USERS_ORDER_SQL, groupFilter } from './member-groups.service'
 
 /**
  * Interface pour les données de réservation utilisées dans l'export CSV
@@ -33,6 +35,7 @@ interface UserExportData {
   role: string
   profession: string | null
   informations: string | null
+  groups: { name: string }[]
 }
 
 /**
@@ -41,6 +44,8 @@ interface UserExportData {
 export interface UserExportFilters {
   search?: string
   role?: 'user' | 'admin'
+  /** Identifiant de groupe, ou `MEMBER_GROUP_NONE`. */
+  groupId?: string
 }
 
 /**
@@ -144,16 +149,13 @@ export const exportService = {
   /**
    * Exporter les utilisateurs en CSV
    *
-   * Format réimportable : en-tête machine (snake_case), rôle brut (user/admin),
-   * sans colonnes dérivées (réservations) ni gérées par la DB (date inscription).
-   *
-   * Colonnes : email, first_name, last_name, phone, role, profession, informations
-   * Nom de fichier : AAAA-MM-JJ-utilisateurs.csv
-   * @param filters - Filtres optionnels (search, role)
+   * Nom de fichier : AAAA-MM-JJ-membres.csv, ou AAAA-MM-JJ-membres-<groupe>.csv
+   * quand un groupe est filtré.
+   * @param filters - Filtres optionnels (search, role, groupId)
    * @returns Objet avec contenu CSV et nom de fichier
    */
   async exportUsersCSV(filters?: UserExportFilters): Promise<ExportResult> {
-    const { search, role } = filters || {}
+    const { search, role, groupId } = filters || {}
 
     // Construire la clause WHERE pour les filtres
     const conditions: string[] = []
@@ -180,6 +182,12 @@ export const exportService = {
       paramIndex++
     }
 
+    if (groupId) {
+      const filter = groupFilter(groupId, paramIndex)
+      conditions.push(filter.sql)
+      params.push(...filter.params)
+    }
+
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
     // Récupérer les utilisateurs avec filtres
@@ -191,10 +199,11 @@ export const exportService = {
         u.phone,
         u.role,
         u.profession,
-        u.informations
+        u.informations,
+        ${USER_GROUPS_SQL}
       FROM users u
       ${whereClause}
-      ORDER BY u.created_at DESC`,
+      ORDER BY ${USERS_ORDER_SQL}`,
       params
     )
 
@@ -205,7 +214,8 @@ export const exportService = {
 
     // Générer le nom de fichier
     const dateStr = orgTodayIso()
-    const filename = `${dateStr}-utilisateurs.csv`
+    const suffix = groupId ? await groupFilenameSuffix(groupId) : ''
+    const filename = `${dateStr}-membres${suffix}.csv`
 
     return {
       csvContent,
@@ -216,28 +226,28 @@ export const exportService = {
   /**
    * Générer le contenu CSV pour les utilisateurs
    *
-   * Format réimportable : noms de colonnes DB (snake_case), rôle brut (user/admin),
+   * Format réimportable : titres reconnus par l'import, rôle brut (user/admin),
    * sans colonnes dérivées (réservations) ni gérées par la DB (date inscription).
    *
-   * En-tête : email;first_name;last_name;phone;role;profession;informations
+   * Colonne `groupes` : noms séparés par des virgules.
    *
    * @param users - Liste des utilisateurs
    * @returns Contenu CSV avec BOM UTF-8
    */
   generateUsersCSV(users: UserExportData[]): string {
-    // En-têtes CSV (noms de colonnes DB, format réimportable)
-    const headers = ['email', 'first_name', 'last_name', 'phone', 'role', 'profession', 'informations']
+    const headers = ['email', 'prénom', 'nom', 'téléphone', 'rôle', 'profession', 'informations', 'groupes']
 
     // Construire les lignes CSV
     const rows = users.map((user) => {
       return [
-        escapeCSVField(user.email),
-        escapeCSVField(user.first_name || ''),
-        escapeCSVField(user.last_name || ''),
+        textCell(user.email),
+        textCell(user.first_name || ''),
+        textCell(user.last_name || ''),
         escapeCSVField(user.phone || ''),
         escapeCSVField(user.role),
-        escapeCSVField(user.profession || ''),
-        escapeCSVField(user.informations || ''),
+        textCell(user.profession || ''),
+        textCell(user.informations || ''),
+        textCell(user.groups.map((group) => group.name).join(', ')),
       ].join(CSV_DELIMITER)
     })
 
@@ -270,13 +280,13 @@ export const exportService = {
       const formattedSlot = `${formatOrgDateTime(new Date(reservation.start_time))} - ${formatOrgTime(new Date(reservation.end_time))}`
 
       return [
-        escapeCSVField(reservation.first_name || ''),
-        escapeCSVField(reservation.last_name || ''),
-        escapeCSVField(reservation.email),
+        textCell(reservation.first_name || ''),
+        textCell(reservation.last_name || ''),
+        textCell(reservation.email),
         escapeCSVField(reservation.phone || ''),
         escapeCSVField(formattedDate),
         escapeCSVField(formattedSlot),
-        escapeCSVField(eventName),
+        textCell(eventName),
       ].join(CSV_DELIMITER)
     })
 
@@ -413,6 +423,14 @@ export const exportService = {
   },
 }
 
+/** `-<groupe>` pour le nom du fichier ; vide si le groupe est inconnu ou son nom sans lettre latine. */
+async function groupFilenameSuffix(groupId: string): Promise<string> {
+  if (groupId === MEMBER_GROUP_NONE) return '-sans_groupe'
+  const { rows } = await query<{ name: string }>('SELECT name FROM member_groups WHERE id::text = $1', [groupId])
+  const slug = rows[0] ? filenameSlug(rows[0].name, '') : ''
+  return slug && `-${slug}`
+}
+
 /**
  * Partie de nom de fichier tirée d'un libellé : sans diacritiques, minuscules,
  * `_` entre les mots, 50 caractères au plus ; `fallback` si rien n'en reste.
@@ -438,14 +456,12 @@ function formatDecimalHours(hours: number): string {
 }
 
 /**
- * Champ texte saisi par un utilisateur (nom, prénom, événement, exercice, type
- * d'heures, commentaire) dans
- * un export d'heures : un tableur peut interpréter comme formule une valeur
- * commençant par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot
- * (injection CSV). Une apostrophe en tête la fait lire comme du texte.
+ * Champ texte saisi par un utilisateur, protégé contre l'injection de formule.
+ * Le téléphone s'en passe : son format n'admet que chiffres, espaces et tirets,
+ * et une apostrophe devant chaque `+33` gênerait la réutilisation du fichier.
  */
 function textCell(value: string): string {
-  return escapeCSVField(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value)
+  return escapeCSVField(protectFromFormula(value))
 }
 
 /**

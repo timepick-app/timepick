@@ -1,5 +1,7 @@
 import { Request, Response } from 'express'
-import { query, getClient } from '../db'
+import { query, getClient, withTransaction } from '../db'
+import { NotFoundError } from '../errors/NotFoundError'
+import { USER_GROUPS_SQL, USERS_ORDER_SQL, groupFilter, setUserGroups } from '../services/member-groups.service'
 import {
   createUserSchema,
   updateUserSchema,
@@ -86,6 +88,7 @@ export const getUsers = async (req: Request, res: Response) => {
     const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit as string) || 20))
     const search = (req.query.search as string)?.trim() || ''
     const role = req.query.role as string
+    const groupId = typeof req.query.groupId === 'string' ? req.query.groupId : ''
     const offset = (page - 1) * limit
 
     // Build WHERE clause
@@ -114,6 +117,13 @@ export const getUsers = async (req: Request, res: Response) => {
       paramIndex++
     }
 
+    if (groupId) {
+      const filter = groupFilter(groupId, paramIndex)
+      conditions.push(filter.sql)
+      params.push(...filter.params)
+      paramIndex += filter.params.length
+    }
+
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
     // Get total count
@@ -127,12 +137,13 @@ export const getUsers = async (req: Request, res: Response) => {
     const result = await query(`
       SELECT
         u.id, u.email, u.first_name, u.last_name, u.profession, u.informations, u.phone, u.role, u.created_at, u.updated_at,
+        ${USER_GROUPS_SQL},
         COUNT(b.id)::int as booking_count
       FROM users u
       LEFT JOIN bookings b ON u.id = b.user_id
       ${whereClause}
       GROUP BY u.id
-      ORDER BY u.created_at DESC
+      ORDER BY ${USERS_ORDER_SQL}
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `, [...params, limit, offset])
 
@@ -158,11 +169,13 @@ export const exportUsers = async (req: Request, res: Response): Promise<void> =>
     // Extraire les query params pour les filtres
     const search = (req.query.search as string)?.trim()
     const role = req.query.role as 'user' | 'admin' | undefined
+    const groupId = typeof req.query.groupId === 'string' ? req.query.groupId : undefined
 
     // Utiliser le service d'export avec les filtres
     const { csvContent, filename } = await exportService.exportUsersCSV({
       search,
       role,
+      groupId,
     })
 
     // Envoyer le CSV avec les bons headers
@@ -205,6 +218,10 @@ export const importUsers = async (req: Request, res: Response): Promise<void> =>
       res.status(400).json({ error: err.message, code: ERROR_CODES.CSV_FORMAT_ERROR })
       return
     }
+    if (err instanceof NotFoundError) {
+      res.status(404).json({ error: err.message, code: err.code })
+      return
+    }
     console.error('[Import Users Error]:', err)
     captureServerError(res.req, err)
     res.status(500).json({ error: "Erreur lors de l'import" })
@@ -220,6 +237,7 @@ export const getUserDetails = async (req: Request, res: Response) => {
     const userResult = await query(`
       SELECT
         u.id, u.email, u.first_name, u.last_name, u.profession, u.informations, u.phone, u.role, u.created_at, u.updated_at,
+        ${USER_GROUPS_SQL},
         COUNT(b.id)::int as booking_count
       FROM users u
       LEFT JOIN bookings b ON u.id = b.user_id
@@ -273,22 +291,24 @@ export const createUser = async (req: Request, res: Response) => {
       return
     }
 
-    // Insert new user
-    const result = await query(`
-      INSERT INTO users (email, first_name, last_name, profession, informations, phone, role)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-      RETURNING id, email, first_name, last_name, profession, informations, phone, role, created_at
-    `, [
-      validatedData.email,
-      validatedData.first_name,
-      validatedData.last_name || null,
-      validatedData.profession || null,
-      validatedData.informations || null,
-      validatedData.phone || null,
-      validatedData.role
-    ])
-
-    const createdUser = result.rows[0]
+    // Insert new user, with its groups in the same transaction
+    const createdUser = await withTransaction(async (client) => {
+      const result = await client.query(`
+        INSERT INTO users (email, first_name, last_name, profession, informations, phone, role)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING id, email, first_name, last_name, profession, informations, phone, role, created_at
+      `, [
+        validatedData.email,
+        validatedData.first_name,
+        validatedData.last_name || null,
+        validatedData.profession || null,
+        validatedData.informations || null,
+        validatedData.phone || null,
+        validatedData.role
+      ])
+      if (validatedData.group_ids?.length) await setUserGroups(client, result.rows[0].id, validatedData.group_ids)
+      return result.rows[0]
+    })
 
     // Send welcome invitation email if requested
     if (req.body.sendInvitation) {
@@ -307,6 +327,10 @@ export const createUser = async (req: Request, res: Response) => {
   } catch (err) {
     if (err instanceof ZodError) {
       res.status(400).json({ error: formatZodError(err), code: ERROR_CODES.VALIDATION_ERROR })
+      return
+    }
+    if (err instanceof NotFoundError) {
+      res.status(404).json({ error: err.message, code: err.code })
       return
     }
     console.error(err)
@@ -397,18 +421,20 @@ export const updateUser = async (req: Request, res: Response) => {
       paramCount++
     }
 
-    if (updates.length === 0) {
+    const groupIds = validatedData.group_ids
+    if (updates.length === 0 && groupIds === undefined) {
       res.status(400).json({ error: 'Aucune donnée à mettre à jour', code: ERROR_CODES.NO_FIELDS_TO_UPDATE })
       return
     }
 
     values.push(id)
-    const result = await query(`
-      UPDATE users
-      SET ${updates.join(', ')}
-      WHERE id = $${paramCount}
-      RETURNING id, email, first_name, last_name, profession, informations, phone, role, created_at, updated_at
-    `, values)
+    const result = await withTransaction(async (client) => {
+      if (groupIds) await setUserGroups(client, id, groupIds)
+      const columns = 'id, email, first_name, last_name, profession, informations, phone, role, created_at, updated_at'
+      return updates.length > 0
+        ? client.query(`UPDATE users SET ${updates.join(', ')} WHERE id = $${paramCount} RETURNING ${columns}`, values)
+        : client.query(`SELECT ${columns} FROM users WHERE id = $1`, [id])
+    })
 
     // --- Effets de bord du changement de rôle (best-effort, fire-and-forget) ---
     // Convention du code existant (createUser, reservation.service) : l'UPDATE du
@@ -463,6 +489,10 @@ export const updateUser = async (req: Request, res: Response) => {
   } catch (err) {
     if (err instanceof ZodError) {
       res.status(400).json({ error: formatZodError(err), code: ERROR_CODES.VALIDATION_ERROR })
+      return
+    }
+    if (err instanceof NotFoundError) {
+      res.status(404).json({ error: err.message, code: err.code })
       return
     }
     console.error(err)

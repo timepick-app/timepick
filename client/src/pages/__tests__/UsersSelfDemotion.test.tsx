@@ -97,10 +97,6 @@ vi.mock('@/components/DeleteConfirmModal', () => ({
   DeleteConfirmModal: () => <div data-testid="delete-modal">DeleteConfirmModal</div>,
 }))
 
-vi.mock('@/components/UserDetailsModal', () => ({
-  UserDetailsModal: () => <div data-testid="details-modal">UserDetailsModal</div>,
-}))
-
 vi.mock('@/components/admin/ExportButton', () => ({
   ExportButton: () => <div data-testid="export-button">ExportButton</div>,
 }))

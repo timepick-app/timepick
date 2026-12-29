@@ -27,7 +27,11 @@ import { cn } from '@/lib/utils'
 export interface FileDropzoneProps {
   /** Appelé avec le fichier retenu, une fois la taille et le type validés. */
   onFileSelected: (file: File) => void
-  /** Liste `accept` HTML — types MIME exacts séparés par des virgules. */
+  /**
+   * Liste `accept` HTML : types MIME exacts ou extensions (`.csv`), séparés par
+   * des virgules. L'extension sert aux formats dont le type MIME dépend du poste
+   * (un `.csv` peut arriver sans type, ou typé comme un classeur Excel).
+   */
   accept?: string
   /** Taille maximale acceptée côté client, en octets. */
   maxSizeBytes?: number
@@ -114,7 +118,9 @@ export function FileDropzone({
 
   const handleFile = (file: File | undefined) => {
     if (!file) return
-    if (accept && !accept.split(',').some((mime) => mime.trim() === file.type)) {
+    const isAccepted = (entry: string) =>
+      entry.startsWith('.') ? file.name.toLowerCase().endsWith(entry.toLowerCase()) : entry === file.type
+    if (accept && !accept.split(',').some((entry) => isAccepted(entry.trim()))) {
       fail("Format de fichier non supporté. Rien n'a été envoyé, choisissez un autre fichier.")
       return
     }

@@ -4,11 +4,12 @@ import type { z } from 'zod'
 import type { patchMeProfileSchema } from '../validators/user.validator'
 import { NotFoundError } from '../errors/NotFoundError'
 import { ValidationError } from '../errors/ValidationError'
-import { ERROR_CODES, type MyHoursItem } from '@timepick/shared'
+import { ERROR_CODES, type MemberGroup, type MyHoursItem } from '@timepick/shared'
 import { startsInExerciseSql } from '../utils/orgTimezone'
 import * as exercisesService from './exercises.service'
 import type { ExerciseRow } from './exercises.service'
 import { getHoursByType, type HoursByType } from './hours.service'
+import { getVisibleGroupsOf } from './member-groups.service'
 
 /**
  * Forme d'une row DB brute (snake_case) retournée par la requête /me/events.
@@ -82,6 +83,8 @@ interface MyProfileRow {
   role: 'user' | 'admin'
   created_at: Date
   updated_at?: Date
+  /** Groupes du membre ; absent si l'organisation ne les montre pas aux membres. */
+  groups?: MemberGroup[]
 }
 
 /**
@@ -473,7 +476,8 @@ export const meService = {
        FROM users WHERE id = $1`,
       [userId]
     )
-    return result.rows[0] ?? null
+    if (!result.rows[0]) return null
+    return { ...result.rows[0], groups: await getVisibleGroupsOf(userId) }
   },
 
   /**
@@ -534,6 +538,6 @@ export const meService = {
     if (!result.rows[0]) {
       throw new NotFoundError('Utilisateur non trouvé', ERROR_CODES.USER_NOT_FOUND)
     }
-    return result.rows[0]
+    return { ...result.rows[0], groups: await getVisibleGroupsOf(userId) }
   },
 }

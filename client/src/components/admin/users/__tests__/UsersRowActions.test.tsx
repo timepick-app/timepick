@@ -25,7 +25,7 @@ function renderActions(isCurrentUser = false) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <UsersRowActions user={ALICE} isCurrentUser={isCurrentUser} onEdit={vi.fn()} onViewDetails={vi.fn()} onDelete={vi.fn()} />
+      <UsersRowActions user={ALICE} isCurrentUser={isCurrentUser} onEdit={vi.fn()} onOpen={vi.fn()} onDelete={vi.fn()} />
     </QueryClientProvider>,
   )
 }
@@ -87,7 +87,7 @@ describe('UsersRowActions — Déconnecter partout', () => {
   it('sur la ligne de l’administrateur connecté, l’action n’est pas proposée', async () => {
     renderActions(true)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Actions du membre' }))
-    expect(await screen.findByRole('menuitem', { name: 'Détails' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Ouvrir la fiche' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Déconnecter partout' })).not.toBeInTheDocument()
   })
 })

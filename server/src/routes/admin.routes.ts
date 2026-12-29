@@ -27,6 +27,7 @@ import * as hourTypesController from '../controllers/hour-types.controller'
 import * as hoursController from '../controllers/hours.controller'
 import * as hourEntriesController from '../controllers/hour-entries.controller'
 import * as feedbackController from '../controllers/feedback.controller'
+import * as memberGroupsController from '../controllers/member-groups.controller'
 
 const router = Router()
 
@@ -71,6 +72,15 @@ router.post('/users/:id/revoke-sessions', adminActionLimiter, revokeUserSessions
 router.delete('/users/:id', deleteUser)
 router.post('/users/bulk-delete', bulkDeleteUsers)
 router.post('/users/import', uploadCsv.single('file'), importUsers)
+
+// Groupes de membres
+router.get('/member-groups', memberGroupsController.listMemberGroups)
+router.post('/member-groups', memberGroupsController.createMemberGroup)
+router.put('/member-groups/visibility', memberGroupsController.updateMemberGroupsVisibility) // Must be before :id route
+router.put('/member-groups/:id', memberGroupsController.renameMemberGroup)
+router.delete('/member-groups/:id', memberGroupsController.deleteMemberGroup)
+router.post('/member-groups/:id/members', memberGroupsController.addMemberGroupMembers)
+router.post('/member-groups/:id/members/remove', memberGroupsController.removeMemberGroupMembers)
 
 // Configuration management
 router.get('/config/polling-interval', configController.getPollingInterval)

@@ -314,7 +314,7 @@ export function ProfileContent() {
               <Label htmlFor="profile-email">Email</Label>
               <Input id="profile-email" value={email} readOnly disabled />
               <p className="text-xs text-muted-foreground">
-                Identifiant de connexion (magic-link), non modifiable.
+                L'adresse avec laquelle vous vous connectez. Elle ne peut pas être modifiée.
               </p>
             </div>
             <div className="flex flex-wrap items-start gap-x-10 gap-y-3">
@@ -322,6 +322,14 @@ export function ProfileContent() {
                 <div className="space-y-1">
                   <p className="text-sm font-medium">Rôle</p>
                   <Badge variant="info" size="md">Administrateur</Badge>
+                </div>
+              )}
+              {profile?.groups && profile.groups.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">{profile.groups.length > 1 ? 'Groupes' : 'Groupe'}</p>
+                  <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                    {profile.groups.map((group) => group.name).join(', ')}
+                  </p>
                 </div>
               )}
               <div className="space-y-1">

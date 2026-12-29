@@ -22,19 +22,21 @@ Points forts : gestion **multi-événements** avec workflow brouillon → publi�
 - **Multi-événements** — création d'événements avec workflow brouillon (`is_published=false`) → publié, date d'ouverture des inscriptions (`opens_at`), duplication en un clic, description en **texte riche** (TipTap : gras, italique, liens).
 - **Authentification sans mot de passe** — connexion par magic link envoyé par email ; durées de validité et de session configurables par rôle (`admin` / `user`).
 - **Réservation de créneaux** — capacité configurable par créneau, réservation atomique anti-surbooking (verrou PostgreSQL `SELECT … FOR UPDATE` + contrainte d'unicité), annulation libre.
-- **Espace membre** — calendrier des créneaux (vue publique ou membre connecté), **filtres par heure du jour, disponibilité et « mes réservations »**, réservation/annulation en temps quasi réel (polling), agenda personnel `/me` (prochains créneaux, heures réalisées, créneaux disponibles).
+- **Espace membre** — calendrier des créneaux d'un événement, **filtres par heure du jour, disponibilité et « mes réservations »**, réservation/annulation en temps quasi réel (polling), agenda personnel `/me` (prochains créneaux, heures réalisées, créneaux disponibles).
+- **Heures et présences** — heures réalisées par membre, calculées depuis les créneaux terminés et complétées par des **heures déclarées** hors créneau ; comptage par exercice (année scolaire, trimestre…) et par type d'heures, marquage des absences, export CSV.
 - **Invitations par événement** — envoi groupé de magic links, suivi de statut par invité (envoyée / cliquée / échec), relance unitaire et relance ciblée des invitations sans réponse depuis plus de 3 jours.
-- **Éditeur d'emails visuel** — éditeur GrapesJS/MJML pour **9 modèles d'email** (invitation + 8 emails système), personnalisation en cascade sur 3 niveaux (marque → modèle → événement), identité visuelle (logo, couleurs, police), upload d'images, modèle d'invitation surchargeable par événement.
+- **Éditeur d'emails visuel** — éditeur GrapesJS/MJML pour **10 modèles d'email** (invitation + 9 emails système), personnalisation en cascade sur 3 niveaux (marque → modèle → événement), identité visuelle (logo, couleurs, police), upload d'images, modèle d'invitation surchargeable par événement.
 - **Dashboard analytique** — indicateurs clés (KPI), graphique temporel des réservations (granularités et vues cumulée/incrémentale), entonnoir d'invitation, zone « à traiter », guide d'amorçage.
-- **Gestion des utilisateurs** — CRUD complet (`first_name`, `last_name`, email…), recherche/filtre/pagination, import CSV avec **mode dry-run** (validation sans écriture) et export ré-importable, **protection du dernier admin** (suppression et rétrogradation bloquées).
+- **Gestion des utilisateurs** — CRUD complet (`first_name`, `last_name`, email…), **groupes de membres** (classement, filtre, invitation d'un groupe entier), recherche/filtre/pagination, import CSV avec **mode dry-run** (validation sans écriture) et export ré-importable, **protection du dernier admin** (suppression et rétrogradation bloquées).
 - **Codes de secours** — connexion de secours pour l'admin sans accès email : codes affichés à l'écran une seule fois, jamais envoyés par email.
 - **Configuration initiale guidée** — assistant de première utilisation (setup wizard) pour configurer le serveur d'email puis créer le premier admin.
 - **Design mobile-first** — interface responsive construite avec Tailwind CSS.
 
 ### Compléments
 
-- Configuration SMTP depuis l'interface (Paramètres → Serveur d'email).
+- Configuration du serveur d'email depuis l'interface (Paramètres → Serveur d'email) : SMTP ou fournisseur HTTP (Brevo, Mailjet, Scaleway, Sweego, Resend).
 - Notifications automatiques par email aux moments clés (réservation, annulation de créneau, désinscription, changement de rôle, création de compte) ; l'annulation d'un créneau déjà réservé est un **soft-delete** qui préserve l'historique et notifie les réservants ; la suppression d'un événement prévient aussi les inscrits à un créneau à venir.
+- Retours des utilisateurs : fenêtre « Envoyer un retour » (problème, idée ou question) et page **Retours** côté administration pour les lire et les traiter.
 - Intervalles de polling, durées de magic link et de session entièrement configurables.
 - Avertissement d'expiration de session côté client.
 - Limitation de débit (rate limiting) sur les endpoints sensibles.
@@ -54,9 +56,9 @@ Points forts : gestion **multi-événements** avec workflow brouillon → publi�
 | Éditeur de texte riche | TipTap 3 |
 | Backend | Express 5 · TypeScript 5.9 (Node.js 22) |
 | Base de données | PostgreSQL 16+ (17 en production) |
-| Emails | Nodemailer 7 · MJML 5 (intercepteur SMTP local en dev) |
+| Emails | Nodemailer 9 · MJML 5 (intercepteur SMTP local en dev) |
 | Validation | Zod 4 |
-| Images | Sharp (traitement du logo) |
+| Images | Sharp (logo et images d'email) |
 | Tests | Vitest · Jest · Playwright |
 | Qualité | Knip · ESLint · Husky + lint-staged |
 | Monorepo | npm workspaces (`client` / `server` / `shared` / `mailbox`) |
@@ -84,7 +86,7 @@ timepick/
 │   │   ├── middleware/     # Auth, rate limiting…
 │   │   ├── validators/     # Schémas Zod
 │   │   ├── db/             # Accès DB, advisory locks
-│   │   ├── migrations/     # Migrations SQL (001→060)
+│   │   ├── migrations/     # Migrations SQL (001→061)
 │   │   ├── config/         # Constantes (identité email…)
 │   │   ├── migrate.ts      # Runner de migrations
 │   │   └── index.ts
@@ -266,11 +268,15 @@ Accessible tant qu'aucun admin n'existe. Renvoie 404 ensuite.
 | `POST /public/reservations` | `user` | Réserver un créneau (`{ slotId }`) |
 | `DELETE /public/reservations/by-slot/:slotId` | `user` | Annuler une réservation |
 | `GET /me/events` | `user` | Événements de l'utilisateur connecté |
-| `GET /me/slots?exerciseId=` | `user` | Créneaux réservés (statut annulé / absent) et heures réalisées sur un exercice (référence par défaut, depuis le début sans référence) |
+| `GET /me/slots` | `user` | Créneaux à venir réservés (actifs ou annulés) |
+| `GET /me/hours?exerciseId=` | `user` | Heures réalisées et absences sur un exercice (référence par défaut, depuis le début sans référence) |
+| `POST /me/hour-entries` · `PUT/DELETE /me/hour-entries/:id` | `user` | Déclarer, modifier ou supprimer une heure hors créneau |
+| `GET /me/hour-types` | `user` | Types d'heures |
 | `GET /me/exercises` | `user` | Exercices (sélecteur des heures réalisées) |
 | `GET /me/available-slots` | `user` | Créneaux disponibles |
 | `GET /me/profile` | `user` | Consulter son profil |
 | `PATCH /me/profile` | `user` | Modifier son profil |
+| `POST /me/feedback` | `user` | Envoyer un retour (problème, idée ou question) |
 
 ### Administration (`/api/admin`, rôle `admin`)
 
@@ -279,17 +285,23 @@ Accessible tant qu'aucun admin n'existe. Renvoie 404 ensuite.
 | `GET /admin/dashboard` · `GET /admin/stats` · `GET /admin/analytics/…` | Dashboard KPI et analytics (bookings-raw, engagement, event-activity) |
 | `GET/POST /admin/users` · `GET/PUT/DELETE /admin/users/:id` | CRUD utilisateurs |
 | `POST /admin/users/bulk-delete` · `POST /admin/users/import` · `GET /admin/users/export` | Opérations groupées (import/export CSV, suppression en masse) |
+| `GET/POST /admin/member-groups` · `PUT/DELETE /admin/member-groups/:id` | Groupes de membres (ajout en lot par `POST /:id/members`, retrait par `POST /:id/members/remove`, visibilité côté membre par `PUT /visibility`) |
 | `GET/POST /admin/events` · `PUT/DELETE /admin/events/:id` | CRUD événements (publish/unpublish, duplication, date d'ouverture) |
 | `GET/POST /admin/events/:id/slots` | Gestion des créneaux d'un événement |
 | `GET /admin/events/:id/users` · `POST /admin/events/:id/invitations/send` | Membres et invitations (envoi, relance, relance sans réponse, suivi statut) |
 | `GET/PATCH /admin/events/:id/email-template` | Modèle d'email par événement |
 | `GET /admin/events/:id/export/reservations` | Export CSV des réservations |
-| `GET/PUT /admin/settings/smtp` · `GET/PATCH /settings/email-brand` · `GET/PATCH /settings/email-templates` | Paramètres SMTP, identité visuelle, modèles d'email |
+| `GET/PUT /admin/settings/smtp` · `GET/PATCH /admin/settings/email-brand` · `GET/PATCH /admin/settings/email-templates/:templateKey` | Paramètres SMTP, identité visuelle, modèles d'email |
+| `GET/POST /admin/exercises` · `GET/POST /admin/hour-types` | Exercices et types d'heures (modification et suppression par `/:id`) |
+| `GET /admin/hours` · `GET /admin/hours/export` | Tableau des heures par exercice et export CSV |
+| `GET /admin/users/:id/hours` · `POST /admin/users/:id/hour-entries` · `PUT/DELETE /admin/hour-entries/:id` | Heures d'un membre et heures déclarées pour lui |
+| `PUT /admin/bookings/:id/attendance` | Marquer un inscrit absent ou rétablir sa présence |
+| `GET /admin/feedback` · `GET/PATCH /admin/feedback/:id` | Retours des utilisateurs et statut de traitement |
 | `GET/PUT /admin/config/…` | Configuration (polling, TTL magic link / session) |
 | `PUT/DELETE /admin/shell-parts/:ownerKind/:ownerId/:partKind` | Parties d'enveloppe email MJML (cascade marque/modèle/événement) |
 | `GET/POST /admin/recovery-codes/…` | Codes de secours |
 | `GET /admin/cancellation-notifications` · `POST /admin/cancellation-notifications/resend` | Notifications d'annulation de créneaux |
-| `POST /uploads/email-image` | Upload d'image pour les emails (admin, max 5 Mo) — retourne une URL absolue |
+| `POST /admin/uploads/email-image` | Upload d'image pour les emails (admin, max 5 Mo) — retourne une URL absolue |
 
 > Extrait représentatif — pour la liste exhaustive, consulter les fichiers dans `server/src/routes/`.
 
@@ -321,7 +333,7 @@ Toutes les réponses de succès utilisent l'enveloppe `{ "data": … }`. Exemple
 
 ### Système de migrations
 
-Les migrations SQL sont numérotées de `001` à `060` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
+Les migrations SQL sont numérotées de `001` à `061` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
 
 ```bash
 cd server
@@ -339,17 +351,20 @@ npm run migrate   # applique les migrations non encore exécutées
 | `bookings` | Réservations (`slot_id`, `user_id` — unicité par couple ; `cancellation_notified_at`) |
 | `invitations` | Suivi des invitations (statut `sent`/`clicked`/`failed`, `send_count`, unicité `event_id`+`user_id`) |
 | `app_config` | Configuration applicative (intervalle de polling, TTL magic link/session, métadonnées organisation) |
-| `email_templates` | Modèles d'email éditables (9 types) |
+| `email_templates` | Modèles d'email (11 types, dont 10 éditables dans l'application) |
 | `shell_parts` | Parties MJML d'enveloppe email (cascade marque → modèle → événement) |
 | `email_brand_settings` | Identité visuelle des emails (logo, couleurs, police) |
 | `admin_recovery_codes` | Codes de secours hachés bcrypt |
 | `recovery_audit_log` | Journal d'audit des utilisations de codes de secours |
+| `magic_link_tokens` | Liens de connexion émis, chacun à usage unique |
+| `exercises` | Exercices : périodes de comptage des heures (dates de début et de fin, au plus un exercice de référence) |
 | `hour_types` | Types d'heures (`code` court, `color` ; au moins un, exactement un par défaut) |
 | `hour_entries` | Heures déclarées hors créneau (membre, type, événement facultatif, début et fin, commentaire, trace d'auteur) |
 | `feedback` | Signalements envoyés depuis l'application (type, message, contexte technique joint, statut de traitement) |
 | `sharing_consents` | Réponses des administrateurs à l'écran « Aider à améliorer TimePick » |
 | `mailbox_registrations` | Inscriptions auprès du service de l'équipe TimePick qui reçoit les retours et les erreurs |
 | `feedback_erasures` | Copies de signalements à faire effacer |
+| `member_groups` · `member_group_users` | Groupes de membres et leurs rattachements |
 | `schema_migrations` | Suivi des migrations appliquées |
 
 Pour le détail des migrations (DDL, ordre, historique), voir [`https://docs.timepick.app/reference/modele-de-donnees.html`](https://docs.timepick.app/reference/modele-de-donnees.html).
@@ -365,6 +380,7 @@ Pour le détail des migrations (DDL, ordre, historique), voir [`https://docs.tim
 | `DATABASE_URL` | Chaîne de connexion PostgreSQL | **Oui** | — |
 | `JWT_SECRET` | Secret de signature JWT — si fourni, validé au démarrage (voir note ci-dessous) | Non \* | *(auto-généré)* |
 | `ENCRYPTION_KEY` | Clé de chiffrement AES (32 octets = 64 caractères hex) pour le mot de passe SMTP stocké en base | Non \* | *(auto-généré)* |
+| `DATA_DIR` | Répertoire des secrets générés automatiquement | Non | `server/data` |
 | `PORT` | Port d'écoute du serveur Express | Non | `3000` |
 | `APP_URL` | URL de base du frontend — utilisée pour construire les magic links et les CTA dans les emails ⚠️ variable **serveur** | Non | `http://localhost:5173` |
 | `EMAIL_FROM` | Adresse d'expéditeur — **effective en développement/test uniquement** ; ignorée en production (voir `SMTP_FROM_EMAIL`, provisionnement initial) | Non | `noreply@example.com` |
@@ -375,6 +391,16 @@ Pour le détail des migrations (DDL, ordre, historique), voir [`https://docs.tim
 | `SMTP_PASSWORD` | Mot de passe SMTP (provisionnement initial) | Non | — |
 | `SMTP_FROM_NAME` | Nom d'expéditeur affiché (provisionnement initial) | Non | — |
 | `SMTP_FROM_EMAIL` | Adresse d'expéditeur SMTP (provisionnement initial) | Non | — |
+| `EMAIL_PROVIDER` | Fournisseur d'email : `smtp`, `brevo`, `mailjet`, `scaleway`, `sweego` ou `resend` (provisionnement initial, ignoré si `SMTP_HOST` est définie) | Non | `smtp` |
+| `EMAIL_API_CREDENTIALS` | Identifiants du fournisseur HTTP, en JSON (provisionnement initial) | Non | — |
+| `EMAIL_API_KEY` | *Déprécié* — alias à un seul champ de `EMAIL_API_CREDENTIALS`, qui prime | Non | — |
+| `STORAGE_DRIVER` | Stockage des images d'email : `local` (disque) ou `s3` (stockage objet compatible S3) | Non | `local` |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Accès au stockage objet — le serveur refuse de démarrer si l'une manque avec `s3` | Si `s3` | — |
+| `S3_REGION` | Région du bucket | Non | `auto` |
+| `S3_PUBLIC_BASE_URL` | Base publique des URLs d'images — **obligatoire pour Cloudflare R2** | Non | `<S3_ENDPOINT>/<S3_BUCKET>` |
+| `SENTRY_DSN` | Votre propre suivi d'erreurs (GlitchTip ou Sentry) ; définie, aucune erreur n'est transmise à l'équipe TimePick | Non | — |
+| `SENTRY_DSN_CLIENT` | DSN pour les erreurs du navigateur ; exige `SENTRY_DSN` | Non | — |
+| `APP_VERSION` | Version associée à chaque erreur | Non | *(version du `package.json` racine)* |
 | `PUBLIC_BASE_URL` | URL publique de base pour les liens absolus des images d'email (derrière un reverse proxy / CDN) | Non | *(déduit de la requête)* |
 | `ALLOW_TEST_ROUTES` | Active les routes de test E2E (`/api/test/*`) — **hors production uniquement** | Non | `false` |
 
@@ -400,14 +426,14 @@ TimePick dispose de quatre suites de tests complémentaires. Pour la configurati
 | Suite | Outil | Commande (racine) |
 |---|---|---|
 | **Frontend** | Vitest + React Testing Library | `npm run test:client` |
-| **Backend** | Jest + Supertest (3 projets : `unit`, `integration`, `migrations`) | `npm run test:server` |
+| **Backend** | Jest + Supertest (2 projets : `main`, `migrations`) | `npm run test:server` |
 | **Boîte aux lettres** | Jest + Supertest (base `timepick_mailbox_test`) | `npm run test:mailbox` |
 | **E2E** | Playwright (`tests/e2e/`) | `npm run test:e2e` |
 | **Tout** | Client + serveur + boîte aux lettres | `npm test` |
 
 **Notes :**
 
-- Le backend nécessite un fichier `server/.env.test` avec une base dédiée (`timepick_test`) ; voir `server/.env.example` pour le contenu minimal. L'utilisateur PostgreSQL doit posséder le privilège `CREATEDB` (`psql -c "ALTER USER <user> CREATEDB"`).
+- Les tests du backend utilisent par défaut `postgresql://postgres:postgres@localhost:5432/timepick_test`, sans configuration. Pour d'autres identifiants, créer `server/.env.test` avec les seules clés à changer. L'utilisateur PostgreSQL doit posséder le privilège `CREATEDB` (`psql -c "ALTER USER <user> CREATEDB"`).
 - Les tests E2E ne nécessitent PAS de démarrer le serveur manuellement : Playwright lance automatiquement client et serveur (`reuseExistingServer` en local). Positionner `ALLOW_TEST_ROUTES=true` dans `server/.env`, et installer les navigateurs à la première exécution : `npx playwright install chromium`.
 - Variantes Playwright disponibles : `npm run test:e2e:ui` (interface graphique), `npm run test:e2e:report` (rapport HTML).
 
@@ -423,11 +449,14 @@ TimePick dispose de quatre suites de tests complémentaires. Pour la configurati
 | `dev:client` | Démarre uniquement le frontend Vite |
 | `dev:server` | Démarre uniquement le serveur Express |
 | `dev:shared` | Build watch du package partagé |
+| `mail` | Démarre l'intercepteur SMTP local (Mailpit, Docker) |
+| `mail:stop` | Arrête l'intercepteur SMTP local |
 | `build` | Build de production (shared + client + server + mailbox) |
 | `build:client` | Build Vite du frontend |
 | `build:server` | Compilation TypeScript du serveur |
 | `build:mailbox` | Compilation de la boîte aux lettres |
 | `build:shared` | Compilation du package partagé |
+| `sync:image-tag` | Aligne le tag d'image du kit Docker Compose sur la version de `package.json` |
 | `test` | Lance les tests client, serveur et boîte aux lettres |
 | `test:client` | Tests Vitest du frontend |
 | `test:server` | Tests Jest du backend |
@@ -456,7 +485,7 @@ TimePick dispose de quatre suites de tests complémentaires. Pour la configurati
 | `seed` | Peuple la base avec des données de développement |
 | `seed:500-slots` | Génère 500 créneaux pour les tests de performance |
 | `verify:mjml-strict` | Vérifie la conformité MJML des templates |
-| `test` | Lance les 3 projets Jest (unit, integration, migrations) |
+| `test` | Lance les 2 projets Jest (`main`, `migrations`) |
 | `test:watch` | Tests en mode watch |
 | `test:coverage` | Rapport de couverture de code |
 
@@ -484,7 +513,7 @@ TimePick dispose de quatre suites de tests complémentaires. Pour la configurati
 npm run build
 ```
 
-Compile dans l'ordre : `shared` → `client` (sortie : `client/dist/`) → `server` (sortie : `server/dist/`).
+Compile dans l'ordre : `shared` → `client` (sortie : `client/dist/`) → `server` (sortie : `server/dist/`) → `mailbox`.
 
 ### Docker
 
@@ -532,7 +561,7 @@ Pour le guide de déploiement complet (configuration Coolify, variables d'enviro
 
 1. Forker le dépôt et créer une branche `feature/ma-fonctionnalite`.
 2. Effectuer les modifications en suivant les conventions du projet (TypeScript strict, Zod pour la validation, patterns existants).
-3. Vérifier que les tests passent : `npm test` (client + serveur) et, si pertinent, `npm run test:e2e`.
+3. Vérifier que les tests passent : `npm test` (client + serveur + boîte aux lettres) et, si pertinent, `npm run test:e2e`.
 4. Ouvrir une Pull Request avec une description claire des changements et de la motivation.
 
 ---

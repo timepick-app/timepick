@@ -58,6 +58,7 @@ export const USER_FACING_ERROR_CODES = {
   [ERROR_CODES.HOUR_TYPE_IN_USE]: 'Type utilisé sans remplaçant — dit de choisir le remplaçant',
   [ERROR_CODES.HOUR_TYPE_DEFAULT_NEEDS_REPLACEMENT]: 'Type par défaut sans remplaçant — dit de choisir le remplaçant',
   [ERROR_CODES.HOUR_TYPE_LAST]: 'Dernier type — explique pourquoi le refus est structurel',
+  [ERROR_CODES.MEMBER_GROUP_NAME_TAKEN]: 'Nom de groupe déjà pris — affiché sous le champ Nom',
   [ERROR_CODES.EVENT_NAME_REQUIRED]: "Publication refusée faute de nom — dit exactement quoi corriger",
 
   // Limitation de débit — message dynamique (« patienter N secondes »),
@@ -111,6 +112,7 @@ export const USER_FACING_ERROR_CODES = {
   [ERROR_CODES.USER_NOT_FOUND]: "Utilisateur absent — nomme l'objet, pas le champ",
   [ERROR_CODES.EXERCISE_NOT_FOUND]: "Exercice supprimé entre-temps — nomme l'objet et dit de recharger",
   [ERROR_CODES.HOUR_TYPE_NOT_FOUND]: "Type d'heures supprimé entre-temps — nomme l'objet et dit de vérifier la liste",
+  [ERROR_CODES.MEMBER_GROUP_NOT_FOUND]: "Groupe supprimé entre-temps — nomme l'objet et dit de vérifier la liste",
   [ERROR_CODES.HOUR_ENTRY_NOT_FOUND]: "Déclaration supprimée entre-temps — dit si la modification est perdue et quoi faire",
   [ERROR_CODES.USER_NOT_INVITED]: "Membre non sélectionné pour l'événement — nomme la cause",
   // `TEMPLATE_NOT_FOUND` et `INVITATION_TEMPLATE_NOT_FOUND` sont **délibérément

@@ -66,8 +66,8 @@ describe('useBulkDeleteUsers', () => {
     })
 
     const msg = vi.mocked(toast.success).mock.calls[0][0] as string
-    expect(msg).toContain('2 membre(s) supprimé(s)')
-    expect(msg).toContain('(3 réservation(s) supprimée(s))')
+    expect(msg).toContain('2 membres supprimés')
+    expect(msg).toContain('(3 réservations supprimées)')
     expect(msg).toContain('ignoré(s) : 1 votre compte')
 
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['users'] })

@@ -629,7 +629,7 @@ export function DataTableDemo() {
       emptyMessage="Aucune tâche."
       pageSizeOptions={[5, 10, 20]}
       renderBulkActions={(table) => (
-        <DataTableBulkActions table={table} entityName="tâche(s)">
+        <DataTableBulkActions table={table} entityName="élément">
           <Button
             variant="destructive"
             size="sm"

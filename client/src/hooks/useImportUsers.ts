@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../services/api'
 import type { ImportResult } from '../types/user'
+import { MEMBER_GROUPS_KEY } from './useMemberGroups'
 
 async function postImport(file: File, dryRun: boolean, sendInvitation = false): Promise<ImportResult> {
   const formData = new FormData()
@@ -34,6 +35,7 @@ export const useImportUsers = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
       queryClient.invalidateQueries({ queryKey: ['user'] })
+      queryClient.invalidateQueries({ queryKey: MEMBER_GROUPS_KEY })
     },
   })
   return { preview, commit }

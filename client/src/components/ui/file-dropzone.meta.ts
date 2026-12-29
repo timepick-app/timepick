@@ -4,7 +4,7 @@ export const fileDropzoneMeta: ComponentMeta = {
   name: 'FileDropzone',
   importPath: '@/components/ui/file-dropzone',
   summary:
-    "Zone de dépôt de fichier (glisser-déposer + clic), zéro dépendance externe. Remplace le pattern « `<input type=\"file\">` caché + bouton Téléverser » réimplémenté à l'identique dans chaque écran. Un `<label>` porte le cadre pointillé et les gestionnaires de drag, l'input vit dedans en `sr-only` : clic, focus clavier et association label↔input sont natifs. Valide la taille (`maxSizeBytes`) et le type MIME (`accept`) AVANT d'appeler `onFileSelected`, et affiche l'erreur en ligne. La ligne d'action se déduit de l'état : « parcourir » à vide, « remplacer » dès que `preview` est fourni, « Téléversement… » sous `isUploading`.",
+    "Zone de dépôt de fichier (glisser-déposer + clic), zéro dépendance externe. Remplace le pattern « `<input type=\"file\">` caché + bouton Téléverser » réimplémenté à l'identique dans chaque écran. Un `<label>` porte le cadre pointillé et les gestionnaires de drag, l'input vit dedans en `sr-only` : clic, focus clavier et association label↔input sont natifs. Valide la taille (`maxSizeBytes`) et le type (`accept` : types MIME, ou extensions comme `.csv` quand le type MIME dépend du poste) AVANT d'appeler `onFileSelected`, et affiche l'erreur en ligne. La ligne d'action se déduit de l'état : « parcourir » à vide, « remplacer » dès que `preview` est fourni, « Téléversement… » sous `isUploading`.",
   variants: [],
   sizes: [],
   guidelines: [

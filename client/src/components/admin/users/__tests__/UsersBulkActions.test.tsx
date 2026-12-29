@@ -11,6 +11,8 @@ const mockMutate = vi.hoisted(() => vi.fn())
 vi.mock('@/hooks/useUsers', () => ({
   useBulkDeleteUsers: () => ({ mutate: mockMutate, isPending: false }),
 }))
+// Action « Groupe » testée à part (memberGroups.test.tsx).
+vi.mock('../BulkGroupDialog', () => ({ BulkGroupDialog: () => null }))
 // Le vrai `useHoursImpact` tourne : seule la couche HTTP est simulée.
 vi.mock('@/services/api', () => ({ default: { get: vi.fn() } }))
 

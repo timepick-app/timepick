@@ -6,7 +6,7 @@
  * mais le middleware jsonConverter.ts les convertit automatiquement en camelCase.
  * Ces interfaces utilisent donc camelCase (firstName, lastName, createdAt, etc.)
  */
-import type { UserRole } from '@timepick/shared'
+import type { MemberGroup, UserRole } from '@timepick/shared'
 
 // ============================================
 // Core User Types
@@ -26,6 +26,8 @@ export interface User {
   createdAt: string
   updatedAt?: string
   bookingCount?: number
+  /** Renvoyés par la liste et le détail admin, pas par la création ni la modification. */
+  groups?: MemberGroup[]
 }
 
 interface Booking {
@@ -57,6 +59,7 @@ export interface ApiCreateUserInput {
   phone?: string
   role?: UserRole
   sendInvitation?: boolean
+  group_ids?: string[]
 }
 
 export interface ApiUpdateUserInput {
@@ -67,6 +70,8 @@ export interface ApiUpdateUserInput {
   phone?: string | null
   role?: UserRole
   sendRoleNotification?: boolean
+  /** Absent = groupes inchangés ; liste vide = aucun groupe. */
+  group_ids?: string[]
 }
 
 /**
@@ -104,6 +109,8 @@ export interface UsersQueryParams {
   limit?: number
   search?: string
   role?: 'user' | 'admin'
+  /** Identifiant de groupe, ou `MEMBER_GROUP_NONE`. */
+  groupId?: string
   /** Gater la requête React Query (défaut : true). Permet d'inhiber le chargement initial. */
   enabled?: boolean
 }
@@ -133,19 +140,38 @@ export interface BulkDeleteUsersResult {
 // Import CSV
 // ============================================
 
-type ImportAction = 'create' | 'update' | 'error'
+type ImportAction = 'create' | 'update' | 'unchanged' | 'error'
+export interface ImportChange {
+  field: 'first_name' | 'last_name' | 'phone' | 'role' | 'profession' | 'informations' | 'groups'
+  from: string | null
+  to: string | null
+}
 interface ImportRowResult {
   line: number
   email: string
   action: ImportAction
   error?: string
+  /** Prénom et nom : ceux du fichier, à défaut ceux du membre existant. */
+  name?: string
+  /** Groupes que le membre perd : la colonne `groups` du fichier les remplace. */
+  removedGroups?: string[]
+  /** Mises à jour : chaque valeur remplacée. */
+  changes?: ImportChange[]
+  /** Devient administrateur (création comprise), ou cesse de l'être. */
+  newRole?: UserRole
 }
 interface ImportSummary {
   total: number
   created: number
   updated: number
+  /** Lignes déjà identiques à la base. */
+  unchanged: number
   invited: number
   errors: number
+  /** Groupes inconnus que l'import crée. */
+  newGroups: string[]
+  /** Titres de colonnes non reconnus : leur contenu n'est pas importé. */
+  ignoredColumns: string[]
 }
 export interface ImportResult {
   summary: ImportSummary

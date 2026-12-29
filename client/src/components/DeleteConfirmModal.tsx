@@ -12,6 +12,7 @@ import {
 import { HoursImpactWarning } from '@/components/admin/HoursImpactWarning'
 import { useHoursImpact } from '@/hooks/useHours'
 import type { User } from '../types/user'
+import { counted } from '@/lib/counted'
 
 export interface DeleteConfirmModalProps {
   user: User
@@ -55,9 +56,17 @@ export const DeleteConfirmModal = ({ user, onConfirm, onCancel, isLoading = fals
                 Êtes-vous sûr de vouloir supprimer le membre{' '}
                 <span className="font-semibold text-foreground">{user.email}</span> ?
               </p>
-              {(user.bookingCount ?? 0) > 0 && (
-                <p>Ce membre a {user.bookingCount} réservation(s) qui seront également supprimées.</p>
-              )}
+              {user.bookingCount ? (
+                <p>
+                  Ce membre a{' '}
+                  {counted(
+                    user.bookingCount,
+                    'réservation, qui sera également supprimée',
+                    'réservations, qui seront également supprimées',
+                  )}
+                  .
+                </p>
+              ) : null}
               <p>Cette action est irréversible.</p>
             </div>
           </AlertDialogDescription>

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect } from 'vitest'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import {
   DataTable,
   DataTableColumnHeader,
@@ -78,8 +79,14 @@ function renderTable() {
       getRowId={(row) => row.id}
       initialState={{ pagination: { pageSize: 5 } }}
       renderBulkActions={(table) => (
-        <DataTableBulkActions table={table} entityName="ligne(s)">
+        <DataTableBulkActions table={table} entityName="élément">
           <button>Action</button>
+          <Dialog>
+            <DialogTrigger>Fenêtre</DialogTrigger>
+            <DialogContent aria-describedby={undefined}>
+              <DialogTitle>Action groupée</DialogTitle>
+            </DialogContent>
+          </Dialog>
         </DataTableBulkActions>
       )}
     />
@@ -139,7 +146,7 @@ describe('DataTable (mode client)', () => {
     fireEvent.click(screen.getAllByLabelText('Sélectionner la ligne')[0])
     const bar = await screen.findByRole('toolbar', { name: 'Actions groupées' })
     expect(bar).toBeInTheDocument()
-    expect(bar).toHaveTextContent('1 ligne(s) sélectionné(s)')
+    expect(bar).toHaveTextContent('1 élément sélectionné')
   })
 
   it("révèle la barre d'actions groupées après 'Tout sélectionner' (page courante)", async () => {
@@ -148,7 +155,21 @@ describe('DataTable (mode client)', () => {
     const bar = await screen.findByRole('toolbar', { name: 'Actions groupées' })
     expect(bar).toBeInTheDocument()
     // Page 1 = 5 lignes sélectionnées
-    expect(bar).toHaveTextContent('5 ligne(s) sélectionné(s)')
+    expect(bar).toHaveTextContent('5 éléments sélectionnés')
+  })
+
+  it("Échap ferme d'abord la fenêtre ouverte depuis la barre, puis désélectionne", async () => {
+    const user = userEvent.setup()
+    renderTable()
+    await user.click(screen.getAllByLabelText('Sélectionner la ligne')[0])
+    await user.click(screen.getByRole('button', { name: 'Fenêtre' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('toolbar', { name: 'Actions groupées' })).toHaveTextContent('1 élément')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('toolbar', { name: 'Actions groupées' })).not.toBeInTheDocument()
+    // Le focus était dans la barre disparue : il revient au tableau.
+    expect(screen.getByLabelText('Tout sélectionner')).toHaveFocus()
   })
 
   it('affiche le bouton de filtre facette "Statut"', () => {

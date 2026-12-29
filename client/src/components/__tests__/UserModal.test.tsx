@@ -1,4 +1,7 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { render as rtlRender, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { UserModal } from '../UserModal'
@@ -11,7 +14,24 @@ vi.mock('../../services/api', () => ({
   },
 }))
 
+// Groupes de la fiche testés à part (memberGroups.test.tsx).
+vi.mock('../../hooks/useMemberGroups', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../hooks/useMemberGroups')>()),
+  useMemberGroups: () => ({ data: undefined }),
+}))
+
+import { setOrgTimezone } from '@/lib/orgTime'
+
+setOrgTimezone('Europe/Paris')
+
 const mockedGet = vi.mocked(api.get)
+
+const render = (ui: ReactElement) =>
+  rtlRender(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  )
 
 const mockUser: User = {
   id: '123',
@@ -167,7 +187,7 @@ describe('UserModal', () => {
       render(
         <UserModal mode="edit" user={mockUser} onSave={mockOnSave} onClose={mockOnClose} currentUser={null} />
       )
-      expect(screen.getByText("Modifier le membre")).toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Modifier Test User' })).toBeInTheDocument()
     })
 
     it('pre-fills form with user data', () => {
@@ -300,6 +320,79 @@ describe('UserModal', () => {
       expect(screen.getByLabelText('Administrateur')).not.toBeChecked()
       // La sheet reste ouverte
       expect(mockOnClose).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Fiche et formulaire', () => {
+    const open = (mode: 'view' | 'edit') => {
+      mockedGet.mockResolvedValue({ data: { ...mockUser, bookings: [] } })
+      render(<UserModal mode={mode} user={mockUser} onSave={mockOnSave} onClose={mockOnClose} currentUser={null} />)
+      return userEvent.setup()
+    }
+    const profile = () => screen.queryByRole('dialog', { name: 'Test User' })
+    const form = () => screen.queryByRole('dialog', { name: 'Modifier Test User' })
+
+    it('« Modifier » puis « Enregistrer » ramène à la fiche, à jour, sans fermer', async () => {
+      mockOnSave.mockResolvedValue(undefined)
+      const user = open('view')
+      await user.click(screen.getByRole('button', { name: 'Modifier' }))
+      const firstName = screen.getByLabelText('Prénom')
+      expect(firstName).toHaveFocus()
+      await user.clear(firstName)
+      await user.type(firstName, 'Zoé')
+      // La relecture n'aboutit pas : la fiche montre quand même ce qui vient d'être enregistré.
+      mockedGet.mockReturnValue(new Promise(() => {}))
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+      expect(await screen.findByRole('dialog', { name: 'Zoé User' })).toBeInTheDocument()
+      const edit = screen.getByRole('button', { name: 'Modifier' })
+      expect(edit).toHaveFocus()
+      expect(edit).toHaveAccessibleDescription('Modifications enregistrées.')
+      expect(mockOnClose).not.toHaveBeenCalled()
+    })
+
+    it('le formulaire part de la fiche relue, pas de la liste', async () => {
+      mockedGet.mockResolvedValue({ data: { ...mockUser, lastName: 'Récent', bookings: [] } })
+      render(<UserModal mode="view" user={mockUser} onSave={mockOnSave} onClose={mockOnClose} currentUser={null} />)
+      await screen.findByRole('dialog', { name: 'Test Récent' })
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Modifier' }))
+      expect(screen.getByLabelText('Nom')).toHaveValue('Récent')
+    })
+
+    it('sans modification, « Annuler » et Échap reviennent à la fiche sans rien demander', async () => {
+      const user = open('edit')
+      await user.click(screen.getByRole('button', { name: 'Annuler' }))
+      expect(profile()).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Modifier' }))
+      await user.keyboard('{Escape}')
+      expect(profile()).toBeInTheDocument()
+      expect(mockOnClose).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['Retour à la fiche', false],
+      ['Fermer', true],
+    ])('modifications en cours : « %s » demande confirmation', async (name, closes) => {
+      const user = open('edit')
+      await user.type(screen.getByLabelText('Nom'), 'X')
+      await user.click(screen.getByRole('button', { name }))
+      const confirm = await screen.findByRole('alertdialog', { name: 'Quitter sans enregistrer ?' })
+      await user.click(within(confirm).getByRole('button', { name: 'Continuer la saisie' }))
+      expect(form()).toBeInTheDocument()
+      expect(screen.getByLabelText('Nom')).toHaveValue('UserX')
+
+      await user.click(screen.getByRole('button', { name }))
+      await user.click(await screen.findByRole('button', { name: 'Quitter sans enregistrer' }))
+      if (closes) expect(mockOnClose).toHaveBeenCalled()
+      else expect(profile()).toBeInTheDocument()
+    })
+
+    it('vider le téléphone l’efface', async () => {
+      mockOnSave.mockResolvedValue(undefined)
+      const user = open('edit')
+      await user.clear(screen.getByLabelText('Téléphone'))
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+      expect(mockOnSave).toHaveBeenCalledWith(expect.objectContaining({ phone: null }))
+      expect(await screen.findByText('Téléphone')).toBeInTheDocument()
     })
   })
 

@@ -65,7 +65,8 @@ export function PrivacyPage() {
           <Typography as="ul" variant="body" className="list-disc space-y-2 pl-6">
             <li>
               <strong>Votre compte</strong> : adresse e-mail, prénom et nom, et, si vous les renseignez dans votre
-              profil, téléphone, profession et informations complémentaires.
+              profil, téléphone, profession et informations complémentaires. L&apos;équipe peut aussi vous classer
+              dans des groupes (une commission, par exemple).
             </li>
             <li>
               <strong>Votre participation</strong> : les événements auxquels vous êtes invité, les créneaux que vous

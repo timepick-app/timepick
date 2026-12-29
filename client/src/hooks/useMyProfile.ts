@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { AxiosError } from 'axios'
+import type { MemberGroup } from '@timepick/shared'
 import api from '@/services/api'
 import type { ApiPatchMyProfileInput } from '@/types/user'
 
@@ -20,6 +21,8 @@ export interface MyProfile {
   role: 'user' | 'admin'
   createdAt: string
   updatedAt?: string
+  /** Groupes du membre ; absent si l'organisation ne les montre pas aux membres. */
+  groups?: MemberGroup[]
 }
 
 /**

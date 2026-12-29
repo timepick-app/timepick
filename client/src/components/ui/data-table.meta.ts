@@ -42,7 +42,7 @@ export const dataTableMeta: ComponentMeta = {
         {
           name: 'DataTableBulkActions',
           description:
-            "Barre flottante d'actions groupées, visible dès qu'une ligne est sélectionnée (Échap désélectionne).",
+            "Barre flottante d'actions groupées, visible dès qu'une ligne est sélectionnée. Échap désélectionne, sauf si une fenêtre ou une liste ouverte l'a déjà consommé. Sous 640 px, les actions passent sur leur propre rangée. À la fermeture, le focus revient à la case « tout sélectionner ».",
         },
       ],
     },
@@ -98,7 +98,7 @@ export const dataTableMeta: ComponentMeta = {
     },
     {
       label: 'Actions groupées',
-      code: '<DataTable … renderBulkActions={(table) => <DataTableBulkActions table={table} entityName="membre(s)">…</DataTableBulkActions>} />',
+      code: '<DataTable … renderBulkActions={(table) => <DataTableBulkActions table={table} entityName="membre">…</DataTableBulkActions>} />',
     },
   ],
 }

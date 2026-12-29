@@ -5,6 +5,7 @@ import { formatOrgInstant } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { useAuth } from '@/hooks/useAuth'
 import { useMyEvents } from '@/hooks/useMyEvents'
+import { useMyProfile } from '@/hooks/useMyProfile'
 import { useMySlots } from '@/hooks/useMySlots'
 import { useMyAvailableSlots } from '@/hooks/useMyAvailableSlots'
 import { formatSlotRange } from '@/lib/utils'
@@ -94,6 +95,7 @@ export function MemberAgendaPage() {
   const { user } = useAuth()
   // Même requête (et même cache) que la barre latérale de MemberLayout.
   const { data: events } = useMyEvents()
+  const groups = useMyProfile().data?.groups ?? []
   const slotsQuery = useMySlots()
   const hours = useMemberHours({ redirectGone: true })
   const { data: availableSlots, isLoading: availLoading, isError: availError } = useMyAvailableSlots()
@@ -103,6 +105,14 @@ export function MemberAgendaPage() {
 
   return (
     <div className="space-y-6">
+      {groups.length > 0 && (
+        <Typography variant="body-sm" color="muted">
+          {groups.length > 1 ? 'Vos groupes' : 'Votre groupe'}{'\u00a0'}:{' '}
+          <span className="font-medium text-foreground [overflow-wrap:anywhere]">
+            {groups.map((group) => group.name).join(', ')}
+          </span>
+        </Typography>
+      )}
       {events?.length === 0 && <NoEventsBanner isAdmin={user?.role === 'admin'} />}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Card 1 — pleine largeur desktop */}

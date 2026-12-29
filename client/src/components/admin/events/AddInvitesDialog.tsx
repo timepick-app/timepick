@@ -53,7 +53,7 @@ export function AddInvitesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Gérer les invités</DialogTitle>
           <DialogDescription>
@@ -62,7 +62,6 @@ export function AddInvitesDialog({
         </DialogHeader>
 
         <UserMultiSelect
-          eventId={eventId}
           selectedUserIds={selectedIds}
           onSelectionChange={setSelectedIds}
           disabled={isSetting}

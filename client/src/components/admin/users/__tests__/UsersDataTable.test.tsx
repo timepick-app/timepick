@@ -58,9 +58,12 @@ function baseProps(): UsersDataTableProps {
     onSearchChange: vi.fn(),
     role: '',
     onRoleChange: vi.fn(),
+    groups: [],
+    groupId: '',
+    onGroupChange: vi.fn(),
     onPaginationChange: vi.fn(),
     onEdit: vi.fn(),
-    onViewDetails: vi.fn(),
+    onOpen: vi.fn(),
     onDelete: vi.fn(),
   }
 }
@@ -110,7 +113,7 @@ describe('UsersDataTable', () => {
     fireEvent.click(screen.getAllByLabelText('Sélectionner la ligne')[0])
     const bar = await screen.findByRole('toolbar', { name: 'Actions groupées' })
     expect(bar).toBeInTheDocument()
-    expect(bar.textContent).toContain('1 membre(s) sélectionné(s)')
+    expect(bar.textContent).toContain('1 membre sélectionné')
   })
 
   it('remonte le changement de page via onPaginationChange', () => {
@@ -141,7 +144,7 @@ describe('UsersDataTable', () => {
 
     // L'AlertDialog doit apparaître avec le bon titre
     const dialog = await screen.findByRole('alertdialog')
-    expect(within(dialog).getByText('Supprimer 2 membre(s) ?')).toBeInTheDocument()
+    expect(within(dialog).getByText('Supprimer 2 membres ?')).toBeInTheDocument()
 
     // Cliquer le bouton de confirmation, une fois les heures concernées lues
     const confirm = within(dialog).getByRole('button', { name: 'Supprimer' })
@@ -163,34 +166,38 @@ describe('UsersDataTable', () => {
     })
   })
 
-  it('T2 - réinitialise la sélection quand la référence users change', async () => {
+  it('T2 - liste rechargée : les lignes encore affichées restent cochées, les autres non', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const props = baseProps()
-    const { rerender } = render(
+    const ui = (users: User[]) => (
       <QueryClientProvider client={client}>
-        <UsersDataTable {...props} />
+        <UsersDataTable {...props} users={users} />
       </QueryClientProvider>
     )
+    const { rerender } = render(ui(USERS))
+    for (const box of screen.getAllByLabelText('Sélectionner la ligne')) fireEvent.click(box)
+    const bar = () => screen.queryByRole('toolbar', { name: 'Actions groupées' })
+    expect(bar()).toHaveTextContent('2 membres sélectionnés')
 
-    // Sélectionner la première ligne (Alice)
-    fireEvent.click(screen.getAllByLabelText('Sélectionner la ligne')[0])
-    expect(screen.getByRole('toolbar', { name: 'Actions groupées' })).toBeInTheDocument()
+    const carol: User = { id: 'u3', email: 'carol@example.com', role: 'user', createdAt: '2026-06-12T10:00:00Z' }
+    rerender(ui([{ ...USERS[0] }, carol]))
+    expect(bar()).toHaveTextContent('1 membre sélectionné')
 
-    // Rerendre avec une NOUVELLE référence de tableau (même contenu, nouvelle instance)
-    const newUsers: User[] = [
-      { ...USERS[0] },
-      { id: 'u3', email: 'carol@example.com', role: 'user', createdAt: '2026-06-12T10:00:00Z' },
-    ]
-    rerender(
-      <QueryClientProvider client={client}>
-        <UsersDataTable {...props} users={newUsers} />
-      </QueryClientProvider>
-    )
+    rerender(ui([carol]))
+    expect(bar()).not.toBeInTheDocument()
+    // Revenir à la page précédente ne recoche rien.
+    rerender(ui(USERS))
+    expect(bar()).not.toBeInTheDocument()
+  })
 
-    // useEffect([users]) → resetRowSelection → toolbar disparaît
-    await waitFor(() => {
-      expect(screen.queryByRole('toolbar', { name: 'Actions groupées' })).not.toBeInTheDocument()
-    })
+  it('liste vidée par les filtres : le dit, et « Effacer les filtres » les lève tous', () => {
+    const { props } = renderTable({ users: [], search: 'zz', role: 'admin', groupId: 'g-1' })
+    expect(screen.getByText('Aucun membre ne correspond à ces filtres.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Effacer les filtres' }))
+    expect(props.onSearchChange).toHaveBeenCalledWith('')
+    expect(props.onRoleChange).toHaveBeenCalledWith('')
+    expect(props.onGroupChange).toHaveBeenCalledWith('')
+    expect(screen.getByRole('searchbox', { name: 'Rechercher un membre par email ou nom' })).toHaveFocus()
   })
 
   it('état erreur : affiche le message, le bouton Réessayer, et masque le message vide', () => {
@@ -213,6 +220,24 @@ describe('UsersDataTable', () => {
     // Repli jsdom : on vérifie la valeur affichée sans ouvrir le popover Radix
     renderTable({ role })
     expect(screen.getByLabelText('Filtrer par rôle')).toHaveTextContent(label)
+  })
+
+  it('la fiche s’ouvre au clic sur la ligne ou sur le nom, pas depuis la case ni le menu', async () => {
+    const user = userEvent.setup()
+    const { props } = renderTable()
+    await user.click(screen.getAllByLabelText('Sélectionner la ligne')[0])
+    await user.click(screen.getAllByRole('button', { name: 'Actions du membre' })[0])
+    await user.click(await screen.findByRole('menuitem', { name: 'Modifier' }))
+    await waitFor(() => expect(props.onEdit).toHaveBeenCalledWith(USERS[0]))
+    expect(props.onOpen).not.toHaveBeenCalled()
+
+    await user.click(screen.getAllByText('bob@example.com')[0])
+    expect(props.onOpen).toHaveBeenLastCalledWith(USERS[1])
+    // Le focus reviendra au nom à la fermeture de la fiche.
+    expect(screen.getByRole('button', { name: 'Ouvrir la fiche de Bob Durand' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Ouvrir la fiche de Alice Martin' }))
+    expect(props.onOpen).toHaveBeenLastCalledWith(USERS[0])
+    expect(props.onOpen).toHaveBeenCalledTimes(2)
   })
 
   it('T8 - cellule Nom affiche "-" et Réservations "0" pour un user sans nom ni bookingCount', () => {
@@ -270,10 +295,10 @@ describe('UsersDataTable', () => {
     const user = userEvent.setup()
     renderTable({ currentUserId: 'u2' })
     const menuOf = (email: string) =>
-      within(screen.getByText(email).closest('tr')!).getByRole('button', { name: 'Actions du membre' })
+      within(screen.getAllByText(email)[0].closest('tr')!).getByRole('button', { name: 'Actions du membre' })
 
     await user.click(menuOf('bob@example.com'))
-    expect(await screen.findByRole('menuitem', { name: 'Détails' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Ouvrir la fiche' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Déconnecter partout' })).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
 

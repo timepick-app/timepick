@@ -89,6 +89,8 @@ let availableResponse: MyAvailableSlot[]
 /** Réponse de `GET /me/events` : seule sa longueur compte ici (vide ⇒ bandeau). */
 let eventsResponse: unknown[]
 let hourTypesResponse: HourType[]
+/** Groupes de `GET /me/profile` ; absents quand l'organisation ne les montre pas. */
+let profileGroups: { id: string; name: string }[] | undefined
 /** Réponse de `GET /me/slots`. */
 let slotsResponse: () => { upcoming: MySlotBooking[] } | { status: number; code: string }
 /** Réponse de `GET /me/hours` ; une promesse permet de tenir une requête en attente. */
@@ -125,6 +127,7 @@ function mockServer() {
   apiGet.mockImplementation(async (url: string, config?: { params?: { exerciseId?: string } }) => {
     if (url === '/me/exercises') return { data: { data: exercisesResponse } }
     if (url === '/me/events') return { data: { data: eventsResponse } }
+    if (url === '/me/profile') return { data: { data: { groups: profileGroups } } }
     if (url === '/me/available-slots') return { data: { data: availableResponse } }
     if (url === '/me/slots') {
       const result = slotsResponse()
@@ -374,6 +377,18 @@ describe('MemberAgendaPage', () => {
       const banner = await screen.findByRole('status')
       expect(banner).toHaveTextContent("ajoutez-vous aux invités d'un événement publié")
       expect(within(banner).getByRole('link', { name: 'Événements' })).toHaveAttribute('href', '/admin/events')
+    })
+
+    it('rappelle au membre ses groupes, et rien quand ils ne lui sont pas montrés', async () => {
+      profileGroups = [{ id: 'g1', name: 'Communication' }, { id: 'g2', name: 'Informatique' }]
+      const { unmount } = renderPage()
+      expect((await screen.findByText('Communication, Informatique')).parentElement).toHaveTextContent('Vos groupes : Communication, Informatique')
+      unmount()
+
+      profileGroups = undefined
+      renderPage()
+      await screen.findByText('Atelier photo')
+      expect(screen.queryByText(/groupe/i)).not.toBeInTheDocument()
     })
 
     it('au moins un événement : aucun bandeau', async () => {

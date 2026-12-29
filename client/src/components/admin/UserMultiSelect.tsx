@@ -1,14 +1,18 @@
 import { useState, useMemo } from 'react'
+import { MEMBER_GROUP_NONE } from '@timepick/shared'
 import { useUsers } from '../../hooks/useUsers'
+import { useMemberGroups } from '../../hooks/useMemberGroups'
+import { MemberGroupSelect } from './users/MemberGroupSelect'
 import { Badge } from '../ui/badge'
+import { Banner, BannerDescription } from '../ui/banner'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Typography } from '../ui/typography'
 import { Checkbox } from '../ui/checkbox'
+import { counted } from '@/lib/counted'
 import { formatFullName } from '@/lib/formatFullName'
 
 interface UserMultiSelectProps {
-  eventId: string
   selectedUserIds: string[]
   onSelectionChange: (userIds: string[]) => void
   disabled?: boolean
@@ -16,23 +20,41 @@ interface UserMultiSelectProps {
 
 /**
  * UserMultiSelect Component
- * Composant de sélection multiple d'invités avec recherche
+ * Composant de sélection multiple d'invités avec recherche et filtre par groupe.
+ * « Sélectionner les N affichés » conserve le reste de la sélection : c'est ainsi
+ * qu'on invite un groupe entier. « Voir la sélection » permet de la relire.
  * Permet de sélectionner les invités pour un événement
  */
 export function UserMultiSelect({ selectedUserIds, onSelectionChange, disabled }: UserMultiSelectProps) {
   // Récupérer tous les utilisateurs (sans pagination pour la sélection)
-  const { users, loading } = useUsers({ limit: 1000 })
+  const { users, loading, error, refetch } = useUsers({ limit: 1000 })
+  const { data: groupsData, isLoadingError: groupsUnavailable } = useMemberGroups()
   const [searchQuery, setSearchQuery] = useState('')
+  const [groupId, setGroupId] = useState('')
+  // Relecture : personnes cochées à son ouverture. Figées, pour qu'une ligne décochée
+  // reste en place et puisse être recochée.
+  const [reviewedIds, setReviewedIds] = useState<ReadonlySet<string> | null>(null)
+  const toggleReview = () => {
+    setReviewedIds(reviewedIds ? null : new Set(selectedUserIds))
+    setSearchQuery('')
+    setGroupId('')
+  }
 
-  // Filtrer les utilisateurs par recherche
+  // Filtrer les utilisateurs par recherche et par groupe
   const filteredUsers = useMemo(() => {
     if (!users) return []
     const query = searchQuery.toLowerCase()
-    return users.filter((u) =>
-      formatFullName(u.firstName, u.lastName).toLowerCase().includes(query) ||
-      u.email?.toLowerCase().includes(query)
-    )
-  }, [users, searchQuery])
+    return users.filter((u) => {
+      if (reviewedIds && !reviewedIds.has(u.id)) return false
+      const inGroup =
+        groupId === '' ||
+        (groupId === MEMBER_GROUP_NONE ? !u.groups?.length : u.groups?.some((group) => group.id === groupId))
+      return inGroup && (
+        formatFullName(u.firstName, u.lastName).toLowerCase().includes(query) ||
+        u.email?.toLowerCase().includes(query)
+      )
+    })
+  }, [users, searchQuery, groupId, reviewedIds])
 
   // État de sélection pour chaque utilisateur
   const isSelected = (userId: string) => selectedUserIds.includes(userId)
@@ -66,43 +88,71 @@ export function UserMultiSelect({ selectedUserIds, onSelectionChange, disabled }
     return <div className="p-4 text-center text-gray-500">Chargement...</div>
   }
 
+  if (error && users.length === 0) {
+    return (
+      <Banner variant="destructive" role="alert">
+        <BannerDescription className="space-y-3">
+          <p>La liste des membres n'a pas pu être chargée. Vérifiez votre connexion, puis réessayez.</p>
+          <Button variant="outline" className="text-foreground" onClick={() => refetch()}>
+            Réessayer
+          </Button>
+        </BannerDescription>
+      </Banner>
+    )
+  }
+
   return (
     <div className="space-y-4">
-      {/* Header avec badge de progression */}
-      <Typography variant="h3" as="h2" className="mb-3 flex items-center gap-2">
-        Sélection des invités
-        {users && users.length > 0 && (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-            {selectedUserIds.length}/{users.length}
-          </span>
-        )}
-      </Typography>
       {/* Recherche et actions */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Input
           type="search"
-          size="sm"
           placeholder="Rechercher par nom ou email..."
+          aria-label="Rechercher un membre par nom ou email"
+          autoComplete="off"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           disabled={disabled}
-          className="flex-1"
+          className="min-w-40 flex-1 max-sm:basis-full"
+        />
+        <MemberGroupSelect
+          groups={groupsData?.groups ?? []}
+          unavailable={groupsUnavailable}
+          value={groupId}
+          onChange={setGroupId}
+          disabled={disabled}
+          className="max-sm:basis-full sm:w-48 sm:flex-none"
         />
         <Button
           variant="outline"
-          size="sm"
+          className="max-sm:basis-full"
           onClick={toggleSelectAll}
           disabled={disabled || filteredUsers.length === 0}
         >
-          {allVisibleSelected ? 'Tout désélectionner' : 'Sélectionner tout'}
+          {allVisibleSelected ? 'Désélectionner' : 'Sélectionner'}{' '}
+          {filteredUsers.length > 1 ? `les ${filteredUsers.length} affichés` : 'la personne affichée'}
         </Button>
+      </div>
+
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <Typography variant="body-sm" aria-live="polite">
+          <span className="font-medium">
+            {counted(selectedUserIds.length, 'personne sélectionnée', 'personnes sélectionnées')}
+          </span>{' '}
+          sur {users.length}
+        </Typography>
+        {(reviewedIds || selectedUserIds.length > 0) && (
+          <Button variant="link" className="px-0" onClick={toggleReview} disabled={disabled}>
+            {reviewedIds ? 'Revenir à la liste complète' : 'Voir la sélection'}
+          </Button>
+        )}
       </div>
 
       {/* Liste des invités */}
       <div className="border border-gray-200 rounded-md max-h-64 overflow-y-auto">
         {filteredUsers.length === 0 ? (
           <div className="p-4 text-center text-gray-500">
-            {searchQuery ? 'Aucun invité trouvé' : 'Les invités apparaîtront ici'}
+            {searchQuery || groupId ? 'Aucun invité trouvé' : 'Les invités apparaîtront ici'}
           </div>
         ) : (
           <ul className="divide-y divide-gray-200">

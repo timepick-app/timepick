@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   type OnChangeFn,
   type PaginationState,
@@ -7,6 +7,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table'
+import type { MemberGroup } from '@timepick/shared'
 import { Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,7 +21,8 @@ import {
 } from '@/components/ui/select'
 import { DataTableContent, DataTablePagination, DataTableViewOptions } from '@/components/ui/data-table'
 import type { User } from '@/types/user'
-import { getUsersColumns } from './usersColumns'
+import { MemberGroupSelect } from './MemberGroupSelect'
+import { getUsersColumns, openButtonId } from './usersColumns'
 import { UsersBulkActions } from './UsersBulkActions'
 
 const ROLE_ALL = 'all'
@@ -39,9 +41,17 @@ export interface UsersDataTableProps {
   onSearchChange: (value: string) => void
   role: '' | 'user' | 'admin'
   onRoleChange: (value: '' | 'user' | 'admin') => void
+  /** Groupes proposés au filtre ; aucun ⇒ pas de filtre. */
+  groups: readonly MemberGroup[]
+  /** Chargement des groupes échoué : le filtre le dit au lieu de disparaître. */
+  groupsUnavailable?: boolean
+  /** Identifiant de groupe, `MEMBER_GROUP_NONE`, ou '' pour tous. */
+  groupId: string
+  onGroupChange: (value: string) => void
   onPaginationChange: (next: PaginationState) => void
   onEdit: (user: User) => void
-  onViewDetails: (userId: string) => void
+  /** Ouvre la fiche : clic sur la ligne, ou bouton du nom. */
+  onOpen: (user: User) => void
   onDelete: (user: User) => void
   /** Administrateur connecté, ignoré par la suppression groupée. */
   currentUserId?: string
@@ -62,21 +72,39 @@ export function UsersDataTable({
   onSearchChange,
   role,
   onRoleChange,
+  groups,
+  groupsUnavailable,
+  groupId,
+  onGroupChange,
   onPaginationChange,
   onEdit,
-  onViewDetails,
+  onOpen,
   onDelete,
   error,
   onRetry,
   currentUserId,
 }: UsersDataTableProps) {
   const columns = useMemo(
-    () => getUsersColumns({ onEdit, onViewDetails, onDelete, currentUserId }),
-    [onEdit, onViewDetails, onDelete, currentUserId]
+    () => getUsersColumns({ onEdit, onOpen, onDelete, currentUserId }),
+    [onEdit, onOpen, onDelete, currentUserId]
   )
 
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
+
+  const searchRef = useRef<HTMLInputElement>(null)
+  const isFiltered = search !== '' || role !== '' || groupId !== ''
+
+  // Les deux boutons ci-dessous disparaissent une fois cliqués : le focus revient à la recherche.
+  const clearSearch = () => {
+    onSearchChange('')
+    searchRef.current?.focus()
+  }
+  const clearFilters = () => {
+    onRoleChange('')
+    onGroupChange('')
+    clearSearch()
+  }
 
   const pagination: PaginationState = { pageIndex, pageSize }
 
@@ -99,11 +127,16 @@ export function UsersDataTable({
     getCoreRowModel: getCoreRowModel(),
   })
 
-  // La sélection est limitée à la page courante : on la réinitialise dès que la
-  // liste chargée change (changement de page, de recherche ou de filtre rôle).
+  // La sélection est limitée aux lignes affichées : celles qui sortent de la liste (page,
+  // recherche, filtre, suppression) sont décochées, les autres restent cochées.
   useEffect(() => {
-    table.resetRowSelection()
-  }, [users, table])
+    setRowSelection((current) => {
+      const kept = users.filter((user) => current[user.id])
+      return kept.length === Object.keys(current).length
+        ? current
+        : Object.fromEntries(kept.map((user) => [user.id, true]))
+    })
+  }, [users])
 
   return (
     <div className="overflow-hidden rounded-lg border bg-card">
@@ -113,9 +146,14 @@ export function UsersDataTable({
           <div className="relative max-w-sm flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              ref={searchRef}
+              type="search"
               size="sm"
-              className="pl-9 pr-9"
+              // Croix native masquée : le bouton « Effacer la recherche » la remplace.
+              className="pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
               placeholder="Rechercher par email ou nom..."
+              aria-label="Rechercher un membre par email ou nom"
+              autoComplete="off"
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
             />
@@ -123,7 +161,7 @@ export function UsersDataTable({
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => onSearchChange('')}
+                onClick={clearSearch}
                 className="absolute right-1.5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground"
                 aria-label="Effacer la recherche"
               >
@@ -131,14 +169,22 @@ export function UsersDataTable({
               </Button>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <MemberGroupSelect
+              size="sm"
+              groups={groups}
+              unavailable={groupsUnavailable}
+              value={groupId}
+              onChange={onGroupChange}
+              className="sm:w-48 sm:flex-none"
+            />
             <Select
               value={role === '' ? ROLE_ALL : role}
               onValueChange={(value) =>
                 onRoleChange(value === ROLE_ALL ? '' : (value as 'user' | 'admin'))
               }
             >
-              <SelectTrigger size="sm" className="w-full sm:w-48" aria-label="Filtrer par rôle">
+              <SelectTrigger size="sm" className="sm:w-44 sm:flex-none" aria-label="Filtrer par rôle">
                 <SelectValue placeholder="Tous les rôles" />
               </SelectTrigger>
               <SelectContent>
@@ -161,9 +207,26 @@ export function UsersDataTable({
         error={error || undefined}
         onRetry={onRetry}
         emptyMessage={
-          search ? `Aucun membre trouvé pour "${search}"` : 'Aucun membre trouvé'
+          isFiltered ? (
+            <div className="flex flex-col items-center gap-3">
+              <span className="[overflow-wrap:anywhere]">
+                {role === '' && groupId === ''
+                  ? `Aucun membre trouvé pour « ${search} ».`
+                  : 'Aucun membre ne correspond à ces filtres.'}
+              </span>
+              {/* Le message vide est en gris atténué : sans couleur propre, le bouton paraîtrait désactivé. */}
+              <Button variant="outline" size="sm" className="text-foreground" onClick={clearFilters}>
+                Effacer les filtres
+              </Button>
+            </div>
+          ) : (
+            'Aucun membre trouvé'
+          )
         }
-        onRowActivate={onEdit}
+        onRowClick={(user) => {
+          document.getElementById(openButtonId(user.id))?.focus({ preventScroll: true })
+          onOpen(user)
+        }}
       />
 
       {/* Pagination */}

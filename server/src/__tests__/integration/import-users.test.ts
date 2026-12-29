@@ -29,7 +29,7 @@ describe('user-import.service', () => {
   })
 
   it('lève CsvFormatError si en-tête email manquant', () => {
-    expect(() => parseUsersCsv('nom;prenom\nx;y')).toThrow(CsvFormatError)
+    expect(() => parseUsersCsv('nom;prenom\nx;y')).toThrow(/colonne « email » est introuvable/)
   })
 
   it("dryRun n'écrit rien et rapporte create/update", async () => {
@@ -91,7 +91,7 @@ describe('user-import.service', () => {
     const byEmail = (e: string) => res.rows.find((r) => r.email === e)!
     expect(byEmail('import-user-createadmin@x.fr').action).toBe('create')
     expect(byEmail('import-user-promo@x.fr').action).toBe('update')
-    expect(byEmail('import-user-admin@x.fr').action).toBe('update')
+    expect(byEmail('import-user-admin@x.fr').action).toBe('unchanged')
     expect(res.summary.errors).toBe(0)
     const created = await query("SELECT role FROM users WHERE email = 'import-user-createadmin@x.fr'")
     expect(created.rows[0].role).toBe('admin')
@@ -118,6 +118,43 @@ describe('user-import.service', () => {
 
     expect((await getMe(promoToken)).status).toBe(401)
     expect((await getMe(stayToken)).status).toBe(200)
+  })
+
+  it('rétrogradation par import ⇒ codes de secours annulés, pas ceux des autres', async () => {
+    const { rows } = await query<{ id: string; email: string }>(
+      `INSERT INTO users (email, first_name, role)
+       VALUES ('import-user-a@x.fr', 'A', 'admin'), ('import-user-b@x.fr', 'B', 'admin') RETURNING id, email`
+    )
+    await query(
+      `INSERT INTO admin_recovery_codes (admin_id, code_index, code_hash, expires_at)
+       SELECT id, 1, 'x', NOW() + INTERVAL '1 year' FROM unnest($1::uuid[]) AS id`,
+      [rows.map((r) => r.id)]
+    )
+    await importUsersCsv('email;role\nimport-user-a@x.fr;user\nimport-user-b@x.fr;admin', {
+      dryRun: false, sendInvitation: false, currentUserId: undefined,
+    })
+    const codes = await query(
+      `SELECT u.email, c.used_at IS NOT NULL AS cancelled FROM admin_recovery_codes c
+       JOIN users u ON u.id = c.admin_id WHERE u.email LIKE 'import-user-%' ORDER BY u.email`
+    )
+    expect(codes.rows).toEqual([
+      { email: 'import-user-a@x.fr', cancelled: true },
+      { email: 'import-user-b@x.fr', cancelled: false },
+    ])
+  })
+
+  it('numérote les lignes comme le tableur : lignes vides et cellules sur plusieurs lignes', () => {
+    const { records, lines } = parseUsersCsv(`${BOM}email;informations\na@x.fr;"un\ndeux"\n;\n\nb@x.fr;X\n;\nc@x.fr;Y`)
+    expect(records.map((r) => r.email)).toEqual(['a@x.fr', 'b@x.fr', 'c@x.fr'])
+    expect(lines).toEqual([2, 5, 7])
+  })
+
+  it.each([
+    ['ouvert au milieu d’une cellule', 'email;nom\n\na@x.fr;Jo "Jo" D', /La ligne 3 contient un guillemet mal placé/],
+    ['suivi de texte', 'email;nom\na@x.fr;"Jo"seph', /La ligne 2 contient un guillemet mal placé/],
+    ['jamais refermé', 'email;nom\na@x.fr;"Jo\nb@x.fr;Al', /guillemet ouvert dans le fichier n'est jamais refermé/],
+  ])('guillemet %s : dit où corriger', (_cas, csv, message) => {
+    expect(() => parseUsersCsv(csv)).toThrow(message)
   })
 
   it("interdit à l'admin courant de changer son propre rôle", async () => {
@@ -178,10 +215,11 @@ describe('user-import.service', () => {
         role: 'user',
         profession: 'Jardinière',
         informations: 'Dispo week-end',
+        groups: [],
       },
     ])
     const res = await importUsersCsv(csv, { dryRun: false, sendInvitation: false, currentUserId: undefined })
-    expect(res.summary).toMatchObject({ updated: 1, errors: 0 })
+    expect(res.summary).toMatchObject({ updated: 0, unchanged: 1, errors: 0, ignoredColumns: [] })
     const r = await query("SELECT last_name, phone, profession, informations FROM users WHERE email = 'import-user-rt@x.fr'")
     expect(r.rows[0]).toMatchObject({
       last_name: 'Tremière',
@@ -189,6 +227,50 @@ describe('user-import.service', () => {
       profession: 'Jardinière',
       informations: 'Dispo week-end',
     })
+  })
+
+  it('n’annonce et n’écrit que les vraies différences', async () => {
+    await query(
+      `INSERT INTO users (email, first_name, phone, updated_at) VALUES
+        ('import-user-same@x.fr', 'Même', NULL, '2020-01-01'), ('import-user-diff@x.fr', 'Diff', '0612345678', '2020-01-01')`
+    )
+    const csv = 'email;prénom;téléphone;rôle\nimport-user-same@x.fr;Même;;user\nimport-user-diff@x.fr;Diff;0699999999;user'
+    const res = await importUsersCsv(csv, { dryRun: false, sendInvitation: false, currentUserId: undefined })
+    expect(res.summary).toMatchObject({ total: 2, created: 0, updated: 1, unchanged: 1 })
+    expect(res.rows.map((r) => r.action)).toEqual(['unchanged', 'update'])
+    const { rows } = await query("SELECT phone, updated_at > '2020-01-02' AS touched FROM users WHERE email LIKE 'import-user-%' ORDER BY email DESC")
+    expect(rows).toEqual([{ phone: null, touched: false }, { phone: '0699999999', touched: true }])
+  })
+
+  it('décrit chaque changement, et signale les rôles administrateur donnés ou retirés', async () => {
+    await query(
+      `INSERT INTO users (email, first_name, last_name, phone, role) VALUES
+        ('import-user-a@x.fr', 'Anne', 'Dupont', '0612345678', 'user'), ('import-user-b@x.fr', 'Bob', NULL, NULL, 'admin')`
+    )
+    const csv = 'email;prénom;téléphone;rôle\nimport-user-a@x.fr;;;admin\nimport-user-b@x.fr;Bobby;;user\n' +
+      'import-user-c@x.fr;Chloé;;admin\nimport-user-d@x.fr;David;;user'
+    const { rows } = await importUsersCsv(csv, { dryRun: true, sendInvitation: false, currentUserId: undefined })
+    expect(rows).toEqual([
+      {
+        line: 2, email: 'import-user-a@x.fr', name: 'Anne Dupont', action: 'update', newRole: 'admin',
+        changes: [{ field: 'role', from: 'user', to: 'admin' }, { field: 'phone', from: '0612345678', to: null }],
+      },
+      {
+        line: 3, email: 'import-user-b@x.fr', name: 'Bobby', action: 'update', newRole: 'user',
+        changes: [{ field: 'role', from: 'admin', to: 'user' }, { field: 'first_name', from: 'Bob', to: 'Bobby' }],
+      },
+      { line: 4, email: 'import-user-c@x.fr', name: 'Chloé', action: 'create', newRole: 'admin' },
+      { line: 5, email: 'import-user-d@x.fr', name: 'David', action: 'create' },
+    ])
+  })
+
+  it('une ligne en erreur porte le nom lu dans le fichier', async () => {
+    const csv = 'email;prénom;nom\n;Anne;Dupont\nimport-user-ok@x.fr;Jean;Martin'
+    const res = await importUsersCsv(csv, { dryRun: true, sendInvitation: false, currentUserId: undefined })
+    expect(res.rows).toEqual([
+      { line: 2, email: '', action: 'error', name: 'Anne Dupont', error: "L'email est requis" },
+      { line: 3, email: 'import-user-ok@x.fr', action: 'create', name: 'Jean Martin' },
+    ])
   })
 
   it('validation : rôle invalide', async () => {
@@ -222,8 +304,7 @@ describe('user-import.service', () => {
     await query("INSERT INTO users (email, first_name, role) VALUES ('import-user-keepfn@x.fr', 'Bob', 'user')")
     const csv = 'email;first_name\nimport-user-keepfn@x.fr;\n'
     const res = await importUsersCsv(csv, { dryRun: false, sendInvitation: false, currentUserId: undefined })
-    expect(res.rows[0].action).toBe('update')
-    expect(res.summary.errors).toBe(0)
+    expect(res.rows[0].action).toBe('unchanged')
     const r = await query("SELECT first_name FROM users WHERE email = 'import-user-keepfn@x.fr'")
     expect(r.rows[0].first_name).toBe('Bob')
   })
@@ -247,7 +328,7 @@ describe('user-import.service', () => {
       "INSERT INTO users (email, first_name, role) VALUES ('import-user-rt2@x.fr', 'Z', 'user')"
     )
     const csv = exportService.generateUsersCSV([
-      { email: 'import-user-rt2@x.fr', first_name: 'Z', last_name: null, phone: null, role: 'user', profession: null, informations: 'a;b"c\nd' },
+      { email: 'import-user-rt2@x.fr', first_name: 'Z', last_name: null, phone: null, role: 'user', profession: null, informations: 'a;b"c\nd', groups: [] },
     ])
     const res = await importUsersCsv(csv, { dryRun: false, sendInvitation: false, currentUserId: undefined })
     expect(res.summary.errors).toBe(0)
@@ -296,6 +377,41 @@ describe('user-import.service', () => {
 
   it('lève CsvFormatError si largeur de ligne incohérente (trop courte)', () => {
     expect(() => parseUsersCsv('email;first_name;role\nx@x.fr;Jean')).toThrow(CsvFormatError)
+  })
+
+  it.each([
+    [';', 'Informatique, Communication'],
+    [',', '"Informatique, Communication"'],
+    ['\t', 'Informatique, Communication'],
+  ])('reconnaît le séparateur %j', (d, groups) => {
+    const { records } = parseUsersCsv(`email${d}first_name${d}groups\na@x.fr${d}Jean${d}${groups}`)
+    expect(records).toEqual([{ email: 'a@x.fr', first_name: 'Jean', groups: 'Informatique, Communication' }])
+  })
+
+  it('séparateur choisi sur la colonne email, pas sur le nombre de colonnes', () => {
+    const { records } = parseUsersCsv('email;prénom;notes a, b, c, d\na@x.fr;Jean;x')
+    expect(records[0]).toMatchObject({ email: 'a@x.fr', first_name: 'Jean' })
+  })
+
+  it('titres en français, avec ou sans accent, et colonnes inconnues signalées', () => {
+    const csv = `${BOM}Adresse e-mail;Prénom;NOM;Telephone;Rôle;Groupes;Commission 1;\na@x.fr;Jean;Dupont;0612345678;user;Jardin;x;`
+    const { headers, ignoredColumns } = parseUsersCsv(csv)
+    expect(headers).toEqual(['email', 'first_name', 'last_name', 'phone', 'role', 'groups', 'Commission 1', ''])
+    expect(ignoredColumns).toEqual(['Commission 1'])
+  })
+
+  it('deux titres pour la même colonne → refus qui les nomme', () => {
+    expect(() => parseUsersCsv('email;nom;last_name\na@x.fr;A;B')).toThrow(/« nom » et « last_name »/)
+  })
+
+  it('ligne de largeur différente → numéro de la ligne', () => {
+    expect(() => parseUsersCsv('email,prénom\na@x.fr,Jean\nb@x.fr,Anne,trop')).toThrow(/ligne 3/)
+  })
+
+  it('liste précédée d’un titre → colonne email introuvable', () => {
+    expect(() => parseUsersCsv(',"HEURES\nde commissions",\nNOM PARENT,MAIL,COMMISSION\nDUPONT Jean,a@x.fr,Jardin')).toThrow(
+      /colonne « email » est introuvable/,
+    )
   })
 
   it('ligne entièrement vide ignorée (skip_records_with_empty_values)', () => {
@@ -358,6 +474,22 @@ describe('POST /api/admin/users/import (HTTP)', () => {
     expect(res.body.summary).toMatchObject({ created: 1, errors: 0 })
     const w = await query("SELECT 1 FROM users WHERE email = 'import-user-http@x.fr'")
     expect(w.rows.length).toBe(0)
+  })
+
+  it('membres importés ensemble : toutes les pages de la liste, chacun une fois, par nom', async () => {
+    const n = 45
+    const lines = Array.from({ length: n }, (_, i) => `import-user-p${i}@x.fr;P;import-page ${String((i * 7) % n).padStart(2, '0')}`)
+    const res = await importUsersCsv(`email;prénom;nom\n${lines.join('\n')}`, { dryRun: false, sendInvitation: false, currentUserId: undefined })
+    expect(res.summary.created).toBe(n)
+    const names: string[] = []
+    for (let page = 1; page <= 5; page++) {
+      const list = await request(testServer())
+        .get('/api/admin/users')
+        .query({ search: 'import-page', page, limit: 10 })
+        .set('Authorization', `Bearer ${adminToken}`)
+      names.push(...list.body.users.map((u: { lastName: string }) => u.lastName))
+    }
+    expect(names).toEqual(Array.from({ length: n }, (_, i) => `import-page ${String(i).padStart(2, '0')}`))
   })
 
   it('import réel avec erreur → 422 + rapport, rien écrit', async () => {

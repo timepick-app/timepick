@@ -83,14 +83,14 @@ describe('DeleteConfirmModal', () => {
     render(
       <DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />
     )
-    expect(screen.getByText(/3 réservation\(s\) qui seront également supprimées/)).toBeInTheDocument()
+    expect(screen.getByText(/3 réservations, qui seront également supprimées/)).toBeInTheDocument()
   })
 
   it('does not show booking warning when user has no bookings', () => {
     render(
       <DeleteConfirmModal user={mockUserNoBookings} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />
     )
-    expect(screen.queryByText(/réservation\(s\) qui seront également supprimées/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/réservations, qui seront également supprimées/)).not.toBeInTheDocument()
   })
 
   it('shows irreversibility warning', () => {
