@@ -35,16 +35,18 @@ export const SYSTEM_TEMPLATE_VARIABLES: Record<
     'event_name',
     'slot_date',
     'slot_time',
+    'slot_description',
     'calendar_url',
     'member_space_url',
   ],
   account_created: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url', 'member_space_url'],
-  cancellation_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'cancellation_reason', 'calendar_url', 'member_space_url'],
+  cancellation_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'slot_description', 'cancellation_reason', 'calendar_url', 'member_space_url'],
   role_promoted: ['user_first_name', 'user_last_name', 'user_full_name', 'login_url', 'member_space_url'],
   role_demoted: ['user_first_name', 'user_last_name', 'user_full_name', 'member_space_url'],
-  unregistration_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'calendar_url', 'member_space_url'],
+  unregistration_confirmation: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'slot_description', 'calendar_url', 'member_space_url'],
   attendance_absent: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'member_space_url'],
   attendance_restored: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'member_space_url'],
+  attendance_recorded: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'slot_duration', 'slot_description', 'member_space_url'],
 } as const
 
 export const SYSTEM_TEMPLATE_CRITICAL_VARIABLES: Record<
@@ -63,6 +65,7 @@ export const SYSTEM_TEMPLATE_CRITICAL_VARIABLES: Record<
   unregistration_confirmation: [],
   attendance_absent: [],
   attendance_restored: [],
+  attendance_recorded: [],
 } as const
 
 export function findMissingSystemCriticalVariables(
@@ -98,4 +101,5 @@ export const SYSTEM_TEMPLATE_VARIABLE_HELP: Record<
   unregistration_confirmation: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.unregistration_confirmation),
   attendance_absent: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.attendance_absent),
   attendance_restored: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.attendance_restored),
+  attendance_recorded: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.attendance_recorded),
 }

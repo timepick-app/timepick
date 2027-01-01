@@ -14,8 +14,8 @@ export const PUBLIC_ORGANIZATION_QUERY_KEY = ['public', 'organization'] as const
 const PUBLIC_ORGANIZATION_STALE_TIME_MS = 5 * 60_000
 
 /**
- * Identité publique de l'organisation (nom / logo / description + bascule
- * façade) et fuseau horaire.
+ * Identité publique de l'organisation (nom / logo / description / version de
+ * l'icône + bascule façade) et fuseau horaire.
  *
  * Premier consommateur : `OrgTimezoneProvider`, à la racine, qui ne rend aucune
  * route avant le premier chargement et affiche un écran Réessayer en cas
@@ -44,10 +44,20 @@ async function cancelPendingRefresh(queryClient: QueryClient): Promise<void> {
   await queryClient.cancelQueries({ queryKey: PUBLIC_ORGANIZATION_QUERY_KEY })
 }
 
-function writeCachedTimezone(queryClient: QueryClient, timezone: string): void {
+function patchCachedOrganization(queryClient: QueryClient, patch: Partial<OrganizationSettings>): void {
   queryClient.setQueryData<OrganizationSettings>(PUBLIC_ORGANIZATION_QUERY_KEY, (old) =>
-    old ? { ...old, timezone } : old,
+    old ? { ...old, ...patch } : old,
   )
+}
+
+/**
+ * Icône enregistrée ou rétablie : l'onglet et les aperçus la reprennent aussitôt.
+ * Sans requête réseau : dans l'assistant d'installation, un rechargement de la
+ * ressource pourrait ramener l'installateur à la première étape.
+ */
+export async function announceOrgIconChange(queryClient: QueryClient, iconVersion: string): Promise<void> {
+  await cancelPendingRefresh(queryClient)
+  patchCachedOrganization(queryClient, { iconVersion })
 }
 
 /**
@@ -58,7 +68,7 @@ function writeCachedTimezone(queryClient: QueryClient, timezone: string): void {
  */
 export async function announceOrgTimezoneChange(queryClient: QueryClient, timezone: string): Promise<void> {
   await cancelPendingRefresh(queryClient)
-  writeCachedTimezone(queryClient, timezone)
+  patchCachedOrganization(queryClient, { timezone })
 }
 
 /**
@@ -73,5 +83,5 @@ export async function adoptOrgTimezoneInPlace(queryClient: QueryClient, timezone
   // avec l'ancien fuseau, qui différerait alors du nouveau et rechargerait.
   await cancelPendingRefresh(queryClient)
   setOrgTimezone(timezone)
-  writeCachedTimezone(queryClient, timezone)
+  patchCachedOrganization(queryClient, { timezone })
 }

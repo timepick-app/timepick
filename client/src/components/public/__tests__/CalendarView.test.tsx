@@ -564,16 +564,6 @@ describe('CalendarView', () => {
 
       expect(onSelectSlot).toHaveBeenCalledWith('slot-1')
     })
-
-    it('ne propage pas les clics quand disabled est true', () => {
-      const onSelectSlot = vi.fn()
-      render(<CalendarView slots={mockSlots} onSelectSlot={onSelectSlot} disabled calendarViewMode="week" />)
-
-      const event = screen.getByTestId('event-slot-1')
-      event.click()
-
-      expect(onSelectSlot).not.toHaveBeenCalled()
-    })
   })
 
   describe('États vides', () => {

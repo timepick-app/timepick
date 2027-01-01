@@ -1,25 +1,24 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RichTextEditor } from '@/components/ui/rich-text-editor'
-import { FileDropzone } from '@/components/ui/file-dropzone'
 import { Label } from '@/components/ui/label'
+import { OrganizationIconField } from '@/components/organization/OrganizationIconField'
+import { OrganizationLogoField } from '@/components/organization/OrganizationLogoField'
 import { Switch } from '@/components/ui/switch'
 import { Banner, BannerDescription } from '@/components/ui/banner'
 import {
+  invalidateOrganizationQueries,
   useOrganizationSettings,
   useUpdateOrganizationSettings,
-  useUploadOrganizationLogo,
-  useDeleteOrganizationLogo,
 } from '@/hooks/useOrganizationSettings'
 import {
   ORGANIZATION_DESCRIPTION_MAX_LENGTH,
   ORGANIZATION_NAME_MAX_LENGTH,
   type OrganizationSettings,
 } from '@/services/organization.service'
-import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_HINT, IMAGE_UPLOAD_MAX_BYTES } from '@/lib/imageUpload'
 import { isRichTextEmpty, isSameRichText } from '@/lib/richText'
 
 const EMPTY_FORM_VALUES: FormValues = {
@@ -51,7 +50,7 @@ const formValuesEqual = (a: FormValues, b: FormValues): boolean =>
 
 /**
  * OrganizationConfigPanel — panel admin pour configurer l'identité de
- * l'organisation (nom, description, logo) et le mode de la page d'accueil
+ * l'organisation (nom, description, logo, icône) et le mode de la page d'accueil
  * publique (façade vs redirection directe vers la connexion).
  *
  * Conventions suivies (cf. PollingConfigPanel / SmtpConfigPanel) :
@@ -59,17 +58,16 @@ const formValuesEqual = (a: FormValues, b: FormValues): boolean =>
  *   pour la synchro réseau).
  * - Resync « hors-effet » avec garde anti-écrasement : une saisie en cours
  *   n'est jamais écrasée par un refetch d'arrière-plan.
- * - Le logo part immédiatement à la sélection du fichier ; nom/description/
+ * - Le logo et l'icône partent immédiatement ; nom/description/
  *   toggle passent par le bouton Enregistrer.
  *
  * @example
  * <OrganizationConfigPanel />
  */
 export const OrganizationConfigPanel = () => {
+  const queryClient = useQueryClient()
   const { data: settings, isLoading, error } = useOrganizationSettings()
   const { mutate: saveSettings, isPending: isSaving } = useUpdateOrganizationSettings()
-  const { mutate: uploadLogo, isPending: isUploading } = useUploadOrganizationLogo()
-  const { mutate: removeLogo, isPending: isDeletingLogo } = useDeleteOrganizationLogo()
 
   const [formValues, setFormValues] = useState<FormValues>(EMPTY_FORM_VALUES)
   const [syncedSettings, setSyncedSettings] = useState<OrganizationSettings | undefined>(undefined)
@@ -118,8 +116,6 @@ export const OrganizationConfigPanel = () => {
     })
   }
 
-  const isBusy = isLoading || isSaving || isUploading || isDeletingLogo
-
   return (
     <Card>
       <CardHeader>
@@ -142,7 +138,7 @@ export const OrganizationConfigPanel = () => {
         )}
 
         <p className="text-sm text-muted-foreground">
-          Identité de l'organisation affichée sur la page d'accueil publique.
+          Identité de l'organisation : page d'accueil publique, onglet du navigateur et raccourci sur téléphone.
         </p>
 
         <div className="space-y-4">
@@ -181,44 +177,17 @@ export const OrganizationConfigPanel = () => {
             />
           </div>
 
-          {/* Logo */}
-          <div className="space-y-2">
-            <Label id="organization-logo-label">Logo de l'organisation</Label>
-            <FileDropzone
-              testId="organization-logo"
-              aria-labelledby="organization-logo-label"
-              onFileSelected={uploadLogo}
-              accept={IMAGE_UPLOAD_ACCEPT}
-              maxSizeBytes={IMAGE_UPLOAD_MAX_BYTES}
-              isUploading={isUploading}
-              disabled={isBusy}
-              hint={IMAGE_UPLOAD_HINT}
-              preview={
-                settings?.logo ? (
-                  <img
-                    src={settings.logo}
-                    alt=""
-                    className="h-12 w-auto rounded border object-contain"
-                    data-testid="organization-logo-preview"
-                  />
-                ) : undefined
-              }
-            >
-              {settings?.logo && (
-                <Button
-                  type="button"
-                  variant="outline-destructive"
-                  size="sm"
-                  onClick={() => removeLogo()}
-                  disabled={isBusy}
-                  data-testid="organization-logo-remove-button"
-                >
-                  <Trash2 aria-hidden="true" />
-                  {isDeletingLogo ? 'Suppression...' : 'Supprimer le logo'}
-                </Button>
-              )}
-            </FileDropzone>
+          {/* Logo et icône : deux images indépendantes, réglées au même endroit. */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <OrganizationLogoField
+              logo={settings?.logo ?? ''}
+              variant="admin"
+              disabled={isLoading || isSaving}
+              onChange={() => invalidateOrganizationQueries(queryClient)}
+            />
+            <OrganizationIconField name={formValues.name} variant="admin" disabled={isLoading} />
           </div>
+          <p className="text-xs text-muted-foreground">Le logo et l&apos;icône sont enregistrés aussitôt.</p>
 
           <div className="h-px bg-border" />
 

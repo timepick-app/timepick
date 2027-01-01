@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Typography } from '@/components/ui/typography'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
+import { Banner, BannerDescription } from '@/components/ui/banner'
 import {
   Dialog,
   DialogContent,
@@ -127,14 +128,17 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
         <Typography variant="h3" as="h2">
           Invités &amp; invitations
         </Typography>
-        <p className="text-sm text-muted-foreground">
-          {counts.total} invité{counts.total > 1 ? 's' : ''} · {counts.pending} en attente ·{' '}
-          {counts.sent} envoyée{counts.sent > 1 ? 's' : ''} · {counts.clicked} cliquée
-          {counts.clicked > 1 ? 's' : ''} ·{' '}
-          <span className={counts.failed > 0 ? 'font-medium text-destructive' : ''}>
-            {counts.failed} échec{counts.failed > 1 ? 's' : ''}
-          </span>
-        </p>
+        {/* Liste non chargée : nombres inconnus, des zéros contrediraient l'encadré d'erreur. */}
+        {!error && (
+          <p className="text-sm text-muted-foreground">
+            {counts.total} invité{counts.total > 1 ? 's' : ''} · {counts.pending} en attente ·{' '}
+            {counts.sent} envoyée{counts.sent > 1 ? 's' : ''} · {counts.clicked} cliquée
+            {counts.clicked > 1 ? 's' : ''} ·{' '}
+            <span className={counts.failed > 0 ? 'font-medium text-destructive' : ''}>
+              {counts.failed} échec{counts.failed > 1 ? 's' : ''}
+            </span>
+          </p>
+        )}
       </div>
 
       {sendDisabledReason && (
@@ -149,12 +153,14 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
           <Skeleton className="h-64 w-full" />
         </div>
       ) : error ? (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center">
-          <p className="text-sm text-destructive">{error}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>
-            Réessayer
-          </Button>
-        </div>
+        <Banner variant="destructive">
+          <BannerDescription className="space-y-2">
+            <p>{error}</p>
+            <Button variant="outline-destructive" size="sm" onClick={() => refetch()}>
+              Réessayer
+            </Button>
+          </BannerDescription>
+        </Banner>
       ) : users.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center">
           <Users className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />

@@ -1000,6 +1000,8 @@ export const HEALTHCHECK_STUB_VARIABLES: VariablesPayload = {
   user_last_name: 'Martin',
   user_full_name: 'Camille Martin',
   cancellation_reason: '',
+  slot_description: '',
+  slot_duration: '3h',
   login_url: 'https://example.invalid/login',
   changes_blocks: '',
   calendar_url: 'https://example.invalid/calendrier',

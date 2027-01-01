@@ -121,6 +121,15 @@ describe('PublicSlotList', () => {
       expect(screen.getByRole('button', { name: 'Réserver' })).toBeDisabled()
     })
 
+    it("inscriptions pas encore ouvertes : un membre déjà inscrit peut annuler", () => {
+      const slot = makeSlot({ currentBookings: 1, capacity: 3 })
+      const onCancelSlot = vi.fn()
+      render(<PublicSlotList slots={[slot]} bookedSlotIds={new Set([slot.id])} onCancelSlot={onCancelSlot} disabled />)
+
+      screen.getByRole('button', { name: 'Annuler' }).click()
+      expect(onCancelSlot).toHaveBeenCalledWith(slot.id)
+    })
+
     it('affiche le motif inline et aucun CTA pour un créneau annulé (remarque #27)', () => {
       render(
         <PublicSlotList

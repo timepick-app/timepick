@@ -278,6 +278,9 @@ export function MyReservationsPanel({
                   ) : (
                     <span className="text-muted-foreground">Créneau indisponible</span>
                   )}
+                  {slot?.description?.trim() && (
+                    <span className="block truncate text-xs text-muted-foreground">{slot.description}</span>
+                  )}
                 </div>
                 {slotCancelled ? (
                   <SlotStatusBadge status="cancelled" className="shrink-0" />

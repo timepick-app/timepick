@@ -13,6 +13,10 @@ import {
   deleteOrganizationLogoHandler,
 } from '../controllers/organization.controller';
 import {
+  uploadOrganizationIconHandler,
+  deleteOrganizationIconHandler,
+} from '../controllers/organization-icon.controller';
+import {
   organizationLogoUpload,
   organizationLogoMulterErrorHandler,
 } from '../middleware/organizationLogoUpload';
@@ -48,6 +52,16 @@ const setupEncryptionKeyLimiter = rateLimit({
   windowMs: 60_000,
   limit: 30,
   skip: () => process.env.NODE_ENV === 'test',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: ERROR_CODES.RATE_LIMITED, message: 'Trop de requêtes.' } },
+})
+
+// Icône de l'organisation : budget à part. Quelques essais de cadrage ne doivent
+// pas épuiser celui de l'assistant, dont le rejet verrouille l'étape au rechargement.
+const setupIconLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: { code: ERROR_CODES.RATE_LIMITED, message: 'Trop de requêtes.' } },
@@ -109,13 +123,22 @@ router.post(
   uploadOrganizationLogoHandler,
 );
 router.delete('/organization/logo', checkSetupNotDone, setupSmtpLimiter, deleteOrganizationLogoHandler);
+router.post(
+  '/organization/icon',
+  checkSetupNotDone,
+  setupIconLimiter,
+  organizationLogoUpload.single('icon'),
+  uploadOrganizationIconHandler,
+);
+router.delete('/organization/icon', checkSetupNotDone, setupIconLimiter, deleteOrganizationIconHandler);
 
 // Fuseau de l'organisation (AD-2/AD-3) — miroirs setup de
 // /api/admin/settings/timezones et /timezone, même gate et même budget wizard.
 router.get('/timezones', checkSetupNotDone, setupSmtpLimiter, getTimezonesHandler);
 router.put('/timezone', checkSetupNotDone, setupSmtpLimiter, putTimezoneHandler);
 
-// Multer errors (LIMIT_FILE_SIZE, etc.) on `/organization/logo` reach here via `next(err)`.
+// Multer errors (LIMIT_FILE_SIZE, etc.) on `/organization/logo` and
+// `/organization/icon` reach here via `next(err)`.
 router.use(organizationLogoMulterErrorHandler)
 
 export default router;

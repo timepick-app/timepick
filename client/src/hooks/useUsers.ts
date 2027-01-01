@@ -153,7 +153,7 @@ export const useUsers = (params: UsersQueryParams = {}) => {
   const {
     data: responseData,
     isLoading,
-    error,
+    isLoadingError,
     refetch,
   } = useQuery<PaginatedUsersResponse>({
     queryKey,
@@ -208,7 +208,8 @@ export const useUsers = (params: UsersQueryParams = {}) => {
   return {
     users: responseData?.users || [],
     loading: isLoading,
-    error: error ? userFacingErrorMessage(error, "La liste des utilisateurs n'a pas pu être chargée. Réessayez.") : null,
+    // Relecture ratée : la liste déjà lue reste affichée, sans erreur.
+    error: isLoadingError ? "La liste des membres n'a pas pu être chargée. Vérifiez votre connexion, puis réessayez." : null,
     pagination: responseData?.pagination || null,
     refetch,
     createUser: (input: ApiCreateUserInput) => createMutation.mutateAsync(input),

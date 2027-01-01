@@ -20,7 +20,7 @@ export const useEvents = () => {
   const {
     data: events = [],
     isLoading,
-    error,
+    isLoadingError,
     refetch
   } = useQuery<Event[]>({
     queryKey: ['events'],
@@ -33,7 +33,9 @@ export const useEvents = () => {
   return {
     events,
     isLoading,
-    error: error ? (error as Error).message : null,
+    // Relecture ratée : la liste déjà lue reste affichée, sans erreur. Sinon phrase
+    // fixe, affichée telle quelle : jamais le texte technique d'axios.
+    error: isLoadingError ? "Les événements n'ont pas pu être chargés. Rien n'a été modifié : rechargez la page." : null,
     refetch,
   }
 }

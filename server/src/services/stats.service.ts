@@ -2,6 +2,10 @@ import { query } from '../db'
 import { NotFoundError } from '../errors/NotFoundError'
 import { ERROR_CODES } from '@timepick/shared'
 
+// Réservations agrégées par créneau AVANT la jointure : joindre `bookings`
+// directement répéterait le créneau et sa capacité une fois par inscrit.
+const BOOKINGS_PER_SLOT_SQL = '(SELECT slot_id, COUNT(*) AS total FROM bookings GROUP BY slot_id)'
+
 /**
  * Type EventStats pour les réponses API (camelCase)
  * Représente les statistiques de remplissage d'un événement
@@ -18,7 +22,8 @@ export interface EventStats {
 
 /**
  * Service de gestion des statistiques
- * Calcule les taux de remplissage et métriques pour les événements
+ * Calcule les taux de remplissage et métriques pour les événements.
+ * Les créneaux annulés sont exclus partout : leurs places ne sont plus proposées.
  */
 export const statsService = {
   /**
@@ -51,12 +56,12 @@ export const statsService = {
     const stats = await query(
       `SELECT
         COUNT(s.id) as total_slots,
-        COUNT(DISTINCT b.slot_id) as filled_slots,
+        COUNT(b.slot_id) as filled_slots,
         COALESCE(SUM(s.capacity), 0) as total_capacity,
-        COALESCE(COUNT(b.id), 0) as total_bookings
+        COALESCE(SUM(b.total), 0) as total_bookings
        FROM slots s
-       LEFT JOIN bookings b ON s.id = b.slot_id
-       WHERE s.event_id = $1`,
+       LEFT JOIN ${BOOKINGS_PER_SLOT_SQL} b ON s.id = b.slot_id
+       WHERE s.event_id = $1 AND s.cancelled_at IS NULL`,
       [eventId]
     )
 
@@ -105,12 +110,12 @@ export const statsService = {
       `SELECT
         e.id as event_id,
         COUNT(s.id) as total_slots,
-        COUNT(DISTINCT b.slot_id) as filled_slots,
+        COUNT(b.slot_id) as filled_slots,
         COALESCE(SUM(s.capacity), 0) as total_capacity,
-        COALESCE(COUNT(b.id), 0) as total_bookings
+        COALESCE(SUM(b.total), 0) as total_bookings
        FROM events e
-       LEFT JOIN slots s ON s.event_id = e.id
-       LEFT JOIN bookings b ON s.id = b.slot_id
+       LEFT JOIN slots s ON s.event_id = e.id AND s.cancelled_at IS NULL
+       LEFT JOIN ${BOOKINGS_PER_SLOT_SQL} b ON s.id = b.slot_id
        GROUP BY e.id
        ORDER BY e.created_at DESC`
     )

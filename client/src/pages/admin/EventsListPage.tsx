@@ -144,9 +144,7 @@ export default function EventsListPage() {
               <NewEventButton onClick={() => setCreateOpen(true)} />
             </div>
             <Banner variant="destructive">
-              <BannerDescription>
-                Erreur lors du chargement des événements : {eventsError}
-              </BannerDescription>
+              <BannerDescription>{eventsError}</BannerDescription>
             </Banner>
           </div>
         </AdminLayout>

@@ -7,8 +7,6 @@ import {
 import {
   getOrganizationSettings,
   saveOrganizationSettings,
-  uploadOrganizationLogo,
-  deleteOrganizationLogo,
   type OrganizationSettingsPayload,
 } from '../services/settings.service'
 import type { OrganizationSettings } from '../services/organization.service'
@@ -23,7 +21,7 @@ export const ORGANIZATION_QUERY_KEY = ['admin', 'organization'] as const
 // pas de copie locale — elle dériverait en silence, invalidateQueries sur une
 // clé absente étant un no-op.
 
-const invalidateOrganizationQueries = (queryClient: QueryClient) => {
+export const invalidateOrganizationQueries = (queryClient: QueryClient) => {
   queryClient.invalidateQueries({ queryKey: ORGANIZATION_QUERY_KEY })
   queryClient.invalidateQueries({ queryKey: PUBLIC_ORGANIZATION_QUERY_KEY })
 }
@@ -57,43 +55,6 @@ export const useUpdateOrganizationSettings = () => {
     },
     onError: (err: unknown) => {
       toast.error(userFacingErrorMessage(err, "L'enregistrement de l'identité de l'organisation a échoué. Vos modifications sont toujours à l'écran, réessayez."))
-    },
-  })
-}
-
-/**
- * Mutation de téléversement du logo — part immédiatement à la sélection
- * du fichier (pas de bouton Enregistrer dédié pour le logo).
- */
-export const useUploadOrganizationLogo = () => {
-  const queryClient = useQueryClient()
-
-  return useMutation<{ logo: string }, unknown, File>({
-    mutationFn: uploadOrganizationLogo,
-    onSuccess: () => {
-      invalidateOrganizationQueries(queryClient)
-      toast.success('Logo mis à jour')
-    },
-    onError: (err: unknown) => {
-      toast.error(userFacingErrorMessage(err, "Le téléversement du logo a échoué. Le logo actuel n'a pas été modifié, réessayez."))
-    },
-  })
-}
-
-/**
- * Mutation de suppression du logo courant.
- */
-export const useDeleteOrganizationLogo = () => {
-  const queryClient = useQueryClient()
-
-  return useMutation<void, unknown, void>({
-    mutationFn: deleteOrganizationLogo,
-    onSuccess: () => {
-      invalidateOrganizationQueries(queryClient)
-      toast.success('Logo supprimé')
-    },
-    onError: (err: unknown) => {
-      toast.error(userFacingErrorMessage(err, "La suppression a échoué. Le logo n'a pas été supprimé, réessayez."))
     },
   })
 }

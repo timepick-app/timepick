@@ -3,8 +3,6 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import multer, { MulterError } from 'multer'
 import { requireAdmin } from '../middleware/adminAuth'
 import {
-  getDashboardStats,
-  createSlots,
   getUsers,
   getUserDetails,
   createUser,
@@ -25,6 +23,7 @@ import * as exportController from '../controllers/export.controller'
 import * as exercisesController from '../controllers/exercises.controller'
 import * as hourTypesController from '../controllers/hour-types.controller'
 import * as hoursController from '../controllers/hours.controller'
+import * as adminBookingsController from '../controllers/admin-bookings.controller'
 import * as hourEntriesController from '../controllers/hour-entries.controller'
 import * as feedbackController from '../controllers/feedback.controller'
 import * as memberGroupsController from '../controllers/member-groups.controller'
@@ -39,9 +38,6 @@ const uploadCsv = multer({
 // Apply admin middleware to all routes
 router.use(requireAdmin)
 
-// Dashboard
-router.get('/dashboard', getDashboardStats)
-
 // Statistics
 router.get('/stats', getAllEventsStats)
 
@@ -49,9 +45,6 @@ router.get('/stats', getAllEventsStats)
 router.get('/analytics/bookings-raw', getBookingTimestamps)
 router.get('/analytics/engagement', getEngagement)
 router.get('/analytics/event-activity', getEventActivity)
-
-// Slots management
-router.post('/slots', createSlots)
 
 // User management
 router.get('/users', getUsers)
@@ -111,6 +104,10 @@ router.get('/hours/reclassification', hoursController.getReclassification)
 
 // Présence des inscrits (heures & présences)
 router.put('/bookings/:id/attendance', hoursController.setAttendance)
+
+// Inscription et retrait d'un membre par un administrateur
+router.post('/slots/:id/bookings', adminBookingsController.createBooking)
+router.delete('/bookings/:id', adminBookingsController.deleteBooking)
 
 // Signalements des utilisateurs
 router.get('/feedback', feedbackController.listFeedback)

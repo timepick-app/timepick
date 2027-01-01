@@ -26,6 +26,7 @@ interface PendingSlot {
   slotId: string
   startTime: string
   endTime: string
+  description: string | null
   cancellationReason: string | null
   recipients: PendingRecipient[]
 }

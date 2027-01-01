@@ -118,6 +118,20 @@ describe('Public Event Access API with Authorization', () => {
       expect(res.body.data).toHaveProperty('slots')
     })
 
+    it('inscriptions pas encore ouvertes : un invité accède quand même au calendrier', async () => {
+      await query(`UPDATE events SET opens_at = NOW() + INTERVAL '1 day' WHERE id = $1`, [testEventUuid])
+      try {
+        const res = await request(testServer())
+          .get(`/api/public/events/${testEventUuid}`)
+          .set('Authorization', `Bearer ${userToken}`)
+
+        expect(res.body.data.opensAt).toEqual(expect.any(String))
+        expect(res.body.data.canReserve).toBe(true)
+      } finally {
+        await query(`UPDATE events SET opens_at = NULL WHERE id = $1`, [testEventUuid])
+      }
+    })
+
     it('retourne 200 pour utilisateur non authentifié (mode consultation)', async () => {
       const res = await request(testServer())
         .get(`/api/public/events/${testEventUuid}`)

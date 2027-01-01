@@ -38,7 +38,6 @@ export interface CalendarViewProps {
   allSlotsCount?: number // Story 6.7 - Nombre total de slots (pour indicateur de filtrage)
   isFiltered?: boolean // Story 6.7 - Indique si l'affichage est filtré
   onSelectSlot?: (slotId: string) => void
-  disabled?: boolean
   bookedSlotIds?: Set<string> // Story 6.7 - IDs des créneaux réservés par l'utilisateur
   calendarViewMode?: CalendarViewMode // Story 19.5 - 'month' ou 'week' (défaut: 'month')
   slotRangeSource?: Slot[] // Slots non-filtrés pour le calcul du range de navigation
@@ -142,7 +141,6 @@ function CalendarViewInner({
   allSlotsCount,
   isFiltered = false,
   onSelectSlot,
-  disabled = false,
   bookedSlotIds,
   calendarViewMode = 'month',
   slotRangeSource,
@@ -265,10 +263,9 @@ function CalendarViewInner({
   // Handler pour le clic sur un événement (mémorisé pour éviter les re-rendus)
   const handleEventClick = useCallback(
     (clickInfo: { event: { id: string } }) => {
-      if (disabled || !onSelectSlot) return
-      onSelectSlot(clickInfo.event.id)
+      onSelectSlot?.(clickInfo.event.id)
     },
-    [disabled, onSelectSlot]
+    [onSelectSlot]
   )
 
   // Equalize week rows: set table height = tallest row × row count

@@ -12,6 +12,7 @@ export type TemplateKey =
   | 'unregistration_confirmation'
   | 'attendance_absent'
   | 'attendance_restored'
+  | 'attendance_recorded'
 
 /**
  * Part « objet » commune aux deux formes de DTO. Le serveur est propriétaire de

@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken'
 import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
+import { analyticsService } from '../../services/analytics.service'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret'
 
@@ -104,6 +105,66 @@ describe('Stats API', () => {
       expect(res.body.data).toBeInstanceOf(Array)
       expect(res.body.data.length).toBe(1)
       expect(res.body.data[0].eventId).toBe(testEventId)
+    })
+
+    it('compte chaque créneau une seule fois et ignore les créneaux annulés', async () => {
+      const { rows: slots } = await query<{ id: string; cancelled: boolean }>(
+        `INSERT INTO slots (event_id, start_time, end_time, capacity, cancelled_at) VALUES
+           ($1, NOW() + INTERVAL '1 day', NOW() + INTERVAL '25 hours', 4, NULL),
+           ($1, NOW() + INTERVAL '2 days', NOW() + INTERVAL '49 hours', 2, NULL),
+           ($1, NOW() + INTERVAL '3 days', NOW() + INTERVAL '73 hours', 10, NOW())
+         RETURNING id, cancelled_at IS NOT NULL AS cancelled`,
+        [testEventId],
+      )
+      const { rows: members } = await query<{ id: string }>(
+        `INSERT INTO users (email, first_name, role)
+         SELECT 'test-stats-member-' || n || '@example.com', 'Membre', 'user' FROM generate_series(1, 3) n
+         RETURNING id`,
+      )
+      try {
+        for (const member of members) {
+          await query('INSERT INTO bookings (slot_id, user_id) VALUES ($1, $2)', [slots[0].id, member.id])
+        }
+        await query('INSERT INTO bookings (slot_id, user_id) VALUES ($1, $2)', [
+          slots.find((s) => s.cancelled)!.id,
+          members[0].id,
+        ])
+
+        const expected = {
+          eventId: testEventId,
+          totalSlots: 2,
+          filledSlots: 1,
+          vacantSlots: 1,
+          totalCapacity: 6,
+          totalBookings: 3,
+          fillRate: 50,
+        }
+        const get = (url: string) =>
+          request(testServer()).get(url).set('Authorization', `Bearer ${adminToken}`)
+
+        const one = await get(`/api/admin/stats?event_id=${testEventId}`)
+        expect(one.body.data).toEqual([expected])
+
+        const all = await get('/api/admin/stats')
+        const byId = (id: string) => all.body.data.find((s: { eventId: string }) => s.eventId === id)
+        expect(byId(testEventId)).toEqual(expected)
+
+        // Le graphique « N réservations sur M places » donne les mêmes chiffres.
+        const chart = await analyticsService.getBookingTimestamps(testEventId)
+        expect(chart.totalCapacity).toBe(expected.totalCapacity)
+        expect(chart.timestamps).toHaveLength(expected.totalBookings)
+        expect(byId(secondEventId)).toEqual({
+          eventId: secondEventId,
+          totalSlots: 0,
+          filledSlots: 0,
+          vacantSlots: 0,
+          totalCapacity: 0,
+          totalBookings: 0,
+          fillRate: 0,
+        })
+      } finally {
+        await query('DELETE FROM users WHERE id = ANY($1)', [members.map((m) => m.id)])
+      }
     })
 
     it('retourne 404 si event_id invalide', async () => {

@@ -135,11 +135,8 @@ export function getEventsColumns({
           return <span className="text-muted-foreground">—</span>
         }
         const pct = stats.fillRate
-        let variant: 'success' | 'warning' | 'default' = 'default'
-        if (pct >= 80) variant = 'success'
-        else if (pct >= 50) variant = 'warning'
         return (
-          <Badge variant={variant} size="sm">
+          <Badge variant={pct >= 80 ? 'success' : 'default'} size="sm">
             {pct}%
           </Badge>
         )

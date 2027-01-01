@@ -24,6 +24,7 @@ import {
 } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import { Badge } from '../ui/badge'
+import { counted } from '@/lib/counted'
 import { cn, isMultiDaySlot, formatSlotRange, formatSlotDuration } from '@/lib/utils'
 import { SlotDeleteDialog } from './events/SlotDeleteDialog'
 import { SlotRoster } from './SlotRoster'
@@ -108,9 +109,11 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
   // l'instantané ne sert que de repli (création, liste pas encore chargée).
   const liveSlot = slots.find((s) => s.id === slot.id) ?? slot
   const isPending = mode === 'create' ? isCreating : isUpdating || isDeleting
-  const { users: invitees } = useInvitationStatus(slot.eventId)
+  const { users: invitees, isLoading: inviteesLoading, error: inviteesError } = useInvitationStatus(slot.eventId)
+  // Lu dans la liste vivante : on inscrit et on retire depuis ce panneau.
+  const currentBookings = liveSlot.currentBookings ?? 0
   // Plancher de capacité : jamais sous le nombre d'inscrits (édition) ; 1 sinon.
-  const minCapacity = Math.max(1, slot.currentBookings ?? 0)
+  const minCapacity = Math.max(1, currentBookings)
   // Date d'annulation : parse défensif. `cancelledAt` peut être une chaîne
   // invalide ; date-fns throw sur une date invalide → on éviterait un crash écran.
   const cancelledAtLabel =
@@ -265,7 +268,7 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
     // en dessous des réservations existantes
     if (mode === 'edit' && capacity < minCapacity) {
       setValidationError(
-        `La capacité ne peut pas être inférieure à ${minCapacity} (${slot.currentBookings ?? 0} réservation(s) existante(s)).`
+        `La capacité ne peut pas être inférieure à ${minCapacity} (${counted(currentBookings, 'inscrit')}).`
       )
       return false
     }
@@ -339,7 +342,8 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
       startTime: startInstant,
       endTime: endInstant,
       capacity,
-      description: description || undefined,
+      // Toujours envoyée, même vide : absente, le serveur la laisserait inchangée.
+      description,
       ...(hourTypeId !== originalValues.hourTypeId ? { hourTypeId } : {}),
       notifyBookings,
       onSuccess: () => onOpenChange(false), // Fermer le dialog uniquement après succès
@@ -469,7 +473,7 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
             {/* Conséquence de l'action, en caption sous les boutons (remplace l'intro). */}
             {!cancelled && mode === 'edit' && (
               <p className="text-xs text-muted-foreground">
-                Les modifications sont appliquées immédiatement.
+                Les modifications du créneau prennent effet à l'enregistrement.
               </p>
             )}
           </div>
@@ -602,25 +606,27 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
                 id="edit-capacity"
                 type="number"
                 min={minCapacity}
-                value={capacity}
-                onChange={(e) => setCapacity(parseInt(e.target.value, 10) || minCapacity)}
+                // 0 = champ vide pendant la saisie : rétablir le minimum à chaque
+                // frappe rendrait « 2 » ineffaçable (« 3 » donnerait « 23 »).
+                value={capacity || ''}
+                onChange={(e) => setCapacity(parseInt(e.target.value, 10) || 0)}
                 onBlur={() => setCapacity((c) => Math.max(minCapacity, c || minCapacity))}
                 required
                 disabled={cancelled}
               />
               {/* Plancher silencieux : la capacité est bornée au nombre d'inscrits.
                   Indication neutre (pas une alerte) ; le roster ci-dessous fait foi. */}
-              {mode === 'edit' && (slot.currentBookings ?? 0) > 0 && (
+              {mode === 'edit' && !cancelled && currentBookings > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  Minimum : {slot.currentBookings ?? 0} (inscrits actuels)
+                  Minimum : {currentBookings} (inscrits actuels)
                 </p>
               )}
-              {invitees.length > 0 && capacity > invitees.length && (
+              {!cancelled && invitees.length > 0 && capacity > invitees.length && (
                 <p className="text-xs text-muted-foreground">
                   La capacité dépasse le nombre d'invités ({invitees.length})
                 </p>
               )}
-              {invitees.length === 0 && (
+              {!cancelled && !inviteesLoading && !inviteesError && invitees.length === 0 && (
                 <p className="text-xs text-muted-foreground">
                   Aucun invité sélectionné pour cet événement
                 </p>
@@ -630,9 +636,20 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
             {/* Roster des inscrits et actions de présence — édition uniquement. */}
             {mode === 'edit' && (
               <SlotRoster
+                key={liveSlot.id}
                 roster={liveSlot.roster}
-                currentBookings={liveSlot.currentBookings ?? 0}
-                capacity={capacity}
+                currentBookings={currentBookings}
+                capacity={liveSlot.capacity}
+                management={{
+                  eventId: slot.eventId,
+                  slot: liveSlot,
+                  blockedReason: isSlotCancelled(liveSlot)
+                    ? 'Créneau annulé : ses inscrits ne peuvent plus être modifiés.'
+                    : event?.isPublished === false
+                      ? "Événement en brouillon : publiez-le pour inscrire ou retirer quelqu'un."
+                      : null,
+                  ended: Date.parse(liveSlot.endTime) < Date.now(),
+                }}
                 onSetAttendance={(entry, absent) =>
                   setAttendance(entry.bookingId, absent, entry.name?.trim() || 'cet inscrit')
                 }
@@ -677,19 +694,18 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
             />
           )}
 
-          {mode === 'edit' && (slot.currentBookings ?? 0) > 0 && (
+          {mode === 'edit' && !cancelled && currentBookings > 0 && (
             <>
               <div className="h-px bg-border" />
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <Label htmlFor="notify-bookings">
-                    {(slot.currentBookings ?? 0) === 1 ? "Notifier l'inscrit" : `Notifier les ${slot.currentBookings ?? 0} inscrits`}
+                    {currentBookings === 1 ? "Notifier l'inscrit" : `Notifier les ${currentBookings} inscrits`}
                   </Label>
                   <Switch
                     id="notify-bookings"
                     checked={notifyBookings}
                     onCheckedChange={setNotifyBookings}
-                    disabled={cancelled}
                     aria-describedby="notify-bookings-help"
                   />
                 </div>

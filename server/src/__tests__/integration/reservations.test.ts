@@ -2,6 +2,7 @@ import request from 'supertest'
 import jwt from 'jsonwebtoken'
 import { sessionClaims } from '../helpers/auth'
 import { testServer } from '../helpers/test-server'
+import { waitForCalls } from '../helpers/wait-for-calls'
 import pool from '../../db/pool'
 import * as emailService from '../../services/email-send.service'
 
@@ -230,6 +231,28 @@ describe('POST /api/public/reservations - Create Reservation', () => {
     })
   })
 
+  it('refuse un créneau annulé (page du membre pas à jour) et ne réserve rien', async () => {
+    const slot = await pool.query(
+      `INSERT INTO slots (event_id, start_time, end_time, capacity, cancelled_at)
+       VALUES ($1, NOW() + INTERVAL '3 days', NOW() + INTERVAL '3 days 2 hours', 2, NOW())
+       RETURNING id`,
+      [testEventId],
+    )
+
+    const res = await request(testServer())
+      .post('/api/public/reservations')
+      .set('Authorization', `Bearer ${testUserToken}`)
+      .send({ slotId: slot.rows[0].id })
+
+    expect(res.status).toBe(409)
+    expect(res.body.error).toEqual({
+      code: 'SLOT_CANCELLED',
+      message: 'Ce créneau a été annulé. Les inscriptions ne sont plus possibles.',
+    })
+    const bookings = await pool.query('SELECT 1 FROM bookings WHERE slot_id = $1', [slot.rows[0].id])
+    expect(bookings.rowCount).toBe(0)
+  })
+
   describe('[P1] Protection contre la double réservation', () => {
     it('[P1] devrait empêcher un utilisateur de réserver deux fois le même créneau', async () => {
       // Première réservation
@@ -402,8 +425,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
         .delete(`/api/public/reservations/${bookingId}`)
         .set('Authorization', `Bearer ${testUserToken}`)
 
-      // Laisser le fire-and-forget se terminer
-      await new Promise((r) => setTimeout(r, 100))
+      await waitForCalls(spyUnreg)
 
       expect(spyUnreg).toHaveBeenCalled()
       expect(spyCancellation).not.toHaveBeenCalled()
@@ -425,7 +447,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
         .delete(`/api/public/reservations/by-slot/${testSlotId}`)
         .set('Authorization', `Bearer ${testUserToken}`)
 
-      await new Promise((r) => setTimeout(r, 100))
+      await waitForCalls(spyUnreg)
 
       expect(spyUnreg).toHaveBeenCalled()
       expect(spyCancellation).not.toHaveBeenCalled()
@@ -438,8 +460,8 @@ describe('POST /api/public/reservations - Create Reservation', () => {
     it("POST création déclenche sendReservationEmail avec l'email du membre (bug snake/camel)", async () => {
       // Slot dédié → isole de la capacité/contention des autres tests du describe.
       const slot = await pool.query(
-        `INSERT INTO slots (event_id, start_time, end_time, capacity)
-         VALUES ($1, NOW() + INTERVAL '3 days', NOW() + INTERVAL '3 days 1 hour', 1)
+        `INSERT INTO slots (event_id, start_time, end_time, capacity, description)
+         VALUES ($1, NOW() + INTERVAL '3 days', NOW() + INTERVAL '3 days 1 hour', 1, 'Buvette')
          RETURNING id`,
         [testEventId],
       )
@@ -454,8 +476,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
         .send({ slotId })
       expect(res.status).toBe(201)
 
-      // Laisser le fire-and-forget se terminer.
-      await new Promise((r) => setTimeout(r, 150))
+      await waitForCalls(spyConfirm)
 
       // Régression : la requête utilisait booking.userId (undefined sur la row brute
       // snake_case) → 0 ligne → email silencieusement sauté. On exige l'appel avec le
@@ -463,6 +484,7 @@ describe('POST /api/public/reservations - Create Reservation', () => {
       expect(spyConfirm).toHaveBeenCalled()
       const emails = spyConfirm.mock.calls.map((c) => c[0].userEmail)
       expect(emails).toContain('reservations-user2@test.com')
+      expect(spyConfirm.mock.calls[0][0].slotDescription).toBe('Buvette')
     })
   })
 })

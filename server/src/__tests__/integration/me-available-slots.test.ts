@@ -101,8 +101,8 @@ describe('GET /api/me/available-slots', () => {
   ): Promise<string> {
     const end = new Date(start.getTime() + durationMinutes * 60 * 1000)
     const result = await query(
-      `INSERT INTO slots (event_id, start_time, end_time, capacity)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
+      `INSERT INTO slots (event_id, start_time, end_time, capacity, description)
+       VALUES ($1, $2, $3, $4, 'Buvette') RETURNING id`,
       [eventId, start, end, capacity]
     )
     return result.rows[0].id
@@ -155,6 +155,7 @@ describe('GET /api/me/available-slots', () => {
     expect(slot).toHaveProperty('slotUuid', slotLibre)
     expect(slot).toHaveProperty('eventUuid', event1)
     expect(slot).toHaveProperty('eventName')
+    expect(slot).toHaveProperty('description', 'Buvette')
     expect(slot).toHaveProperty('startTime')
     expect(slot).toHaveProperty('endTime')
     expect(slot).toHaveProperty('availableSpots')

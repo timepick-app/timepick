@@ -62,7 +62,8 @@ export const useAdminSlots = (eventId: string) => {
   const {
     data: slots = [],
     isLoading,
-    error,
+    isLoadingError,
+    error: slotsError,
     refetch
   } = useQuery<Slot[]>({
     queryKey: ['slots', eventId],
@@ -73,6 +74,10 @@ export const useAdminSlots = (eventId: string) => {
     enabled: !!eventId,
     refetchInterval: interval > 0 && !!eventId ? interval : false,
   })
+
+  // Relecture ratée (polling, retour sur l'onglet) : les créneaux déjà lus restent
+  // affichés. Une erreur démonterait le calendrier, et le panneau ouvert avec sa saisie.
+  const error = isLoadingError ? slotsError : null
 
   // Mutation pour créer un créneau
   const createSlotMutation = useMutation({

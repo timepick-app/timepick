@@ -19,66 +19,6 @@ import { importUsersCsv, CsvFormatError } from '../services/user-import.service'
 import { ERROR_CODES } from '@timepick/shared'
 import { captureServerError } from '../utils/captureServerError'
 
-export const getDashboardStats = async (req: Request, res: Response) => {
-  try {
-    const totalSlotsRes = await query('SELECT COUNT(*) FROM slots')
-    const totalBookingsRes = await query('SELECT COUNT(*) FROM bookings')
-    const slotsWithBookings = await query(`
-      SELECT s.id, s.start_time, s.end_time, s.capacity,
-      COUNT(b.user_id)::int as filled
-      FROM slots s
-      LEFT JOIN bookings b ON s.id = b.slot_id
-      GROUP BY s.id
-    `)
-
-    // Calculate percentage coverage
-    const totalCapacity = slotsWithBookings.rows.reduce((acc: number, row: { capacity: number }) => acc + row.capacity, 0)
-    const filledSeats = parseInt(totalBookingsRes.rows[0].count)
-    const coverage = totalCapacity > 0 ? (filledSeats / totalCapacity) * 100 : 0
-
-    res.json({
-      stats: {
-        totalSlots: parseInt(totalSlotsRes.rows[0].count),
-        totalBookings: filledSeats,
-        coverage: coverage.toFixed(1) + '%',
-        totalCapacity
-      },
-      slots: slotsWithBookings.rows
-    })
-  } catch (err) {
-    console.error(err)
-    captureServerError(res.req, err)
-    res.status(500).json({ error: 'Server Error' })
-  }
-}
-
-export const createSlots = async (req: Request, res: Response) => {
-  const { slots } = req.body
-  if (!Array.isArray(slots)) {
-    res.status(400).json({ error: 'Invalid payload', code: ERROR_CODES.VALIDATION_ERROR })
-    return
-  }
-
-  const client = await getClient()
-  try {
-    await client.query('BEGIN')
-    for (const s of slots) {
-      await client.query('INSERT INTO slots (start_time, end_time, capacity) VALUES ($1, $2, $3)',
-        [s.start, s.end, s.capacity || 2]
-      )
-    }
-    await client.query('COMMIT')
-    res.json({ message: 'Slots created' })
-  } catch (err) {
-    await client.query('ROLLBACK')
-    console.error(err)
-    captureServerError(res.req, err)
-    res.status(500).json({ error: 'Failed to create slots' })
-  } finally {
-    client.release()
-  }
-}
-
 // GET /admin/users - List all users with booking count and pagination
 export const getUsers = async (req: Request, res: Response) => {
   try {

@@ -13,7 +13,7 @@ export const useInvitationStatus = (eventId: string) => {
   const {
     data: users = [],
     isLoading,
-    error,
+    isLoadingError,
     refetch
   } = useQuery<InvitationStatusUser[]>({
     queryKey: ['invitationStatus', eventId],
@@ -29,7 +29,9 @@ export const useInvitationStatus = (eventId: string) => {
   return {
     users,
     isLoading,
-    error: error ? (error as Error).message : null,
+    // Relecture ratée (chaque minute) : la liste déjà lue reste affichée, sans erreur.
+    // Sinon phrase fixe, affichée telle quelle : jamais le texte technique d'axios.
+    error: isLoadingError ? "Les invités n'ont pas pu être chargés. Rien n'a été modifié : réessayez." : null,
     refetch
   }
 }

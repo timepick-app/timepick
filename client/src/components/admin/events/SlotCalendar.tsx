@@ -18,6 +18,7 @@ import { SlotDeleteDialog } from './SlotDeleteDialog'
 import { SlotContextMenu } from './SlotContextMenu'
 import { SlotList } from '../SlotList'
 import { Badge } from '@/components/ui/badge'
+import { Banner, BannerDescription, BannerTitle } from '@/components/ui/banner'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -200,11 +201,7 @@ function FloatingPortalTooltip({ title, description, slot, targetElement, visibl
     ? splitVolunteers(slot.volunteers)
     : { shown: [], hiddenCount: 0, allUnnamed: false }
   const statusToneClass =
-    status?.tone === 'red'
-      ? 'text-red-700 font-semibold'
-      : status?.tone === 'amber'
-        ? 'text-amber-700 font-medium'
-        : 'text-muted-foreground'
+    status?.tone === 'red' ? 'text-red-700 font-semibold' : 'text-muted-foreground'
 
   // Render tooltip in the shared portal container
   // Uses custom CSS animation for subtle fade-in with small upward slide
@@ -952,23 +949,33 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
       "Les créneaux n'ont pas pu être chargés. Rafraîchissez la page pour réessayer."
     )
     return (
-      <div className="flex flex-col items-center justify-center py-12 px-4 bg-destructive/10 rounded-lg border border-destructive/20">
-        <AlertCircle className="h-12 w-12 text-destructive mb-3" />
-        <h2 className="text-lg font-medium text-destructive mb-2">Erreur</h2>
-        <p className="text-destructive text-center">{errorMessage}</p>
-        <ReportProblemButton className="mt-4" />
-      </div>
+      <Banner variant="destructive">
+        <AlertCircle aria-hidden="true" />
+        <BannerTitle>
+          <h2>Erreur</h2>
+        </BannerTitle>
+        <BannerDescription>
+          <p>
+            {errorMessage} <ReportProblemButton inline />
+          </p>
+        </BannerDescription>
+      </Banner>
     )
   }
 
   // Error boundary fallback UI
   const errorFallback = (
-    <div className="flex flex-col items-center justify-center py-12 px-4 bg-destructive/10 rounded-lg border border-destructive/20">
-      <AlertCircle className="h-12 w-12 text-destructive mb-3" />
-      <h2 className="text-lg font-medium text-destructive mb-2">Erreur de calendrier</h2>
-      <p className="text-destructive text-center">Le calendrier n'a pas pu être affiché. Veuillez rafraîchir la page.</p>
-      <ReportProblemButton className="mt-4" />
-    </div>
+    <Banner variant="destructive">
+      <AlertCircle aria-hidden="true" />
+      <BannerTitle>
+        <h2>Erreur de calendrier</h2>
+      </BannerTitle>
+      <BannerDescription>
+        <p>
+          Le calendrier n'a pas pu être affiché. Veuillez rafraîchir la page. <ReportProblemButton inline />
+        </p>
+      </BannerDescription>
+    </Banner>
   )
 
   // Normal calendar render with error boundary

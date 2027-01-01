@@ -1,26 +1,21 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { AllowedTimezone } from '@timepick/shared'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RichTextEditor } from '@/components/ui/rich-text-editor'
-import { FileDropzone } from '@/components/ui/file-dropzone'
 import { Button } from '@/components/ui/button'
+import { OrganizationIconField } from '@/components/organization/OrganizationIconField'
+import { OrganizationLogoField } from '@/components/organization/OrganizationLogoField'
 import { TimezoneCombobox } from '@/components/TimezoneCombobox'
-import {
-  saveSetupOrganization,
-  uploadSetupOrganizationLogo,
-  deleteSetupOrganizationLogo,
-} from '@/services/setup.service'
+import { saveSetupOrganization } from '@/services/setup.service'
 import { isTimezoneNotAllowed, saveOrganizationTimezone } from '@/services/settings.service'
 import {
   ORGANIZATION_DESCRIPTION_MAX_LENGTH,
   ORGANIZATION_NAME_MAX_LENGTH,
 } from '@/services/organization.service'
 import { adoptOrgTimezoneInPlace } from '@/hooks/usePublicOrganization'
-import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_HINT, IMAGE_UPLOAD_MAX_BYTES } from '@/lib/imageUpload'
 import { browserTimezone, deviceTimezoneInList, PREFILL_FALLBACK_TIMEZONE } from '@/lib/orgTime'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { isRichTextEmpty, isSameRichText } from '@/lib/richText'
@@ -91,7 +86,7 @@ interface Props {
 }
 
 /**
- * Étape (facultative) du wizard d'installation : nom, logo et description de
+ * Étape (facultative) du wizard d'installation : nom, logo, icône et description de
  * l'organisation, affichés publiquement sur la façade d'accueil.
  *
  * **Un seul bouton d'avancement, « Continuer », et c'est le seul qui écrit.** Il
@@ -119,8 +114,8 @@ interface Props {
  * adopté sur place (`adoptOrgTimezoneInPlace`) : l'assistant n'affiche aucune
  * heure, et un rechargement le ramènerait à sa première étape.
  *
- * Seule exception au modèle : le logo est persisté dès son téléversement (son
- * aperçu l'impose) et sa suppression est immédiate — reculer ne les annule pas.
+ * Exceptions au modèle : le logo et l'icône sont persistés dès leur envoi (leur
+ * aperçu l'impose) et leur retrait est immédiat — reculer ne les annule pas.
  * C'est écrit à l'écran plutôt que contourné.
  *
  * La description est du HTML riche (même contrat que la description
@@ -145,45 +140,7 @@ export function SetupOrganizationStep({
 }: Props) {
   const queryClient = useQueryClient()
   const [isSaving, setIsSaving] = useState(false)
-  const [isUploadingLogo, setIsUploadingLogo] = useState(false)
-  const [isDeletingLogo, setIsDeletingLogo] = useState(false)
   const [timezoneError, setTimezoneError] = useState<string | null>(null)
-
-  // La taille et le format sont déjà validés par FileDropzone : ne reste ici
-  // que l'échec serveur.
-  const handleLogoUpload = async (file: File) => {
-    setIsUploadingLogo(true)
-    try {
-      const result = await uploadSetupOrganizationLogo(file)
-      onDraftChange({ logo: result.logo })
-    } catch (err) {
-      toast.error(
-        userFacingErrorMessage(
-          err,
-          "L'envoi du logo a échoué. Le logo n'a pas été modifié, réessayez.",
-        ),
-      )
-    } finally {
-      setIsUploadingLogo(false)
-    }
-  }
-
-  const handleRemoveLogo = async () => {
-    setIsDeletingLogo(true)
-    try {
-      await deleteSetupOrganizationLogo()
-      onDraftChange({ logo: '' })
-    } catch (err) {
-      toast.error(
-        userFacingErrorMessage(
-          err,
-          "La suppression du logo a échoué. Le logo n'a pas été supprimé, réessayez.",
-        ),
-      )
-    } finally {
-      setIsDeletingLogo(false)
-    }
-  }
 
   const handleContinue = async () => {
     // **On n'écrit jamais sans référence.** `saved` à `null` ne veut pas dire
@@ -257,14 +214,12 @@ export function SetupOrganizationStep({
   // ou échec de lecture) : c'est ce verrou qui empêche une hydratation tardive
   // d'écraser une saisie en cours.
   const isInputDisabled = isLoading || loadFailed || isSaving
-  const isBusy = isInputDisabled || isUploadingLogo || isDeletingLogo
   // « Continuer » reste utilisable sur échec de lecture : l'étape est
   // facultative, elle ne doit pas devenir un cul-de-sac. Il attend en revanche
   // la liste des fuseaux (chargement, R10 bis) : sans elle, le fuseau affiché
   // ne serait pas encore celui qui part.
   const isTimezonesLoading = timezones === undefined && !timezonesLoadFailed
-  const isContinueDisabled =
-    isLoading || isSaving || isUploadingLogo || isDeletingLogo || isTimezonesLoading
+  const isContinueDisabled = isLoading || isSaving || isTimezonesLoading
   const browser = browserTimezone()
   const browserInList = timezones !== undefined && deviceTimezoneInList(timezones, browser) !== null
   // Aide de pré-remplissage seulement quand un fuseau est réellement proposé
@@ -370,50 +325,21 @@ export function SetupOrganizationStep({
         />
       </div>
 
-      <div className="space-y-2">
-        <Label id="org-logo-label">Logo</Label>
-        <FileDropzone
-          testId="org-logo"
-          aria-labelledby="org-logo-label"
-          onFileSelected={handleLogoUpload}
-          accept={IMAGE_UPLOAD_ACCEPT}
-          maxSizeBytes={IMAGE_UPLOAD_MAX_BYTES}
-          isUploading={isUploadingLogo}
-          disabled={isBusy}
-          hint={IMAGE_UPLOAD_HINT}
-          preview={
-            draft.logo ? (
-              <img
-                src={draft.logo}
-                alt=""
-                className="h-12 w-auto rounded border object-contain"
-                data-testid="org-logo-preview"
-              />
-            ) : undefined
-          }
-        >
-          {draft.logo && (
-            <Button
-              type="button"
-              variant="outline-destructive"
-              size="sm"
-              onClick={handleRemoveLogo}
-              disabled={isBusy}
-              data-testid="org-logo-remove-btn"
-            >
-              <Trash2 aria-hidden="true" />
-              Supprimer
-            </Button>
-          )}
-        </FileDropzone>
-      </div>
+      <OrganizationLogoField
+        logo={draft.logo}
+        variant="setup"
+        disabled={isInputDisabled}
+        onChange={(logo) => onDraftChange({ logo })}
+      />
 
-      {/* Le logo est la seule exception au « rien n'est écrit avant le clic » :
-          son aperçu impose l'écriture immédiate, et reculer ne l'annule pas.
+      <OrganizationIconField name={draft.name} variant="setup" disabled={isInputDisabled} />
+
+      {/* Le logo et l'icône font exception au « rien n'est écrit avant le clic » :
+          leur aperçu impose l'écriture immédiate, et reculer ne l'annule pas.
           Dit ici plutôt que caché. */}
       <p className="text-xs text-muted-foreground" data-testid="org-editable-later-hint">
-        Le logo est enregistré dès son dépôt ; vous pourrez le remplacer ou le supprimer à tout
-        moment.
+        Le logo et l&apos;icône sont enregistrés aussitôt ; vous pourrez les remplacer ou les retirer
+        à tout moment.
       </p>
 
       {/* Navigation — un seul bouton d'avancement, aucun état invalide, donc
@@ -425,7 +351,7 @@ export function SetupOrganizationStep({
               type="button"
               variant="outline"
               onClick={onBack}
-              disabled={isBusy}
+              disabled={isInputDisabled}
               data-testid="org-back-btn"
             >
               Précédent

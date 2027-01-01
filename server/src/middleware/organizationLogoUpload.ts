@@ -3,8 +3,8 @@ import type { Request, Response, NextFunction } from 'express'
 import multer, { MulterError } from 'multer'
 
 /**
- * Upload middleware partagé par les deux routes logo d'organisation
- * (`/api/admin/settings/organization/logo` et le miroir `/api/setup/...`) —
+ * Upload middleware partagé par les routes logo et icône d'organisation
+ * (`/api/admin/settings/organization/{logo,icon}` et les miroirs `/api/setup/...`) —
  * chantier A1. Même profil que l'upload email (`uploads.routes.ts`) :
  * memoryStorage, 5 MB.
  */

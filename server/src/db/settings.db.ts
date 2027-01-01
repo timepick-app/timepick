@@ -34,6 +34,7 @@ export interface SmtpSettings {
   smtpSecure: boolean
   smtpUser: string
   smtpPassword: string
+  /** '' = suit le nom de l'organisation. */
   smtpFromName: string
   smtpFromEmail: string
 }
@@ -57,7 +58,7 @@ export async function getSmtpSettings(): Promise<SmtpSettings> {
     smtpSecure: map.get('smtp_secure') === 'true',
     smtpUser: map.get('smtp_user') || '',
     smtpPassword: password,
-    smtpFromName: map.get('smtp_from_name') || 'TimePick',
+    smtpFromName: map.get('smtp_from_name') || '',
     smtpFromEmail: map.get('smtp_from_email') || ''
   }
 }

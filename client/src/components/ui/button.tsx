@@ -48,7 +48,7 @@ const buttonVariants = cva(
         outline:
           "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
         "outline-destructive":
-          "border border-red-300 bg-transparent text-red-600 shadow-sm hover:bg-red-50 hover:text-red-700",
+          "border border-red-300 bg-transparent text-red-700 shadow-sm hover:bg-red-100 hover:text-red-900",
         "outline-info":
           "border border-blue-300 bg-transparent text-blue-700 shadow-sm hover:bg-blue-100 hover:text-blue-900",
         "outline-warning":

@@ -57,4 +57,13 @@ describe('EventRow', () => {
     wrap(<EventRow event={ev({})} stats={st({ filledSlots: 6, vacantSlots: 4, fillRate: 60 })} now={NOW} />)
     expect(screen.getByText('6 remplis · 4 vacants')).toBeInTheDocument()
   })
+
+  it.each([
+    [1, 0, '1 rempli · 0 vacant'],
+    [0, 1, '0 rempli · 1 vacant'],
+    [1, 2, '1 rempli · 2 vacants'],
+  ])('accorde le compte : %i rempli(s), %i vacant(s)', (filledSlots, vacantSlots, expected) => {
+    wrap(<EventRow event={ev({})} stats={st({ filledSlots, vacantSlots })} now={NOW} />)
+    expect(screen.getByText(expected)).toBeInTheDocument()
+  })
 })

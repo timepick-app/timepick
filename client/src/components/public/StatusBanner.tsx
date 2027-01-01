@@ -46,7 +46,7 @@ const BANNER_CONFIG: Record<string, BannerConfig> = {
     },
   },
   full: {
-    variant: 'warning',
+    variant: 'info',
     icon: CheckCircle2,
     message: 'Tous les créneaux sont complets',
   },
@@ -118,8 +118,8 @@ interface StatusBannerProps {
  * Affiche un chip Badge soft contextuel pour communiquer l'état de l'événement :
  * - ended : Les inscriptions ne sont plus possibles (tous les créneaux sont passés)
  * - upcoming : L'événement commence dans plus de 24h
- * - full : Tous les créneaux sont complets
- * - urgency : Plus de 80% des places sont prises
+ * - full : Tous les créneaux encore réservables sont complets
+ * - urgency : Au moins 80% des places encore réservables sont prises
  *
  * Caractéristiques :
  * - Un seul état affiché à la fois (hiérarchie de priorité)

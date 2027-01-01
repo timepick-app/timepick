@@ -127,14 +127,14 @@ describe('provisionSmtpFromEnv()', () => {
     )
   })
 
-  it('smtpFromName="TimePick" si SMTP_FROM_NAME absent', async () => {
+  it('nom d\'expéditeur vide (suit l\'organisation) si SMTP_FROM_NAME absent', async () => {
     process.env.SMTP_HOST = 'smtp.example.com'
     delete process.env.SMTP_FROM_NAME
 
     await provisionSmtpFromEnv()
 
     expect(mockSaveSmtpSettings).toHaveBeenCalledWith(
-      expect.objectContaining({ smtpFromName: 'TimePick' })
+      expect.objectContaining({ smtpFromName: '' })
     )
   })
 

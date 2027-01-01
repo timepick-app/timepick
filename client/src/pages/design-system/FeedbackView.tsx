@@ -257,7 +257,7 @@ export function FeedbackView() {
               <Typography variant="h6">Variante simple</Typography>
               <pre className="bg-muted p-4 rounded-md text-sm overflow-x-auto">
 {`<Badge variant="success">Disponible</Badge>
-<Badge variant="error">Complet</Badge>
+<Badge variant="default">Complet</Badge>
 <Badge variant="info">Nouveau</Badge>`}
               </pre>
             </div>

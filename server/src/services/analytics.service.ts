@@ -118,14 +118,15 @@ export const analyticsService = {
    * d'inscription : le bucketing/granularité se fait côté client (cf. lib/peaks.ts),
    * sans dépendre du fuseau de session SQL.
    *
-   * Pas de filtre cancelled_at (on compte toutes les réservations).
+   * Créneaux annulés exclus (réservations et capacité), comme le taux de
+   * remplissage : « N réservations sur M places » donne partout le même chiffre.
    */
   async getBookingTimestamps(eventId: string): Promise<BookingTimestamps> {
     const event = await query(
       `SELECT name, opens_at, created_at,
               (SELECT MAX(s.end_time) FROM slots s WHERE s.event_id = $1) AS last_slot_end,
               (SELECT COALESCE(SUM(s.capacity), 0) FROM slots s
-                 WHERE s.event_id = $1) AS total_capacity
+                 WHERE s.event_id = $1 AND s.cancelled_at IS NULL) AS total_capacity
          FROM events WHERE id = $1`,
       [eventId],
     )
@@ -142,7 +143,7 @@ export const analyticsService = {
     const bookings = await query(
       `SELECT b.created_at
          FROM bookings b JOIN slots s ON s.id = b.slot_id
-        WHERE s.event_id = $1
+        WHERE s.event_id = $1 AND s.cancelled_at IS NULL
         ORDER BY b.created_at ASC`,
       [eventId],
     )

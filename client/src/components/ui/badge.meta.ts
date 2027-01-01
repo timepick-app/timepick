@@ -8,7 +8,7 @@ export const badgeMeta: ComponentMeta = {
     {
       name: 'default',
       description: 'Statut neutre / générique',
-      whenToUse: 'Information factuelle ou état sans charge sémantique (compteur "12 / 30", statut de chargement "Vérification…", "Non configuré"). À utiliser quand l\'état n\'est ni positif, ni négatif, ni alertant — si tu hésites entre default et success, c\'est probablement default.',
+      whenToUse: 'Information factuelle ou état sans charge sémantique (compteur "12 / 30", créneau complet, statut de chargement "Vérification…", "Non configuré"). À utiliser quand l\'état n\'est ni positif, ni négatif, ni alertant — si tu hésites entre default et success, c\'est probablement default.',
     },
     {
       name: 'success',
@@ -17,13 +17,13 @@ export const badgeMeta: ComponentMeta = {
     },
     {
       name: 'warning',
-      description: 'Attention requise / capacité limitée',
-      whenToUse: 'État qui requiert l\'attention sans bloquer l\'utilisateur (capacité presque atteinte, configuration incomplète, expiration proche). À placer avant l\'erreur dans la chronologie d\'un problème — ne pas utiliser warning pour un état déjà en échec, c\'est le rôle de error ou destructive.',
+      description: 'Attention requise',
+      whenToUse: 'État qui requiert l\'attention sans bloquer l\'utilisateur (configuration incomplète, expiration proche). Un remplissage élevé ou complet n\'en est pas un : c\'est l\'objectif de l\'organisateur, utiliser default. À placer avant l\'erreur dans la chronologie d\'un problème — ne pas utiliser warning pour un état déjà en échec, c\'est le rôle de error ou destructive.',
     },
     {
       name: 'error',
-      description: 'Erreur / complet',
-      whenToUse: 'État négatif final qui bloque ou clôt une possibilité (slot complet, échec de validation, quota atteint). Pour signaler la perte d\'un service ou une indisponibilité technique forte (SMTP non joignable, accès révoqué), préférer destructive — error reste sur le terrain métier.',
+      description: 'Erreur',
+      whenToUse: 'État négatif final qui bloque ou clôt une possibilité (échec de validation, quota atteint). Pour signaler la perte d\'un service ou une indisponibilité technique forte (SMTP non joignable, accès révoqué), préférer destructive — error reste sur le terrain métier.',
     },
     {
       name: 'draft',

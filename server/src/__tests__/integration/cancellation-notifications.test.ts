@@ -41,8 +41,8 @@ async function insertCancelledBookedSlot(
   const start = typeof startAt === 'number' ? new Date(Date.now() + startAt * 3600_000) : startAt
   const end = new Date(start.getTime() + 2 * 3600_000)
   const slot = await query(
-    `INSERT INTO slots (event_id, start_time, end_time, capacity, cancelled_at, cancellation_reason)
-     VALUES ($1, $2, $3, 5, NOW(), $4) RETURNING id`,
+    `INSERT INTO slots (event_id, start_time, end_time, capacity, cancelled_at, cancellation_reason, description)
+     VALUES ($1, $2, $3, 5, NOW(), $4, 'Buvette') RETURNING id`,
     [eventId, start, end, reason]
   )
   const slotId = slot.rows[0].id
@@ -142,6 +142,7 @@ describe('Notifications d\'annulation en attente — routes admin', () => {
     expect(recipient.email).toContain('cn-alice')
     expect(recipient.firstName).toBe('CN Alice')
     expect(eventA.slots[0].cancellationReason).toBe('Reporté <A>')
+    expect(eventA.slots[0].description).toBe('Buvette')
     expect(typeof eventA.slots[0].startTime).toBe('string')
   })
 
@@ -187,6 +188,7 @@ describe('Notifications d\'annulation en attente — routes admin', () => {
         cancellationReason: 'Reporté <A>',
         slotDate: 'du 15/01/2027 au 16/01/2027',
         slotTime: '22:30 → 00:30',
+        slotDescription: 'Buvette',
       })
     )
 

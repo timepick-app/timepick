@@ -1,6 +1,7 @@
 import sharp from 'sharp'
 import { randomUUID } from 'node:crypto'
 import { getStorage } from './storage'
+import { IMAGE_FORMAT_MESSAGE, unsupportedImageMessage } from '../utils/unsupportedImageMessage'
 
 /**
  * Organization logo processing — chantier A1. Separate module from
@@ -68,7 +69,7 @@ export async function processOrganizationLogo(
   const ft = await fileTypeMod.fileTypeFromBuffer(buffer)
 
   if (!ft || !Object.prototype.hasOwnProperty.call(ALLOWED_MIME, ft.mime)) {
-    throw new UnsupportedOrganizationLogoError("Ce format d'image n'est pas pris en charge. Utilisez un fichier JPEG, PNG ou WebP.")
+    throw new UnsupportedOrganizationLogoError(IMAGE_FORMAT_MESSAGE)
   }
 
   // Same image-bomb DoS guard as processEmailImage (50 MP cap).
@@ -85,16 +86,11 @@ export async function processOrganizationLogo(
       .webp({ quality: 85 })
       .toBuffer()
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
     if (process.env.NODE_ENV !== 'production') {
-      console.error('[Organization] sharp processing failed:', msg)
+      console.error('[Organization] sharp processing failed:', err instanceof Error ? err.message : String(err))
     }
-    if (/limitInputPixels|too large|input image exceeds/i.test(msg)) {
-      throw new UnsupportedOrganizationLogoError('Cette image est trop grande pour être traitée. Réduisez ses dimensions, puis réessayez.')
-    }
-    if (/read error|invalid|unsupported|truncated|corrupt/i.test(msg)) {
-      throw new UnsupportedOrganizationLogoError('Cette image est illisible ou endommagée. Choisissez un autre fichier.')
-    }
+    const message = unsupportedImageMessage(err)
+    if (message) throw new UnsupportedOrganizationLogoError(message)
     throw new OrganizationLogoProcessingError("Erreur lors du décodage de l'image")
   }
 

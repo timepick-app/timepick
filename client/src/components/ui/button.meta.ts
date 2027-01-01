@@ -23,7 +23,7 @@ export const buttonMeta: ComponentMeta = {
     {
       name: 'outline-destructive',
       description: 'Action dangereuse douce — confirmation suppression, annulation',
-      whenToUse: 'Action destructrice à faible engagement ou réversible (annuler une réservation, retirer un participant, ouvrir un dialog de suppression). Préférer outline-destructive à destructive quand l\'action ouvre simplement un flow de confirmation, ou quand elle est listée parmi d\'autres actions sans devoir dominer visuellement.',
+      whenToUse: 'Action destructrice à faible engagement ou réversible (annuler une réservation, retirer un participant, ouvrir un dialog de suppression). Préférer outline-destructive à destructive quand l\'action ouvre simplement un flow de confirmation, ou quand elle est listée parmi d\'autres actions sans devoir dominer visuellement. Aussi : toute action secondaire posée DANS un Banner variant="destructive" (fond red-50), même non destructrice (« Réessayer »). Survol red-100, visible sur le fond de la bannière.',
     },
     {
       name: 'outline-info',

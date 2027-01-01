@@ -17,7 +17,7 @@ import { captureServerError } from '../utils/captureServerError'
 /**
  * GET /api/public/organization, /api/admin/settings/organization and the
  * /api/setup/organization mirror — one handler, the DTO IS the public shape.
- * Non-leak contract: returns EXACTLY the 5 fields of `OrganizationSettings`,
+ * Non-leak contract: returns EXACTLY the 6 fields of `OrganizationSettings`,
  * destructured explicitly rather than spread so a future field added to the
  * service DTO doesn't silently leak to the unauthenticated route. `timezone`
  * is public on purpose (AD-3): every page, anonymous ones included, needs it
@@ -26,8 +26,8 @@ import { captureServerError } from '../utils/captureServerError'
  */
 export const getOrganizationHandler = async (_req: Request, res: Response): Promise<void> => {
   try {
-    const { name, logo, description, homepageFacade, timezone } = await getOrganizationSettings()
-    res.json({ data: { name, logo, description, homepageFacade, timezone } })
+    const { name, logo, description, homepageFacade, timezone, iconVersion } = await getOrganizationSettings()
+    res.json({ data: { name, logo, description, homepageFacade, timezone, iconVersion } })
   } catch (error) {
     console.error('[Organization] Error fetching settings:', error)
     captureServerError(res.req, error)

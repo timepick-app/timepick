@@ -51,6 +51,20 @@ export interface AdminRosterEntry {
    * renseigné : le compte de l'auteur a été supprimé depuis.
    */
   attendanceChangedBy: { id: string; name: string } | null
+  /**
+   * Inscription par un administrateur ; `null` = par le membre lui-même, ou
+   * origine jamais enregistrée (réservation antérieure à ce suivi).
+   */
+  adminBookedAt: string | null
+  /** Son auteur ; `null` alors que `adminBookedAt` est renseigné : compte supprimé depuis. */
+  adminBookedBy: { id: string; name: string } | null
+}
+
+/** Corps de `POST /api/admin/slots/:id/bookings` : inscrit un membre sur le créneau. */
+export interface AdminBookingInput {
+  userId: string
+  /** Prévenir le membre par e-mail. */
+  notify: boolean
 }
 
 export interface Slot {

@@ -75,19 +75,20 @@ describe('Organization Settings API', () => {
   // GET /api/public/organization
   // ===================================================
   describe('GET /api/public/organization', () => {
-    it('retourne EXACTEMENT les 5 champs du contrat, rien d’autre', async () => {
+    it('retourne EXACTEMENT les 6 champs du contrat, rien d’autre', async () => {
       await query(`UPDATE app_config SET value = 'TimePick Test' WHERE key = 'organization_name'`)
 
       const res = await request(testServer()).get('/api/public/organization')
 
       expect(res.status).toBe(200)
-      expect(Object.keys(res.body.data).sort()).toEqual(['description', 'homepageFacade', 'logo', 'name', 'timezone'].sort())
+      expect(Object.keys(res.body.data).sort()).toEqual(['description', 'homepageFacade', 'iconVersion', 'logo', 'name', 'timezone'].sort())
       expect(res.body.data).toEqual({
         name: 'TimePick Test',
         logo: '',
         description: '',
         homepageFacade: true,
         timezone: 'Europe/Paris',
+        iconVersion: '',
       })
     })
 
@@ -95,7 +96,7 @@ describe('Organization Settings API', () => {
       const res = await request(testServer()).get('/api/public/organization')
 
       expect(res.status).toBe(200)
-      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris' })
+      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris', iconVersion: '' })
     })
 
     it('ne nécessite aucune authentification', async () => {
@@ -108,13 +109,13 @@ describe('Organization Settings API', () => {
   // GET /api/admin/settings/organization
   // ===================================================
   describe('GET /api/admin/settings/organization', () => {
-    it('retourne les mêmes 5 champs que la façade publique', async () => {
+    it('retourne les mêmes 6 champs que la façade publique', async () => {
       const res = await request(testServer())
         .get('/api/admin/settings/organization')
         .set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
-      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris' })
+      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris', iconVersion: '' })
     })
 
     it('retourne 401 sans token', async () => {
@@ -155,6 +156,7 @@ describe('Organization Settings API', () => {
         description: 'Une description',
         homepageFacade: true,
         timezone: 'Europe/Paris',
+        iconVersion: '',
       })
     })
 

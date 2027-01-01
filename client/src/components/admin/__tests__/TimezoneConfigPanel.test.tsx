@@ -81,6 +81,7 @@ describe('TimezoneConfigPanel', () => {
       description: '',
       homepageFacade: true,
       timezone: 'Europe/Paris',
+      iconVersion: '',
     })
     vi.mocked(getAllowedTimezones).mockResolvedValue(TIMEZONES)
     vi.mocked(getTimezoneUsage).mockResolvedValue({ slots: 3, exercises: 1 })

@@ -21,6 +21,17 @@ import { Typography } from '@/components/ui/typography'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 
+/** « Fête du village · Buvette » : la description distingue deux créneaux d'un même événement. */
+function SlotLabel({ slot }: { slot: Pick<MySlotBooking, 'eventName' | 'description'> }) {
+  const description = slot.description?.trim()
+  return (
+    <span className="line-clamp-2 min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      {slot.eventName}
+      {description && ` · ${description}`}
+    </span>
+  )
+}
+
 /**
  * Liste des créneaux à venir. Un créneau annulé porte le badge « Annulé ».
  * Sous la largeur utile, l'événement passe à la ligne plutôt que d'être
@@ -38,7 +49,7 @@ function BookingList({ bookings }: { bookings: MySlotBooking[] }) {
             </span>
             <span className="text-sm tabular-nums text-foreground">{formatSlotRange(b.startTime, b.endTime)}</span>
             <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
-              <span className="truncate text-sm text-muted-foreground">{b.eventName}</span>
+              <SlotLabel slot={b} />
               {b.status === 'cancelled' && (
                 <Badge variant="error" className="shrink-0">
                   Annulé
@@ -195,19 +206,19 @@ export function MemberAgendaPage() {
                 {available.map((s, i) => (
                   <Fragment key={s.slotUuid}>
                     {i > 0 && <Separator />}
-                    <li className="flex items-center gap-3 py-2">
+                    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                       <span className="text-sm font-medium w-16 shrink-0">
                         {formatOrgInstant(s.startTime, 'dd MMM', { locale: fr })}
                       </span>
                       <span className="text-sm tabular-nums text-foreground">
                         {formatSlotRange(s.startTime, s.endTime)}
                       </span>
-                      <span className="text-sm text-muted-foreground flex-1 truncate">
-                        {s.eventName}
+                      <span className="flex min-w-0 flex-1 basis-56 items-center justify-between gap-2">
+                        <SlotLabel slot={s} />
+                        <Badge variant="info" appearance="soft" className="shrink-0 whitespace-nowrap">
+                          {s.availableSpots > 1 ? `${s.availableSpots} places restantes` : '1 place restante'}
+                        </Badge>
                       </span>
-                      <Badge variant="info" appearance="soft" className="shrink-0 whitespace-nowrap">
-                        {s.availableSpots > 1 ? `${s.availableSpots} places restantes` : '1 place restante'}
-                      </Badge>
                     </li>
                   </Fragment>
                 ))}

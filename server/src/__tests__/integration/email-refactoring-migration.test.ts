@@ -44,6 +44,7 @@ const EXPECTED_TEMPLATE_KEYS = [
   'unregistration_confirmation',
   'attendance_absent',
   'attendance_restored',
+  'attendance_recorded',
 ] as const
 
 // Migration 022 — couverture forward : la colonne background_color est absente
@@ -214,9 +215,9 @@ describe('Migration 006 — Email Refactoring (E1.S1)', () => {
       })
     })
 
-    it('seeds exactly eleven rows in email_templates with body_mjml = default_body_mjml', async () => {
+    it('seeds exactly twelve rows in email_templates with body_mjml = default_body_mjml', async () => {
       const count = await query(`SELECT COUNT(*)::int AS c FROM email_templates`)
-      expect(count.rows[0].c).toBe(11)
+      expect(count.rows[0].c).toBe(12)
 
       const { rows } = await query(
         `SELECT template_key, body_mjml, default_body_mjml
@@ -237,16 +238,16 @@ describe('Migration 006 — Email Refactoring (E1.S1)', () => {
     it('re-running 006 SQL post-027 raises (magic_link_recovery violates the shrunk CHECK) and preserves row count', async () => {
       // 027 a retiré 'magic_link_recovery' de la CHECK et supprimé sa row ; 028 a
       // ajouté 'unregistration_confirmation', 048 'attendance_absent' et
-      // 'attendance_restored' → email_templates compte 11 rows.
+      // 'attendance_restored', 066 'attendance_recorded' → email_templates compte 12 rows.
       // Re-run du SQL 006 (qui seed magic_link_recovery via ON CONFLICT DO NOTHING) :
       // la row ayant été supprimée, il n'y a pas de conflit → INSERT tenté → rejeté
-      // par la CHECK (sans magic_link_recovery). L'INSERT atomique échoue ; 11 rows préservées.
+      // par la CHECK (sans magic_link_recovery). L'INSERT atomique échoue ; 12 rows préservées.
       await expect(query(MIGRATION_SQL)).rejects.toThrow()
 
       const brand = await query(`SELECT COUNT(*)::int AS c FROM email_brand_settings`)
       const tmpl = await query(`SELECT COUNT(*)::int AS c FROM email_templates`)
       expect(brand.rows[0].c).toBe(1)
-      expect(tmpl.rows[0].c).toBe(11)
+      expect(tmpl.rows[0].c).toBe(12)
     })
   })
 
@@ -392,8 +393,9 @@ describe('Migration 052 — lien « Mon espace » dans les e-mails membres', () 
     await query(MIGRATION_052_SQL)
     const after = await readRows()
 
-    // Versions d'usine : toutes égales au contenu d'usine d'avant 053.
-    for (const r of pre053) {
+    // Versions d'usine : toutes égales au contenu d'usine d'avant 053
+    // (attendance_recorded, semé par 066, n'a jamais existé sans son lien).
+    for (const r of pre053.filter((row) => row.template_key !== 'attendance_recorded')) {
       expect({ key: r.template_key, def: after[r.template_key].default_body_mjml }).toEqual({ key: r.template_key, def: r.default_body_mjml })
     }
     // Corps encore d'usine (objet seul personnalisé compris) : migrés.
@@ -469,5 +471,45 @@ describe('Migration 053 — un libellé par destination, lien « Mon espace » �
     expect(after.role_promoted.body_mjml).toContain(button('{{login_url}}', 'Ouvrir la page de connexion'))
     expect(after.role_demoted.body_mjml).toContain(button('{{member_space_url}}', 'Mon espace'))
     expect(after.reservation_confirmation.body_mjml).toContain(NEW_LINK_STYLE)
+  })
+})
+
+describe.each([
+  { migration: '063_confirmation_slot_description', key: 'reservation_confirmation', intro: 'votre réservation est confirmée :' },
+  { migration: '064_unregistration_slot_description', key: 'unregistration_confirmation', intro: 'votre réservation a été annulée :' },
+  { migration: '065_cancellation_slot_description', key: 'cancellation_confirmation', intro: 'nous vous informons que le créneau de participation suivant a été annulé :' },
+])('Migration $migration — description du créneau dans $key', ({ migration, key, intro }) => {
+  const MIGRATION_SQL = fs.readFileSync(
+    path.resolve(__dirname, `../../migrations/${migration}.sql`),
+    'utf8',
+  )
+  const LINE = '    <mj-text padding-bottom="8px">{{slot_description}}</mj-text>\n'
+  const read = async () =>
+    (await query<{ body_mjml: string; default_body_mjml: string }>(
+      `SELECT body_mjml, default_body_mjml FROM email_templates WHERE template_key = $1`,
+      [key],
+    )).rows[0]
+  const write = (body: string, def: string) =>
+    query(`UPDATE email_templates SET body_mjml = $1, default_body_mjml = $2 WHERE template_key = $3`, [body, def, key])
+
+  it("ajoute la ligne une seule fois, y compris sous une accroche personnalisée ; laisse un corps sans bloc figé", async () => {
+    const factory = await read()
+    try {
+      expect(factory.default_body_mjml).toContain(LINE)
+      expect(factory.default_body_mjml).toContain(intro)
+      const before = factory.default_body_mjml.replace(LINE, '')
+      const custom = (body: string) => body.replace(intro, 'accroche maison :')
+      await write(custom(before), before)
+      await query(MIGRATION_SQL)
+      await query(MIGRATION_SQL)
+      expect(await read()).toEqual({ body_mjml: custom(factory.default_body_mjml), default_body_mjml: factory.default_body_mjml })
+
+      const legacy = '<mj-section><mj-column><mj-text>Créneau : {{slot_date}} {{slot_time}}</mj-text></mj-column></mj-section>'
+      await write(legacy, before)
+      await query(MIGRATION_SQL)
+      expect((await read()).body_mjml).toBe(legacy)
+    } finally {
+      await write(factory.body_mjml, factory.default_body_mjml)
+    }
   })
 })

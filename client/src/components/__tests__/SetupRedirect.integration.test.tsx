@@ -20,7 +20,7 @@ import { RootRedirect } from '../RootRedirect';
 import api from '../../services/api';
 
 // Titre de l'onglet : hors sujet ici, et l'API simulée répond par des réglages SMTP.
-vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'TimePick' }));
+vi.mock('@/hooks/useBrandName', () => ({ FALLBACK_BRAND_NAME: 'TimePick', useBrandName: () => 'TimePick' }));
 
 interface Deferred<T> {
   promise: Promise<T>;

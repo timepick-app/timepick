@@ -12,6 +12,7 @@ const FULL_IDENTITY: OrganizationSettings = {
   description: 'Répétitions hebdomadaires, ouvertes à tous',
   homepageFacade: true,
   timezone: 'Europe/Paris',
+  iconVersion: '',
 }
 
 function renderFacade(overrides: Partial<OrganizationSettings> = {}) {

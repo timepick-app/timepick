@@ -226,6 +226,18 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
                   
       <div
          style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:left;color:#333333;"
+      ><strong>Description :</strong> Buvette</div>
+    
+                </td>
+              </tr>
+            
+              <tr>
+                <td
+                   align="left" style="font-size:0px;padding:10px 25px;padding-bottom:8px;word-break:break-word;"
+                >
+                  
+      <div
+         style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:left;color:#333333;"
       ></div>
     
                 </td>
@@ -1621,6 +1633,18 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
       <div
          style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:left;color:#333333;"
       ><strong>Horaires :</strong> 14h00 → 15h00</div>
+    
+                </td>
+              </tr>
+            
+              <tr>
+                <td
+                   align="left" style="font-size:0px;padding:10px 25px;padding-bottom:8px;word-break:break-word;"
+                >
+                  
+      <div
+         style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:left;color:#333333;"
+      ><strong>Description :</strong> Buvette</div>
     
                 </td>
               </tr>

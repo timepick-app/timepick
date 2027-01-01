@@ -55,7 +55,7 @@ describe('Setup Organization API', () => {
       const res = await request(testServer()).get('/api/setup/organization')
 
       expect(res.status).toBe(200)
-      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris' })
+      expect(res.body.data).toEqual({ name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris', iconVersion: '' })
     })
   })
 
@@ -118,13 +118,15 @@ describe('Setup Organization API', () => {
       ['GET /organization', 'get', '/api/setup/organization'],
       ['PUT /organization', 'put', '/api/setup/organization'],
       ['POST /organization/logo', 'post', '/api/setup/organization/logo'],
-      ['DELETE /organization/logo', 'delete', '/api/setup/organization/logo']
+      ['DELETE /organization/logo', 'delete', '/api/setup/organization/logo'],
+      ['POST /organization/icon', 'post', '/api/setup/organization/icon'],
+      ['DELETE /organization/icon', 'delete', '/api/setup/organization/icon'],
     ])('%s retourne 404', async (_label, method, path) => {
       await createAdmin()
       let req = request(testServer())[method](path)
       if (method === 'put') req = req.send({ name: 'x' })
       if (method === 'post') {
-        req = req.attach('logo', Buffer.from('x'), { filename: 'logo.png', contentType: 'image/png' })
+        req = req.attach(path.endsWith('/icon') ? 'icon' : 'logo', Buffer.from('x'), { filename: 'logo.png', contentType: 'image/png' })
       }
       const res = await req
       expect(res.status).toBe(404)

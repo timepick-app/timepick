@@ -25,7 +25,7 @@ Points forts : gestion **multi-événements** avec workflow brouillon → publi�
 - **Espace membre** — calendrier des créneaux d'un événement, **filtres par heure du jour, disponibilité et « mes réservations »**, réservation/annulation en temps quasi réel (polling), agenda personnel `/me` (prochains créneaux, heures réalisées, créneaux disponibles).
 - **Heures et présences** — heures réalisées par membre, calculées depuis les créneaux terminés et complétées par des **heures déclarées** hors créneau ; comptage par exercice (année scolaire, trimestre…) et par type d'heures, marquage des absences, export CSV.
 - **Invitations par événement** — envoi groupé de magic links, suivi de statut par invité (envoyée / cliquée / échec), relance unitaire et relance ciblée des invitations sans réponse depuis plus de 3 jours.
-- **Éditeur d'emails visuel** — éditeur GrapesJS/MJML pour **10 modèles d'email** (invitation + 9 emails système), personnalisation en cascade sur 3 niveaux (marque → modèle → événement), identité visuelle (logo, couleurs, police), upload d'images, modèle d'invitation surchargeable par événement.
+- **Éditeur d'emails visuel** — éditeur GrapesJS/MJML pour **11 modèles d'email** (invitation + 10 emails système), personnalisation en cascade sur 3 niveaux (marque → modèle → événement), identité visuelle (logo, couleurs, police), upload d'images, modèle d'invitation surchargeable par événement.
 - **Dashboard analytique** — indicateurs clés (KPI), graphique temporel des réservations (granularités et vues cumulée/incrémentale), entonnoir d'invitation, zone « à traiter », guide d'amorçage.
 - **Gestion des utilisateurs** — CRUD complet (`first_name`, `last_name`, email…), **groupes de membres** (classement, filtre, invitation d'un groupe entier), recherche/filtre/pagination, import CSV avec **mode dry-run** (validation sans écriture) et export ré-importable, **protection du dernier admin** (suppression et rétrogradation bloquées).
 - **Codes de secours** — connexion de secours pour l'admin sans accès email : codes affichés à l'écran une seule fois, jamais envoyés par email.
@@ -86,7 +86,7 @@ timepick/
 │   │   ├── middleware/     # Auth, rate limiting…
 │   │   ├── validators/     # Schémas Zod
 │   │   ├── db/             # Accès DB, advisory locks
-│   │   ├── migrations/     # Migrations SQL (001→061)
+│   │   ├── migrations/     # Migrations SQL (001→067)
 │   │   ├── config/         # Constantes (identité email…)
 │   │   ├── migrate.ts      # Runner de migrations
 │   │   └── index.ts
@@ -282,7 +282,7 @@ Accessible tant qu'aucun admin n'existe. Renvoie 404 ensuite.
 
 | Méthode + chemin | Description |
 |---|---|
-| `GET /admin/dashboard` · `GET /admin/stats` · `GET /admin/analytics/…` | Dashboard KPI et analytics (bookings-raw, engagement, event-activity) |
+| `GET /admin/stats` · `GET /admin/analytics/…` | Dashboard KPI et analytics (bookings-raw, engagement, event-activity) |
 | `GET/POST /admin/users` · `GET/PUT/DELETE /admin/users/:id` | CRUD utilisateurs |
 | `POST /admin/users/bulk-delete` · `POST /admin/users/import` · `GET /admin/users/export` | Opérations groupées (import/export CSV, suppression en masse) |
 | `GET/POST /admin/member-groups` · `PUT/DELETE /admin/member-groups/:id` | Groupes de membres (ajout en lot par `POST /:id/members`, retrait par `POST /:id/members/remove`, visibilité côté membre par `PUT /visibility`) |
@@ -296,6 +296,7 @@ Accessible tant qu'aucun admin n'existe. Renvoie 404 ensuite.
 | `GET /admin/hours` · `GET /admin/hours/export` | Tableau des heures par exercice et export CSV |
 | `GET /admin/users/:id/hours` · `POST /admin/users/:id/hour-entries` · `PUT/DELETE /admin/hour-entries/:id` | Heures d'un membre et heures déclarées pour lui |
 | `PUT /admin/bookings/:id/attendance` | Marquer un inscrit absent ou rétablir sa présence |
+| `POST /admin/slots/:id/bookings` · `DELETE /admin/bookings/:id?notify=` | Inscrire un membre sur un créneau à sa place, ou l'en retirer |
 | `GET /admin/feedback` · `GET/PATCH /admin/feedback/:id` | Retours des utilisateurs et statut de traitement |
 | `GET/PUT /admin/config/…` | Configuration (polling, TTL magic link / session) |
 | `PUT/DELETE /admin/shell-parts/:ownerKind/:ownerId/:partKind` | Parties d'enveloppe email MJML (cascade marque/modèle/événement) |
@@ -333,7 +334,7 @@ Toutes les réponses de succès utilisent l'enveloppe `{ "data": … }`. Exemple
 
 ### Système de migrations
 
-Les migrations SQL sont numérotées de `001` à `061` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
+Les migrations SQL sont numérotées de `001` à `067` et stockées dans `server/src/migrations/`. Le runner `server/src/migrate.ts`, invoqué via `npm run migrate`, les applique dans l'ordre séquentiel. Le suivi est assuré par la table `schema_migrations` (une ligne par migration appliquée). Un advisory lock PostgreSQL est posé au démarrage pour empêcher toute exécution concurrente.
 
 ```bash
 cd server
@@ -351,9 +352,10 @@ npm run migrate   # applique les migrations non encore exécutées
 | `bookings` | Réservations (`slot_id`, `user_id` — unicité par couple ; `cancellation_notified_at`) |
 | `invitations` | Suivi des invitations (statut `sent`/`clicked`/`failed`, `send_count`, unicité `event_id`+`user_id`) |
 | `app_config` | Configuration applicative (intervalle de polling, TTL magic link/session, métadonnées organisation) |
-| `email_templates` | Modèles d'email (11 types, dont 10 éditables dans l'application) |
+| `email_templates` | Modèles d'email (12 types, dont 11 éditables dans l'application) |
 | `shell_parts` | Parties MJML d'enveloppe email (cascade marque → modèle → événement) |
 | `email_brand_settings` | Identité visuelle des emails (logo, couleurs, police) |
+| `organization_icon` | Icône de l'organisation (onglet, raccourci de téléphone) ; vide = icône TimePick |
 | `admin_recovery_codes` | Codes de secours hachés bcrypt |
 | `recovery_audit_log` | Journal d'audit des utilisations de codes de secours |
 | `magic_link_tokens` | Liens de connexion émis, chacun à usage unique |
@@ -389,12 +391,12 @@ Pour le détail des migrations (DDL, ordre, historique), voir [`https://docs.tim
 | `SMTP_SECURE` | TLS activé — `true`/`false` (provisionnement initial) | Non | — |
 | `SMTP_USER` | Identifiant SMTP (provisionnement initial) | Non | — |
 | `SMTP_PASSWORD` | Mot de passe SMTP (provisionnement initial) | Non | — |
-| `SMTP_FROM_NAME` | Nom d'expéditeur affiché (provisionnement initial) | Non | — |
+| `SMTP_FROM_NAME` | Nom d'expéditeur affiché (provisionnement initial) | Non | nom de l'organisation |
 | `SMTP_FROM_EMAIL` | Adresse d'expéditeur SMTP (provisionnement initial) | Non | — |
 | `EMAIL_PROVIDER` | Fournisseur d'email : `smtp`, `brevo`, `mailjet`, `scaleway`, `sweego` ou `resend` (provisionnement initial, ignoré si `SMTP_HOST` est définie) | Non | `smtp` |
 | `EMAIL_API_CREDENTIALS` | Identifiants du fournisseur HTTP, en JSON (provisionnement initial) | Non | — |
 | `EMAIL_API_KEY` | *Déprécié* — alias à un seul champ de `EMAIL_API_CREDENTIALS`, qui prime | Non | — |
-| `STORAGE_DRIVER` | Stockage des images d'email : `local` (disque) ou `s3` (stockage objet compatible S3) | Non | `local` |
+| `STORAGE_DRIVER` | Stockage du logo de l'organisation et des images d'email : `local` (disque) ou `s3` (stockage objet compatible S3) | Non | `local` |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Accès au stockage objet — le serveur refuse de démarrer si l'une manque avec `s3` | Si `s3` | — |
 | `S3_REGION` | Région du bucket | Non | `auto` |
 | `S3_PUBLIC_BASE_URL` | Base publique des URLs d'images — **obligatoire pour Cloudflare R2** | Non | `<S3_ENDPOINT>/<S3_BUCKET>` |

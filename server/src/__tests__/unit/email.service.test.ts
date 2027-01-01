@@ -89,6 +89,7 @@ describe('sendSlotCancellationEmail', () => {
       eventName: "Fête de l'école",
       slotDate: '15/06/2026',
       slotTime: '14:00 → 16:00',
+      slotDescription: 'Buvette',
       eventId: 'evt-uuid-123',
     })
 
@@ -101,6 +102,7 @@ describe('sendSlotCancellationEmail', () => {
           user_first_name: 'Jean',
           slot_date: '15/06/2026',
           slot_time: '14:00 → 16:00',
+          slot_description: '<strong>Description :</strong> Buvette',
           cancellation_reason: '',
           calendar_url: expect.stringContaining('/events/evt-uuid-123'),
         }),
@@ -115,6 +117,7 @@ describe('sendSlotCancellationEmail', () => {
       eventName: 'Kermesse',
       slotDate: '20/06/2026',
       slotTime: '10:00 - 12:00',
+      slotDescription: null,
       eventId: 'evt-uuid-123',
       cancellationReason: 'Événement <reporté>',
     })
@@ -133,6 +136,7 @@ describe('sendSlotCancellationEmail', () => {
       eventName: 'Kermesse',
       slotDate: '20/06/2026',
       slotTime: '10:00 - 12:00',
+      slotDescription: null,
       eventId: 'evt-uuid-123',
       cancellationReason: '   ',
     })
@@ -148,6 +152,7 @@ describe('sendSlotCancellationEmail', () => {
       eventName: 'Gala',
       slotDate: '01/01/2026',
       slotTime: '10:00',
+      slotDescription: null,
       eventId: 'evt-uuid-123',
     })
 
@@ -170,6 +175,7 @@ describe('sendSlotCancellationEmail', () => {
       eventName: 'Test Event',
       slotDate: '01/01/2026',
       slotTime: '09:00 - 10:00',
+      slotDescription: null,
       eventId: 'evt-uuid-123',
     })
 
@@ -187,6 +193,7 @@ describe('sendSlotCancellationEmail', () => {
       eventName: 'Test Event',
       slotDate: '01/01/2026',
       slotTime: '09:00 - 10:00',
+      slotDescription: null,
       eventId: 'evt-uuid-123',
     })
 
@@ -216,6 +223,7 @@ describe('sendUnregistrationEmail', () => {
       eventId: 'event-uuid-123',
       slotDate: '15/06/2026',
       slotTime: '14:00 → 16:00',
+      slotDescription: 'Buvette',
     })
 
     expect(sent).toBe(true)
@@ -227,6 +235,7 @@ describe('sendUnregistrationEmail', () => {
           user_first_name: 'Jean',
           slot_date: '15/06/2026',
           slot_time: '14:00 → 16:00',
+          slot_description: '<strong>Description :</strong> Buvette',
           calendar_url: expect.stringContaining('/events/event-uuid-123'),
         }),
       })
@@ -241,6 +250,7 @@ describe('sendUnregistrationEmail', () => {
       eventId: 'event-uuid-123',
       slotDate: '01/01/2026',
       slotTime: '10:00',
+      slotDescription: null,
     })
 
     expect(mockSendMail).toHaveBeenCalledWith(
@@ -263,6 +273,7 @@ describe('sendUnregistrationEmail', () => {
       eventId: 'event-uuid-123',
       slotDate: '01/01/2026',
       slotTime: '09:00 - 10:00',
+      slotDescription: null,
     })
 
     expect(sent).toBe(false)
@@ -687,6 +698,7 @@ describe('wired functions — renderEmail contracts', () => {
       eventName: 'Kermesse',
       slotDate: '25/06/2026',
       slotTime: '14:00 → 16:00',
+      slotDescription: ' Buvette <b> & bar\nApporter un tablier ',
     })
     expect(sent).toBe(true)
     expect(mockRenderEmail).toHaveBeenCalledWith(
@@ -697,6 +709,7 @@ describe('wired functions — renderEmail contracts', () => {
           user_first_name: 'Marie',
           slot_date: '25/06/2026',
           slot_time: '14:00 → 16:00',
+          slot_description: '<strong>Description :</strong> Buvette &lt;b&gt; &amp; bar<br>Apporter un tablier',
           calendar_url: expect.stringContaining('/events/'),
         }),
       })
@@ -712,10 +725,13 @@ describe('wired functions — renderEmail contracts', () => {
       eventName: 'Gala',
       slotDate: '01/01/2026',
       slotTime: '10:00',
+      slotDescription: null,
     })
     expect(mockSendMail).toHaveBeenCalledWith(
       expect.objectContaining({ subject: expect.stringContaining('Gala') })
     )
+    // Créneau sans description : pas de libellé orphelin.
+    expect(mockRenderEmail.mock.calls[0][0].variables).toMatchObject({ slot_description: '' })
   })
 
   // T6.3: sendEventInvitation is used by bulk (verify the delegate is wired)
@@ -801,6 +817,7 @@ describe('logRenderEmailFailure — structured logging on render failure', () =>
       eventName: 'Ev',
       slotDate: '01/01',
       slotTime: '10:00',
+      slotDescription: null,
     })
     expect(result).toBe(false)
   })

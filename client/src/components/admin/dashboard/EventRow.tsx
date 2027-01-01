@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Typography } from '@/components/ui/typography'
+import { counted } from '@/lib/counted'
 import { cn } from '@/lib/utils'
 
 const STATUS_BADGE: Record<EventStatusKey, { variant: 'draft' | 'info' | 'success' | 'default'; label: string }> = {
@@ -58,7 +59,7 @@ export function EventRow({ event, stats, now = new Date(), className, ...rest }:
         <div className="flex items-center gap-3">
           <Progress value={fillRate} className="h-1.5 w-32" />
           <Typography variant="body-sm" color="muted">{`${fillRate} %`}</Typography>
-          <Typography variant="body-sm" color="muted">{`${filled} remplis · ${vacant} vacants`}</Typography>
+          <Typography variant="body-sm" color="muted">{`${counted(filled, 'rempli')} · ${counted(vacant, 'vacant')}`}</Typography>
         </div>
       </div>
 

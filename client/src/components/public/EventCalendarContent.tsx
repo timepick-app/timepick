@@ -142,7 +142,8 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
   const lastSlotsUpdateDate = dataUpdatedAt ? new Date(dataUpdatedAt) : null
 
   // Détecter le mode consultatif
-  const { isConsultative, opensAtDate } = useEventMode(event?.opensAt ?? null)
+  const { isConsultative, opensAtDate, opensAtTime } = useEventMode(event?.opensAt ?? null)
+  const opensAtLabel = opensAtTime ? `${opensAtDate} à ${opensAtTime}` : opensAtDate
 
   // Récupérer les réservations de l'utilisateur pour afficher l'état de réservation
   const { data: myReservations } = useMyReservations(isAuthenticated)
@@ -153,7 +154,7 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
   const { mutate: createReservation, isPending: isBooking } = useCreateReservation()
 
   // Hook pour annuler une réservation (Story 6.6)
-  const { mutate: cancelReservation, isPending: isCancelling } = useCancelReservationBySlot()
+  const { mutate: cancelReservation, isPending: isCancelling } = useCancelReservationBySlot(!isConsultative)
 
   // Mode d'affichage (calendrier/liste) avec persistance localStorage
   // Responsive default: mobile (< 768px) -> list, desktop (>= 768px) -> calendar
@@ -389,7 +390,6 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
                 allSlotsCount={slots.length}
                 isFiltered={showOnlyMyReservations || hasActiveFilters}
                 onSelectSlot={handleSelectSlot}
-                disabled={isConsultative}
                 bookedSlotIds={bookedSlotIds}
                 calendarViewMode={viewMode === 'week' ? 'week' : 'month'}
               />
@@ -432,7 +432,7 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
         onBook={handleBookSlot}
         isBooking={isBooking}
         isConsultative={isConsultative}
-        opensAtDate={opensAtDate}
+        opensAtDate={opensAtLabel}
         hasBooked={selectedSlot ? hasUserBookedSlot(selectedSlot.id) : false}
         onCancel={handleCancelClick}
         isCancelling={isCancelling}
@@ -441,9 +441,11 @@ export function EventCalendarContent({ uuid, renderHeader }: EventCalendarConten
       {/* Dialog de confirmation d'annulation (Story 6.6) */}
       <ConfirmCancelDialog
         open={showCancelConfirm}
+        slot={selectedSlot}
         onConfirm={handleConfirmCancel}
         onCancel={handleCloseCancelDialog}
         isCancelling={isCancelling}
+        opensAtLabel={isConsultative ? opensAtLabel : null}
       />
     </div>
     </>

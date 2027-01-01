@@ -18,6 +18,7 @@ const activeBooking: Booking = {
     startTime: '2099-06-19T12:00:00Z',
     endTime: '2099-06-19T14:00:00Z',
     capacity: 4,
+    description: null,
     eventId: 'event-1',
     cancelledAt: null,
     cancellationReason: null,
@@ -35,6 +36,7 @@ const cancelledBooking: Booking = {
     startTime: '2099-06-19T14:00:00Z',
     endTime: '2099-06-19T16:00:00Z',
     capacity: 4,
+    description: null,
     eventId: 'event-1',
     cancelledAt: '2026-01-10T12:00:00Z',
     cancellationReason: 'Salle indisponible',
@@ -94,6 +96,12 @@ describe('MyReservationsPanel — variante compact (Story 1.6 / C1)', () => {
 
     await userEvent.click(screen.getByTestId('reservation-cancel-slot-active'))
     expect(onCancel).toHaveBeenCalledWith('slot-active')
+  })
+
+  it('dit de quel créneau il s’agit quand il a une description', () => {
+    const named = { ...activeBooking, slot: { ...activeBooking.slot!, description: 'Buvette' } }
+    render(<MyReservationsPanel variant="compact" reservations={[named]} />)
+    expect(screen.getByTestId('reservation-compact-slot-active')).toHaveTextContent('Buvette')
   })
 
   it('le récap exclut les annulés (compte + durée) et affiche « N annulé(s) »', () => {

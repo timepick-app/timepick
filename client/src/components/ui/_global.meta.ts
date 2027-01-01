@@ -14,7 +14,7 @@ export const globalConventions: GlobalConventions = {
         '',
         "**R3 — Hiérarchie (triptyque).** La priorité s'encode par trois signaux conjoints : variant rempli vs outline, position à droite, et hauteur **uniforme h-9**. Jamais via la taille (`size=\"sm\"` interdit sur un bouton de footer apparié).",
         '',
-        "**R4 — Mobile.** Les footers passent en `flex-col-reverse sm:flex-row sm:justify-end` (le primaire remonte en tête de pile), avec un écart `gap-2` porté par la primitive dans les deux dispositions : n'ajouter ni `gap-*` ni marge locale. Les boutons s'étirent (`max-sm:[&>button]:flex-1`). L'ordre DOM (et donc le focus) reste inchangé.",
+        "**R4 — Mobile.** Les footers passent en `flex-col-reverse sm:flex-row sm:justify-end` (le primaire remonte en tête de pile), avec un écart `gap-2` porté par la primitive dans les deux dispositions : n'ajouter ni `gap-*` ni marge locale. Les boutons s'étirent (`max-sm:[&>button]:flex-1`). L'ordre DOM (et donc le focus) reste inchangé. Une confirmation (`AlertDialog`) s'ancre en bas de l'écran sous `sm`, comme un `Sheet` bas, et se centre au-delà, texte aligné à gauche partout : la primitive le porte, ne pas repositionner localement. Un `Dialog` court d'où part une confirmation prend `position=\"bottom-on-phone\"`, et son action ne doit pas tomber à l'endroit où s'affichera le bouton qui confirme (double appui).",
       ].join('\n'),
       examples: [
         {

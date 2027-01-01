@@ -66,6 +66,7 @@ interface SlotCancellationRow {
   event_id: string
   start_time: Date
   end_time: Date
+  description: string | null
 }
 
 /**
@@ -277,7 +278,7 @@ export const slotService = {
       if (data.startTime !== undefined) { updates.push(`start_time = $${paramIndex++}`); values.push(data.startTime) }
       if (data.endTime !== undefined) { updates.push(`end_time = $${paramIndex++}`); values.push(data.endTime) }
       if (data.capacity !== undefined) { updates.push(`capacity = $${paramIndex++}`); values.push(data.capacity) }
-      if (data.description !== undefined) { updates.push(`description = $${paramIndex++}`); values.push(data.description) }
+      if (data.description !== undefined) { updates.push(`description = $${paramIndex++}`); values.push(data.description || null) }
       // Type seul : jamais de notification (`computeSlotDiff` ne le surveille pas) ;
       // permis sur un créneau terminé, c'est un reclassement, pas un déplacement.
       if (data.hourTypeId !== undefined) { updates.push(`hour_type_id = $${paramIndex++}`); values.push(data.hourTypeId) }
@@ -391,7 +392,7 @@ export const slotService = {
       }
 
       const users = await client.query<SlotCancellationRow>(
-        `SELECT b.id AS booking_id, u.email, u.first_name, u.last_name, e.name as event_name, e.id AS event_id, s.start_time, s.end_time
+        `SELECT b.id AS booking_id, u.email, u.first_name, u.last_name, e.name as event_name, e.id AS event_id, s.start_time, s.end_time, s.description
          FROM bookings b
          JOIN users u ON b.user_id = u.id
          JOIN slots s ON b.slot_id = s.id
@@ -438,6 +439,7 @@ export const slotService = {
           eventId: user.event_id,
           slotDate: formatSlotEmailDate(startTime, endTime),
           slotTime: formatSlotEmailTime(startTime, endTime),
+          slotDescription: user.description,
           cancellationReason,
         })
 

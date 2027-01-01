@@ -93,7 +93,7 @@ export function UserMultiSelect({ selectedUserIds, onSelectionChange, disabled }
       <Banner variant="destructive" role="alert">
         <BannerDescription className="space-y-3">
           <p>La liste des membres n'a pas pu être chargée. Vérifiez votre connexion, puis réessayez.</p>
-          <Button variant="outline" className="text-foreground" onClick={() => refetch()}>
+          <Button variant="outline-destructive" onClick={() => refetch()}>
             Réessayer
           </Button>
         </BannerDescription>

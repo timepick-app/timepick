@@ -49,7 +49,7 @@ export function DashboardSummary({ kpis, engagement, isLoading, visibility }: Da
           data-testid="kpi-fillrate"
           label="Remplissage moyen"
           value={`${kpis.avgFillRate} %`}
-          tooltip="Réservations confirmées ÷ capacité totale, sur l'ensemble des créneaux de tous les événements."
+          tooltip="Réservations confirmées ÷ capacité totale, sur les créneaux non annulés de tous les événements."
         />
       )}
       {visibility.showBookingsKpi && (
@@ -57,7 +57,7 @@ export function DashboardSummary({ kpis, engagement, isLoading, visibility }: Da
           data-testid="kpi-bookings"
           label="Réservations / capacité"
           value={`${kpis.totalBookings} / ${kpis.totalCapacity}`}
-          tooltip="Cumul de toutes les réservations actives sur la capacité totale offerte par vos événements."
+          tooltip="Cumul des réservations sur la capacité totale offerte par vos événements, hors créneaux annulés."
         />
       )}
       {visibility.showInvitedKpi && (

@@ -21,7 +21,7 @@ const uploadLimiter = rateLimit({
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Trop de requêtes, réessayez dans une minute' },
+  message: { error: 'Trop de requêtes, réessayez dans une minute', code: ERROR_CODES.RATE_LIMITED },
 })
 
 router.post(

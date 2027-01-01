@@ -80,7 +80,7 @@ const rosterOf = (names: string[]): Slot['roster'] =>
     isAbsent: false,
     isAccountable: false,
     attendanceChangedAt: null,
-    attendanceChangedBy: null,
+    attendanceChangedBy: null, adminBookedAt: null, adminBookedBy: null,
   }))
 
 describe('SlotList — noms des inscrits', () => {

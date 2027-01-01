@@ -118,6 +118,10 @@ const SUBSTITUTABLE_KEYS = [
   // ou ''). Le moteur ne gère pas les blocs conditionnels : un
   // {{cancellation_reason}} vide laisse un <td> vide (perte ~8px, négligeable).
   'cancellation_reason',
+  // Description du créneau, même pré-format (`<strong>Description :</strong> …` ou '').
+  'slot_description',
+  // Durée comptée dans les heures (« 3h »), pour attendance_recorded.
+  'slot_duration',
   'login_url',
   // Bloc(s) HTML email-safe pré-assemblés côté service (slot_modification) :
   // horaire ancien→nouveau et/ou nouvelle description, selon le diff réel.
@@ -150,7 +154,7 @@ export function substituteVariables(html: string, vars: VariablesPayload): strin
 // Sous-ensemble de SUBSTITUTABLE_KEYS admissible dans un OBJET d'e-mail. Les
 // clés écartées le sont par nature, pas par prudence :
 //   * `event_description` : longueur non maîtrisée (décision produit) ;
-//   * `cancellation_reason` et `changes_blocks` : HTML pré-assemblé, illisible
+//   * `cancellation_reason`, `slot_description` et `changes_blocks` : HTML pré-assemblé, illisible
 //     dans une ligne d'objet ;
 //   * `magic_link`, `login_url`, `calendar_url`, `member_space_url` : des URL ;
 //   * `expiration_date` : appartient au CORPS, pas à l'objet (décision produit

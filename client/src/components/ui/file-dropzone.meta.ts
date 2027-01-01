@@ -4,7 +4,7 @@ export const fileDropzoneMeta: ComponentMeta = {
   name: 'FileDropzone',
   importPath: '@/components/ui/file-dropzone',
   summary:
-    "Zone de dépôt de fichier (glisser-déposer + clic), zéro dépendance externe. Remplace le pattern « `<input type=\"file\">` caché + bouton Téléverser » réimplémenté à l'identique dans chaque écran. Un `<label>` porte le cadre pointillé et les gestionnaires de drag, l'input vit dedans en `sr-only` : clic, focus clavier et association label↔input sont natifs. Valide la taille (`maxSizeBytes`) et le type (`accept` : types MIME, ou extensions comme `.csv` quand le type MIME dépend du poste) AVANT d'appeler `onFileSelected`, et affiche l'erreur en ligne. La ligne d'action se déduit de l'état : « parcourir » à vide, « remplacer » dès que `preview` est fourni, « Téléversement… » sous `isUploading`.",
+    "Zone de dépôt de fichier (glisser-déposer + clic), zéro dépendance externe. Remplace le pattern « `<input type=\"file\">` caché + bouton Téléverser » réimplémenté à l'identique dans chaque écran. Un `<label>` porte le cadre pointillé et les gestionnaires de drag, l'input vit dedans en `sr-only` : clic, focus clavier et association label↔input sont natifs. Valide la taille (`maxSizeBytes`) et le type (`accept` : types MIME, ou extensions comme `.csv` quand le type MIME dépend du poste) AVANT d'appeler `onFileSelected`, et affiche l'erreur en ligne. La ligne d'action se déduit de l'état : « parcourir » à vide, « remplacer » dès que `preview` est fourni (sauf `isDefaultPreview` : l'aperçu montre une valeur par défaut, aucun fichier n'a été déposé), « Téléversement… » sous `isUploading`.",
   variants: [],
   sizes: [],
   guidelines: [
@@ -28,6 +28,13 @@ export const fileDropzoneMeta: ComponentMeta = {
         '<FileDropzone maxSizeBytes={IMAGE_UPLOAD_MAX_BYTES} onFileSelected={upload} />',
       wrong:
         "<FileDropzone onFileSelected={(f) => {\n  if (f.size > MAX) { toast.error('Fichier trop volumineux'); return }\n  upload(f)\n}} />\n// la garde appartient au composant : l'appelant ne gère que les erreurs serveur",
+    },
+    {
+      rule: "Un refus décidé APRÈS lecture du fichier (dimensions, image illisible) passe par `error`, jamais par un `<p>` dans `children` : le message est rattaché au champ et ne cohabite pas avec un refus plus récent. Les échecs d'envoi suivent la règle générale (toast, ou Banner dans une fenêtre)",
+      correct:
+        '<FileDropzone error={fileError} onFileSelected={readThenCheck} />',
+      wrong:
+        '<FileDropzone onFileSelected={readThenCheck}>\n  {fileError && <p role="alert" className="text-xs text-destructive">{fileError}</p>}\n</FileDropzone>\n// déposer ensuite un PDF empile deux alertes, dont une périmée',
     },
     {
       rule: "`isUploading` bascule le libellé, `disabled` neutralise la zone : pendant un téléversement, passer les deux",

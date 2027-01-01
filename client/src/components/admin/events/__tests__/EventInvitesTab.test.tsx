@@ -71,6 +71,19 @@ describe('EventInvitesTab', () => {
     vi.mocked(useSetEventUsers).mockReturnValue({ setEventUsers: vi.fn(), isSetting: false })
   })
 
+  it('liste non chargée : l’erreur s’affiche sans compteurs à zéro', () => {
+    vi.mocked(useInvitationStatus).mockReturnValue({
+      users: [],
+      isLoading: false,
+      error: "Les invités n'ont pas pu être chargés.",
+      refetch: vi.fn(),
+    })
+    renderTab()
+
+    expect(screen.getByRole('alert')).toHaveTextContent("Les invités n'ont pas pu être chargés.")
+    expect(screen.queryByText(/0 invité/)).not.toBeInTheDocument()
+  })
+
   it('affiche la ligne KPI et le tableau des invités', () => {
     setStatus([
       user({ id: 'a', firstName: 'Jean', lastName: 'Dupont', invitationStatus: 'pending' }),

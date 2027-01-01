@@ -1,6 +1,7 @@
 {
   "errors": {
-    "eventNotFound": "Événement non trouvé ou accès refusé"
+    "eventNotFound": "Événement non trouvé ou accès refusé",
+    "eventNotLoaded": "L'événement n'a pas pu être chargé. Vérifiez votre connexion, puis réessayez."
   },
   "tabs": {
     "details": "Détails",

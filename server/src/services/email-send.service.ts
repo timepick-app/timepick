@@ -8,7 +8,7 @@ import {
   type TemplateKey,
 } from './render-email.service';
 import { type SlotDiff } from '../utils/slot-diff'
-import { formatSlotEmailDate, formatSlotEmailTime } from '../utils/slotEmailFormat'
+import { formatSlotEmailDate, formatSlotEmailDuration, formatSlotEmailTime } from '../utils/slotEmailFormat'
 import { formatOrgLongDateTime } from '../utils/orgTimezone'
 import { emailNameVariables } from '../utils/nameUtils'
 import { frontendBaseUrl, memberEventUrl } from '../utils/frontendUrl'
@@ -98,6 +98,8 @@ export function factorySubjectTemplate(templateKey: TemplateKey, isAdmin: boolea
       return 'Absence enregistrée - {{event_name}}'
     case 'attendance_restored':
       return 'Présence rétablie - {{event_name}}'
+    case 'attendance_recorded':
+      return 'Participation enregistrée - {{event_name}}'
     case 'slot_modification':
       return 'Créneau modifié - {{event_name}}'
     case 'magic_link_login':
@@ -562,6 +564,8 @@ export interface SlotCancellationEmailData {
   eventName: string
   slotDate: string
   slotTime: string
+  /** Description du créneau (« Buvette »), facultative. */
+  slotDescription: string | null
   /**
    * UUID de l'événement auquel appartient le créneau annulé.
    * Sert à construire `calendar_url` (route `/me/events/:uuid`) afin que le
@@ -594,26 +598,28 @@ function escapeHtmlText(s: string): string {
     .replace(/\r?\n/g, '<br>')
 }
 
+/**
+ * Ligne facultative d'un bloc figé : `<strong>Motif :</strong> {texte échappé}`,
+ * ou chaîne vide. Le moteur d'interpolation ne gère pas les blocs conditionnels :
+ * le `<mj-text>` du squelette rend alors une cellule vide, visuellement acceptable.
+ */
+function labelledHtml(label: string, value: string | null | undefined): string {
+  const trimmed = value?.trim()
+  return trimmed ? `<strong>${label} :</strong> ${escapeHtmlText(trimmed)}` : ''
+}
+
 export const sendSlotCancellationEmail = async (
   data: SlotCancellationEmailData
 ): Promise<boolean> => {
-  const { userEmail, userFirstName, userLastName, eventName, slotDate, slotTime, eventId, cancellationReason } = data
-
-  // Pré-format HTML : si motif fourni, on injecte `<strong>Motif :</strong>
-  // {texte échappé}`. Sinon chaîne vide → le `<mj-text>` placeholder dans le
-  // template factory rend un `<td>` vide (perte de 8px de padding vertical,
-  // visuellement acceptable). Le moteur d'interpolation `substituteVariables`
-  // ne supporte pas les blocs conditionnels — d'où ce pré-format côté caller.
-  const cancellationReasonHtml = cancellationReason && cancellationReason.trim().length > 0
-    ? `<strong>Motif :</strong> ${escapeHtmlText(cancellationReason.trim())}`
-    : ''
+  const { userEmail, userFirstName, userLastName, eventName, slotDate, slotTime, slotDescription, eventId, cancellationReason } = data
 
   const vars: VariablesPayload = {
     ...emailNameVariables(userFirstName, userLastName),
     event_name: eventName,
     slot_date: slotDate,
     slot_time: slotTime,
-    cancellation_reason: cancellationReasonHtml,
+    slot_description: labelledHtml('Description', slotDescription),
+    cancellation_reason: labelledHtml('Motif', cancellationReason),
     calendar_url: memberEventUrl(eventId),
   }
 
@@ -693,6 +699,13 @@ export interface ReservationEmailData {
   eventName: string
   slotDate: string
   slotTime: string
+  /** Description du créneau (« Buvette »), facultative : distingue deux créneaux aux mêmes horaires. */
+  slotDescription: string | null
+  /**
+   * Créneau déjà terminé, saisi par un administrateur : durée comptée (« 3h »).
+   * L'e-mail est alors `attendance_recorded`, il n'y a plus de réservation à gérer.
+   */
+  recordedDuration?: string
 }
 
 /**
@@ -703,27 +716,27 @@ export interface ReservationEmailData {
 export const sendReservationEmail = async (
   data: ReservationEmailData
 ): Promise<boolean> => {
-  const { userEmail, userFirstName, userLastName, eventId, eventName, slotDate, slotTime } = data
+  const { userEmail, userFirstName, userLastName, eventId, eventName, slotDate, slotTime, slotDescription, recordedDuration } = data
+  const templateKey: TemplateKey = recordedDuration ? 'attendance_recorded' : 'reservation_confirmation'
 
   const vars: VariablesPayload = {
+    ...(recordedDuration && { slot_duration: recordedDuration }),
     ...emailNameVariables(userFirstName, userLastName),
     event_name: eventName,
     slot_date: slotDate,
     slot_time: slotTime,
+    slot_description: labelledHtml('Description', slotDescription),
     calendar_url: memberEventUrl(eventId),
   }
 
   let html: string
   let text: string
   try {
-    const rendered = await renderEmail({
-      templateKey: 'reservation_confirmation',
-      variables: vars,
-    })
+    const rendered = await renderEmail({ templateKey, variables: vars })
     html = rendered.html
     text = rendered.text
   } catch (err) {
-    logRenderEmailFailure({ templateKey: 'reservation_confirmation', error: err, recipient: userEmail })
+    logRenderEmailFailure({ templateKey, error: err, recipient: userEmail })
     return false
   }
 
@@ -737,11 +750,11 @@ export const sendReservationEmail = async (
   const sent = await sendMailWithFallback(transporter, {
     from,
     to: userEmail,
-    subject: await resolveSubject({ templateKey: 'reservation_confirmation', vars }),
+    subject: await resolveSubject({ templateKey, vars }),
     text,
     html,
   })
-  if (sent && process.env.NODE_ENV !== 'production') console.log('[EmailService] Reservation confirmation email sent to %s', userEmail)
+  if (sent && process.env.NODE_ENV !== 'production') console.log('[EmailService] %s email sent to %s', templateKey, userEmail)
   return sent
 }
 
@@ -758,6 +771,8 @@ export interface UnregistrationEmailData {
   eventId: string
   slotDate: string
   slotTime: string
+  /** Description du créneau (« Buvette »), facultative. */
+  slotDescription: string | null
 }
 
 /**
@@ -768,13 +783,14 @@ export interface UnregistrationEmailData {
 export const sendUnregistrationEmail = async (
   data: UnregistrationEmailData
 ): Promise<boolean> => {
-  const { userEmail, userFirstName, userLastName, eventName, eventId, slotDate, slotTime } = data
+  const { userEmail, userFirstName, userLastName, eventName, eventId, slotDate, slotTime, slotDescription } = data
 
   const vars: VariablesPayload = {
     ...emailNameVariables(userFirstName, userLastName),
     event_name: eventName,
     slot_date: slotDate,
     slot_time: slotTime,
+    slot_description: labelledHtml('Description', slotDescription),
     calendar_url: memberEventUrl(eventId),
   }
 
@@ -967,6 +983,8 @@ export function buildPreviewVariables(overrides?: {
     slot_date: formatSlotEmailDate(demoDate, demoEnd),
     slot_time: formatSlotEmailTime(demoDate, demoEnd),
     cancellation_reason: 'Indisponibilité de dernière minute',
+    slot_description: labelledHtml('Description', 'Accueil des participants'),
+    slot_duration: formatSlotEmailDuration(demoDate, demoEnd),
     // changes_blocks volontairement omis : seul slot_modification l'utilise, et
     // ce template est inatteignable via aperçu/test-send (rejeté en validation).
   }
@@ -1055,12 +1073,22 @@ export async function sendSlotModificationEmail(
       `<p style="margin:0 0 4px 0;color:#666666;">Avant : ${oldDate} · ${oldTime}</p>` +
       `<p style="margin:0 0 16px 0;">Après : ${newDate} · ${newTime}</p>`,
     )
+  } else {
+    // Horaire inchangé : il dit au membre de quel créneau il s'agit.
+    const { start_time, end_time } = diff.after
+    blocks.push(
+      `<p style="margin:0 0 4px 0;"><strong>Date :</strong> ${formatSlotEmailDate(start_time, end_time)}</p>` +
+      `<p style="margin:0 0 16px 0;"><strong>Horaires :</strong> ${formatSlotEmailTime(start_time, end_time)}</p>`,
+    )
   }
 
   if (diff.fields.includes('description')) {
+    const description = diff.after.description?.trim()
     blocks.push(
-      `<p style="margin:0 0 8px 0;font-weight:bold;">Nouvelle description</p>` +
-      `<p style="margin:0 0 16px 0;">${escapeHtmlText(diff.after.description ?? '')}</p>`,
+      description
+        ? `<p style="margin:0 0 8px 0;font-weight:bold;">Nouvelle description</p>` +
+          `<p style="margin:0 0 16px 0;">${escapeHtmlText(description)}</p>`
+        : `<p style="margin:0 0 16px 0;font-weight:bold;">La description a été retirée.</p>`,
     )
   }
 

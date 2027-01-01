@@ -41,7 +41,7 @@ describe('Email Templates API', () => {
   afterEach(async () => {
     await query(
       `UPDATE email_templates SET body_mjml = default_body_mjml WHERE template_key = ANY($1)`,
-      [['invitation', 'magic_link_login', 'reservation_confirmation', 'account_created', 'cancellation_confirmation', 'role_promoted', 'role_demoted', 'unregistration_confirmation', 'attendance_absent', 'attendance_restored']],
+      [['invitation', 'magic_link_login', 'reservation_confirmation', 'account_created', 'cancellation_confirmation', 'role_promoted', 'role_demoted', 'unregistration_confirmation', 'attendance_absent', 'attendance_restored', 'attendance_recorded']],
     )
   })
 
@@ -269,6 +269,7 @@ describe('Email Templates API', () => {
       'unregistration_confirmation',
       'attendance_absent',
       'attendance_restored',
+      'attendance_recorded',
     ]
     // shell_parts.owner_id is TEXT with no FK (migration 009), so a synthetic
     // UUID stands in for an event override without needing a real event row.
@@ -310,17 +311,17 @@ describe('Email Templates API', () => {
       await query("UPDATE email_brand_settings SET primary_color = '#18181b' WHERE id = 1")
     })
 
-    it('resets the 10 UI bodies to factory (data.templatesReset === 10)', async () => {
+    it('resets the 11 UI bodies to factory (data.templatesReset === 11)', async () => {
       const res = await request(testServer()).post(ENDPOINT).set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
-      expect(res.body.data.templatesReset).toBe(10)
+      expect(res.body.data.templatesReset).toBe(11)
 
       const { rows } = await query<{ body_mjml: string; default_body_mjml: string }>(
         `SELECT body_mjml, default_body_mjml FROM email_templates WHERE template_key = ANY($1)`,
         [UI_KEYS],
       )
-      expect(rows).toHaveLength(10)
+      expect(rows).toHaveLength(11)
       for (const row of rows) {
         expect(row.body_mjml).toBe(row.default_body_mjml)
       }
@@ -394,7 +395,7 @@ describe('Email Templates API', () => {
 
       const r2 = await request(testServer()).post(ENDPOINT).set('Authorization', `Bearer ${adminToken}`)
       expect(r2.status).toBe(200)
-      expect(r2.body.data.templatesReset).toBe(10)
+      expect(r2.body.data.templatesReset).toBe(11)
       expect(r2.body.data.shellPartsDeleted).toBe(0)
 
       const { rows } = await query<{ body_mjml: string; default_body_mjml: string }>(
@@ -500,7 +501,7 @@ describe("Squelettes système ⇄ corps d'usine en base", () => {
         ORDER BY template_key`,
     )
 
-    expect(rows.map((r) => r.template_key)).toEqual(expect.arrayContaining(['attendance_absent', 'attendance_restored']))
+    expect(rows.map((r) => r.template_key)).toEqual(expect.arrayContaining(['attendance_absent', 'attendance_restored', 'attendance_recorded']))
     for (const row of rows) {
       const composed = composeSystemTemplate({ templateKey: row.template_key, introText: '§INTRO§', signatureText: '§SIG§' })
       expect({ key: row.template_key, body: withZones(row.default_body_mjml, '§INTRO§', '§SIG§') }).toEqual({

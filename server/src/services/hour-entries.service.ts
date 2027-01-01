@@ -92,6 +92,29 @@ interface CurrentEntry {
   eventId: string | null
 }
 
+/**
+ * Première heure déjà comptée du membre qui chevauche `[start, end[`, ou
+ * `null`. Partagé avec l'inscription par un administrateur sur un créneau
+ * commencé : une même heure n'est jamais comptée deux fois. Sous `lockMember`.
+ */
+export async function findHourConflict(
+  client: PoolClient,
+  userId: string,
+  start: Date,
+  end: Date,
+  excludedEntryId: string | null = null,
+): Promise<HourEntryConflict | null> {
+  const conflict = await client.query<ConflictRow>(OVERLAP_SQL, [userId, start, end, excludedEntryId])
+  const row = conflict.rows[0]
+  if (!row) return null
+  return {
+    startTime: row.start_time.toISOString(),
+    endTime: row.end_time.toISOString(),
+    eventName: row.event_name,
+    source: row.source,
+  }
+}
+
 /** Contrôles 3 à 5 d'AD-6 sur une saisie, dans la transaction de l'écriture. */
 async function checkEntry(
   client: PoolClient,
@@ -132,16 +155,8 @@ async function checkEntry(
     }
   }
 
-  const conflict = await client.query<ConflictRow>(OVERLAP_SQL, [target, input.startTime, input.endTime, current?.id ?? null])
-  const row = conflict.rows[0]
-  if (row) {
-    throw new HourEntryOverlapError({
-      startTime: row.start_time.toISOString(),
-      endTime: row.end_time.toISOString(),
-      eventName: row.event_name,
-      source: row.source,
-    })
-  }
+  const conflict = await findHourConflict(client, target, input.startTime, input.endTime, current?.id)
+  if (conflict) throw new HourEntryOverlapError(conflict)
 
   // Lu ici plutôt que déduit de la clé étrangère : dans une transaction, la
   // violation l'abandonnerait. `FOR KEY SHARE` empêche sa suppression d'ici l'écriture.
@@ -155,9 +170,9 @@ async function checkEntry(
 }
 
 /** Verrou par membre (AD-6, étape 1) : sérialise ses écritures concurrentes. */
-async function lockMember(client: PoolClient, targetUserId: string): Promise<void> {
+export async function lockMember(client: PoolClient, targetUserId: string, notFound = userNotFound): Promise<void> {
   const user = await client.query('SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE', [targetUserId])
-  if (user.rowCount === 0) throw userNotFound()
+  if (user.rowCount === 0) throw notFound()
 }
 
 /**

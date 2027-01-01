@@ -127,7 +127,8 @@ export function MemberReservationsPopover({
         <SheetContent
           side="bottom"
           data-testid="member-reservations-sheet"
-          className="h-[70vh] rounded-t-lg"
+          // Hauteur du contenu, plafonnée : au-delà, seule la liste défile.
+          className="flex max-h-[70dvh] flex-col rounded-t-lg"
         >
           <SheetHeader>
             {/* SheetTitle obligatoire (a11y Radix). Sr-only : le titre visuel
@@ -139,7 +140,7 @@ export function MemberReservationsPopover({
               {activeCount} réservation{activeCount > 1 ? 's' : ''} pour cet événement.
             </SheetDescription>
           </SheetHeader>
-          <div className="mt-2 overflow-y-auto">{content}</div>
+          <div className="mt-2 min-h-0 overflow-y-auto">{content}</div>
         </SheetContent>
       </Sheet>
     )

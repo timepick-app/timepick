@@ -250,6 +250,41 @@ describe('useEventStatus', () => {
     })
   })
 
+  describe('créneaux qui ne se réservent plus', () => {
+    const HOUR = 60 * 60 * 1000
+    const past = (overrides: Partial<Slot> = {}) =>
+      createMockSlot({
+        id: 'past',
+        startTime: new Date(Date.now() - 48 * HOUR).toISOString(),
+        endTime: new Date(Date.now() - 47 * HOUR).toISOString(),
+        ...overrides,
+      })
+    const cancelled = createMockSlot({ id: 'cancelled', cancelledAt: new Date().toISOString() })
+    const upcoming = (currentBookings: number) =>
+      createMockSlot({ id: 'upcoming', capacity: 10, currentBookings })
+    const statusOf = (slots: Slot[]) => renderHook(() => useEventStatus(slots)).result.current.type
+
+    it('annonce « complet » malgré un créneau passé non rempli', () => {
+      expect(statusOf([past(), upcoming(10)])).toBe('full')
+    })
+
+    it('annonce « complet » malgré un créneau annulé non rempli', () => {
+      expect(statusOf([cancelled, upcoming(10)])).toBe('full')
+    })
+
+    it('annonce les dernières places malgré un créneau passé non rempli', () => {
+      expect(statusOf([past(), upcoming(8)])).toBe('urgency')
+    })
+
+    it('n\'annonce pas les dernières places à cause d\'un créneau passé très rempli', () => {
+      expect(statusOf([past({ capacity: 100, currentBookings: 100 }), upcoming(2)])).toBeNull()
+    })
+
+    it('n\'annonce rien quand il ne reste que des créneaux annulés à venir', () => {
+      expect(statusOf([past(), cancelled])).toBeNull()
+    })
+  })
+
   describe('priority hierarchy', () => {
     it('full overrides urgency when both true and slots are ongoing', () => {
       const now = new Date()

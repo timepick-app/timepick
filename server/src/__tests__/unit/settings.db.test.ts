@@ -64,7 +64,7 @@ describe('settings.db', () => {
         smtpSecure: false,
         smtpUser: '',
         smtpPassword: '',
-        smtpFromName: 'TimePick',
+        smtpFromName: '',
         smtpFromEmail: ''
       })
       // Should NOT call decrypt when password is empty

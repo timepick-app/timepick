@@ -120,6 +120,8 @@ describe('sendSlotModificationEmail', () => {
 
     // Pas de bloc description
     expect(blocks).not.toContain('Nouvelle description')
+    // « Avant / Après » porte déjà la date : pas de rappel en double.
+    expect(blocks).not.toContain('Date :')
 
     // calendar_url absolu pointant vers /events/<eventId>
     const calendarUrl = call.variables.calendar_url ?? ''
@@ -144,6 +146,23 @@ describe('sendSlotModificationEmail', () => {
     expect(blocks).toContain('Nouvelle description')
     expect(blocks).toContain('Nouveau texte')
     expect(blocks).not.toContain('Nouvel horaire')
+    // Le créneau concerné reste identifiable, avant l'annonce du changement.
+    expect(blocks).toContain(`<strong>Date :</strong> ${formatSlotEmailDate(startAfter, endAfter)}`)
+    expect(blocks).toContain(`<strong>Horaires :</strong> ${formatSlotEmailTime(startAfter, endAfter)}`)
+    expect(blocks.indexOf('Date :')).toBeLessThan(blocks.indexOf('Nouvelle description'))
+  })
+
+  it.each([null, '', '  '])('description retirée (%j) : le dit, sans titre suivi de rien', async (after) => {
+    await sendSlotModificationEmail(recipients, slot, {
+      fields: ['description'],
+      before: { start_time: startAfter, end_time: endAfter, description: 'Buvette' },
+      after: { start_time: startAfter, end_time: endAfter, description: after },
+    })
+
+    const blocks = (mockRenderEmail.mock.calls[0][0] as RenderEmailCall).variables.changes_blocks ?? ''
+    expect(blocks).toContain('La description a été retirée.')
+    expect(blocks).not.toContain('Nouvelle description')
+    expect(blocks).toContain('Date :')
   })
 
   it('cas 3 — diff tous champs : blocs horaire ET description présents, sujet et calendar_url corrects', async () => {

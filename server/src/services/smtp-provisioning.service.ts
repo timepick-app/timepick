@@ -33,7 +33,7 @@ export async function provisionSmtpFromEnv(): Promise<void> {
         smtpSecure: process.env.SMTP_SECURE === 'true',
         smtpUser: process.env.SMTP_USER || '',
         smtpPassword: process.env.SMTP_PASSWORD || '',
-        smtpFromName: process.env.SMTP_FROM_NAME || 'TimePick',
+        smtpFromName: process.env.SMTP_FROM_NAME || '',
         smtpFromEmail: process.env.SMTP_FROM_EMAIL || '',
       })
       await markSmtpProvisioned()
@@ -82,7 +82,7 @@ export async function provisionSmtpFromEnv(): Promise<void> {
 
     await saveEmailProviderConfig({ provider: provider as EmailProvider, credentials }, catalogSecretFieldsResolver)
     await saveSmtpSettings({
-      smtpFromName: process.env.SMTP_FROM_NAME || 'TimePick',
+      smtpFromName: process.env.SMTP_FROM_NAME || '',
       smtpFromEmail: process.env.SMTP_FROM_EMAIL || '',
     })
     await markSmtpProvisioned()

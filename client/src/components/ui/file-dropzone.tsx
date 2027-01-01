@@ -43,6 +43,17 @@ export interface FileDropzoneProps {
   hint?: string
   /** Aperçu du fichier déjà présent, rendu à la place de l'icône. */
   preview?: ReactNode
+  /**
+   * L'aperçu montre une valeur par défaut, pas un fichier déposé : la ligne
+   * d'action propose de parcourir, pas de remplacer.
+   */
+  isDefaultPreview?: boolean
+  /**
+   * Refus décidé par l'appelant une fois le fichier lu (image trop petite,
+   * illisible). Même rendu et même rattachement au champ que les refus internes,
+   * qui passent devant : ils portent toujours sur un dépôt plus récent.
+   */
+  error?: string | null
   /** Actions liées au fichier (ex. Supprimer), rendues sous la zone. */
   children?: ReactNode
   /** Racine du `data-testid` : `<testId>-dropzone` et `<testId>-input`. */
@@ -68,6 +79,8 @@ export function FileDropzone({
   isUploading = false,
   hint,
   preview,
+  isDefaultPreview = false,
+  error: callerError,
   children,
   testId,
   className,
@@ -80,22 +93,22 @@ export function FileDropzone({
   const [isDragging, setIsDragging] = useState(false)
   // `seq` force le remontage du `role="alert"` : deux erreurs IDENTIQUES
   // consécutives ne muteraient pas le nœud, donc ne seraient pas ré-annoncées.
-  const [error, setError] = useState<{ message: string; seq: number } | null>(null)
+  const [ownError, setOwnError] = useState<{ message: string; seq: number } | null>(null)
   const errorSeq = useRef(0)
   // `dragleave` se déclenche aussi en quittant un ENFANT de la zone : sans
   // compteur d'entrées/sorties, l'état de survol clignote dès que le curseur
   // passe au-dessus de l'icône ou du texte.
   const dragDepth = useRef(0)
 
-  const hasPreview = preview != null
-  const [previewAtError, setPreviewAtError] = useState(hasPreview)
+  const hasFile = preview != null && !isDefaultPreview
+  const [hasFileAtError, setHasFileAtError] = useState(hasFile)
 
   // Un fichier apparaît ou disparaît (téléversement réussi, suppression) : le
   // message d'erreur précédent ne décrit plus l'état affiché. Ajustement à la
   // volée plutôt qu'un effet (même patron que la resync d'OrganizationConfigPanel).
-  if (previewAtError !== hasPreview) {
-    setPreviewAtError(hasPreview)
-    setError(null)
+  if (hasFileAtError !== hasFile) {
+    setHasFileAtError(hasFile)
+    setOwnError(null)
   }
 
   // Un dépôt qui RATE la zone fait naviguer le navigateur vers le fichier et
@@ -113,7 +126,7 @@ export function FileDropzone({
 
   const fail = (message: string) => {
     errorSeq.current += 1
-    setError({ message, seq: errorSeq.current })
+    setOwnError({ message, seq: errorSeq.current })
   }
 
   const handleFile = (file: File | undefined) => {
@@ -130,7 +143,7 @@ export function FileDropzone({
       )
       return
     }
-    setError(null)
+    setOwnError(null)
     onFileSelected(file)
   }
 
@@ -174,6 +187,7 @@ export function FileDropzone({
     handleFile(event.dataTransfer.files?.[0])
   }
 
+  const error = ownError ?? (callerError ? { message: callerError, seq: 'caller' } : null)
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ')
 
   return (
@@ -214,7 +228,7 @@ export function FileDropzone({
         />
         {preview ?? <UploadCloud className="h-6 w-6 text-muted-foreground" aria-hidden="true" />}
         <span id={actionId} className="text-sm font-medium">
-          {isUploading ? UPLOADING_LABEL : hasPreview ? REPLACE_LABEL : BROWSE_LABEL}
+          {isUploading ? UPLOADING_LABEL : hasFile ? REPLACE_LABEL : BROWSE_LABEL}
         </span>
         {hint && (
           <span id={hintId} className="text-xs text-muted-foreground">

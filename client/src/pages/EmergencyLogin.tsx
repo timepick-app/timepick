@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Typography } from '@/components/ui/typography'
 import { Card, CardHeader, CardDescription, CardContent, CardFooter } from '@/components/ui/card'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Banner, BannerDescription } from '@/components/ui/banner'
 import { AuthShell, AuthBrand } from '@/components/auth/AuthShell'
 import { AlertCircle, Clock, ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
@@ -158,10 +158,10 @@ export default function EmergencyLogin() {
             </div>
 
             {error && (state === 'error' || state === 'locked') && (
-              <Alert variant={state === 'locked' ? 'warning' : 'destructive'}>
-                {state === 'locked' ? <Clock className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
+              <Banner variant={state === 'locked' ? 'warning' : 'destructive'}>
+                {state === 'locked' ? <Clock /> : <AlertCircle />}
+                <BannerDescription>{error}</BannerDescription>
+              </Banner>
             )}
 
             <Button type="submit" className="w-full" disabled={isDisabled}>

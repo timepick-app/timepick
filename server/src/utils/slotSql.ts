@@ -46,7 +46,7 @@ export const VOLUNTEERS_AGG_FRAGMENT = `(
  * `attendanceChangedBy` vaut `null` tant que personne n'a touché à la présence,
  * et aussi quand le compte de l'auteur a été supprimé (`ON DELETE SET NULL`) :
  * `attendanceChangedAt` départage les deux cas. Clés déjà camelCase, comme
- * `VOLUNTEERS_AGG_FRAGMENT`.
+ * `VOLUNTEERS_AGG_FRAGMENT`. Même départage pour `adminBookedAt` / `adminBookedBy`.
  */
 export const ADMIN_ROSTER_AGG_FRAGMENT = `(
     SELECT json_agg(json_build_object(
@@ -59,10 +59,16 @@ export const ADMIN_ROSTER_AGG_FRAGMENT = `(
       'attendanceChangedBy', CASE WHEN author.id IS NULL THEN NULL ELSE json_build_object(
         'id', author.id,
         'name', TRIM(CONCAT(author.first_name, ' ', author.last_name))
+      ) END,
+      'adminBookedAt', b.admin_booked_at,
+      'adminBookedBy', CASE WHEN booker.id IS NULL THEN NULL ELSE json_build_object(
+        'id', booker.id,
+        'name', TRIM(CONCAT(booker.first_name, ' ', booker.last_name))
       ) END
     ) ORDER BY b.created_at, b.id)
     FROM bookings b
     JOIN users u ON b.user_id = u.id
     LEFT JOIN users author ON author.id = b.attendance_changed_by
+    LEFT JOIN users booker ON booker.id = b.admin_booked_by
     WHERE b.slot_id = s.id
   ) AS roster`

@@ -27,6 +27,8 @@ export interface Booking {
     startTime: string
     endTime: string
     capacity: number
+    /** Description du créneau (« Buvette »), facultative. */
+    description: string | null
     eventId: string
     // Soft-delete organisateur : toujours présent quand slot est présent
     cancelledAt: string | null

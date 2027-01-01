@@ -37,17 +37,3 @@ export const getSetupOrganization = async (): Promise<OrganizationSettings> =>
 export const saveSetupOrganization = async (p: { name: string; description?: string }): Promise<void> => {
   await api.put('/setup/organization', p)
 }
-
-export const uploadSetupOrganizationLogo = async (file: File): Promise<{ logo: string }> => {
-  const formData = new FormData()
-  formData.append('logo', file)
-  return (
-    await api.post('/setup/organization/logo', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
-  ).data.data
-}
-
-export const deleteSetupOrganizationLogo = async (): Promise<void> => {
-  await api.delete('/setup/organization/logo')
-}

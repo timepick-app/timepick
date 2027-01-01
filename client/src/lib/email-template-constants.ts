@@ -53,6 +53,8 @@ const EMAIL_VARIABLE_DESCRIPTIONS: Record<string, string> = {
   event_description: "Description de l'événement concerné.",
   slot_date: 'Date du créneau réservé.',
   slot_time: 'Heure du créneau réservé.',
+  slot_description: 'Description du créneau réservé (peut être vide).',
+  slot_duration: 'Durée du créneau, comptée dans les heures réalisées.',
   user_first_name: 'Prénom du destinataire.',
   user_last_name: 'Nom de famille du destinataire (peut être vide).',
   user_full_name: 'Prénom et nom du destinataire.',

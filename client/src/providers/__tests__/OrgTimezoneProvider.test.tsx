@@ -15,6 +15,7 @@ const organization = (timezone: string): OrganizationSettings => ({
   description: '',
   homepageFacade: true,
   timezone,
+  iconVersion: '',
 })
 
 /** Enfant qui lit le fuseau pendant son rendu, comme le fera tout affichage d'heure. */

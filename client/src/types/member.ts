@@ -34,6 +34,8 @@ export interface MySlotBooking {
   slotUuid: string
   eventUuid: string
   eventName: string
+  /** Description du créneau (« Buvette »), facultative. */
+  description: string | null
   startTime: string
   endTime: string
   status: 'active' | 'cancelled'
@@ -49,6 +51,8 @@ export interface MyAvailableSlot {
   slotUuid: string
   eventUuid: string
   eventName: string
+  /** Description du créneau (« Buvette »), facultative. */
+  description: string | null
   startTime: string
   endTime: string
   availableSpots: number

@@ -19,6 +19,7 @@ export interface PublicSlotListProps {
   onReserveSlot?: (slotId: string) => void
   /** Annulation d'une réservation (créneau réservé) — flow partagé `handleCancelFromPanel`. */
   onCancelSlot?: (slotId: string) => void
+  /** Inscriptions pas encore ouvertes : « Réserver » désactivé, « Annuler » reste possible. */
   disabled?: boolean
   bookedSlotIds?: Set<string> // IDs des créneaux réservés par l'utilisateur
 }

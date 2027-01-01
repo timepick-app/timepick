@@ -26,6 +26,7 @@ export const TEMPLATE_KEYS = [
   'unregistration_confirmation',
   'attendance_absent',
   'attendance_restored',
+  'attendance_recorded',
 ] as const
 
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number]

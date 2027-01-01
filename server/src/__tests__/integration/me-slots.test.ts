@@ -109,8 +109,8 @@ describe('GET /api/me/slots', () => {
   ): Promise<string> {
     const end = new Date(start.getTime() + durationMinutes * 60 * 1000)
     const result = await query(
-      `INSERT INTO slots (event_id, start_time, end_time, capacity)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
+      `INSERT INTO slots (event_id, start_time, end_time, capacity, description)
+       VALUES ($1, $2, $3, $4, 'Buvette') RETURNING id`,
       [eventId, start, end, capacity]
     )
     return result.rows[0].id
@@ -205,6 +205,7 @@ describe('GET /api/me/slots', () => {
       expect(booking).toHaveProperty('slotUuid')
       expect(booking).toHaveProperty('eventUuid')
       expect(booking).toHaveProperty('eventName')
+      expect(booking).toHaveProperty('description', 'Buvette')
       expect(booking).toHaveProperty('startTime')
       expect(booking).toHaveProperty('endTime')
       // camelCase strict : pas de snake_case qui aurait échappé à la conversion.

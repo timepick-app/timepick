@@ -5,7 +5,7 @@ import { NotPublishedError } from '../errors/NotPublishedError'
 import { ForbiddenError } from '../errors/ForbiddenError'
 import { isEventOpen } from '../utils/eventAccess'
 import { sendReservationEmail, sendUnregistrationEmail } from './email.service'
-import { formatSlotEmailDate, formatSlotEmailTime } from '../utils/slotEmailFormat'
+import { formatSlotEmailDate, formatSlotEmailDuration, formatSlotEmailTime } from '../utils/slotEmailFormat'
 import { ERROR_CODES } from '@timepick/shared'
 import type { Booking, BookingCreated } from '@timepick/shared'
 
@@ -130,6 +130,7 @@ export const reservationService = {
    * @throws NotPublishedError si l'événement parent n'est pas publié (F-021)
    * @throws ForbiddenError si les inscriptions ne sont pas encore ouvertes (F-020) ou si
    *   l'utilisateur n'est pas dans event_users pour cet événement (F-021)
+   * @throws ConflictError si le créneau est annulé (SLOT_CANCELLED)
    * @throws ConflictError si le créneau est complet (SLOT_FULL)
    * @throws ConflictError si l'utilisateur a déjà réservé (ALREADY_BOOKED)
    */
@@ -195,6 +196,16 @@ export const reservationService = {
         }
       }
 
+      // Lu sous le verrou du créneau : une annulation concurrente est soit déjà
+      // visible ici, soit en attente derrière cette réservation.
+      if (slot.cancelled_at !== null) {
+        await client.query('ROLLBACK')
+        throw new ConflictError(
+          'Ce créneau a été annulé. Les inscriptions ne sont plus possibles.',
+          ERROR_CODES.SLOT_CANCELLED
+        )
+      }
+
       // Vérifier si le créneau est passé
       if (new Date(slot.end_time) < new Date()) {
         await client.query('ROLLBACK')
@@ -218,7 +229,7 @@ export const reservationService = {
 
       // Créer la réservation (la contrainte UNIQUE (slot_id, user_id) empêche les doublons)
       const result = await client.query(
-        'INSERT INTO bookings (slot_id, user_id) VALUES ($1, $2) RETURNING *',
+        'INSERT INTO bookings (slot_id, user_id) VALUES ($1, $2) RETURNING id, slot_id, user_id, created_at',
         [slotId, userId]
       )
 
@@ -366,6 +377,7 @@ export const reservationService = {
               s.start_time,
               s.end_time,
               s.capacity,
+              s.description,
               s.event_id,
               s.cancelled_at,
               s.cancellation_reason,
@@ -388,6 +400,7 @@ export const reservationService = {
         startTime: row.start_time,
         endTime: row.end_time,
         capacity: row.capacity,
+        description: row.description,
         eventId: row.event_id,
         // Soft-delete : permet à « Mes réservations » de refléter une annulation
         cancelledAt: row.cancelled_at,
@@ -489,6 +502,9 @@ export const reservationService = {
         eventName: user.event_name,
         slotDate: formatSlotEmailDate(startTime, endTime),
         slotTime: formatSlotEmailTime(startTime, endTime),
+        slotDescription: (slot.description as string | null | undefined) ?? null,
+        // Seul un administrateur inscrit sur un créneau terminé (`bookMember`).
+        ...(slot.ended === true && { recordedDuration: formatSlotEmailDuration(startTime, endTime) }),
       })
 
       console.log('[Reservation] Confirmation email sent for booking:', bookingId)
@@ -508,9 +524,9 @@ export const reservationService = {
   async sendUnregistrationEmailAsync(slotId: string, userId: string): Promise<void> {
     try {
       // Récupérer les détails utilisateur, créneau et événement
-      const details = await query<{ first_name: string | null; last_name: string | null; email: string; event_name: string; event_id: string; start_time: Date; end_time: Date }>(
+      const details = await query<{ first_name: string | null; last_name: string | null; email: string; event_name: string; event_id: string; start_time: Date; end_time: Date; description: string | null }>(
         `SELECT u.first_name, u.last_name, u.email, e.name as event_name,
-                e.id as event_id, s.start_time, s.end_time
+                e.id as event_id, s.start_time, s.end_time, s.description
          FROM users u
          JOIN slots s ON s.id = $1
          JOIN events e ON e.id = s.event_id
@@ -535,6 +551,7 @@ export const reservationService = {
         eventId: data.event_id,
         slotDate: formatSlotEmailDate(startTime, endTime),
         slotTime: formatSlotEmailTime(startTime, endTime),
+        slotDescription: data.description,
       })
 
       console.log('[Reservation] Unregistration email sent for slot:', slotId, 'user:', userId)

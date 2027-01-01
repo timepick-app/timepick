@@ -83,14 +83,14 @@ describe('popoverStatusLabel', () => {
     expect(popoverStatusLabel(s)).toEqual({ label: 'Créneau annulé', tone: 'red' })
   })
 
-  it('complet (0 place) : ambre, « Complet · N / N »', () => {
+  it('complet (0 place) : neutre, « Complet · N / N »', () => {
     const s = makeSlot({ capacity: 2, currentBookings: 2 })
-    expect(popoverStatusLabel(s)).toEqual({ label: 'Complet · 2 / 2', tone: 'amber' })
+    expect(popoverStatusLabel(s)).toEqual({ label: 'Complet · 2 / 2', tone: 'muted' })
   })
 
-  it('presque complet (1 place) : ambre, singulier', () => {
+  it('presque complet (1 place) : neutre, singulier', () => {
     const s = makeSlot({ capacity: 4, currentBookings: 3 })
-    expect(popoverStatusLabel(s)).toEqual({ label: '1 / 4 place', tone: 'amber' })
+    expect(popoverStatusLabel(s)).toEqual({ label: '1 / 4 place', tone: 'muted' })
   })
 
   it('disponible (≥2 places) : neutre muted, pluriel', () => {

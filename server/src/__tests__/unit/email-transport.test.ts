@@ -11,6 +11,11 @@ jest.mock('../../db/settings.db', () => ({
   getSmtpSettings: mockGetSmtpSettings
 }))
 
+const mockGetOrganizationName = jest.fn<() => Promise<string>>().mockResolvedValue('')
+jest.mock('../../services/organization.service', () => ({
+  getOrganizationName: mockGetOrganizationName
+}))
+
 const mockVerify = jest.fn<() => Promise<void>>().mockResolvedValue(undefined)
 const mockSendMail = jest.fn<() => Promise<{ messageId: string }>>().mockResolvedValue({ messageId: 'test-msg-id' })
 const mockClose = jest.fn()
@@ -359,6 +364,14 @@ describe('email transport factory', () => {
       expect(from).toBe('"TimePick" <noreply@example.com>')
     })
 
+    it("suit le nom de l'organisation quand le nom d'expéditeur est vide, renommage compris", async () => {
+      mockGetSmtpSettings.mockResolvedValue({ ...DB_SETTINGS_FULL, smtpFromName: '', smtpFromEmail: 'custom@test.com' })
+      mockGetOrganizationName.mockResolvedValueOnce('Chorale').mockResolvedValueOnce('Chorale du Marais')
+
+      expect(await getFromAddress()).toBe('"Chorale" <custom@test.com>')
+      expect(await getFromAddress()).toBe('"Chorale du Marais" <custom@test.com>')
+    })
+
     it('uses default name "TimePick" when smtp_from_name is empty', async () => {
       mockGetSmtpSettings.mockResolvedValue({
         ...DB_SETTINGS_FULL,
@@ -379,33 +392,15 @@ describe('email transport factory', () => {
       expect(from).toBe('"Fallback" <fallback@test.com>')
     })
 
-    it('caches from address and does not re-query DB', async () => {
-      mockGetSmtpSettings.mockResolvedValue(DB_SETTINGS_FULL)
-      invalidateTransportCache()
+    it("une lecture en échec ne fausse que l'e-mail en cours", async () => {
+      delete process.env.SMTP_FROM_EMAIL
+      delete process.env.EMAIL_FROM
+      mockGetSmtpSettings
+        .mockRejectedValueOnce(new Error('DB down'))
+        .mockResolvedValue({ ...DB_SETTINGS_FULL, smtpFromEmail: 'contact@chorale.test' })
 
-      const from1 = await getFromAddress()
-      const callCountAfterFirst = mockGetSmtpSettings.mock.calls.length
-
-      const from2 = await getFromAddress()
-
-      expect(from1).toBe('"TimePick" <noreply@example.com>')
-      expect(from2).toBe(from1)
-      expect(mockGetSmtpSettings.mock.calls.length).toBe(callCountAfterFirst)
-    })
-
-    it('invalidates from address cache along with transporter', async () => {
-      mockGetSmtpSettings.mockResolvedValue(DB_SETTINGS_FULL)
-
-      await getFromAddress()
-      invalidateTransportCache()
-
-      mockGetSmtpSettings.mockResolvedValue({
-        ...DB_SETTINGS_FULL,
-        smtpFromEmail: 'new@example.com',
-      })
-
-      const from = await getFromAddress()
-      expect(from).toBe('"TimePick" <new@example.com>')
+      expect(await getFromAddress()).toBe('"TimePick" <noreply@example.com>')
+      expect(await getFromAddress()).toBe('"TimePick" <contact@chorale.test>')
     })
 
     it('escapes double quotes in from name', async () => {

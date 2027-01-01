@@ -118,7 +118,7 @@ describe('MemberEventPage (AC1 / AC3 — garde de rattachement)', () => {
       userId: 'u-1',
       createdAt: '2026-01-01T00:00:00Z',
       eventName: 'Salon membre',
-      slot: { id, startTime: start, endTime: end, capacity: 2, eventId: 'evt-1', cancelledAt, cancellationReason: null },
+      slot: { id, startTime: start, endTime: end, capacity: 2, description: null, eventId: 'evt-1', cancelledAt, cancellationReason: null },
     })
     reservationsState.list = [
       booking('s1', '2026-05-01T08:00:00Z', '2026-05-01T10:00:00Z'),

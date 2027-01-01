@@ -7,12 +7,9 @@ import { AxiosError, AxiosHeaders } from 'axios'
 import { ERROR_CODES, type AllowedTimezone } from '@timepick/shared'
 import { SetupOrganizationStep } from '../SetupOrganizationStep'
 import type { SetupOrganizationDraft, SetupOrganizationSaved } from '../SetupOrganizationStep'
-import {
-  saveSetupOrganization,
-  uploadSetupOrganizationLogo,
-  deleteSetupOrganizationLogo,
-} from '@/services/setup.service'
+import { saveSetupOrganization } from '@/services/setup.service'
 import { saveOrganizationTimezone } from '@/services/settings.service'
+import { PUBLIC_ORGANIZATION_QUERY_KEY } from '@/hooks/usePublicOrganization'
 import { getOrgTimezone, setOrgTimezone } from '@/lib/orgTime'
 // Mock sonner pour pouvoir ASSERTER le toast d'erreur (vi.hoisted évite la TDZ).
 const { mockToastError } = vi.hoisted(() => ({ mockToastError: vi.fn() }))
@@ -23,8 +20,6 @@ vi.mock('@/components/ui/rich-text-editor', () => import('@/test/mockRichTextEdi
 
 vi.mock('@/services/setup.service', () => ({
   saveSetupOrganization: vi.fn(),
-  uploadSetupOrganizationLogo: vi.fn(),
-  deleteSetupOrganizationLogo: vi.fn(),
 }))
 
 vi.mock('@/services/settings.service', async (importOriginal) => ({
@@ -33,8 +28,6 @@ vi.mock('@/services/settings.service', async (importOriginal) => ({
 }))
 
 const mockedSaveSetupOrganization = vi.mocked(saveSetupOrganization)
-const mockedUploadSetupOrganizationLogo = vi.mocked(uploadSetupOrganizationLogo)
-const mockedDeleteSetupOrganizationLogo = vi.mocked(deleteSetupOrganizationLogo)
 const mockedSaveOrganizationTimezone = vi.mocked(saveOrganizationTimezone)
 
 const TIMEZONES: AllowedTimezone[] = [
@@ -131,6 +124,10 @@ const renderStep = (
   const onRetryLoad = vi.fn()
   const onTimezoneSavedSpy = vi.fn()
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  // Lue par le réglage de l'icône : chargée par le fournisseur racine en vrai.
+  queryClient.setQueryData(PUBLIC_ORGANIZATION_QUERY_KEY, {
+    name: '', logo: '', description: '', homepageFacade: true, timezone: 'Europe/Paris', iconVersion: '',
+  })
   const utils = render(
     <QueryClientProvider client={queryClient}>
       <OrganizationStepHarness
@@ -170,7 +167,8 @@ describe('SetupOrganizationStep', () => {
 
     expect(screen.getByTestId('org-name-input')).toBeInTheDocument()
     expect(screen.getByTestId('org-description-input')).toBeInTheDocument()
-    expect(screen.getByTestId('org-logo-dropzone')).toBeInTheDocument()
+    expect(screen.getByTestId('organization-logo-dropzone')).toBeInTheDocument()
+    expect(screen.getByTestId('organization-icon-dropzone')).toBeInTheDocument()
     expect(screen.queryByTestId('org-skip-btn')).not.toBeInTheDocument()
     expect(screen.getByTestId('org-continue-btn')).toBeInTheDocument()
   })
@@ -440,41 +438,6 @@ describe('SetupOrganizationStep', () => {
         description: "<p>L'asso &amp; co, section padel</p>",
       })
     })
-  })
-
-  it("la sélection d'un fichier logo appelle uploadSetupOrganizationLogo et affiche l'aperçu", async () => {
-    const user = userEvent.setup()
-    mockedUploadSetupOrganizationLogo.mockResolvedValue({ logo: 'https://cdn.example/new-logo.png' })
-    renderStep()
-
-    const file = new File(['fake-image'], 'logo.png', { type: 'image/png' })
-    await user.upload(screen.getByTestId('org-logo-input'), file)
-
-    await waitFor(() => {
-      expect(mockedUploadSetupOrganizationLogo).toHaveBeenCalledWith(file)
-    })
-    await waitFor(() => {
-      expect(screen.getByTestId('org-logo-preview')).toHaveAttribute(
-        'src',
-        'https://cdn.example/new-logo.png',
-      )
-    })
-  })
-
-  it('"Supprimer" le logo appelle deleteSetupOrganizationLogo et retire l\'aperçu', async () => {
-    const user = userEvent.setup()
-    mockedDeleteSetupOrganizationLogo.mockResolvedValue(undefined)
-    renderStep({
-      initialDraft: { ...emptyDraft, logo: 'https://cdn.example/logo.png' },
-      initialSaved: null,
-    })
-
-    expect(screen.getByTestId('org-logo-preview')).toBeInTheDocument()
-
-    await user.click(screen.getByTestId('org-logo-remove-btn'))
-
-    await waitFor(() => expect(mockedDeleteSetupOrganizationLogo).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(screen.queryByTestId('org-logo-preview')).not.toBeInTheDocument())
   })
 
   describe('fuseau horaire (FR80)', () => {

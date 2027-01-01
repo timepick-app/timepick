@@ -31,7 +31,7 @@ describe('Banner', () => {
     expect(screen.getByTestId('b').className).toContain('bg-green-50')
 
     rerender(<Banner data-testid="b" variant="destructive">d</Banner>)
-    expect(screen.getByTestId('b').className).toContain('text-destructive')
+    expect(screen.getByTestId('b').className).toContain('bg-red-50')
   })
 
   it.each([

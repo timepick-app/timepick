@@ -142,7 +142,7 @@ export const EventInvitationTemplatePanel = ({ eventId }: Props) => {
           </BannerDescription>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline-destructive"
             size="sm"
             className="col-start-2 mt-1 w-fit"
             onClick={() => refetchTemplate()}

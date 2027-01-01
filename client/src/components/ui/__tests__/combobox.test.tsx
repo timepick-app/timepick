@@ -77,11 +77,21 @@ describe('Combobox', () => {
     await waitFor(() => expect(optionNames()).toEqual(['Spectacle de fin d’année']))
   })
 
-  it('classe les résultats : début du libellé, début d’un mot, sous-chaîne, puis lettres dans l’ordre', async () => {
+  it('chaque frappe ramène la liste en haut', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial="spectacle" />)
+    const search = await openWith(user)
+    const list = screen.getByRole('listbox')
+    list.scrollTop = 80
+
+    await user.type(search, 'e')
+    expect(list.scrollTop).toBe(0)
+  })
+
+  it('classe les résultats : début du libellé, début d’un mot, sous-chaîne', async () => {
     const user = userEvent.setup()
     const zones: ComboboxOption[] = [
       { value: 'vostok', label: 'Antarctica/Vostok — UTC+5' },
-      { value: 'loose', label: 'Atlantic/Stanley — UTC−3' },
       { value: 'tokyo', label: 'Asia/Tokyo — UTC+9' },
       { value: 'vladivostok', label: 'Asia/Vladivostok — UTC+10' },
       { value: 'tokelau', label: 'Tokelau — UTC+13' },
@@ -89,7 +99,7 @@ describe('Combobox', () => {
     render(<Harness options={zones} />)
     const search = await openWith(user)
 
-    // « Atlantic/Stanley » n'a pas de « o » : écartée. Le libellé qui commence par « tok » passe en tête.
+    // Le libellé qui commence par « tok » passe en tête.
     await user.type(search, 'tok')
     await waitFor(() =>
       expect(optionNames()).toEqual([
@@ -102,10 +112,26 @@ describe('Combobox', () => {
     // Entrée choisit l'option en tête.
     await user.keyboard('{Enter}')
     expect(screen.getByRole('combobox', { name: 'Événement' })).toHaveTextContent('Tokelau — UTC+13')
+  })
 
-    await user.click(screen.getByRole('combobox', { name: 'Événement' }))
-    await user.type(await screen.findByRole('combobox', { name: 'Rechercher un événement' }), 'atny')
-    await waitFor(() => expect(optionNames()).toEqual(['Atlantic/Stanley — UTC−3']))
+  it('n’affiche que les options contenant chaque mot tapé, dans n’importe quel ordre', async () => {
+    const user = userEvent.setup()
+    // Les lettres de « alice » se suivent, dispersées, dans les deux autres entrées.
+    const members: ComboboxOption[] = [
+      { value: 'david', label: 'David Lefèvre', description: 'david@recette.test', group: 'Invités' },
+      { value: 'alice', label: 'Alice Martin', description: 'alice@recette.test', group: 'Invités' },
+      { value: 'marie', label: 'Marie-Christine Dupont-Lagarrigue', description: 'marie@recette.test', group: 'Autres' },
+    ]
+    render(<Harness options={members} />)
+    const search = await openWith(user)
+    for (const query of ['alice', 'alice@recette', 'martin alice', 'ALICE  mar']) {
+      await user.clear(search)
+      await user.type(search, query)
+      await waitFor(() => expect(optionNames()).toEqual(['Alice Martin, alice@recette.test']))
+    }
+    await user.clear(search)
+    await user.type(search, 'alice lefevre')
+    await waitFor(() => expect(optionNames()).toEqual([]))
   })
 
   it('range les options sous leur groupe et masque un groupe sans résultat', async () => {

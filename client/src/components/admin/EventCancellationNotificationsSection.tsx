@@ -15,7 +15,7 @@ interface EventCancellationNotificationsSectionProps {
 }
 
 /**
- * Surface B — Section de l'onglet « Emails » d'un événement.
+ * Surface B — Section de l'onglet « Invités » d'un événement.
  *
  * N'apparaît QUE si CET événement a des notifications d'annulation en attente.
  * Liste les créneaux annulés concernés et leurs destinataires, avec un bouton
@@ -56,14 +56,14 @@ export function EventCancellationNotificationsSection({
         <ul className="space-y-3">
           {event.slots.map((slot) => (
             <li key={slot.slotId} className="rounded-md border border-amber-200 bg-white/60 p-3">
-              <div className="text-sm font-medium text-gray-900">
+              <div className="text-sm font-medium text-gray-900 [overflow-wrap:anywhere]">
                 {formatSlot(slot.startTime, slot.endTime)}
+                {slot.description?.trim() && ` · ${slot.description.trim()}`}
               </div>
               <ul className="mt-2 space-y-1">
                 {slot.recipients.map((recipient) => (
                   <li key={recipient.bookingId} className="text-sm text-gray-600">
-                    {formatFullName(recipient.firstName, recipient.lastName) || 'Sans nom'}{' '}
-                    <span className="text-gray-400">· {recipient.email}</span>
+                    {formatFullName(recipient.firstName, recipient.lastName) || 'Sans nom'} · {recipient.email}
                   </li>
                 ))}
               </ul>

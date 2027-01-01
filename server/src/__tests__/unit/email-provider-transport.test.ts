@@ -206,6 +206,17 @@ describe('sendProviderTest — transport ad-hoc, ne lève jamais', () => {
     expect(mockCreateApiTransport).toHaveBeenCalledWith('mailjet', { apiKey: 'ak', secretKey: 'sk' })
   })
 
+  it('nom contenant des guillemets : échappés dans le From', async () => {
+    await sendProviderTest(
+      { provider: 'resend', credentials: { apiKey: 'abc' }, fromName: 'Asso "Le Phare"', fromEmail: 'from@example.com' },
+      'admin@example.com',
+      { html: 'h', text: 't' },
+    )
+    expect(mockSendMail).toHaveBeenCalledWith(
+      expect.objectContaining({ from: '"Asso \\"Le Phare\\"" <from@example.com>' }),
+    )
+  })
+
   it("T7: verify() rejette (mauvaise clé) → success:false, message propagé tel quel (jamais de faux succès)", async () => {
     const eauthErr = Object.assign(new Error('Clé API refusée (401): Invalid API key'), { code: 'EAUTH' })
     mockVerify.mockRejectedValue(eauthErr)

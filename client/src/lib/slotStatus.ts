@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { Users, Ban, XCircle, History } from 'lucide-react'
+import { Users, XCircle, History } from 'lucide-react'
 import { CheckCircleSolid } from '@/components/ui/CheckCircleSolid'
 import type { Slot } from '@/types/slot'
 import {
@@ -101,20 +101,22 @@ export const SLOT_STATUS_VARIANTS: Record<SlotStatus, SlotStatusVariant> = {
     ariaLabel: 'Partiellement disponible',
     Icon: Users,
     classes: {
-      surface: 'border-amber-200 bg-amber-50 text-amber-800',
-      icon: 'text-amber-600',
-      fill: 'bg-amber-500',
+      // Même vert que « Disponible » : il reste de la place, rien à signaler.
+      surface: 'border-green-200 bg-green-50 text-green-800',
+      icon: 'text-green-600',
+      fill: 'bg-green-500',
     },
   },
   full: {
     badgeLabel: 'Complet',
     bannerLabel: 'Complet',
     ariaLabel: 'Créneau complet',
-    Icon: Ban,
+    Icon: Users,
     classes: {
-      surface: 'border-orange-200 bg-orange-50 text-orange-800',
-      icon: 'text-orange-600',
-      fill: 'bg-orange-500',
+      // Neutre : complet est un objectif atteint, pas une alerte.
+      surface: 'border-gray-200 bg-gray-50 text-gray-800',
+      icon: 'text-gray-600',
+      fill: 'bg-gray-500',
     },
   },
   cancelled: {

@@ -96,6 +96,7 @@ const BASELINES: ReadonlyArray<BaselineCase> = [
       event_name: EVENT_NAME,
       slot_date: SLOT_DATE,
       slot_time: SLOT_TIME,
+      slot_description: '<strong>Description :</strong> Buvette',
       calendar_url: CALENDAR_LINK,
       user_first_name: 'Jean',
     },
@@ -111,6 +112,7 @@ const BASELINES: ReadonlyArray<BaselineCase> = [
       user_first_name: 'Jean',
       slot_date: SLOT_DATE,
       slot_time: SLOT_TIME,
+      slot_description: '<strong>Description :</strong> Buvette',
       cancellation_reason: '',
       calendar_url: CALENDAR_LINK,
     },
@@ -544,6 +546,7 @@ describe('member_space_url — lien « Mon espace » (story 29.10, AD-10)', () =
     'unregistration_confirmation',
     'attendance_absent',
     'attendance_restored',
+    'attendance_recorded',
     'role_demoted',
   ]
 
@@ -557,6 +560,13 @@ describe('member_space_url — lien « Mon espace » (story 29.10, AD-10)', () =
   it.each<TemplateKey>(['magic_link_login', 'role_promoted'])('%s ne porte pas de lien « Mon espace »', async (templateKey) => {
     const { html } = await renderEmail({ templateKey, variables: {} })
     expect(html).not.toContain('https://asso.example.org/me')
+  })
+
+  it('attendance_recorded : le bouton mène aux heures du membre, durée affichée', async () => {
+    const { html } = await renderEmail({ templateKey: 'attendance_recorded', variables: { slot_duration: '1h30' } })
+    const $ = cheerio.load(html)
+    expect($('a').filter((_, a) => $(a).text().trim() === 'Mes heures').attr('href')).toBe('https://asso.example.org/me/heures')
+    expect($.text()).toContain('Heures comptées : 1h30')
   })
 
   it("une valeur fournie explicitement par l'appelant l'emporte", async () => {

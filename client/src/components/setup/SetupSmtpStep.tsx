@@ -13,6 +13,7 @@ import type { SmtpFieldsValues } from '@/components/smtp/SmtpFields'
 import { EMAIL_RE } from '@/lib/email'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { visibleFieldErrors } from '@/lib/formErrors'
+import { FALLBACK_BRAND_NAME } from '@/hooks/useBrandName'
 
 const DEFAULT_PORT = 587
 const SMTP_PROVIDER = 'smtp' as const
@@ -44,9 +45,11 @@ interface Props {
    *  configuration. Sans ça, `skippable` reste figé sur la valeur lue au
    *  montage du wizard et l'effacement ne rouvre jamais le saut d'étape. */
   onConfigChanged?: () => void | Promise<unknown>
+  /** Nom enregistré à l'étape précédente : signe les e-mails si l'expéditeur n'est pas nommé. */
+  organizationName?: string
 }
 
-export function SetupSmtpStep({ onDone, onBack, skippable = false, onConfigChanged }: Props) {
+export function SetupSmtpStep({ onDone, onBack, skippable = false, onConfigChanged, organizationName }: Props) {
   const [formValues, setFormValues] = useState<FormValues>(EMPTY_VALUES)
   const [recipient, setRecipient] = useState('')
   // Le destinataire du test suit l'expéditeur tant que l'utilisateur ne l'a pas édité lui-même.
@@ -117,14 +120,14 @@ export function SetupSmtpStep({ onDone, onBack, skippable = false, onConfigChang
     smtpSecure: formValues.smtpSecure,
     smtpUser: formValues.smtpUser || undefined,
     smtpPassword: formValues.smtpPassword || undefined,
-    smtpFromName: formValues.smtpFromName || undefined,
+    smtpFromName: formValues.smtpFromName.trim(),
     smtpFromEmail: formValues.smtpFromEmail || undefined,
   })
 
   const buildProviderPayload = (): EmailSettingsPayload => ({
     provider: formValues.emailProvider,
     credentials: formValues.credentials,
-    smtpFromName: formValues.smtpFromName || undefined,
+    smtpFromName: formValues.smtpFromName.trim(),
     smtpFromEmail: formValues.smtpFromEmail || undefined,
   })
 
@@ -287,6 +290,7 @@ export function SetupSmtpStep({ onDone, onBack, skippable = false, onConfigChang
         </Banner>
       )}
       <SmtpFields
+        fallbackFromName={organizationName || FALLBACK_BRAND_NAME}
         values={formValues}
         onChange={handleSmtpChange}
         errors={visibleErrors}

@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import colors from 'tailwindcss/colors'
+import { bannerVariants } from '@/components/ui/banner'
+import { buttonVariants } from '@/components/ui/button'
 
 // ============================================================================
 // Jeton `--destructive` du thème clair : contraste CALCULÉ depuis index.css
@@ -11,6 +14,8 @@ import { resolve } from 'node:path'
 
 /** WCAG 1.4.3 — texte normal (les messages d'erreur sont en 12 px). */
 const AA_TEXT_RATIO = 4.5
+/** WCAG 1.4.11 — icône porteuse de sens. */
+const AA_ICON_RATIO = 3
 
 const indexCss = readFileSync(resolve(import.meta.dirname, '..', '..', '..', 'index.css'), 'utf8')
 const lightTheme = indexCss.match(/:root\s*\{([^{}]*)\}/)?.[1] ?? ''
@@ -49,6 +54,37 @@ function token(name: string): Rgb {
 const composite = (fg: Rgb, alpha: number, bg: Rgb): Rgb => fg.map((c, i) => c * alpha + bg[i] * (1 - alpha)) as Rgb
 
 const WHITE: Rgb = [255, 255, 255]
+
+/** Couleur rouge portée par l'utilitaire `<prefix>-red-<teinte>` d'une liste de classes. */
+function redOf(classes: string, prefix: string): Rgb {
+  const start = `${prefix}-red-`
+  const shade = classes.split(/\s+/).find((c) => c.startsWith(start))?.slice(start.length)
+  const hex = shade && (colors.red as Record<string, string>)[shade]
+  if (!hex) throw new Error(`classe ${start}* introuvable`)
+  return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as Rgb
+}
+
+describe('Banner destructive et son bouton outline-destructive', () => {
+  const banner = bannerVariants({ variant: 'destructive' })
+  const button = buttonVariants({ variant: 'outline-destructive' })
+
+  it.each([
+    ['clair', ''],
+    ['sombre', 'dark:'],
+  ])('texte et icône lisibles sur le fond, thème %s', (_theme, theme) => {
+    const background = redOf(banner, `${theme}bg`)
+    expect(contrastRatio(redOf(banner, `${theme}text`), background)).toBeGreaterThanOrEqual(AA_TEXT_RATIO)
+    expect(contrastRatio(redOf(banner, '[&>svg]:text'), background)).toBeGreaterThanOrEqual(AA_ICON_RATIO)
+  })
+
+  it('libellé du bouton lisible au repos et au survol, survol distinct du fond', () => {
+    const background = redOf(banner, 'bg')
+    const hover = redOf(button, 'hover:bg')
+    expect(contrastRatio(redOf(button, 'text'), background)).toBeGreaterThanOrEqual(AA_TEXT_RATIO)
+    expect(contrastRatio(redOf(button, 'hover:text'), hover)).toBeGreaterThanOrEqual(AA_TEXT_RATIO)
+    expect(hover).not.toEqual(background)
+  })
+})
 
 describe('--destructive (thème clair) : texte lisible sur chacun de ses fonds réels', () => {
   const destructive = token('destructive')

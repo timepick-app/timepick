@@ -14,6 +14,11 @@ export function apiErrorCode(err: unknown): string | undefined {
   return labelledError(err)?.code
 }
 
+/** Échec sans réponse du serveur (coupure, délai) : l'écriture a pu avoir lieu, seule une relecture le dit. */
+export function isUnanswered(err: unknown): boolean {
+  return !!err && !(err as ApiErrorEnvelope).response
+}
+
 /** La réponse porte-t-elle ce code d'erreur (forme étiquetée) ? */
 export function hasErrorCode(err: unknown, code: string): boolean {
   return apiErrorCode(err) === code

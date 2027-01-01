@@ -43,3 +43,10 @@ export function formatSlotEmailDate(start: Date, end: Date): string {
 export function formatSlotEmailTime(start: Date, end: Date): string {
   return `${formatOrgTime(start)} → ${formatOrgTime(end)}`
 }
+
+/** Variable `slot_duration` : « 3h », « 1h30 », arrondie à la minute comme les heures réalisées. */
+export function formatSlotEmailDuration(start: Date, end: Date): string {
+  const minutes = Math.round((end.getTime() - start.getTime()) / 60_000)
+  const rest = minutes % 60
+  return `${Math.floor(minutes / 60)}h${rest === 0 ? '' : String(rest).padStart(2, '0')}`
+}

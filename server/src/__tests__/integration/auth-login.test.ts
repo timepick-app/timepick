@@ -1,6 +1,7 @@
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { testServer } from '../helpers/test-server';
+import { waitForCalls } from '../helpers/wait-for-calls';
 import pool from '../../db/pool'
 import * as emailService from '../../services/email-send.service'
 
@@ -43,26 +44,22 @@ interface MagicLinkTokenPayload {
   exp?: number;
 }
 
-// F-082 : l'émission du magic link est fire-and-forget sur le chemin login (la réponse
-// HTTP ne l'attend plus) — un timer réel (pas de fake timers) est nécessaire ici car on
-// attend la fin d'une VRAIE promesse en tâche de fond (écriture Postgres + envoi mocké),
-// pas un `setTimeout` du code sous test qu'on pourrait avancer artificiellement. Réutilisé
-// par >5 tests (lockstep sur le même délai) — même convention que
-// reservations.test.ts (`await new Promise((r) => setTimeout(r, 150))`) et même forme
-// executor classique que `enforceLoginTimingFloor` (auth.controller.ts) :
-// `Promise.withResolvers` n'est pas dans la lib TS configurée ici (target es2016).
-const waitForBackgroundEmail = () => new Promise<void>((resolve) => setTimeout(resolve, 150));
+// F-082 : le lien magique part en tâche de fond, après la réponse HTTP. L'envoi suit
+// l'écriture du jeton : une fois l'espion appelé, la base est à jour.
+const waitForMagicLink = async (role: 'admin' | 'user' = 'user'): Promise<jest.Mock> => {
+  const send = (role === 'admin'
+    ? emailService.sendAdminMagicLinkEmail
+    : emailService.sendUserMagicLinkEmail) as jest.Mock;
+  await waitForCalls(send);
+  return send;
+};
 
 // Décode le lien magique tel que le membre le REÇOIT, lu dans l'espion d'envoi (armé
 // par le beforeEach du describe). Depuis la migration 043, la base ne porte plus que
 // l'empreinte sha256 du jeton : elle ne peut plus servir de source ici — et le test y
 // gagne, il lit le lien réellement envoyé plutôt qu'une colonne.
 const decodeSentMagicLink = async (role: 'admin' | 'user' = 'user'): Promise<MagicLinkTokenPayload> => {
-  await waitForBackgroundEmail();
-  const send = (role === 'admin'
-    ? emailService.sendAdminMagicLinkEmail
-    : emailService.sendUserMagicLinkEmail) as jest.Mock;
-  const calls = send.mock.calls;
+  const { calls } = (await waitForMagicLink(role)).mock;
   expect(calls.length).toBeGreaterThan(0);
   const link = calls[calls.length - 1][1] as string;
   const token = new URL(link).searchParams.get('token') as string;
@@ -134,8 +131,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
       expect(res.status).toBe(200);
       expect(res.body.data.message).toContain('Si cet email est enregistré');
 
-      // Laisser le fire-and-forget se terminer (F-082) avant de lire la DB.
-      await waitForBackgroundEmail();
+      await waitForMagicLink();
 
       // Vérifier que l'empreinte du token a été stockée en base
       const dbResult = await pool.query(
@@ -154,7 +150,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
         .post('/api/auth/login')
         .send({ email: user.email });
 
-      await waitForBackgroundEmail();
+      await waitForMagicLink();
 
       const result = await pool.query(
         'SELECT expires_at FROM magic_link_tokens WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
@@ -193,7 +189,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
         .post('/api/auth/login')
         .send({ email: adminUser.email });
 
-      await waitForBackgroundEmail();
+      await waitForMagicLink('admin');
 
       const result = await pool.query(
         'SELECT expires_at FROM magic_link_tokens WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
@@ -267,7 +263,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
       expect(res.status).toBe(200);
 
       // Vérifier que l'empreinte du token a été stockée pour le bon user
-      await waitForBackgroundEmail();
+      await waitForMagicLink();
 
       const result2 = await pool.query(
         'SELECT token_hash FROM magic_link_tokens WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
@@ -310,7 +306,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
         expect(res.body.data.message).toContain('Si cet email est enregistré');
 
         // L'échec est bien tenté et journalisé en tâche de fond, jamais remonté au client.
-        await waitForBackgroundEmail();
+        await waitForCalls(errorSpy);
         expect(sendAdminSpy).toHaveBeenCalled();
         expect(errorSpy).toHaveBeenCalled();
       } finally {
@@ -335,7 +331,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
         expect(res.status).toBe(200);
         expect(res.body.data.message).toContain('Si cet email est enregistré');
 
-        await waitForBackgroundEmail();
+        await waitForCalls(errorSpy);
         expect(sendUserSpy).toHaveBeenCalled();
         expect(errorSpy).toHaveBeenCalled();
       } finally {

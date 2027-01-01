@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import { getSmtpSettings } from '../db/settings.db';
 import { getEmailProviderConfig, type EmailProvider } from '../db/email-provider.db';
 import { createApiTransport } from './email-transport';
+import { getOrganizationName } from './organization.service';
 import { getProviderMeta } from './email-transport/descriptors';
 import { catalogSecretFieldsResolver } from './email-transport/provider-credentials';
 import type { Transporter } from 'nodemailer';
@@ -32,7 +33,6 @@ export function withAdminCtx(link: string): string {
 // ---------------------------------------------------------------------------
 
 let cachedTransporter: Transporter | null = null;
-let cachedFromAddress: string | null = null;
 let transportHealthy: boolean | null = null;
 let encryptionKeyMismatch = false;
 
@@ -267,7 +267,6 @@ export function invalidateTransportCache(): void {
     try { cachedTransporter.close() } catch { /* ignore close errors */ }
   }
   cachedTransporter = null;
-  cachedFromAddress = null;
   transportHealthy = null;
   transportSource = null;
 }
@@ -365,7 +364,7 @@ export async function sendSmtpTest(
   try {
     await transport.verify()
     await transport.sendMail({
-      from: `"${params.smtpFromName || 'TimePick'}" <${params.smtpFromEmail || recipient}>`,
+      from: await formatFrom(params.smtpFromName, params.smtpFromEmail || recipient),
       to: recipient,
       subject: 'Test SMTP - TimePick',
       html: body.html,
@@ -400,7 +399,7 @@ export async function sendProviderTest(
     transport = nodemailer.createTransport(createApiTransport(params.provider, params.credentials))
     await transport.verify()
     await transport.sendMail({
-      from: `"${params.fromName || 'TimePick'}" <${params.fromEmail || recipient}>`,
+      from: await formatFrom(params.fromName, params.fromEmail || recipient),
       to: recipient,
       subject: `Test ${getProviderMeta(params.provider)?.label ?? params.provider} - TimePick`,
       html: body.html,
@@ -448,40 +447,33 @@ export async function sendMailWithFallback(transporter: Transporter, options: Ma
 // Configurable sender address
 // ---------------------------------------------------------------------------
 
+/** En-tête From : le nom choisi, sinon celui de l'organisation, sinon « TimePick ». */
+async function formatFrom(name: string | undefined, email: string): Promise<string> {
+  const displayed = name?.trim() || (await getOrganizationName().catch(() => '')) || 'TimePick'
+  return `"${displayed.replace(/["\\]/g, '\\$&')}" <${email}>`
+}
+
 /**
  * Resolves the "from" address for emails:
  * 1. DB settings (smtp_from_name + smtp_from_email)
  * 2. .env (SMTP_FROM_NAME + SMTP_FROM_EMAIL or EMAIL_FROM)
- * 3. Default: '"TimePick" <noreply@example.com>'
+ * 3. Default: noreply@example.com
+ *
+ * Relu à chaque envoi, sans cache : un réglage changé s'applique aux e-mails
+ * suivants, et une lecture en échec ne fausse que l'e-mail en cours.
  */
 export async function getFromAddress(): Promise<string> {
-  if (cachedFromAddress !== null) return cachedFromAddress;
-
   try {
-    const settings = await getSmtpSettings();
-    if (settings.smtpFromEmail) {
-      const name = (settings.smtpFromName || 'TimePick').replace(/"/g, '\\"');
-      cachedFromAddress = `"${name}" <${settings.smtpFromEmail}>`;
-      return cachedFromAddress;
-    }
-  } catch { /* fall through */ }
+    const { smtpFromName, smtpFromEmail } = await getSmtpSettings()
+    if (smtpFromEmail) return await formatFrom(smtpFromName, smtpFromEmail)
+  } catch (error) {
+    console.error('[EmailService] Expéditeur illisible en base, adresse de secours utilisée :', error)
+  }
 
   // Production : retourner le défaut sans exposer les vars d'env.
-  if (process.env.NODE_ENV === 'production') {
-    cachedFromAddress = '"TimePick" <noreply@example.com>';
-    return cachedFromAddress;
+  if (process.env.NODE_ENV !== 'production') {
+    if (process.env.SMTP_FROM_EMAIL) return formatFrom(process.env.SMTP_FROM_NAME, process.env.SMTP_FROM_EMAIL)
+    if (process.env.EMAIL_FROM) return process.env.EMAIL_FROM
   }
-
-  if (process.env.SMTP_FROM_EMAIL) {
-    const name = (process.env.SMTP_FROM_NAME || 'TimePick').replace(/"/g, '\\"');
-    cachedFromAddress = `"${name}" <${process.env.SMTP_FROM_EMAIL}>`;
-    return cachedFromAddress;
-  }
-  if (process.env.EMAIL_FROM) {
-    cachedFromAddress = process.env.EMAIL_FROM;
-    return cachedFromAddress;
-  }
-
-  cachedFromAddress = '"TimePick" <noreply@example.com>';
-  return cachedFromAddress;
+  return formatFrom('', 'noreply@example.com')
 }

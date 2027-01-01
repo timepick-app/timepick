@@ -107,7 +107,7 @@ export function UserProfile({ user: known, justSaved, onEdit, onClose, editRef }
               <Banner variant="destructive">
                 <BannerDescription className="space-y-3">
                   <p>{userFacingErrorMessage(error, 'Le chargement des réservations a échoué. Réessayez.')}</p>
-                  <Button variant="outline" className="text-foreground" onClick={() => refetch()} disabled={isFetching}>
+                  <Button variant="outline-destructive" onClick={() => refetch()} disabled={isFetching}>
                     Réessayer
                   </Button>
                 </BannerDescription>

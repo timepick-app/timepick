@@ -30,7 +30,7 @@ type SetupStep = SetupStepKey;
 /**
  * SetupWizard - Page de configuration initiale (multi-étapes)
  * Étape 0 (conditionnelle) : clé de chiffrement générée (uniquement si source==='file')
- * Étape 1 : identité de l'organisation (nom, logo, description) — facultative
+ * Étape 1 : identité de l'organisation (nom, logo, icône, description) — facultative
  * Étape 2 : configuration SMTP
  * Étape 3 : identité de l'admin (prénom, nom, email) — envoi du lien bootstrap.
  *           Les noms voyagent dans le JWT du lien : le compte n'est créé qu'au clic.
@@ -160,6 +160,11 @@ export function SetupWizard() {
     }
   }, [steps, step]);
 
+  // Les étapes n'ont pas la même hauteur : sans cela, la suivante s'ouvre déjà défilée.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [step]);
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -247,6 +252,7 @@ export function SetupWizard() {
                   onBack={onBack}
                   skippable={smtpSkippable}
                   onConfigChanged={refetchKeyStatus}
+                  organizationName={savedOrganization?.name}
                 />
               )}
 

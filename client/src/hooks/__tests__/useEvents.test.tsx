@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react'
-import { renderHook, act } from '@testing-library/react'
+import { renderHook, act, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { useUpdateEvent } from '../useEvents'
+import { useEvents, useUpdateEvent } from '../useEvents'
+import { useAdminSlots } from '../useAdminSlots'
+import { useInvitationStatus } from '../useInvitationStatus'
+import { useUsers } from '../useUsers'
 import api from '../../services/api'
 
 vi.mock('../../services/api', () => ({
@@ -10,6 +13,40 @@ vi.mock('../../services/api', () => ({
 }))
 
 const HOURS_KEYS = [['admin', 'hours'], ['admin', 'users'], ['me', 'hours'], ['admin', 'hour-types']]
+
+// Une erreur ici démonte l'écran, donc le panneau ouvert et sa saisie.
+describe('relecture ratée', () => {
+  const LISTS = {
+    événements: { key: ['events'], cached: [{ id: 'e1' }], use: () => { const q = useEvents(); return { rows: q.events, error: q.error, refetch: q.refetch } } },
+    créneaux: { key: ['slots', 'e1'], cached: [{ id: 's1' }], use: () => { const q = useAdminSlots('e1'); return { rows: q.slots, error: q.error, refetch: q.refetch } } },
+    invités: { key: ['invitationStatus', 'e1'], cached: [{ id: 'u1' }], use: () => { const q = useInvitationStatus('e1'); return { rows: q.users, error: q.error, refetch: q.refetch } } },
+    membres: { key: ['users', {}], cached: { users: [{ id: 'u1' }] }, use: () => { const q = useUsers(); return { rows: q.users, error: q.error, refetch: q.refetch } } },
+  }
+  // 400 : `useUsers` réessaie trois fois les pannes sans statut.
+  const failure = Object.assign(new Error('Network Error'), { response: { status: 400 } })
+
+  function setup(use: () => { rows: unknown[]; error: unknown; refetch: () => Promise<unknown> }, seed?: (client: QueryClient) => void) {
+    vi.mocked(api.get).mockRejectedValue(failure)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+    seed?.(client)
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return renderHook(use, { wrapper }).result
+  }
+
+  it.each(Object.entries(LISTS))('%s déjà lus : conservés, sans erreur', async (_name, { key, cached, use }) => {
+    const result = setup(use, (client) => client.setQueryData(key, cached))
+    await act(async () => {
+      await result.current.refetch()
+    })
+    expect(result.current.rows).toHaveLength(1)
+    expect(result.current.error).toBeNull()
+  })
+
+  it.each(Object.entries(LISTS))('%s jamais lus : erreur', async (_name, { use }) => {
+    const result = setup(use)
+    await waitFor(() => expect(result.current.error).toBeTruthy())
+  })
+})
 
 describe('useUpdateEvent — reclassement (FR91)', () => {
   let queryClient: QueryClient

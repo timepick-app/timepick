@@ -326,6 +326,8 @@ describe('Présence des inscrits — marquage admin', () => {
         isAccountable: true,
         attendanceChangedAt: expect.any(String),
         attendanceChangedBy: { id: fx.users.bruno, name: 'bruno Fixture' },
+        adminBookedAt: null,
+        adminBookedBy: null,
       })
       expect(new Date(entryOf(roster, 'alice')!.attendanceChangedAt!).toISOString()).toBe(ABSENCES_MARKED_AT)
     })

@@ -1,21 +1,41 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Info, Users } from 'lucide-react'
 import { formatOrgInstant } from '@/lib/orgTime'
 import { fr } from 'date-fns/locale'
 import type { AdminRosterEntry } from '@timepick/shared'
+import type { SlotIdentity } from '@/components/SlotReminder'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Banner, BannerDescription } from '@/components/ui/banner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { getInitials } from '@/lib/getInitials'
 import { cn } from '@/lib/utils'
+import { isUnanswered } from '@/lib/apiErrorCode'
+import { useBookMember } from '@/hooks/useAdminBookings'
+import { useFocusReturn } from '@/hooks/useFocusReturn'
+import { SlotBookMember } from './SlotBookMember'
+import { SlotRemoveBookingDialog } from './SlotRemoveBookingDialog'
+
+/** Inscription et retrait par l'administrateur. */
+export interface RosterManagement {
+  eventId: string
+  /** Créneau enregistré, rappelé dans la confirmation de retrait. */
+  slot: SlotIdentity & { id: string }
+  /** Raison pour laquelle personne ne peut être inscrit ni retiré ; `null` = possible. */
+  blockedReason: string | null
+  /** Créneau terminé : on inscrit encore, on ne retire plus (l'absence se marque). */
+  ended: boolean
+}
 
 interface SlotRosterProps {
   /** Inscrits du créneau avec leur présence (`slot.roster`, admin). `null` = non chargé / aucun. */
   roster: AdminRosterEntry[] | null | undefined
   /** Décompte autoritaire des réservations (source de vérité du ratio). */
   currentBookings: number
+  /** Capacité enregistrée, pas celle en cours de saisie. */
   capacity: number
+  management: RosterManagement
   /**
    * Marque absent (`absent = true`) ou rétablit la présence d'un inscrit.
    * Proposé seulement pour une réservation comptable (`isAccountable`).
@@ -56,6 +76,12 @@ function attendanceChangeLabel(entry: AdminRosterEntry): string | null {
     ? entry.attendanceChangedBy.name.trim() || 'un compte sans nom'
     : 'un compte supprimé'
   return `${action} le ${formatOrgInstant(entry.attendanceChangedAt, "d MMM yyyy 'à' HH:mm", { locale: fr })} par ${author}`
+}
+
+/** « Inscription par Paul Recette », ou `null` si le membre s'est inscrit lui-même (ou origine inconnue). */
+function bookedByLabel(entry: AdminRosterEntry): string | null {
+  if (!entry.adminBookedAt) return null
+  return `Inscription par ${entry.adminBookedBy ? entry.adminBookedBy.name.trim() || 'un compte sans nom' : 'un compte supprimé'}`
 }
 
 /**
@@ -107,8 +133,19 @@ function AttendanceChangeHint({ label }: { label: string }) {
  * (créneau terminé, non annulé, événement publié). Le bloc vit dans le
  * `<form>` du créneau : les boutons sont `type="button"`, jamais une soumission.
  */
-export function SlotRoster({ roster, currentBookings, capacity, onSetAttendance, pendingBookingId }: SlotRosterProps) {
+export function SlotRoster({ roster, currentBookings, capacity, management, onSetAttendance, pendingBookingId }: SlotRosterProps) {
   const list = roster ?? []
+  const { eventId, slot, blockedReason, ended } = management
+  const [removing, setRemoving] = useState<{ bookingId: string; name: string } | null>(null)
+  // Résultat affiché dans le bloc : un toast recouvrirait les boutons du panneau.
+  const [done, setDone] = useState<string | null>(null)
+  // Tenue ici et non dans `SlotBookMember` : un retrait efface le refus précédent (« complet »), devenu faux.
+  const booking = useBookMember(eventId, slot.id)
+  // Réponse perdue mais membre présent dans la liste relue : l'inscription a bien eu lieu.
+  const landed = isUnanswered(booking.error) ? list.find((entry) => entry.userId === booking.variables?.userId) : undefined
+  const result = done ?? (landed ? `Inscription enregistrée pour ${landed.name}.` : null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const focusReturn = useFocusReturn(removing !== null, () => titleRef.current)
   const isFull = currentBookings >= capacity
   const isOver = currentBookings > capacity
   // Décompte autoritaire = currentBookings ; les noms viennent du roster.
@@ -127,18 +164,48 @@ export function SlotRoster({ roster, currentBookings, capacity, onSetAttendance,
       <div className="flex items-center justify-between gap-2">
         <h3
           id="slot-roster-title"
-          className="flex items-center gap-2 text-sm font-medium text-foreground"
+          ref={titleRef}
+          // Repère du focus quand le bouton utilisé a disparu ou se désactive.
+          tabIndex={-1}
+          className="-mx-1 flex items-center gap-2 rounded-sm px-1 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           <Users className="h-4 w-4 text-muted-foreground" aria-hidden />
           Inscrits
         </h3>
         <Badge
-          variant={isOver ? 'destructive' : isFull ? 'warning' : 'default'}
+          // Complet = objectif atteint, pas une alerte : seul le dépassement en est une.
+          variant={isOver ? 'destructive' : 'default'}
           role="img"
           aria-label={ratioLabel}
         >
           {currentBookings} / {capacity}
         </Badge>
+      </div>
+
+      <div className="mt-3 border-b border-border/60 pb-3">
+        {blockedReason ? (
+          <p className="text-xs text-muted-foreground">{blockedReason}</p>
+        ) : (
+          <SlotBookMember
+            eventId={eventId}
+            booking={booking}
+            landed={landed !== undefined}
+            roster={list}
+            isFull={isFull}
+            ended={ended}
+            onBooked={(name) => {
+              setDone(`Inscription enregistrée pour ${name}.`)
+              titleRef.current?.focus()
+            }}
+            onFocusLost={() => titleRef.current?.focus()}
+            onChoose={() => setDone(null)}
+          />
+        )}
+        {result && (
+          <Banner variant="success" density="compact" role="status" className="mt-2">
+            <BannerDescription className="[overflow-wrap:anywhere]">{result}</BannerDescription>
+          </Banner>
+        )}
       </div>
 
       {list.length === 0 ? (
@@ -158,6 +225,7 @@ export function SlotRoster({ roster, currentBookings, capacity, onSetAttendance,
               const named = entry.name?.trim()
               const displayName = named || 'Sans nom renseigné'
               const changeLabel = attendanceChangeLabel(entry)
+              const bookedBy = bookedByLabel(entry)
               const actionLabel = entry.isAbsent ? 'Rétablir la présence' : 'Marquer absent'
               const isPending = pendingBookingId === entry.bookingId
               return (
@@ -184,6 +252,7 @@ export function SlotRoster({ roster, currentBookings, capacity, onSetAttendance,
                       )}
                       {changeLabel && <AttendanceChangeHint label={changeLabel} />}
                     </div>
+                    {bookedBy && <p className="truncate text-xs text-muted-foreground">{bookedBy}</p>}
                   </div>
                   {entry.isAccountable && (
                     <Button
@@ -198,6 +267,22 @@ export function SlotRoster({ roster, currentBookings, capacity, onSetAttendance,
                       {isPending ? 'Enregistrement…' : actionLabel}
                     </Button>
                   )}
+                  {!blockedReason && !ended && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="ml-auto shrink-0"
+                      aria-label={`Retirer : ${displayName}`}
+                      onClick={() => {
+                        focusReturn.remember(null)
+                        setDone(null)
+                        setRemoving({ bookingId: entry.bookingId, name: displayName })
+                      }}
+                    >
+                      Retirer
+                    </Button>
+                  )}
                 </li>
               )
             })}
@@ -208,6 +293,22 @@ export function SlotRoster({ roster, currentBookings, capacity, onSetAttendance,
             </p>
           )}
         </>
+      )}
+      {removing && (
+        <SlotRemoveBookingDialog
+          eventId={eventId}
+          bookingId={removing.bookingId}
+          name={removing.name}
+          gone={roster != null && !roster.some((entry) => entry.bookingId === removing.bookingId)}
+          slot={slot}
+          onClose={() => setRemoving(null)}
+          onRemoved={() => {
+            booking.reset()
+            setDone(`Inscription retirée pour ${removing.name}.`)
+            focusReturn.remember(titleRef.current)
+          }}
+          onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+        />
       )}
     </section>
   )

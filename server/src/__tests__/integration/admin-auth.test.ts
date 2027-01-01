@@ -147,18 +147,6 @@ describe('requireAdmin Middleware', () => {
       expect(Array.isArray(res.body.users)).toBe(true);
     });
 
-    it('retourne 200 pour admin valide sur GET /api/admin/dashboard', async () => {
-      const admin = await createTestUser({ role: 'admin' });
-      const token = await generateValidToken(admin.id);
-
-      const res = await request(testServer())
-        .get('/api/admin/dashboard')
-        .set('Authorization', `Bearer ${token}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.stats).toBeDefined();
-    });
-
     it('retourne 201 pour POST /api/admin/users avec admin', async () => {
       const admin = await createTestUser({ role: 'admin' });
       const token = await generateValidToken(admin.id);

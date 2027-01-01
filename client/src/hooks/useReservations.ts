@@ -103,7 +103,7 @@ export const useCancelReservation = () => {
  *
  * Plus pratique quand on a le slot mais pas le bookingId
  */
-export const useCancelReservationBySlot = () => {
+export const useCancelReservationBySlot = (canRebook = true) => {
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -112,8 +112,8 @@ export const useCancelReservationBySlot = () => {
       return response.data
     },
     onSuccess: () => {
-      // Un seul toast par annulation : confirme ET oriente la suite.
-      toast.success('Votre place est libérée. Vous pouvez réserver un autre créneau.')
+      // Un seul toast par annulation : confirme ET oriente la suite, si réserver est possible.
+      toast.success(canRebook ? 'Votre place est libérée. Vous pouvez réserver un autre créneau.' : 'Votre place est libérée.')
       // Invalider les queries slots pour rafraîchir current_bookings
       queryClient.invalidateQueries({ queryKey: SLOTS_QUERY_KEY })
       queryClient.invalidateQueries({ queryKey: PUBLIC_SLOTS_QUERY_KEY })

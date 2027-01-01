@@ -85,6 +85,9 @@ const catalogFixture: ProviderMeta[] = [
   },
 ]
 
+// Nom de l'organisation : chargé par une requête publique en vrai.
+vi.mock('@/hooks/useBrandName', () => ({ useBrandName: () => 'Club de padel' }))
+
 const sampleSettings: SmtpSettings = {
   smtpHost: 'smtp.example.org',
   smtpPort: '465',
@@ -219,6 +222,18 @@ describe('SmtpConfigPanel', () => {
         expect.objectContaining({ onSuccess: expect.any(Function) })
       )
     })
+  })
+
+  it("vider le nom de l'expéditeur l'enregistre vide, et l'écran annonce le nom qui signera", async () => {
+    renderPanel()
+    const fromName = screen.getByTestId('smtp-from-name')
+    fireEvent.change(fromName, { target: { value: '' } })
+    expect(fromName).toHaveAccessibleDescription(/signés «\s*Club de padel\s*»/)
+
+    fireEvent.click(screen.getByTestId('smtp-save-btn'))
+    // `undefined` laisserait l'ancien nom en base.
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1))
+    expect(mockSave.mock.calls[0][0].smtpFromName).toBe('')
   })
 
   // T5.4: Test password hint handling

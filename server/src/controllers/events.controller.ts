@@ -7,7 +7,6 @@ import { NotFoundError } from '../errors/NotFoundError'
 import { ValidationError } from '../errors/ValidationError'
 import { NotPublishedError } from '../errors/NotPublishedError'
 import { UUID_RE } from '../lib/constants'
-import { isEventOpen } from '../utils/eventAccess'
 import { ERROR_CODES } from '@timepick/shared'
 import { captureServerError } from '../utils/captureServerError'
 
@@ -259,6 +258,10 @@ export const setOpeningDate = async (req: Request, res: Response): Promise<void>
  * - Non-admin authentifié sur événement publié : appartenance `event_users` requise
  *   (403 `EVENT_ACCESS_DENIED` sinon).
  * - Non authentifié sur événement publié : mode consultation (slots vides, canReserve=false).
+ *
+ * `canReserve` dit que le calendrier est accessible, pas que les inscriptions sont
+ * ouvertes : avant `opensAt`, un invité consulte les créneaux et gère une réservation
+ * faite pour lui par un administrateur. L'ouverture est contrôlée à la réservation.
  */
 export const getPublicEventWithAuth = async (req: Request, res: Response): Promise<void> => {
   const { uuid } = req.params
@@ -268,8 +271,7 @@ export const getPublicEventWithAuth = async (req: Request, res: Response): Promi
   if (userRole === 'admin') {
     try {
       const event = await eventService.getEventById(uuid)
-      const canReserve = isEventOpen(event.opensAt)
-      res.json({ data: { ...event, slots: [], canReserve } })
+      res.json({ data: { ...event, slots: [], canReserve: true } })
     } catch (error) {
       if (error instanceof NotFoundError) {
         res.status(404).json({ error: 'Événement non trouvé', code: ERROR_CODES.EVENT_NOT_FOUND })
@@ -303,10 +305,8 @@ export const getPublicEventWithAuth = async (req: Request, res: Response): Promi
       return
     }
 
-    const canReserve = isEventOpen(event.opensAt)
-
     // Récupérer les slots de l'événement (pour l'instant vide - Epic 4/6)
-    res.json({ data: { ...event, slots: [], canReserve } })
+    res.json({ data: { ...event, slots: [], canReserve: true } })
   } catch (error) {
     // F-001 : NotPublishedError et NotFoundError doivent être indiscernables pour un
     // non-admin (même statut, même code) — sinon le différentiel devient un oracle

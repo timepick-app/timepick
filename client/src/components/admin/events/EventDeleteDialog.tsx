@@ -7,6 +7,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Banner, BannerDescription, BannerTitle } from '@/components/ui/banner'
 import { Button } from '@/components/ui/button'
 import { AlertTriangle } from 'lucide-react'
 import type { Event } from '@/hooks/useEvents'
@@ -85,18 +86,19 @@ export function EventDeleteDialog({
           <p className="text-sm text-muted-foreground">
             Cette action est <strong>irréversible</strong>.
           </p>
-          <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-md">
-            <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="text-sm text-destructive">
-              <p className="font-medium">Attention : Cette suppression va également supprimer :</p>
-              <ul className="mt-1 list-disc list-inside space-y-0.5">
+          {/* Information attendue à l'ouverture, pas une erreur : annonce polie (R9). */}
+          <Banner variant="destructive" role="status">
+            <AlertTriangle aria-hidden="true" />
+            <BannerTitle>Attention : Cette suppression va également supprimer :</BannerTitle>
+            <BannerDescription>
+              <ul className="list-disc list-inside space-y-0.5">
                 <li>Tous les créneaux horaires associés</li>
                 <li>Toutes les réservations confirmées</li>
                 <li>Les utilisateurs autorisés</li>
                 <li>Les invitations envoyées</li>
               </ul>
-            </div>
-          </div>
+            </BannerDescription>
+          </Banner>
           <p className="text-sm text-muted-foreground">
             Les membres inscrits à un créneau à venir seront prévenus par email.
           </p>

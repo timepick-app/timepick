@@ -77,7 +77,8 @@ export function CreateEventSheet({ open, onOpenChange }: CreateEventSheetProps) 
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side={isMobile ? 'bottom' : 'right'}
-        className={isMobile ? 'h-[85vh] rounded-t-lg' : undefined}
+        // Hauteur du contenu sur téléphone ; défile quand l'écran est trop court.
+        className={`flex flex-col gap-6 overflow-y-auto ${isMobile ? 'max-h-[92dvh] rounded-t-lg' : ''}`}
       >
         <SheetHeader>
           {/* Mention FR86 dans l'en-tête du panneau, comme le panneau de créneau ;
@@ -93,7 +94,7 @@ export function CreateEventSheet({ open, onOpenChange }: CreateEventSheetProps) 
           onClearNameError={() => setNameError(null)}
           isSubmitting={isCreating}
         />
-        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end sm:space-x-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end sm:space-x-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isCreating}>
             Annuler
           </Button>

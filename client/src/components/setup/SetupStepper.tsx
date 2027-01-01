@@ -29,7 +29,7 @@ const STEP_META: Record<SetupStepItem, { label: string; description: string }> =
   organization: {
     label: 'Votre organisation',
     description:
-      "Nom, logo et description affichés aux visiteurs — facultatif. Sans nom d'organisation, rien ne leur est présenté ; tout reste modifiable ensuite dans Paramètres.",
+      "Nom, logo, icône et description affichés aux visiteurs — facultatif. Sans nom d'organisation, la page d'accueil ne leur présente rien ; tout reste modifiable ensuite dans Paramètres.",
   },
   smtp: {
     label: 'Serveur SMTP',

@@ -92,7 +92,7 @@ describe('reservationService.sendUnregistrationEmailAsync — pré-format e-mail
     mockQuery.mockResolvedValueOnce({
       rows: [{
         first_name: 'Jean', last_name: null, email: 'jean@example.com', event_name: 'Atelier', event_id: 'event-1',
-        start_time: new Date('2026-06-11T21:00:00Z'), end_time: new Date('2026-06-11T23:00:00Z'),
+        start_time: new Date('2026-06-11T21:00:00Z'), end_time: new Date('2026-06-11T23:00:00Z'), description: 'Buvette',
       }],
     })
     mockSendUnregistrationEmail.mockResolvedValue(true)
@@ -100,7 +100,7 @@ describe('reservationService.sendUnregistrationEmailAsync — pré-format e-mail
     await reservationService.sendUnregistrationEmailAsync('slot-1', 'user-1')
 
     expect(mockSendUnregistrationEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ slotDate: 'du 11/06/2026 au 12/06/2026', slotTime: '23:00 → 01:00' }),
+      expect.objectContaining({ slotDate: 'du 11/06/2026 au 12/06/2026', slotTime: '23:00 → 01:00', slotDescription: 'Buvette' }),
     )
   })
 })
@@ -121,6 +121,7 @@ describe('slotService.cancelSlot — pré-format e-mail d’annulation admin (AC
             event_id: 'evt-uuid-123',
             start_time: start,
             end_time: end,
+            description: 'Buvette',
           },
         ],
       }) // SELECT des inscrits (≥1 → soft-delete)
@@ -144,6 +145,7 @@ describe('slotService.cancelSlot — pré-format e-mail d’annulation admin (AC
     const arg = mockSendSlotCancellationEmail.mock.calls[0][0]
     expect(arg.slotDate).toBe('du 11/06/2026 au 13/06/2026')
     expect(arg.slotTime).toBe('09:00 → 17:00')
+    expect(mockSendSlotCancellationEmail).toHaveBeenCalledWith(expect.objectContaining({ slotDescription: 'Buvette' }))
   })
 
   it('mono-jour : slotDate `dd/MM/yyyy` strictement inchangé (FR12)', async () => {

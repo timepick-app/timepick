@@ -271,24 +271,3 @@ export const saveOrganizationSettings = async (
   )
   return data.data
 }
-
-/**
- * Téléverse (et remplace) le logo de l'organisation — multipart, champ `logo`
- */
-export const uploadOrganizationLogo = async (file: File): Promise<{ logo: string }> => {
-  const formData = new FormData()
-  formData.append('logo', file)
-  const { data } = await api.post<ApiResponse<{ logo: string }>>(
-    '/admin/settings/organization/logo',
-    formData,
-    { headers: { 'Content-Type': 'multipart/form-data' } },
-  )
-  return data.data
-}
-
-/**
- * Supprime le logo de l'organisation courant
- */
-export const deleteOrganizationLogo = async (): Promise<void> => {
-  await api.delete('/admin/settings/organization/logo')
-}

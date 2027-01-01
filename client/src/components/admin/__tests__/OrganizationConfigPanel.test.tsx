@@ -2,18 +2,22 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { OrganizationConfigPanel } from '../OrganizationConfigPanel'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { PUBLIC_ORGANIZATION_QUERY_KEY } from '../../../hooks/usePublicOrganization'
 import type { OrganizationSettings } from '../../../services/organization.service'
 
 const mockUseOrganizationSettings = vi.fn()
 const mockUseUpdateOrganizationSettings = vi.fn()
-const mockUseUploadOrganizationLogo = vi.fn()
-const mockUseDeleteOrganizationLogo = vi.fn()
+const mockInvalidate = vi.fn()
+const mockDeleteLogo = vi.fn()
 
+vi.mock('../../../services/organization.service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../services/organization.service')>()),
+  deleteOrganizationLogo: (...args: unknown[]) => mockDeleteLogo(...args),
+}))
 vi.mock('../../../hooks/useOrganizationSettings', () => ({
+  invalidateOrganizationQueries: (...args: unknown[]) => mockInvalidate(...args),
   useOrganizationSettings: () => mockUseOrganizationSettings(),
   useUpdateOrganizationSettings: () => mockUseUpdateOrganizationSettings(),
-  useUploadOrganizationLogo: () => mockUseUploadOrganizationLogo(),
-  useDeleteOrganizationLogo: () => mockUseDeleteOrganizationLogo(),
 }))
 
 // Tiptap/ProseMirror est inutilisable sous jsdom — cf. @/test/mockRichTextEditor.
@@ -25,6 +29,7 @@ const sampleSettings: OrganizationSettings = {
   description: 'Une organisation de test',
   homepageFacade: true,
   timezone: 'Europe/Paris',
+  iconVersion: '',
 }
 
 const emptySettings: OrganizationSettings = {
@@ -33,6 +38,7 @@ const emptySettings: OrganizationSettings = {
   description: '',
   homepageFacade: true,
   timezone: 'Europe/Paris',
+  iconVersion: '',
 }
 
 const createQueryClient = () =>
@@ -40,6 +46,8 @@ const createQueryClient = () =>
 
 const renderPanel = () => {
   const queryClient = createQueryClient()
+  // Lue par le réglage de l'icône : posée en cache, aucune requête réelle.
+  queryClient.setQueryData(PUBLIC_ORGANIZATION_QUERY_KEY, sampleSettings)
   // Élément neuf à chaque rendu : `rerender` avec la MÊME référence d'élément
   // laisse React court-circuiter la réconciliation, et le hook mocké n'est
   // jamais relu.
@@ -57,8 +65,6 @@ const renderPanel = () => {
 
 describe('OrganizationConfigPanel', () => {
   const mockSave = vi.fn()
-  const mockUpload = vi.fn()
-  const mockRemove = vi.fn()
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -70,14 +76,6 @@ describe('OrganizationConfigPanel', () => {
     })
     mockUseUpdateOrganizationSettings.mockReturnValue({
       mutate: mockSave,
-      isPending: false,
-    })
-    mockUseUploadOrganizationLogo.mockReturnValue({
-      mutate: mockUpload,
-      isPending: false,
-    })
-    mockUseDeleteOrganizationLogo.mockReturnValue({
-      mutate: mockRemove,
       isPending: false,
     })
   })
@@ -106,7 +104,7 @@ describe('OrganizationConfigPanel', () => {
     renderPanel()
 
     expect(screen.queryByTestId('organization-logo-preview')).not.toBeInTheDocument()
-    expect(screen.getByText('Glissez un fichier ici ou cliquez pour parcourir')).toBeInTheDocument()
+    expect(screen.getByTestId('organization-logo-dropzone')).toHaveTextContent('Glissez un fichier ici ou cliquez pour parcourir')
     expect(screen.queryByTestId('organization-logo-remove-button')).not.toBeInTheDocument()
   })
 
@@ -231,26 +229,14 @@ describe('OrganizationConfigPanel', () => {
     expect(mockSave).not.toHaveBeenCalled()
   })
 
-  it('appelle la mutation de suppression du logo au clic', () => {
+  it('après la suppression du logo, relit les réglages et la façade publique', async () => {
+    mockDeleteLogo.mockResolvedValue(undefined)
     renderPanel()
 
     fireEvent.click(screen.getByTestId('organization-logo-remove-button'))
 
-    expect(mockRemove).toHaveBeenCalledTimes(1)
-  })
-
-  it('appelle la mutation de téléversement au choix d\'un fichier', async () => {
-    renderPanel()
-
-    const file = new File(['fake'], 'logo.png', { type: 'image/png' })
-    const input = screen.getByTestId('organization-logo-input') as HTMLInputElement
-
-    fireEvent.change(input, { target: { files: [file] } })
-
-    await waitFor(() => {
-      expect(mockUpload).toHaveBeenCalledTimes(1)
-    })
-    expect(mockUpload.mock.calls[0][0]).toBe(file)
+    await waitFor(() => expect(mockInvalidate).toHaveBeenCalledTimes(1))
+    expect(mockDeleteLogo).toHaveBeenCalledWith('admin')
   })
 
   it('le toggle reflète homepageFacade=true par défaut', () => {

@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
+import { ERROR_CODES } from '@timepick/shared'
 import { requireAdmin } from '../middleware/adminAuth'
 import { adminActionLimiter, testSendLimiter } from '../middleware/adminActionLimiter'
 import {
@@ -26,6 +27,10 @@ import {
   uploadOrganizationLogoHandler,
   deleteOrganizationLogoHandler,
 } from '../controllers/organization.controller'
+import {
+  uploadOrganizationIconHandler,
+  deleteOrganizationIconHandler,
+} from '../controllers/organization-icon.controller'
 import {
   organizationLogoUpload,
   organizationLogoMulterErrorHandler,
@@ -83,24 +88,31 @@ router.put('/sharing', putSharingSettingsHandler)
 router.post('/sharing/references-sent', postReferencesSentHandler)
 
 // Même profil que `uploadLimiter` (uploads.routes.ts:18-24) — 30 requêtes/min/IP.
-const organizationLogoLimiter = rateLimit({
+const organizationImageLimiter = rateLimit({
   windowMs: 60_000,
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Trop de requêtes, réessayez dans une minute' },
+  message: { error: 'Trop de requêtes, réessayez dans une minute', code: ERROR_CODES.RATE_LIMITED },
 })
 
 router.post(
   '/organization/logo',
-  organizationLogoLimiter,
+  organizationImageLimiter,
   organizationLogoUpload.single('logo'),
   uploadOrganizationLogoHandler,
 )
 router.delete('/organization/logo', deleteOrganizationLogoHandler)
+router.post(
+  '/organization/icon',
+  organizationImageLimiter,
+  organizationLogoUpload.single('icon'),
+  uploadOrganizationIconHandler,
+)
+router.delete('/organization/icon', deleteOrganizationIconHandler)
 
-// Multer errors (LIMIT_FILE_SIZE, etc.) on `/organization/logo` reach here via
-// `next(err)`. Every other route above already try/catches internally.
+// Multer errors (LIMIT_FILE_SIZE, etc.) on `/organization/logo` and
+// `/organization/icon` reach here via `next(err)`. Every other route above already try/catches internally.
 router.use(organizationLogoMulterErrorHandler)
 
 export default router

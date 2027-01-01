@@ -29,6 +29,7 @@ const NO_IDENTITY: OrganizationSettings = {
   description: '',
   homepageFacade: true,
   timezone: 'Europe/Paris',
+  iconVersion: '',
 }
 
 // Mock PublicUserMenu to simplify testing

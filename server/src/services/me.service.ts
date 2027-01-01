@@ -47,6 +47,7 @@ interface MySlotBookingRow {
   slot_uuid: string
   event_uuid: string
   event_name: string
+  description: string | null
   start_time: Date
   end_time: Date
   status: MySlotStatus
@@ -61,6 +62,7 @@ interface MyAvailableSlotRow {
   slot_uuid: string
   event_uuid: string
   event_name: string
+  description: string | null
   start_time: Date
   end_time: Date
   available_spots: number
@@ -125,6 +127,8 @@ export interface MySlotBooking {
   slotUuid: string
   eventUuid: string
   eventName: string
+  /** Description du créneau (« Buvette »), facultative. */
+  description: string | null
   startTime: string
   endTime: string
   status: MySlotStatus
@@ -138,6 +142,8 @@ export interface MyAvailableSlot {
   slotUuid: string
   eventUuid: string
   eventName: string
+  /** Description du créneau (« Buvette »), facultative. */
+  description: string | null
   startTime: string
   endTime: string
   availableSpots: number
@@ -197,6 +203,7 @@ SELECT
   s.id AS slot_uuid,
   e.id AS event_uuid,
   e.name AS event_name,
+  s.description,
   s.start_time,
   s.end_time,
   CASE WHEN s.cancelled_at IS NOT NULL THEN 'cancelled' ELSE 'active' END AS status
@@ -326,6 +333,7 @@ SELECT
   s.id AS slot_uuid,
   e.id AS event_uuid,
   e.name AS event_name,
+  s.description,
   s.start_time,
   s.end_time,
   (s.capacity - bc.cnt)::int AS available_spots
@@ -354,6 +362,7 @@ function rowToMySlotBooking(row: MySlotBookingRow): MySlotBooking {
     slotUuid: row.slot_uuid,
     eventUuid: row.event_uuid,
     eventName: row.event_name,
+    description: row.description,
     startTime: row.start_time.toISOString(),
     endTime: row.end_time.toISOString(),
     status: row.status,
@@ -449,6 +458,7 @@ export const meService = {
       slotUuid: row.slot_uuid,
       eventUuid: row.event_uuid,
       eventName: row.event_name,
+      description: row.description,
       startTime: row.start_time.toISOString(),
       endTime: row.end_time.toISOString(),
       availableSpots: row.available_spots,

@@ -207,6 +207,21 @@ describe('PUT /api/admin/slots/:id — matrice notification modification (9 cas)
     expect(res.body.notified).toBe(3)
   })
 
+  it('[C4 bis] description effacée — retirée en base, inscrits prévenus', async () => {
+    await createBookings(slotId, memberIds)
+    await query(`UPDATE slots SET description = 'Buvette' WHERE id = $1`, [slotId])
+
+    const res = await request(testServer())
+      .put(`/api/admin/slots/${slotId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ description: '' })
+
+    expect(res.status).toBe(200)
+    expect(res.body.notified).toBe(3)
+    const { rows } = await query('SELECT description FROM slots WHERE id = $1', [slotId])
+    expect(rows[0].description).toBeNull()
+  })
+
   // ── C5 ──────────────────────────────────────────────────────────────────
   it('[C5] description seule changée, notifyBookings=false, 3 inscrits — spy NON appelée', async () => {
     await createBookings(slotId, memberIds)

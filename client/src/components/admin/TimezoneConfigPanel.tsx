@@ -156,7 +156,7 @@ export function TimezoneConfigPanel() {
               </p>
               <Button
                 type="button"
-                variant="outline"
+                variant="outline-destructive"
                 size="sm"
                 className="mt-2"
                 disabled={isFetching}

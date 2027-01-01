@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/select'
 import { Typography } from '@/components/ui/typography'
 import { cn } from '@/lib/utils'
-import { Mail, KeyRound, CheckCircle, RotateCcw, UserPlus, CalendarX2, ShieldCheck, ShieldOff, UserMinus, UserX, UserCheck, type LucideIcon } from 'lucide-react'
+import { Mail, KeyRound, CheckCircle, RotateCcw, UserPlus, CalendarX2, ShieldCheck, ShieldOff, UserMinus, UserX, UserCheck, ClipboardCheck, type LucideIcon } from 'lucide-react'
 import { EmailInvitationTemplatePanel } from './EmailInvitationTemplatePanel'
 import { EmailSystemTemplatePanel, SYSTEM_TEMPLATE_LABELS } from './EmailSystemTemplatePanel'
 import { EmailReservationConfirmationPanel } from './EmailReservationConfirmationPanel'
@@ -56,7 +56,7 @@ import type {
 const RESET_ALL_BUTTON_LABEL = "Réinitialiser tous les modèles d'emails"
 const RESET_ALL_DIALOG_TITLE = "Réinitialiser tous les modèles d'emails ?"
 const RESET_ALL_DIALOG_DESCRIPTION =
-  "Le design partagé (en-tête, fond, marges) et le contenu des 10 modèles (invitation, connexion, confirmation, création de compte, annulation, désinscription, promotion administrateur, retour au rang de membre, absence, présence rétablie) reviendront à l'usine. Les événements et l'identité visuelle sont préservés. Cette action est immédiate et écrase le contenu courant."
+  "Le design partagé (en-tête, fond, marges) et le contenu des 11 modèles (invitation, connexion, confirmation, création de compte, annulation, désinscription, promotion administrateur, retour au rang de membre, absence, présence rétablie, participation) reviendront à l'usine. Les événements et l'identité visuelle sont préservés. Cette action est immédiate et écrase le contenu courant."
 const RESET_ALL_CONFIRM_LABEL = 'Réinitialiser'
 
 const SUBTAB_ITEMS: { value: EmailSubtabId; label: string; icon: LucideIcon }[] = [
@@ -74,6 +74,7 @@ const SUBTAB_ITEMS: { value: EmailSubtabId; label: string; icon: LucideIcon }[] 
   { value: 'emails-systeme-role-retrograde', label: 'Retour membre', icon: ShieldOff },
   { value: 'emails-systeme-absence', label: 'Absence', icon: UserX },
   { value: 'emails-systeme-presence-retablie', label: 'Présence rétablie', icon: UserCheck },
+  { value: 'emails-systeme-participation', label: 'Participation', icon: ClipboardCheck },
 ]
 
 /**
@@ -97,6 +98,7 @@ const SUBTAB_TO_TEMPLATE: Record<
   'emails-systeme-role-retrograde': { mode: 'system', templateKey: 'role_demoted' },
   'emails-systeme-absence': { mode: 'system', templateKey: 'attendance_absent' },
   'emails-systeme-presence-retablie': { mode: 'system', templateKey: 'attendance_restored' },
+  'emails-systeme-participation': { mode: 'system', templateKey: 'attendance_recorded' },
 }
 
 interface EmailSettingsSubtabsProps {
@@ -387,6 +389,20 @@ export const EmailSettingsSubtabs = ({
           <EmailSystemTemplatePanel
             templateKey="attendance_restored"
             onOpenEditor={() => setEditingSubtab('emails-systeme-presence-retablie')}
+          />
+        </TabsContent>
+
+        <TabsContent
+          value="emails-systeme-participation"
+          forceMount
+          className={cn(
+            'mt-6',
+            activeSubtab !== 'emails-systeme-participation' && 'hidden',
+          )}
+        >
+          <EmailSystemTemplatePanel
+            templateKey="attendance_recorded"
+            onOpenEditor={() => setEditingSubtab('emails-systeme-participation')}
           />
         </TabsContent>
       </Tabs>

@@ -34,7 +34,7 @@ export const USER_FACING_ERROR_CODES = {
   [ERROR_CODES.SLOT_ENDED]: "Horaires d'un créneau terminé — dit pourquoi le refus et quoi remettre pour enregistrer le reste",
   [ERROR_CODES.SLOT_START_IN_PAST]: 'Début de créneau dans le passé — dit quoi corriger et que la saisie est conservée',
   [ERROR_CODES.INVITATIONS_NOT_SENDABLE]: "Envoi d'invitations refusé — dit que rien n'est parti et quoi ajouter",
-  [ERROR_CODES.SLOT_CANCELLED]: 'Créneau annulé — explique pourquoi la modification est refusée',
+  [ERROR_CODES.SLOT_CANCELLED]: 'Créneau annulé — explique pourquoi la modification ou la réservation est refusée',
   [ERROR_CODES.SLOT_ALREADY_CANCELLED]: 'Créneau déjà annulé — état, pas jargon',
   [ERROR_CODES.ALREADY_BOOKED]: 'Réservation déjà posée — état, pas jargon',
   [ERROR_CODES.BOOKING_NOT_OPEN]: "Inscriptions pas encore ouvertes — dit pourquoi le refus, le serveur porte la date d'ouverture",
@@ -130,7 +130,7 @@ export const USER_FACING_ERROR_CODES = {
   // `UPLOAD_INVALID_FILE` est **délibérément absent** : ses trois émetteurs
   // disent tous « Erreur upload — fichier invalide », un anglicisme qui
   // n'apprend rien. Les phrases des appelants sont meilleures sur les trois
-  // surfaces (« Le téléversement du logo a échoué. Le logo actuel n'a pas été
+  // surfaces (« L'envoi du logo a échoué. Le logo n'a pas été
   // modifié, réessayez. »).
   [ERROR_CODES.UNSUPPORTED_IMAGE]: "Format, taille ou intégrité de l'image — dit quoi corriger",
   [ERROR_CODES.CSV_FORMAT_ERROR]: "Structure ou encodage du CSV — dit quoi corriger dans l'export",

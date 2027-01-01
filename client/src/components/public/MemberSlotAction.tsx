@@ -22,7 +22,10 @@ const ACTION_BUTTON_CLASS = 'min-h-11 @xl/agenda:min-h-9'
 export interface MemberSlotActionProps {
   slot: Slot
   hasBooked: boolean
-  /** Mode consultatif : désactive les actions cliquables. */
+  /**
+   * Inscriptions pas encore ouvertes : désactive « Réserver ». « Annuler » reste
+   * possible : un administrateur a pu inscrire le membre avant l'ouverture.
+   */
   disabled?: boolean
   /** Réserver → crée la réservation directement (sans fenêtre de détail). */
   onReserve?: (slotId: string) => void
@@ -43,7 +46,7 @@ export function MemberSlotAction({ slot, hasBooked, disabled = false, onReserve,
 
   if (hasBooked) {
     return (
-      <Button variant="outline-destructive" size="sm" disabled={disabled} onClick={() => onCancel?.(slot.id)} className={ACTION_BUTTON_CLASS}>
+      <Button variant="outline-destructive" size="sm" onClick={() => onCancel?.(slot.id)} className={ACTION_BUTTON_CLASS}>
         Annuler
       </Button>
     )

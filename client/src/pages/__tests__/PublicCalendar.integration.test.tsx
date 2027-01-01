@@ -54,11 +54,10 @@ vi.mock('@/hooks/useAuth', () => ({
 
 // Mock des composants pour simplifier les tests d'intégration
 vi.mock('@/components/public/CalendarView', () => ({
-  CalendarView: ({ slots, disabled }: { slots: Slot[]; disabled?: boolean }) => (
+  CalendarView: ({ slots }: { slots: Slot[] }) => (
     <div data-testid="calendar-view">
       <span>Calendar View</span>
       <span data-testid="slot-count">{slots.length} slots</span>
-      {disabled && <span data-testid="calendar-disabled">Disabled</span>}
     </div>
   ),
 }))
@@ -423,28 +422,6 @@ describe('PublicCalendar View Mode Integration', () => {
   })
 
   describe('View mode with disabled state', () => {
-    it('passes disabled state to CalendarView in consultative mode', async () => {
-      const consultativeEvent = {
-        data: {
-          data: {
-            ...mockEvent.data.data,
-            opensAt: new Date(Date.now() + 86400000).toISOString(), // Tomorrow
-          },
-        },
-      }
-
-      mockApiGet.mockResolvedValue(consultativeEvent)
-
-      renderWithRouter(<PublicCalendar />)
-
-      await waitFor(() => {
-        expect(screen.getByTestId('calendar-view')).toBeInTheDocument()
-      })
-
-      // CalendarView should receive disabled prop
-      expect(screen.getByTestId('calendar-disabled')).toBeInTheDocument()
-    })
-
     it('passes disabled state to PublicSlotList in consultative mode', async () => {
       const consultativeEvent = {
         data: {

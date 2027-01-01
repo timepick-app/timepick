@@ -28,6 +28,7 @@ export interface PendingSlot {
   slotId: string
   startTime: string
   endTime: string
+  description: string | null
   cancellationReason: string | null
   recipients: PendingRecipient[]
 }
@@ -59,6 +60,7 @@ interface PendingRow {
   slot_id: string
   start_time: Date
   end_time: Date
+  description: string | null
   cancellation_reason: string | null
   booking_id: string
   email: string
@@ -79,6 +81,7 @@ async function selectPendingRows(eventId?: string): Promise<PendingRow[]> {
             s.id AS slot_id,
             s.start_time,
             s.end_time,
+            s.description,
             s.cancellation_reason,
             b.id AS booking_id,
             u.email,
@@ -127,6 +130,7 @@ export const cancellationNotificationService = {
           slotId: row.slot_id,
           startTime: new Date(row.start_time).toISOString(),
           endTime: new Date(row.end_time).toISOString(),
+          description: row.description,
           cancellationReason: row.cancellation_reason,
           recipients: [],
         }
@@ -176,6 +180,7 @@ export const cancellationNotificationService = {
           eventId: row.event_id,
           slotDate: formatSlotEmailDate(start, end),
           slotTime: formatSlotEmailTime(start, end),
+          slotDescription: row.description,
           cancellationReason: row.cancellation_reason ?? undefined,
         })
 

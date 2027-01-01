@@ -22,6 +22,8 @@ export interface OrganizationSettings {
   homepageFacade: boolean
   /** Identifiant IANA du fuseau de l'organisation (défaut `Europe/Paris`). */
   timezone: string
+  /** Version de l'icône personnalisée. `''` = icône TimePick. */
+  iconVersion: string
 }
 
 /**
@@ -47,4 +49,49 @@ export const ORGANIZATION_NAME_MAX_LENGTH = 200
 export const getPublicOrganization = async (): Promise<OrganizationSettings> => {
   const { data } = await api.get<ApiResponse<OrganizationSettings>>('/public/organization')
   return data.data
+}
+
+/** Cadre carré, en pixels de l'image telle qu'affichée. */
+export interface IconCrop {
+  x: number
+  y: number
+  size: number
+}
+
+/** Paramètres (administrateur) ou assistant d'installation. */
+export type OrganizationImageVariant = 'admin' | 'setup'
+
+const imagePath = (image: 'logo' | 'icon', variant: OrganizationImageVariant) =>
+  `${variant === 'admin' ? '/admin/settings' : '/setup'}/organization/${image}`
+
+const MULTIPART = { headers: { 'Content-Type': 'multipart/form-data' } }
+
+/** Enregistre le logo et renvoie son URL. */
+export const uploadOrganizationLogo = async (file: File, variant: OrganizationImageVariant): Promise<string> => {
+  const formData = new FormData()
+  formData.append('logo', file)
+  const { data } = await api.post<ApiResponse<{ logo: string }>>(imagePath('logo', variant), formData, MULTIPART)
+  return data.data.logo
+}
+
+export const deleteOrganizationLogo = async (variant: OrganizationImageVariant): Promise<void> => {
+  await api.delete(imagePath('logo', variant))
+}
+
+/** Enregistre l'icône ; sans `crop`, l'image est gardée entière. Renvoie sa version. */
+export const uploadOrganizationIcon = async (
+  file: File,
+  crop: IconCrop | undefined,
+  variant: OrganizationImageVariant,
+): Promise<string> => {
+  const formData = new FormData()
+  if (crop) formData.append('crop', JSON.stringify(crop))
+  formData.append('icon', file)
+  const { data } = await api.post<ApiResponse<{ iconVersion: string }>>(imagePath('icon', variant), formData, MULTIPART)
+  return data.data.iconVersion
+}
+
+/** Rétablit l'icône TimePick. */
+export const resetOrganizationIcon = async (variant: OrganizationImageVariant): Promise<void> => {
+  await api.delete(imagePath('icon', variant))
 }

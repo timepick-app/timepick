@@ -18,6 +18,7 @@ import { PublicCalendar } from './pages/PublicCalendar';
 import { SetupWizard } from './pages/SetupWizard';
 import { SetupGuard } from './components/SetupGuard';
 import { SetupRedirect } from './components/SetupRedirect';
+import { OrganizationHead } from './components/OrganizationHead';
 import { AdminGuard } from './components/AdminGuard';
 import { MemberLayout } from './components/layout/MemberLayout';
 import { MemberAgendaPage } from './pages/member/MemberAgendaPage';
@@ -38,6 +39,7 @@ import { HoursPrototypeApp } from './pages/design-system/HoursPrototypeApp';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FeedbackHost } from './components/feedback/FeedbackHost';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { useMediaQuery } from './hooks/useMediaQuery';
 
 function App() {
@@ -47,6 +49,7 @@ function App() {
     <QueryProvider>
       {/* Fuseau de l'organisation : aucune route rendue avant qu'il soit posé. */}
       <OrgTimezoneProvider>
+      <OrganizationHead />
       <NavigationBlockerProvider>
         <BrowserRouter>
           <ErrorBoundary>
@@ -114,6 +117,7 @@ function App() {
                 <Route path="/design-system/maquette-heures/*" element={<HoursPrototypeApp />} />
                 </>
               )}
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
             </AuthProvider>
           </ErrorBoundary>

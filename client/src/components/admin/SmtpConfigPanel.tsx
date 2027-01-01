@@ -27,6 +27,7 @@ import type { EmailProvider, EmailSettingsPayload, SmtpSettings, SmtpSettingsPay
 import { SmtpFields, validateProviderCredentials } from '@/components/smtp/SmtpFields'
 import type { SmtpFieldsValues } from '@/components/smtp/SmtpFields'
 import { EMAIL_RE } from '@/lib/email'
+import { useBrandName } from '@/hooks/useBrandName'
 
 /** Sentinel value returned by the API when a password exists */
 const DEFAULT_PORT = 587
@@ -175,6 +176,7 @@ export const SmtpConfigPanel = ({ className }: SmtpConfigPanelProps) => {
   const { mutate: clearSettings, isPending: isClearing, error: clearError } = useClearSmtpSettings()
   const { data: healthData, isLoading: isHealthLoading, refetch: refetchHealth } = useAdminHealth()
   const { data: catalog = [], isLoading: isCatalogLoading } = useEmailProvidersCatalog()
+  const brandName = useBrandName()
 
   const [formValues, setFormValues] = useState<FormValues>(initialFormValues)
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
@@ -234,14 +236,14 @@ export const SmtpConfigPanel = ({ className }: SmtpConfigPanelProps) => {
     smtpSecure: formValues.smtpSecure,
     smtpUser: formValues.smtpUser || undefined,
     smtpPassword: formValues.smtpPassword || undefined,
-    smtpFromName: formValues.smtpFromName || undefined,
+    smtpFromName: formValues.smtpFromName.trim(),
     smtpFromEmail: formValues.smtpFromEmail || undefined,
   }), [formValues])
 
   const buildProviderPayload = useCallback((): EmailSettingsPayload => ({
     provider: formValues.emailProvider,
     credentials: formValues.credentials,
-    smtpFromName: formValues.smtpFromName || undefined,
+    smtpFromName: formValues.smtpFromName.trim(),
     smtpFromEmail: formValues.smtpFromEmail || undefined,
   }), [formValues])
 
@@ -349,6 +351,7 @@ export const SmtpConfigPanel = ({ className }: SmtpConfigPanelProps) => {
         )}
 
         <SmtpFields
+          fallbackFromName={brandName}
           values={formValues}
           onChange={updateField}
           errors={validationErrors}

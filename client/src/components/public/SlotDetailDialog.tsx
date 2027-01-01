@@ -56,11 +56,12 @@ export function SlotDetailDialog({
   // Réservable : créneau ouvert (disponible / partiel) ET inscriptions ouvertes.
   // Les états annulé / passé / complet / réservé excluent déjà disponible|partiel.
   const canBook = (status === 'available' || status === 'partial') && !isConsultative
+  const hasAction = (canBook && !!onBook) || (status === 'reserved' && !!onCancel)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid="slot-detail-dialog" className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent data-testid="slot-detail-dialog" position="bottom-on-phone" className="sm:max-w-md">
+        <DialogHeader className="text-left">
           <DialogTitle>{dayLabel}</DialogTitle>
           <DialogDescription className="flex flex-wrap items-center gap-2">
             <span>{timeLabel}</span>
@@ -122,7 +123,15 @@ export function SlotDetailDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isCancelling}>
+          {/* Téléphone : la croix suffit quand une action existe. Sans ce bouton, « Annuler ma
+              réservation » occupe la place où s'affichera « Non, garder ma réservation » : un
+              double appui ne confirme pas l'annulation. */}
+          <Button
+            variant="outline"
+            className={cn(hasAction && 'max-sm:hidden')}
+            onClick={() => onOpenChange(false)}
+            disabled={isCancelling}
+          >
             Fermer
           </Button>
           {canBook && onBook && (

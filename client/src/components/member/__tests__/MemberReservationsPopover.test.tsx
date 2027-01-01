@@ -31,6 +31,7 @@ function makeBooking(overrides: Partial<Booking> = {}): Booking {
       startTime: '2026-06-19T12:00:00Z',
       endTime: '2026-06-19T14:00:00Z',
       capacity: 4,
+      description: null,
       eventId: 'evt-1',
       cancelledAt: null,
       cancellationReason: null,
@@ -49,8 +50,8 @@ describe('MemberReservationsPopover (Story 1.6 — AC1–AC5)', () => {
 
   it('affiche le décompte event-scopé dans le badge (AC1)', () => {
     const reservations = [
-      makeBooking({ id: 'b1', slotId: 's1', slot: { id: 's1', startTime: '2026-06-19T12:00:00Z', endTime: '2026-06-19T14:00:00Z', capacity: 4, eventId: 'evt-1', cancelledAt: null, cancellationReason: null } }),
-      makeBooking({ id: 'b2', slotId: 's2', slot: { id: 's2', startTime: '2026-06-20T10:00:00Z', endTime: '2026-06-20T11:00:00Z', capacity: 4, eventId: 'evt-1', cancelledAt: null, cancellationReason: null } }),
+      makeBooking({ id: 'b1', slotId: 's1', slot: { id: 's1', startTime: '2026-06-19T12:00:00Z', endTime: '2026-06-19T14:00:00Z', capacity: 4, description: null, eventId: 'evt-1', cancelledAt: null, cancellationReason: null } }),
+      makeBooking({ id: 'b2', slotId: 's2', slot: { id: 's2', startTime: '2026-06-20T10:00:00Z', endTime: '2026-06-20T11:00:00Z', capacity: 4, description: null, eventId: 'evt-1', cancelledAt: null, cancellationReason: null } }),
     ]
     render(
       <MemberReservationsPopover eventName="Fête" eventReservations={reservations} />,
@@ -65,7 +66,7 @@ describe('MemberReservationsPopover (Story 1.6 — AC1–AC5)', () => {
 
   it('décrémente le badge quand eventReservations diminue (live — AC4)', () => {
     const b1 = makeBooking({ id: 'b1', slotId: 's1' })
-    const b2 = makeBooking({ id: 'b2', slotId: 's2', slot: { id: 's2', startTime: '2026-06-20T10:00:00Z', endTime: '2026-06-20T11:00:00Z', capacity: 4, eventId: 'evt-1', cancelledAt: null, cancellationReason: null } })
+    const b2 = makeBooking({ id: 'b2', slotId: 's2', slot: { id: 's2', startTime: '2026-06-20T10:00:00Z', endTime: '2026-06-20T11:00:00Z', capacity: 4, description: null, eventId: 'evt-1', cancelledAt: null, cancellationReason: null } })
     const { rerender } = render(
       <MemberReservationsPopover eventName="Fête" eventReservations={[b1, b2]} />,
     )
@@ -83,7 +84,7 @@ describe('MemberReservationsPopover (Story 1.6 — AC1–AC5)', () => {
     const cancelled = makeBooking({
       id: 'bx',
       slotId: 'sx',
-      slot: { id: 'sx', startTime: '2026-06-19T12:00:00Z', endTime: '2026-06-19T14:00:00Z', capacity: 4, eventId: 'evt-1', cancelledAt: '2026-06-18T00:00:00Z', cancellationReason: null },
+      slot: { id: 'sx', startTime: '2026-06-19T12:00:00Z', endTime: '2026-06-19T14:00:00Z', capacity: 4, description: null, eventId: 'evt-1', cancelledAt: '2026-06-18T00:00:00Z', cancellationReason: null },
     })
     render(
       <MemberReservationsPopover eventName="Fête" eventReservations={[makeBooking(), cancelled]} />,
@@ -97,7 +98,7 @@ describe('MemberReservationsPopover (Story 1.6 — AC1–AC5)', () => {
       makeBooking({
         id,
         slotId,
-        slot: { id: slotId, startTime: '2026-06-19T12:00:00Z', endTime: '2026-06-19T14:00:00Z', capacity: 4, eventId: 'evt-1', cancelledAt: '2026-06-18T00:00:00Z', cancellationReason: null },
+        slot: { id: slotId, startTime: '2026-06-19T12:00:00Z', endTime: '2026-06-19T14:00:00Z', capacity: 4, description: null, eventId: 'evt-1', cancelledAt: '2026-06-18T00:00:00Z', cancellationReason: null },
       })
     render(
       <MemberReservationsPopover

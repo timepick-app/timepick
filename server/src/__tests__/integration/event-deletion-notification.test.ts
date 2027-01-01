@@ -10,7 +10,7 @@ jest.mock('../../services/email-transport.service', () => ({
   sendMailWithFallback: jest.fn(),
 }))
 
-import { query } from '../../db'
+import { query, withTransaction } from '../../db'
 import { eventService } from '../../services/event.service'
 import { sendMailWithFallback } from '../../services/email-transport.service'
 import { startTestTransaction, rollbackTestTransaction } from '../helpers/transaction'
@@ -33,6 +33,36 @@ async function book(eventId: string, userId: string, start: string, end: string)
   )
   await query('INSERT INTO bookings (slot_id, user_id) VALUES ($1, $2)', [slot.rows[0].id, userId])
 }
+
+// Hors transaction de test : deux connexions réelles doivent se croiser.
+describe('suppression groupée pendant une inscription', () => {
+  const EMAIL = 'lock-del@example.com'
+  afterEach(async () => {
+    await query("DELETE FROM events WHERE name = 'ZZ Verrou'")
+    await query('DELETE FROM users WHERE email = $1', [EMAIL])
+  })
+
+  it('attend le créneau sans bloquer l\'ajout aux invités', async () => {
+    mockSend.mockReset().mockResolvedValue(true)
+    const eventId = await createEvent('ZZ Verrou')
+    const userId = await createUser(EMAIL)
+    await book(eventId, userId, '2099-07-01T08:00:00Z', '2099-07-01T09:00:00Z')
+
+    // Mêmes verrous que l'inscription d'un membre non invité : créneau, puis `event_users`.
+    const { deletion } = await withTransaction(async (client) => {
+      await client.query('SELECT id FROM slots WHERE event_id = $1 FOR UPDATE', [eventId])
+      const deletion = eventService.bulkDeleteEvents([eventId])
+      const { rows: [{ pid }] } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
+      let blocked = false
+      while (!blocked) {
+        blocked = (await query('SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [pid])).rows.length > 0
+      }
+      await client.query('INSERT INTO event_users (event_id, user_id) VALUES ($1, $2)', [eventId, userId])
+      return { deletion }
+    })
+    expect(await deletion).toMatchObject({ deleted: 1, deletedBookings: 1 })
+  })
+})
 
 describe('suppression d\'événement — e-mail aux inscrits', () => {
   beforeEach(async () => {

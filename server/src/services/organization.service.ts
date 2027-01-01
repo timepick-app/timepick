@@ -34,6 +34,8 @@ export interface OrganizationSettings {
   homepageFacade: boolean
   /** Identifiant IANA du fuseau de l'organisation (défaut `Europe/Paris`). */
   timezone: string
+  /** Version de l'icône personnalisée, '' = icône TimePick. */
+  iconVersion: string
 }
 
 /** Payload for `saveOrganizationSettings` — mirrors the PUT body contract. */
@@ -45,12 +47,15 @@ export interface OrganizationSettingsUpdate {
 }
 
 /**
- * Read all 4 organization keys in one query and shape them into the
- * contractual DTO. Missing rows fall back to their documented defaults.
+ * Read all 4 organization keys and the icon version (never its bytes) in one
+ * query and shape them into the contractual DTO. Missing rows fall back to
+ * their documented defaults.
  */
 export async function getOrganizationSettings(): Promise<OrganizationSettings> {
   const result = await query<{ key: string; value: string }>(
-    `SELECT key, value FROM app_config WHERE key = ANY($1::text[])`,
+    `SELECT key, value FROM app_config WHERE key = ANY($1::text[])
+     UNION ALL
+     SELECT 'icon_version', version::text FROM organization_icon`,
     [ORGANIZATION_KEYS as unknown as string[]],
   )
 
@@ -62,6 +67,7 @@ export async function getOrganizationSettings(): Promise<OrganizationSettings> {
     description: map.get('organization_description') || '',
     homepageFacade: map.get('homepage_mode') !== 'login',
     timezone: getOrgTimezone(),
+    iconVersion: map.get('icon_version') || '',
   }
 }
 

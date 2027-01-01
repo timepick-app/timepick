@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AdminRosterEntry } from '@timepick/shared'
 import { SlotRoster } from '../SlotRoster'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -17,6 +18,8 @@ function entry(overrides: Partial<AdminRosterEntry> & Pick<AdminRosterEntry, 'bo
     isAccountable: false,
     attendanceChangedAt: null,
     attendanceChangedBy: null,
+    adminBookedAt: null,
+    adminBookedBy: null,
     ...overrides,
   }
 }
@@ -27,15 +30,24 @@ function renderRoster(
 ) {
   const onSetAttendance = vi.fn()
   render(
-    <TooltipProvider>
-      <SlotRoster
-        roster={roster}
-        currentBookings={props.currentBookings ?? roster?.length ?? 0}
-        capacity={props.capacity ?? 5}
-        onSetAttendance={onSetAttendance}
-        pendingBookingId={props.pendingBookingId}
-      />
-    </TooltipProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <TooltipProvider>
+        <SlotRoster
+          roster={roster}
+          currentBookings={props.currentBookings ?? roster?.length ?? 0}
+          capacity={props.capacity ?? 5}
+          // Inscription et retrait : voir SlotBookMember.test.tsx.
+          management={{
+            eventId: 'e1',
+            slot: { id: 's1', startTime: '2027-01-06T09:00:00Z', endTime: '2027-01-06T11:00:00Z' },
+            blockedReason: 'Créneau annulé',
+            ended: false,
+          }}
+          onSetAttendance={onSetAttendance}
+          pendingBookingId={props.pendingBookingId}
+        />
+      </TooltipProvider>
+    </QueryClientProvider>,
   )
   return { onSetAttendance }
 }

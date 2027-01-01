@@ -78,8 +78,10 @@ function normalize(text: string): string {
 /**
  * Rang d'une option pour la recherche, le plus pertinent d'abord : 0 = début
  * du libellé, 1 = début d'un mot (« tok » → Asia/Tokyo), 2 = ailleurs dans un
- * mot (« tok » → Antarctica/Vostok), 3 = toutes les lettres dans l'ordre
- * (correspondance lâche) ; -1 = écartée. Clé et recherche déjà normalisées.
+ * mot (« tok » → Antarctica/Vostok), 3 = tous les mots tapés, dans un autre
+ * ordre ou séparés (« martin alice ») ; -1 = écartée. Pas de correspondance
+ * lettre à lettre : « alice » ramènerait des membres sans rapport, parfois en
+ * tête. Clé et recherche déjà normalisées.
  */
 function matchRank(key: string, needle: string): number {
   if (key.startsWith(needle)) return 0
@@ -90,12 +92,7 @@ function matchRank(key: string, needle: string): number {
     }
     return 2
   }
-  let from = 0
-  for (const char of needle) {
-    from = key.indexOf(char, from) + 1
-    if (from === 0) return -1
-  }
-  return 3
+  return needle.split(/\s+/).every((word) => key.includes(word)) ? 3 : -1
 }
 
 /**
@@ -120,10 +117,16 @@ export function Combobox({
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
   const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const listRef = React.useRef<HTMLDivElement>(null)
   // Dans un Dialog ou un Sheet (verrou de défilement), la liste est portée DANS
   // la modale, comme TimePicker : sinon molette et doigt n'y défilent plus.
   const [container, setContainer] = React.useState<HTMLElement | null>(null)
   const selected = options.find((option) => option.value === value)
+
+  // Nouvelle recherche : retour en haut, sinon le défilement précédent cache les meilleurs résultats.
+  React.useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0
+  }, [query])
 
   // Clés de recherche calculées une fois par liste, pas à chaque frappe ; le second texte en fait partie.
   const searchKeys = React.useMemo(
@@ -192,7 +195,7 @@ export function Combobox({
         {/* Entrée courante surlignée à l'ouverture : Entrée la confirme telle quelle. */}
         <Command shouldFilter={false} label={searchLabel} defaultValue={selected?.value}>
           <CommandInput value={query} onValueChange={setQuery} placeholder={`${searchLabel}…`} />
-          <CommandList>
+          <CommandList ref={listRef}>
             <CommandEmpty>{emptyText}</CommandEmpty>
             {groups.map(([group, items]) => (
               <CommandGroup key={group} heading={group || undefined}>
@@ -207,13 +210,14 @@ export function Combobox({
                     }}
                     className="justify-between"
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate">{option.label}</span>
+                    {/* Texte entier, sur plusieurs lignes au besoin : coupé, il confondrait deux noms proches. */}
+                    <span className="min-w-0 break-words">
+                      <span className="block">{option.label}</span>
                       {option.description && (
                         <>
                           <span className="sr-only">, </span>
                           {/* Encre à 70 % : 7,3:1 sur l'option surlignée (--accent), où --muted-foreground tomberait à 4,44:1. */}
-                          <span className="block truncate text-xs text-foreground/70">{option.description}</span>
+                          <span className="block text-xs text-foreground/70">{option.description}</span>
                         </>
                       )}
                     </span>

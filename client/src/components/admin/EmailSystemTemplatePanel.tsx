@@ -48,7 +48,7 @@ export const SYSTEM_TEMPLATE_LABELS: Record<
   reservation_confirmation: {
     displayName: 'Confirmation de réservation',
     description:
-      "Email envoyé à l'utilisateur après chaque réservation de créneau.",
+      "Email envoyé au membre après chaque réservation de créneau, faite par lui ou par un administrateur.",
   },
   account_created: {
     displayName: 'Création de compte',
@@ -68,7 +68,7 @@ export const SYSTEM_TEMPLATE_LABELS: Record<
   },
   unregistration_confirmation: {
     displayName: 'Désinscription de créneau',
-    description: "Email envoyé au membre lorsqu'il se désinscrit lui-même d'un créneau.",
+    description: "Email envoyé au membre lorsqu'il se désinscrit d'un créneau, ou quand un administrateur l'en retire.",
   },
   attendance_absent: {
     displayName: 'Absence sur un créneau',
@@ -79,6 +79,11 @@ export const SYSTEM_TEMPLATE_LABELS: Record<
     displayName: 'Rétablissement de présence',
     description:
       "Email envoyé au membre quand un administrateur annule l'absence enregistrée à son nom.",
+  },
+  attendance_recorded: {
+    displayName: 'Participation enregistrée',
+    description:
+      "Email envoyé au membre quand un administrateur l'inscrit sur un créneau déjà terminé.",
   },
 }
 

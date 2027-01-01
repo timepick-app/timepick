@@ -249,8 +249,8 @@ describe('EventTable', () => {
 
   it.each([
     ['success', 'fillRate >= 80 %', 85],
-    ['warning', 'fillRate entre 50 % et 79 %', 60],
-    ['default', 'fillRate < 50 %', 30],
+    ['default', 'fillRate juste sous 80 %', 79],
+    ['default', 'fillRate faible', 30],
   ])('badge Taux %s pour %s', (variant, _label, fillRate) => {
     const event: EventTableRow = {
       ...mockEvents[0],

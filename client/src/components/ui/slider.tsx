@@ -50,7 +50,7 @@ const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
     const pct = max === min ? 0 : ((value - min) / (max - min)) * 100
 
     return (
-      <div className={cn("relative flex h-5 w-full items-center", className)}>
+      <div className={cn("group/slider relative flex h-5 w-full items-center", className)}>
         {/* Track */}
         <div className="relative h-1.5 w-full rounded-full bg-muted">
           {/* Fill */}
@@ -60,9 +60,9 @@ const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
           />
         </div>
 
-        {/* Thumb */}
+        {/* Thumb : porte le contour de focus, l'input natif étant transparent. */}
         <div
-          className="pointer-events-none absolute size-4 -translate-x-1/2 rounded-full border border-primary bg-background shadow-sm"
+          className="pointer-events-none absolute size-4 -translate-x-1/2 rounded-full border border-primary bg-background shadow-sm group-has-[:focus-visible]/slider:border-ring group-has-[:focus-visible]/slider:ring-[3px] group-has-[:focus-visible]/slider:ring-ring"
           style={{ left: `${pct}%` }}
         />
 

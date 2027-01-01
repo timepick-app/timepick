@@ -41,6 +41,8 @@ interface Props {
    *  sentinelle scopée au provider (contrat §4.2, amendement revue delta 1). */
   storedProvider?: EmailProvider
   storedCredentials?: Record<string, string>
+  /** Nom utilisé par le serveur quand « Nom de l'expéditeur » est vide. */
+  fallbackFromName: string
 }
 
 /**
@@ -106,6 +108,7 @@ export function SmtpFields({
   catalogLoading = false,
   storedProvider,
   storedCredentials,
+  fallbackFromName,
 }: Props) {
   const [showPassword, setShowPassword] = useState(false)
   const [visibility, setVisibility] = useState<Record<string, boolean>>({})
@@ -416,12 +419,16 @@ export function SmtpFields({
           <Input
             id="smtp-from-name"
             type="text"
-            placeholder="TimePick"
+            placeholder={fallbackFromName}
             value={values.smtpFromName}
             onChange={e => onChange('smtpFromName', e.target.value)}
             disabled={disabled}
+            aria-describedby="smtp-from-name-help"
             data-testid="smtp-from-name"
           />
+          <p id="smtp-from-name-help" className="text-xs text-muted-foreground">
+            Facultatif. Laissé vide, les emails sont signés «&nbsp;{fallbackFromName}&nbsp;».
+          </p>
         </div>
 
         <div className="space-y-2">

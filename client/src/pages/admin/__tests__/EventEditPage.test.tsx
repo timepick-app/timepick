@@ -232,6 +232,31 @@ describe('EventEditPage', () => {
       expect(screen.getAllByRole('button', { name: /Retour/i }).length).toBeGreaterThan(0)
     })
 
+    const failWith = (error: unknown, data: unknown) =>
+      vi.mocked(useEventDetails).mockReturnValue({ data, isLoading: false, error } as unknown as UseQueryResult<Event>)
+
+    it("relecture ratée (réseau ou serveur) : la page reste affichée", () => {
+      for (const error of [{ code: 'ERR_NETWORK' }, { response: { status: 500 } }]) {
+        failWith(error, mockEvent)
+        const { unmount } = renderPage()
+        expect(screen.getByText('Test Event')).toBeInTheDocument()
+        expect(mockNavigate).not.toHaveBeenCalled()
+        unmount()
+      }
+    })
+
+    it("événement supprimé entre-temps, ou jamais chargé : retour à la liste", () => {
+      failWith({ response: { status: 404 } }, mockEvent)
+      const { unmount } = renderPage()
+      expect(mockNavigate).toHaveBeenCalledWith('/admin/events', { replace: true })
+      unmount()
+
+      mockNavigate.mockReset()
+      failWith({ code: 'ERR_NETWORK' }, undefined)
+      renderPage()
+      expect(mockNavigate).toHaveBeenCalledWith('/admin/events', { replace: true })
+    })
+
     it('affiche le graphe des pics d\'inscription dans l\'onglet Statistiques', async () => {
       const user = userEvent.setup()
       vi.mocked(useBookingTimestamps).mockReturnValue({

@@ -99,7 +99,7 @@ describe('StatusBanner', () => {
       expect(banner).not.toBeInTheDocument()
     })
 
-    it('renders full banner with warning variant', () => {
+    it('renders full banner with info variant', () => {
       const now = new Date()
       const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000)
 
@@ -461,7 +461,7 @@ describe('StatusBanner', () => {
       expect(banner).toHaveClass('border-blue-200')
     })
 
-    it('applies warning variant classes for full state', () => {
+    it('applies info variant classes for full state', () => {
       const now = new Date()
       const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000)
 
@@ -477,7 +477,7 @@ describe('StatusBanner', () => {
       const { container } = render(<StatusBanner slots={slots} />)
 
       const banner = container.querySelector('[data-testid="status-banner"]')
-      expect(banner).toHaveClass('border-amber-200')
+      expect(banner).toHaveClass('border-blue-200')
     })
 
     it('applies warning variant classes for urgency state', () => {

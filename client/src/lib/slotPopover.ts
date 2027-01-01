@@ -49,8 +49,8 @@ export function splitVolunteers(
   }
 }
 
-/** Ton visuel du statut nu (cf. SlotCalendar : muted/ambre/rouge). */
-type SlotPopoverStatusTone = 'muted' | 'amber' | 'red'
+/** Ton visuel du statut nu (cf. SlotCalendar : muted/rouge). */
+type SlotPopoverStatusTone = 'muted' | 'red'
 
 export interface SlotPopoverStatus {
   label: string
@@ -63,9 +63,8 @@ export interface SlotPopoverStatus {
  * distinct de `slotStatus.ts` (qui alimente le tooltip public).
  *
  * - Annulé → « Créneau annulé » (rouge).
- * - Complet (0 place) → « Complet · N / N » (ambre).
- * - Presque complet (1 place) → « 1 / N place » (ambre).
- * - Sinon → « X / N places » (neutre muted).
+ * - Complet (0 place) → « Complet · N / N » (neutre : pas une alerte).
+ * - Sinon → « X / N place(s) » (neutre).
  */
 export function popoverStatusLabel(slot: Slot): SlotPopoverStatus {
   if (isSlotCancelled(slot)) {
@@ -76,10 +75,7 @@ export function popoverStatusLabel(slot: Slot): SlotPopoverStatus {
   const capacity = slot.capacity
 
   if (places <= 0) {
-    return { label: `Complet · ${capacity} / ${capacity}`, tone: 'amber' }
+    return { label: `Complet · ${capacity} / ${capacity}`, tone: 'muted' }
   }
-  if (places === 1) {
-    return { label: `1 / ${capacity} place`, tone: 'amber' }
-  }
-  return { label: `${places} / ${capacity} places`, tone: 'muted' }
+  return { label: `${places} / ${capacity} place${places > 1 ? 's' : ''}`, tone: 'muted' }
 }

@@ -46,6 +46,7 @@ const quarter = exercise({ id: 'x-t1', name: 'T1 2025-2026', endsOn: '2025-12-31
 
 const booking = (o: Partial<MySlotBooking> & { slotUuid: string; eventName: string }): MySlotBooking => ({
   eventUuid: 'evt-1',
+  description: null,
   startTime: '2026-07-10T09:00:00.000Z',
   endTime: '2026-07-10T11:00:00.000Z',
   status: 'active',
@@ -54,13 +55,14 @@ const booking = (o: Partial<MySlotBooking> & { slotUuid: string; eventName: stri
 
 const UPCOMING: MySlotBooking[] = [
   booking({ slotUuid: 'up-1', eventName: 'Atelier photo' }),
-  booking({ slotUuid: 'up-2', eventName: 'Stage vidéo', status: 'cancelled' }),
+  booking({ slotUuid: 'up-2', eventName: 'Stage vidéo', description: 'Montage', status: 'cancelled' }),
 ]
 const AVAILABLE: MyAvailableSlot[] = [
   {
     slotUuid: 'avail-1',
     eventUuid: 'evt-3',
     eventName: 'Conférence IA',
+    description: 'Accueil',
     startTime: '2026-07-20T09:00:00.000Z',
     endTime: '2026-07-20T10:00:00.000Z',
     availableSpots: 3,
@@ -327,7 +329,7 @@ describe('MemberAgendaPage', () => {
       renderPage()
 
       const upcoming = card('Mes prochains créneaux')
-      const row = (await within(upcoming).findByText('Stage vidéo')).closest('li') as HTMLElement
+      const row = (await within(upcoming).findByText('Stage vidéo · Montage')).closest('li') as HTMLElement
       expect(within(row).getByText('Annulé')).toBeInTheDocument()
     })
 

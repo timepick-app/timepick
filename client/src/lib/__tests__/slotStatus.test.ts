@@ -108,20 +108,20 @@ describe('getSlotStatusDescriptor — libellés', () => {
     expect(d.classes.surface).toContain('bg-green-50')
   })
 
-  it('« Partiel » : encart = nombre de places (singulier), palette ambre', () => {
+  it('« Partiel » : encart = nombre de places (singulier), palette verte comme « Disponible »', () => {
     const d = getSlotStatusDescriptor(makeSlot({ capacity: 2, currentBookings: 1 }))
     expect(d.status).toBe('partial')
     expect(d.badgeLabel).toBe('Partiel')
     expect(d.bannerLabel).toBe('1 place disponible sur 2')
-    expect(d.classes.surface).toContain('bg-amber-50')
+    expect(d.classes.surface).toContain('bg-green-50')
   })
 
-  it('« Complet » : palette orange (pas rouge)', () => {
+  it('« Complet » : palette neutre (pas une alerte)', () => {
     const d = getSlotStatusDescriptor(makeSlot({ capacity: 2, currentBookings: 2 }))
     expect(d.status).toBe('full')
     expect(d.badgeLabel).toBe('Complet')
     expect(d.bannerLabel).toBe('Complet')
-    expect(d.classes.surface).toContain('bg-orange-50')
+    expect(d.classes.surface).toContain('bg-gray-50')
   })
 
   it('« Annulé » : palette rouge, barre de remplissage neutre', () => {

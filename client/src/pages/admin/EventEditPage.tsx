@@ -37,6 +37,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
+import type { ApiErrorEnvelope } from '@/types/apiError'
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Typography } from '@/components/ui/typography'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -73,6 +74,11 @@ export function EventEditPage() {
 
   // Hooks de données
   const { data: event, isLoading, error } = useEventDetails(eventId ?? '')
+  const errorStatus = (error as ApiErrorEnvelope | null)?.response?.status
+  const isGone = errorStatus === 404 || errorStatus === 403
+  // Relecture ratée (réseau, serveur) : l'événement déjà lu reste affiché, avec la
+  // saisie en cours. On ne quitte la page que s'il a disparu ou n'a jamais été lu.
+  const mustLeave = isGone || (!!error && !event)
   const { publishEvent, isPublishing } = usePublishEvent()
   const { unpublishEvent, isUnpublishing } = useUnpublishEvent()
   const { data: rawBookings, isLoading: isLoadingBookings, isError: bookingsError } = useBookingTimestamps(eventId)
@@ -200,12 +206,12 @@ export function EventEditPage() {
 
   // Gestion de l'erreur dans useEffect pour éviter le double toast en React Strict Mode
   useEffect(() => {
-    if (error && !hasShownErrorRef.current) {
+    if (mustLeave && !hasShownErrorRef.current) {
       hasShownErrorRef.current = true
-      toast.error(t('errors.eventNotFound'))
+      toast.error(t(isGone ? 'errors.eventNotFound' : 'errors.eventNotLoaded'))
       navigate('/admin/events', { replace: true })
     }
-  }, [error, navigate, t])
+  }, [mustLeave, isGone, navigate, t])
 
   // État de chargement — vérification de l'authentification
   if (!isAuthChecked) {
@@ -234,7 +240,7 @@ export function EventEditPage() {
   }
 
   // Retour anticipé si l'événement n'existe pas (après gestion d'erreur dans useEffect)
-  if (error || !event) {
+  if (mustLeave || !event) {
     return null
   }
 

@@ -368,6 +368,10 @@ export const eventService = {
     const uniqueIds = [...new Set(ids)]
 
     const { recipients, ...counts } = await withTransaction(async (client) => {
+      // Créneaux verrouillés AVANT les événements, comme `deleteEvent` et comme une
+      // inscription (créneau, puis clé étrangère vers l'événement) : l'ordre inverse
+      // se bloquait mutuellement avec l'inscription d'un membre non invité.
+      const recipients = await collectEventDeletionRecipients(client, uniqueIds)
       // Verrou pessimiste pour éviter les suppressions concurrentes
       const found = await client.query<{ id: string }>(
         'SELECT id FROM events WHERE id = ANY($1) FOR UPDATE',
@@ -378,7 +382,6 @@ export const eventService = {
 
       let deleted = 0
       let deletedBookings = 0
-      const recipients = await collectEventDeletionRecipients(client, foundIds)
 
       if (foundIds.length > 0) {
         const countResult = await client.query<{ count: string }>(

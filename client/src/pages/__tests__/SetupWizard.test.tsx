@@ -8,6 +8,24 @@ import type { SmtpSettings } from '../../services/settings.service';
 import type { OrganizationSettings } from '../../services/organization.service';
 import type { SetupEncryptionKeyStatus } from '../../services/encryption-key.service';
 import { browserTimezone } from '@/lib/orgTime';
+import { PUBLIC_ORGANIZATION_QUERY_KEY } from '@/hooks/usePublicOrganization';
+
+const { uploadOrganizationIcon, uploadOrganizationLogo, getPublicOrganization } = vi.hoisted(() => ({
+  uploadOrganizationIcon: vi.fn(),
+  uploadOrganizationLogo: vi.fn(),
+  getPublicOrganization: vi.fn(),
+}));
+vi.mock('../../services/organization.service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/organization.service')>()),
+  uploadOrganizationIcon,
+  uploadOrganizationLogo,
+  getPublicOrganization,
+}));
+// jsdom ne décode ni ne mesure aucune image.
+vi.mock('@/lib/readImageFile', () => ({
+  readImageFile: async (file: File) => ({ file, src: 'data:,', width: 900, height: 300 }),
+}));
+vi.mock('react-easy-crop', () => ({ default: () => null }));
 
 // Tiptap/ProseMirror est inutilisable sous jsdom — cf. @/test/mockRichTextEditor.
 vi.mock('@/components/ui/rich-text-editor', () => import('@/test/mockRichTextEditor'));
@@ -21,8 +39,6 @@ vi.mock('../../services/setup.service', () => ({
   createFirstAdmin: vi.fn(),
   getSetupOrganization: vi.fn(),
   saveSetupOrganization: vi.fn(),
-  uploadSetupOrganizationLogo: vi.fn(),
-  deleteSetupOrganizationLogo: vi.fn(),
 }));
 
 // Mock du service clé de chiffrement — AVANT tout import du composant.
@@ -58,8 +74,6 @@ import {
   createFirstAdmin,
   getSetupOrganization,
   saveSetupOrganization,
-  uploadSetupOrganizationLogo,
-  deleteSetupOrganizationLogo,
 } from '../../services/setup.service';
 import { getSetupEncryptionKey } from '../../services/encryption-key.service';
 import { getAllowedTimezones, saveOrganizationTimezone } from '../../services/settings.service';
@@ -72,8 +86,6 @@ const mockedCreateFirstAdmin = vi.mocked(createFirstAdmin);
 const mockedGetSetupEncryptionKey = vi.mocked(getSetupEncryptionKey);
 const mockedGetSetupOrganization = vi.mocked(getSetupOrganization);
 const mockedSaveSetupOrganization = vi.mocked(saveSetupOrganization);
-const mockedUploadSetupOrganizationLogo = vi.mocked(uploadSetupOrganizationLogo);
-const mockedDeleteSetupOrganizationLogo = vi.mocked(deleteSetupOrganizationLogo);
 const mockedGetAllowedTimezones = vi.mocked(getAllowedTimezones);
 const mockedSaveOrganizationTimezone = vi.mocked(saveOrganizationTimezone);
 
@@ -95,6 +107,7 @@ const emptyOrganization: OrganizationSettings = {
   description: '',
   homepageFacade: true,
   timezone: 'Europe/Paris',
+  iconVersion: '',
 };
 
 /**
@@ -133,8 +146,6 @@ const primeSetupMocks = (keyStatus: SetupEncryptionKeyStatus = defaultKeyStatus)
   mockedCreateFirstAdmin.mockResolvedValue(undefined);
   mockedGetSetupOrganization.mockResolvedValue(emptyOrganization);
   mockedSaveSetupOrganization.mockResolvedValue(undefined);
-  mockedUploadSetupOrganizationLogo.mockResolvedValue({ logo: '' });
-  mockedDeleteSetupOrganizationLogo.mockResolvedValue(undefined);
   mockedGetSetupEncryptionKey.mockResolvedValue(keyStatus);
   mockedGetAllowedTimezones.mockResolvedValue(defaultTimezones);
   mockedSaveOrganizationTimezone.mockImplementation(async (timezone) => timezone);
@@ -146,6 +157,8 @@ const createTestQueryClient = () =>
 const renderWizard = () => {
   const queryClient = createTestQueryClient();
   queryClient.setQueryData(['setup-status'], { needsSetup: true });
+  // Lue par le réglage de l'icône : chargée par le fournisseur racine en vrai.
+  queryClient.setQueryData(PUBLIC_ORGANIZATION_QUERY_KEY, emptyOrganization);
   return {
     queryClient,
     ...render(
@@ -187,6 +200,38 @@ const passSmtpStep = async (user: UserEvent) => {
 
 describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, admin)', () => {
   beforeEach(() => primeSetupMocks());
+
+  it("icône enregistrée à l'étape organisation : l'assistant ne revient pas au début, et elle est toujours là au retour", async () => {
+    uploadOrganizationIcon.mockResolvedValue('v1');
+    const user = userEvent.setup();
+    renderWizard();
+    await waitFor(() => expect(screen.getByTestId('org-name-input')).toBeEnabled());
+    await user.type(screen.getByTestId('org-name-input'), 'Chorale');
+    expect(screen.getByTestId('organization-icon-preview')).toHaveTextContent('Chorale');
+
+    await user.upload(
+      screen.getByTestId('organization-icon-input'),
+      new File(['x'], 'icone.png', { type: 'image/png' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Utiliser ce cadrage' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('organization-icon-state')).toHaveTextContent('Icône de votre organisation'),
+    );
+    expect(uploadOrganizationIcon.mock.calls[0][2]).toBe('setup');
+    expect(screen.getByTestId('org-name-input')).toHaveValue('Chorale');
+    expect(getPublicOrganization).not.toHaveBeenCalled();
+
+    await skipOrganizationStep(user);
+    await user.click(screen.getByRole('button', { name: 'Précédent' }));
+    expect(await screen.findByTestId('organization-icon-state')).toHaveTextContent('Icône de votre organisation');
+  });
+
+  it("lecture de l'identité en échec : l'icône est verrouillée comme le reste de l'étape", async () => {
+    mockedGetSetupOrganization.mockRejectedValue(new Error('500'));
+    renderWizard();
+    expect(await screen.findByTestId('org-load-error')).toBeInTheDocument();
+    expect(screen.getByTestId('organization-icon-input')).toBeDisabled();
+  });
 
   // ── Étape 0 : organisation ───────────────────────────────────────────────
 
@@ -232,6 +277,28 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
     await waitFor(() => {
       expect(screen.getByTestId('smtp-host')).toBeInTheDocument();
     });
+  });
+
+  it("nom de l'expéditeur : laissé vide, l'étape annonce celui de l'organisation ; un nom enregistré est conservé", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await waitFor(() => expect(screen.getByTestId('org-name-input')).toBeEnabled());
+    await user.type(screen.getByTestId('org-name-input'), 'Club de padel');
+    vi.mocked(window.scrollTo).mockClear();
+    await user.click(screen.getByTestId('org-continue-btn'));
+
+    const fromName = await screen.findByTestId('smtp-from-name');
+    expect(fromName).toHaveValue('');
+    expect(fromName).toHaveAccessibleDescription(/signés «\s*Club de padel\s*»/);
+    // L'étape suivante s'ouvre en haut, pas à la hauteur du bouton cliqué.
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 });
+
+    mockedGetSetupSmtp.mockResolvedValue({ ...emptySmtp, smtpHost: 'smtp.exemple.com', smtpFromName: 'Le bureau' });
+    await user.click(screen.getByRole('button', { name: 'Précédent' }));
+    await waitFor(() => expect(screen.getByTestId('org-continue-btn')).toBeEnabled());
+    await user.click(screen.getByTestId('org-continue-btn'));
+    await waitFor(() => expect(screen.getByTestId('smtp-host')).toHaveValue('smtp.exemple.com'));
+    expect(screen.getByTestId('smtp-from-name')).toHaveValue('Le bureau');
   });
 
   // FR80 / AD-2 — le process Vitest tourne en America/New_York : c'est le
@@ -733,23 +800,21 @@ describe('SetupWizard — brouillon organisation persistant entre étapes (plan 
       ...emptyOrganization,
       logo: 'https://cdn.exemple.com/ancien-logo.png',
     });
-    mockedUploadSetupOrganizationLogo.mockResolvedValue({
-      logo: 'https://cdn.exemple.com/nouveau-logo.png',
-    });
+    uploadOrganizationLogo.mockResolvedValue('https://cdn.exemple.com/nouveau-logo.png');
     renderWizard();
 
     await waitFor(() =>
-      expect(screen.getByTestId('org-logo-preview')).toHaveAttribute(
+      expect(screen.getByTestId('organization-logo-preview')).toHaveAttribute(
         'src',
         'https://cdn.exemple.com/ancien-logo.png',
       ),
     );
 
     const file = new File(['fake-image'], 'logo.png', { type: 'image/png' });
-    await user.upload(screen.getByTestId('org-logo-input'), file);
+    await user.upload(screen.getByTestId('organization-logo-input'), file);
 
     await waitFor(() =>
-      expect(screen.getByTestId('org-logo-preview')).toHaveAttribute(
+      expect(screen.getByTestId('organization-logo-preview')).toHaveAttribute(
         'src',
         'https://cdn.exemple.com/nouveau-logo.png',
       ),
@@ -761,7 +826,7 @@ describe('SetupWizard — brouillon organisation persistant entre étapes (plan 
     await user.click(screen.getByTestId('smtp-back-btn'));
 
     await waitFor(() =>
-      expect(screen.getByTestId('org-logo-preview')).toHaveAttribute(
+      expect(screen.getByTestId('organization-logo-preview')).toHaveAttribute(
         'src',
         'https://cdn.exemple.com/nouveau-logo.png',
       ),

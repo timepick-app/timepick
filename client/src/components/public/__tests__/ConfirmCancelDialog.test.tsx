@@ -1,10 +1,14 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { ConfirmCancelDialog } from '../ConfirmCancelDialog'
+import { setOrgTimezone } from '@/lib/orgTime'
+
+setOrgTimezone('Europe/Paris')
 
 describe('ConfirmCancelDialog', () => {
   const defaultProps = {
     open: true,
+    slot: { startTime: '2027-01-06T09:00:00Z', endTime: '2027-01-06T11:00:00Z', description: 'Buvette' },
     onConfirm: vi.fn(),
     onCancel: vi.fn(),
   }
@@ -21,6 +25,15 @@ describe('ConfirmCancelDialog', () => {
 
     const dialog = screen.getByRole('alertdialog', { name: "Confirmer l'annulation" })
     expect(dialog).toHaveAccessibleDescription(/êtes-vous sûr de vouloir annuler/i)
+  })
+
+  it('nomme la réservation qui sera annulée', () => {
+    const { rerender } = render(<ConfirmCancelDialog {...defaultProps} />)
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/mer\. 6 janvier, 10:00 → 12:00 · Buvette/)
+
+    // Sans description : ni séparateur orphelin, ni jour perdu.
+    rerender(<ConfirmCancelDialog {...defaultProps} slot={{ ...defaultProps.slot, description: undefined }} />)
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('·')
   })
 
   it('affiche le message informatif sur la libération de place', () => {

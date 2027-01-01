@@ -39,6 +39,7 @@ const ALL_KEYS: TemplateKey[] = [
   'unregistration_confirmation',
   'attendance_absent',
   'attendance_restored',
+  'attendance_recorded',
 ]
 
 /**
@@ -88,13 +89,13 @@ async function restoreEmailTemplates(): Promise<void> {
   )
 
   // account_created (023), slot_modification (025), role_promoted/role_demoted
-  // (026), unregistration_confirmation (028) et attendance_absent/restored (048) :
+  // (026), unregistration_confirmation (028), attendance_absent/restored (048) et attendance_recorded (066) :
   // ces rows seedées par globalSetup violent le ré-ADD des CHECK plus étroites
   // de 013 (5 valeurs), 023 (6 valeurs) et 028 (9 valeurs) lors du replay. On
   // les retire avant le replay ; les migrations concernées ré-élargissent la
   // CHECK et ré-insèrent les rows factory.
   await query(
-    `DELETE FROM email_templates WHERE template_key IN ('account_created', 'slot_modification', 'role_promoted', 'role_demoted', 'unregistration_confirmation', 'attendance_absent', 'attendance_restored')`,
+    `DELETE FROM email_templates WHERE template_key IN ('account_created', 'slot_modification', 'role_promoted', 'role_demoted', 'unregistration_confirmation', 'attendance_absent', 'attendance_restored', 'attendance_recorded')`,
   )
   // 027 retire magic_link_recovery de la CHECK (9→8 valeurs). Le replay de 006
   // ci-dessous re-seed magic_link_recovery (ON CONFLICT DO NOTHING) — il faut
@@ -143,6 +144,12 @@ async function restoreEmailTemplates(): Promise<void> {
     '059_clarify_welcome_and_invitation.sql',
     // Idempotente : confirmation et annulation de réservation.
     '060_booking_emails_wording.sql',
+    // Texte de la désinscription, description du créneau dans les trois e-mails de réservation, puis modèle attendance_recorded.
+    '062_admin_bookings.sql',
+    '063_confirmation_slot_description.sql',
+    '064_unregistration_slot_description.sql',
+    '065_cancellation_slot_description.sql',
+    '066_attendance_recorded_email_template.sql',
   ]) {
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8')
     await query(sql)

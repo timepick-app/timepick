@@ -148,6 +148,11 @@ const FACTORY_BODIES: Record<TemplateKey, string> = {
     <mj-text>Présence rétablie : {{event_name}} le {{slot_date}} {{slot_time}}</mj-text>
     <mj-button href="{{login_url}}">Accéder à mon espace</mj-button>
   </mj-column></mj-section>`,
+  attendance_recorded: `<mj-section><mj-column>
+    <mj-text>Bonjour {{user_first_name}},</mj-text>
+    <mj-text>Participation : {{event_name}} le {{slot_date}} {{slot_time}}, {{slot_duration}}</mj-text>
+    <mj-button href="{{member_space_url}}/heures">Mes heures</mj-button>
+  </mj-column></mj-section>`,
 }
 
 const STUB_VARIABLES = {

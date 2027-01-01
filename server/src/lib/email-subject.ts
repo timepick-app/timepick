@@ -95,6 +95,7 @@ export const SUBJECT_VARIABLES_BY_TEMPLATE: Record<
   unregistration_confirmation: SLOT_VARIABLES,
   attendance_absent: SLOT_VARIABLES,
   attendance_restored: SLOT_VARIABLES,
+  attendance_recorded: SLOT_VARIABLES,
   account_created: NAME_VARIABLES,
   role_promoted: NAME_VARIABLES,
   role_demoted: NAME_VARIABLES,

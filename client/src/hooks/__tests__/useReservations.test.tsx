@@ -175,6 +175,12 @@ describe('useReservations Hook', () => {
   })
 
   describe('annulation réussie : un seul toast', () => {
+    it("avant l'ouverture des inscriptions : n'invite pas à réserver un autre créneau", async () => {
+      mockApiDelete.mockResolvedValueOnce({ data: { message: 'Réservation annulée' } })
+      const { result } = renderHook(() => useCancelReservationBySlot(false), { wrapper: createWrapper() })
+      act(() => result.current.mutate('slot-123'))
+      await waitFor(() => expect(mockToast.success).toHaveBeenCalledExactlyOnceWith('Votre place est libérée.'))
+    })
     it.each([
       ['useCancelReservation', () => useCancelReservation(), 'booking-123'],
       ['useCancelReservationBySlot', () => useCancelReservationBySlot(), 'slot-123'],

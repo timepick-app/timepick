@@ -336,6 +336,41 @@ describe('EventCalendarContent — annulation depuis le dialogue du créneau', (
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     expect(screen.getByTestId('slot-detail-dialog')).toBeInTheDocument()
   })
+
+  describe("avant l'ouverture des inscriptions", () => {
+    beforeEach(() => {
+      mockApiGet.mockResolvedValue({
+        data: { data: { ...mockEventEnvelope.data.data, opensAt: '2099-01-19T09:38:00Z' } },
+      })
+    })
+
+    it("inscrit par un administrateur : peut annuler, prévenu qu'il ne pourra pas réserver à nouveau", async () => {
+      const user = userEvent.setup()
+      renderContent({})
+      await user.click(await screen.findByRole('button', { name: 'Ouvrir le créneau' }))
+      await user.click(screen.getByRole('button', { name: 'Annuler ma réservation' }))
+      expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
+        /avant l'ouverture des inscriptions, le 19 janvier 2099 à 10:38\./,
+      )
+    })
+
+    it("non inscrit : la fiche dit quand les inscriptions ouvrent, sans « Réserver »", async () => {
+      mockUseMyReservations.mockReturnValue({ data: [], isLoading: false } as never)
+      const user = userEvent.setup()
+      renderContent({})
+      await user.click(await screen.findByRole('button', { name: 'Ouvrir le créneau' }))
+      expect(screen.getByRole('dialog')).toHaveTextContent('Les inscriptions ouvrent le 19 janvier 2099 à 10:38')
+      expect(screen.queryByRole('button', { name: /Réserver/ })).not.toBeInTheDocument()
+    })
+  })
+
+  it("inscriptions ouvertes : la confirmation ne parle pas d'ouverture", async () => {
+    const user = userEvent.setup()
+    renderContent({})
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir le créneau' }))
+    await user.click(screen.getByRole('button', { name: 'Annuler ma réservation' }))
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('ouverture des inscriptions')
+  })
 })
 
 describe('EventCalendarContent — accès réservé non-connecté (cas B, masquage minimal)', () => {

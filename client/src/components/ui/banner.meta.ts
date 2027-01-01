@@ -74,6 +74,11 @@ export const bannerMeta: ComponentMeta = {
       correct: '<Banner variant="info"><Info /><BannerTitle>…</BannerTitle></Banner>',
       wrong: '<Banner variant="info"><BannerTitle><Info /> …</BannerTitle></Banner>',
     },
+    {
+      rule: 'Un bouton posé dans une bannière prend la variante `outline-*` de sa couleur (`outline-info`, `outline-warning`, `outline-success`, `outline-destructive`) : texte et survol sont calibrés pour ce fond',
+      correct: '<Banner variant="destructive"><BannerDescription className="space-y-2"><p>Chargement impossible.</p><Button variant="outline-destructive" size="sm">Réessayer</Button></BannerDescription></Banner>',
+      wrong: '<Banner variant="destructive"><BannerDescription><p>Chargement impossible.</p><Button variant="ghost" size="sm">Réessayer</Button></BannerDescription></Banner>',
+    },
   ],
   antiPatterns: [
     {

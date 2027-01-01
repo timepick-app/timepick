@@ -15,6 +15,7 @@ const identity: OrganizationSettings = {
   description: 'Répétitions hebdomadaires, ouvertes à tous',
   homepageFacade: true,
   timezone: 'Europe/Paris',
+  iconVersion: '',
 }
 
 describe('organization.service', () => {

@@ -32,6 +32,7 @@ vi.mock('../../../hooks/useInvitationStatus', () => ({
 const hourTypesMock = vi.hoisted(() => ({
   list: [{ id: 'ht-default', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }] as import('@timepick/shared').HourType[],
 }))
+vi.mock('../SlotBookMember', () => ({ SlotBookMember: () => null }))
 vi.mock('@/hooks/useHourTypes', () => ({ useHourTypes: () => ({ data: hourTypesMock.list }) }))
 vi.mock('@/hooks/useEvents', () => ({ useEventDetails: () => ({ data: { id: 'event-456', hourTypeId: 'ht-default' } }) }))
 
@@ -153,6 +154,46 @@ describe('SlotEditDialog', () => {
     expect(screen.queryByText(/ne peut pas être inférieure/i)).not.toBeInTheDocument()
   })
 
+  it('laisse vider la capacité pour en taper une autre, le minimum ne revient qu\'en quittant le champ', async () => {
+    const user = userEvent.setup()
+    render(
+      <SlotEditDialog slot={{ ...mockSlot, capacity: 2 }} open onOpenChange={vi.fn()} />,
+      { wrapper }
+    )
+    const field = screen.getByLabelText(/Capacité/i)
+
+    await user.click(field)
+    await user.keyboard('{Backspace}')
+    expect(field).toHaveValue(null)
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled()
+    await user.keyboard('3')
+    expect(field).toHaveValue(3)
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled()
+
+    await user.keyboard('{Backspace}')
+    await user.tab()
+    expect(field).toHaveValue(2)
+
+    await user.clear(field)
+    await user.type(field, '1')
+    expect(field).toHaveValue(1)
+    await user.tab()
+    expect(field).toHaveValue(2)
+  })
+
+  it('description effacée : envoyée vide, pour que le serveur la retire', async () => {
+    const user = userEvent.setup()
+    render(
+      <SlotEditDialog slot={{ ...mockSlot, description: 'Buvette' }} open onOpenChange={vi.fn()} />,
+      { wrapper }
+    )
+
+    await user.clear(screen.getByLabelText(/Description/i))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    expect(updateSlotMock).toHaveBeenCalledWith('slot-123', expect.objectContaining({ description: '' }))
+  })
+
   it("n'affiche pas de plancher et borne à 1 sans réservation", () => {
     const slotWithoutBookings: Slot = {
       ...mockSlot,
@@ -244,6 +285,7 @@ describe('SlotEditDialog', () => {
       startTime: expect.any(String),
       endTime: expect.any(String),
       capacity: 8,
+      description: '',
       notifyBookings: true, // Switch ON par défaut (slot avec inscrits)
       onSuccess: expect.any(Function), // Le callback onSuccess est maintenant passé
     })
@@ -293,7 +335,7 @@ describe('SlotEditDialog', () => {
     // Faire une modification
     const capacityInput = screen.getByLabelText(/Capacité/i)
     await userEvent.clear(capacityInput)
-    await userEvent.type(capacityInput, '5')
+    await userEvent.type(capacityInput, '6')
 
     // Maintenant le bouton est activé
     expect(submitButton).not.toBeDisabled()
@@ -308,6 +350,8 @@ describe('SlotEditDialog', () => {
       isAccountable: true,
       attendanceChangedAt: null,
       attendanceChangedBy: null,
+      adminBookedAt: null,
+      adminBookedBy: null,
     }
 
     it('affiche le roster des inscrits en mode édition', () => {
@@ -348,6 +392,27 @@ describe('SlotEditDialog', () => {
 
       expect(setAttendance).toHaveBeenCalledWith('b1', true, 'Alice Bernard')
       expect(updateSlotMock).not.toHaveBeenCalled()
+    })
+
+    it("capacité saisie mais non enregistrée : ne libère pas de place dans le bloc des inscrits", async () => {
+      const full: Slot = { ...mockSlot, capacity: 1, currentBookings: 1, roster: [aliceEntry] }
+      render(<SlotEditDialog slot={full} open onOpenChange={vi.fn()} />, { wrapper })
+
+      fireEvent.change(screen.getByLabelText(/Capacité/i), { target: { value: '4' } })
+
+      expect(screen.getByRole('img', { name: '1 sur 1 place, complet' })).toBeInTheDocument()
+    })
+
+    it("le minimum de capacité et l'envoi aux inscrits suivent les inscriptions faites panneau ouvert", () => {
+      const snapshot: Slot = { ...mockSlot, currentBookings: 0, roster: [] }
+      vi.mocked(useAdminSlotsModule.useAdminSlots).mockReturnValue({
+        ...vi.mocked(useAdminSlotsModule.useAdminSlots)(mockSlot.eventId),
+        slots: [{ ...snapshot, currentBookings: 1, roster: [aliceEntry] }],
+      })
+      render(<SlotEditDialog slot={snapshot} open onOpenChange={vi.fn()} />, { wrapper })
+
+      expect(screen.getByText(/Minimum : 1 \(inscrits actuels\)/)).toBeInTheDocument()
+      expect(screen.getByLabelText("Notifier l'inscrit")).toBeInTheDocument()
     })
 
     it('masque le roster en mode création', () => {
@@ -446,7 +511,7 @@ describe('SlotEditDialog', () => {
       )
 
       expect(
-        screen.getByText(/appliquées immédiatement/i)
+        screen.getByText(/prennent effet à l'enregistrement/i)
       ).toBeInTheDocument()
     })
 
@@ -488,6 +553,20 @@ describe('SlotEditDialog', () => {
 
       expect(screen.getByText(/Aucun invité sélectionné pour cet événement/)).toBeInTheDocument()
       expect(screen.queryByText(/La capacité dépasse le nombre d'invités/)).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['en cours de chargement', { isLoading: true, error: null }],
+      ['en échec', { isLoading: false, error: 'Network Error' }],
+    ])('ne dit pas « aucun invité » quand la liste est %s', (_etat, query) => {
+      vi.mocked(useInvitationStatusModule.useInvitationStatus).mockReturnValue({
+        users: [],
+        refetch: vi.fn(),
+        ...query,
+      })
+      render(<SlotEditDialog slot={mockSlot} open onOpenChange={vi.fn()} />, { wrapper })
+
+      expect(screen.queryByText(/Aucun invité sélectionné/)).not.toBeInTheDocument()
     })
   })
 
@@ -617,6 +696,17 @@ describe('SlotEditDialog', () => {
       expect(screen.queryByRole('button', { name: /Enregistrer/i })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Supprimer/i })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Fermer/i })).toBeInTheDocument()
+    })
+
+    it("n'affiche aucune consigne de modification, même avec des inscrits", () => {
+      render(
+        <SlotEditDialog slot={{ ...cancelledSlot, currentBookings: 1 }} open={true} onOpenChange={vi.fn()} />,
+        { wrapper }
+      )
+
+      expect(screen.getByLabelText(/Capacité/i)).toBeDisabled()
+      expect(screen.queryByText(/Minimum :/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('switch', { name: /Notifier/ })).not.toBeInTheDocument()
     })
   })
 

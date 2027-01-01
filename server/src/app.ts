@@ -14,6 +14,7 @@ import cancellationNotificationsAdminRoutes from './routes/cancellation-notifica
 import publicEventsRoutes from './routes/public.events.routes';
 import publicAuthRoutes from './routes/public-auth.routes';
 import setupRoutes from './routes/setup.routes';
+import { organizationIconRoutes } from './routes/organization-icon.routes';
 import testRoutes from './routes/test.routes';
 import settingsRoutes from './routes/settings.routes';
 import healthRoutes from './routes/health.routes';
@@ -126,11 +127,15 @@ app.get('/health', (_req, res) => {
 });
 
 
+const clientDist = path.resolve(__dirname, '..', 'public');
+// Icônes et manifeste de l'organisation : avant les fichiers statiques, qui portent
+// ceux de TimePick aux mêmes adresses.
+app.use(organizationIconRoutes(clientDist));
+
 // Production : sert le SPA buildé et résout le routage côté client. Monté APRÈS
 // tous les handlers /api, /uploads et /health (qui gardent la priorité) et AVANT
 // le handler d'erreur global. Inactif hors production (le dev utilise Vite).
 if (process.env.NODE_ENV === 'production') {
-  const clientDist = path.resolve(__dirname, '..', 'public');
   app.use(express.static(clientDist));
   // Fallback history du SPA (Express 5 : pas de wildcard string). Tout GET non-API
   // renvoie index.html pour que deep links et rafraîchissements se résolvent côté client.
