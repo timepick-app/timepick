@@ -45,6 +45,8 @@ const EXPECTED_TEMPLATE_KEYS = [
   'attendance_absent',
   'attendance_restored',
   'attendance_recorded',
+  'hour_entry_rejected',
+  'hour_entry_restored',
 ] as const
 
 // Migration 022 — couverture forward : la colonne background_color est absente
@@ -215,9 +217,9 @@ describe('Migration 006 — Email Refactoring (E1.S1)', () => {
       })
     })
 
-    it('seeds exactly twelve rows in email_templates with body_mjml = default_body_mjml', async () => {
+    it('seeds exactly thirteen rows in email_templates with body_mjml = default_body_mjml', async () => {
       const count = await query(`SELECT COUNT(*)::int AS c FROM email_templates`)
-      expect(count.rows[0].c).toBe(12)
+      expect(count.rows[0].c).toBe(14)
 
       const { rows } = await query(
         `SELECT template_key, body_mjml, default_body_mjml
@@ -238,16 +240,16 @@ describe('Migration 006 — Email Refactoring (E1.S1)', () => {
     it('re-running 006 SQL post-027 raises (magic_link_recovery violates the shrunk CHECK) and preserves row count', async () => {
       // 027 a retiré 'magic_link_recovery' de la CHECK et supprimé sa row ; 028 a
       // ajouté 'unregistration_confirmation', 048 'attendance_absent' et
-      // 'attendance_restored', 066 'attendance_recorded' → email_templates compte 12 rows.
+      // 'attendance_restored', 066 'attendance_recorded', 070 'hour_entry_rejected', 072 'hour_entry_restored' → email_templates compte 14 rows.
       // Re-run du SQL 006 (qui seed magic_link_recovery via ON CONFLICT DO NOTHING) :
       // la row ayant été supprimée, il n'y a pas de conflit → INSERT tenté → rejeté
-      // par la CHECK (sans magic_link_recovery). L'INSERT atomique échoue ; 12 rows préservées.
+      // par la CHECK (sans magic_link_recovery). L'INSERT atomique échoue ; 14 rows préservées.
       await expect(query(MIGRATION_SQL)).rejects.toThrow()
 
       const brand = await query(`SELECT COUNT(*)::int AS c FROM email_brand_settings`)
       const tmpl = await query(`SELECT COUNT(*)::int AS c FROM email_templates`)
       expect(brand.rows[0].c).toBe(1)
-      expect(tmpl.rows[0].c).toBe(12)
+      expect(tmpl.rows[0].c).toBe(14)
     })
   })
 
@@ -394,8 +396,8 @@ describe('Migration 052 — lien « Mon espace » dans les e-mails membres', () 
     const after = await readRows()
 
     // Versions d'usine : toutes égales au contenu d'usine d'avant 053
-    // (attendance_recorded, semé par 066, n'a jamais existé sans son lien).
-    for (const r of pre053.filter((row) => row.template_key !== 'attendance_recorded')) {
+    // (attendance_recorded, semé par 066, hour_entry_rejected, par 070, et hour_entry_restored, par 072, n'ont jamais existé sans leur lien).
+    for (const r of pre053.filter((row) => !['attendance_recorded', 'hour_entry_rejected', 'hour_entry_restored'].includes(row.template_key))) {
       expect({ key: r.template_key, def: after[r.template_key].default_body_mjml }).toEqual({ key: r.template_key, def: r.default_body_mjml })
     }
     // Corps encore d'usine (objet seul personnalisé compris) : migrés.

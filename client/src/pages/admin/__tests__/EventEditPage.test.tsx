@@ -291,7 +291,7 @@ describe('EventEditPage', () => {
 
       expect(await screen.findByText('Entonnoir des invitations')).toBeInTheDocument()
       expect(screen.getByText('Répartition des créneaux')).toBeInTheDocument()
-      expect(screen.getByText(/Remplis/)).toBeInTheDocument()
+      expect(screen.getByText(/^Avec inscrits/)).toBeInTheDocument()
     })
 
     it('affiche une erreur de chargement (pas l\'état vide) si la récupération échoue', async () => {

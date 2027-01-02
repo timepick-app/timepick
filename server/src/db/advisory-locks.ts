@@ -12,6 +12,7 @@
  * - 300000000-399999999: Opérations d'export et reporting
  * - 400000000-499999999: Opérations de calendrier
  * - 500000000-599999999: Transmission à l'équipe TimePick
+ * - 600000000-699999999: Heures déclarées
  *
  * @module db/advisory-locks
  */
@@ -37,5 +38,11 @@ export const ADVISORY_LOCKS = {
 
   /** Inscription auprès de la boîte aux lettres : une seule à la fois. */
   MAILBOX_REGISTRATION: 500000002,
+
+  /**
+   * Validation des heures déclarées. Partagé pour toute écriture d'heure, avant
+   * le verrou du membre ; exclusif pour changer le réglage.
+   */
+  HOUR_ENTRIES_VALIDATION: 600000001,
 } as const;
 

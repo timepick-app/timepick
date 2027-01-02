@@ -4,6 +4,7 @@ import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin, { type DateClickArg } from '@fullcalendar/interaction'
+import { Ban, Clock, UserX } from 'lucide-react'
 import type {
   DateSelectArg,
   DateSpanApi,
@@ -29,6 +30,7 @@ import {
   type OrgDay,
 } from '@/lib/orgTime'
 import type { HourEntryPrefill } from './HourEntryForm'
+import { CALENDAR_VIEWS } from '@/lib/calendarDayHeader'
 import { hasSeveralHourTypes, hoursItemTitle } from '@/lib/hourTypes'
 import { cn, formatSlotRangeCompact } from '@/lib/utils'
 import { HourTypeDot } from './HourTypeDot'
@@ -36,11 +38,32 @@ import { HourTypeDot } from './HourTypeDot'
 const PLUGINS = [dayGridPlugin, timeGridPlugin, interactionPlugin]
 const DAY_MS = 86_400_000
 const HOUR_MS = 3_600_000
+/** Statut écrit dans le bloc, précédé d'une icône : jamais la seule couleur, jamais pris pour le commentaire du membre. */
+const STATUS = {
+  pending: { kind: 'pending', label: 'En attente', Icon: Clock },
+  rejected: { kind: 'neutral', label: 'Refusée', Icon: Ban },
+  absent: { kind: 'neutral', label: 'Absent', Icon: UserX },
+} as const
+
+/** `null` : l'heure compte, aucune mention. */
+function blockStatus(item: MyHoursItem) {
+  if (item.source === 'booking') return item.isAbsent ? STATUS.absent : null
+  return item.status === 'validated' ? null : STATUS[item.status]
+}
+
+/** Durée du bloc affiché en vue semaine : une heure de nuit y est coupée à minuit, un morceau par jour. */
+function segmentLength({ event, isStart, isEnd }: EventContentArg): number {
+  // Marqueurs (AD-5 fuseau) : l'heure murale se lit en UTC.
+  const start = event.start?.getTime() ?? 0
+  const end = event.end?.getTime() ?? start
+  if (isStart && isEnd) return end - start
+  if (isStart) return DAY_MS - (start % DAY_MS)
+  return isEnd ? end % DAY_MS : DAY_MS
+}
+
 const LOCALES = [fullCalendarFr]
 const BUTTON_TEXT = { today: "Aujourd'hui" }
 const HEADER_TOOLBAR = { left: 'prev,next today', center: 'title', right: '' }
-// Titre de semaine abrégé, en minuscules (« 30 nov. – 6 déc. 2026 »).
-const VIEWS = { timeGridWeek: { titleFormat: { year: 'numeric', month: 'short', day: 'numeric' } } } as const
 
 interface HoursCalendarProps {
   hourTypes: readonly HourType[]
@@ -64,8 +87,8 @@ interface HoursCalendarProps {
  * sinon sur son premier jour.
  *
  * Chaque bloc est une `HourBlock` du Design System, à la couleur de son type :
- * créneau réalisé au filet plein, heure déclarée au filet en pointillés,
- * absence neutre avec « Absent ». Avec au moins deux types, la pastille du type
+ * contour plein quand l'heure compte, en pointillés avec « En attente », gris
+ * avec « Refusée » ou « Absent ». Avec au moins deux types, la pastille du type
  * dans chaque bloc et une légende au-dessus. Vue mois et panneau du jour :
  * heure de début devant le titre ; vue semaine : titre puis horaire. Un
  * créneau (rôle `link`) ouvre la page de son événement ; une heure déclarée
@@ -186,40 +209,61 @@ export function HoursCalendar({ hourTypes, items, exercise, view, onDeclare, onE
   const renderContent = (arg: EventContentArg) => {
     const item = arg.event.extendedProps.item as MyHoursItem
     const type = hourTypes.find((t) => t.id === item.hourTypeId)
-    const kind = item.source === 'entry' ? 'entry' : item.isAbsent ? 'absent' : 'booking'
-    const title = hoursItemTitle(item)
-    const dot = type && <HourTypeDot type={type} types={hourTypes} />
-    // Le titre dit déjà « Heure déclarée » quand l'heure n'a pas d'événement. Parenthèse
+    const status = blockStatus(item)
+    const kind = status?.kind ?? 'counted'
+    // Dans le fil du texte : dans une colonne étroite, la mention passe à la ligne après l'icône.
+    const mention = status && (
+      <>
+        <status.Icon className="inline size-2.5 align-[-1px] sm:size-3 sm:align-[-2px]" aria-hidden /> {status.label}
+      </>
+    )
+    const itemTitle = hoursItemTitle(item)
+    const title = itemTitle ?? 'Heure déclarée'
+    const dot = (className?: string) => type && <HourTypeDot type={type} types={hourTypes} className={className} />
+    // Le titre dit déjà « Heure déclarée » quand l'heure n'a ni événement ni commentaire. Parenthèse
     // précédée d'une espace, pas de virgule : le titre est un élément flex, donc un bloc,
     // et Chrome insère une espace entre deux blocs du nom accessible (« 29.5 , heure… »).
-    const origin = item.source === 'entry' && item.eventName !== null && <span className="sr-only"> (heure déclarée)</span>
+    const origin = item.source === 'entry' && itemTitle !== null && <span className="sr-only"> (heure déclarée)</span>
     if (arg.view.type === 'timeGridWeek') {
-      const absent = kind === 'absent' && <span className="min-w-0 shrink truncate font-medium">Absent</span>
-      const short = (arg.event.end?.getTime() ?? 0) - (arg.event.start?.getTime() ?? 0) < HOUR_MS
+      const length = segmentLength(arg)
+      const short = length < HOUR_MS
       return (
-        <HourBlock kind={kind} color={type?.color ?? ''} className="flex-col">
+        <HourBlock kind={kind} color={type?.color ?? ''} className={cn('flex-col', short && 'justify-center py-0')}>
           <span className="flex min-w-0 items-center gap-1">
-            {dot}
+            {/* Bloc de 21 px de haut sous une heure : la pastille de 20 px en toucherait le contour. */}
+            {dot(short ? 'h-4 min-w-4' : undefined)}
             <span className="min-w-0 flex-1 truncate font-semibold">{title}</span>
             {origin}
-            {absent}
+            {short && status && (
+              <span className="shrink-0 text-foreground">
+                <status.Icon className="size-3" aria-hidden />
+                <span className="sr-only">{status.label}</span>
+              </span>
+            )}
           </span>
-          {/* Segment de moins d'une heure : une ligne ; l'horaire reste lu par les technologies d'assistance. */}
-          <span className={cn('min-w-0 truncate tabular-nums', short && 'sr-only')}>
+          {/* Sur sa propre ligne, avec retour à la ligne : deux heures qui se chevauchent se partagent la colonne.
+              Sous 1h30, une seule ligne tient : calée en bas, elle montre « attente » plutôt que deux lignes coupées. */}
+          {!short && mention && (
+            <span className={cn('flex min-w-0 font-medium tracking-tighter text-foreground', length < 1.5 * HOUR_MS && 'h-[1.25em] shrink-0 items-end overflow-hidden')}>
+              <span className="min-w-0">{mention}</span>
+            </span>
+          )}
+          {/* Segment de moins d'une heure : une ligne ; une mention prend la ligne de l'horaire sous 1h30. L'horaire reste lu par les technologies d'assistance. */}
+          <span className={cn('min-w-0 truncate tabular-nums', length < (status ? 1.5 * HOUR_MS : HOUR_MS) && 'sr-only')}>
             {formatSlotRangeCompact(item.startTime, item.endTime)}
           </span>
         </HourBlock>
       )
     }
     // Vue mois et panneau du jour : pastille et heure de début, puis le titre ; dans une
-    // cellule étroite (390 px), titre puis « Absent » passent à la ligne au lieu d'être coupés net.
+    // cellule étroite (390 px), titre puis mention passent à la ligne au lieu d'être coupés net.
     return (
-      <HourBlock kind={kind} color={type?.color ?? ''} className="flex-wrap items-center gap-y-0.5">
-        {dot}
+      <HourBlock kind={kind} color={type?.color ?? ''} className="flex-wrap items-center gap-y-0.5 max-sm:px-1">
+        {dot()}
         <span className="shrink-0 tabular-nums">{formatOrgTime(item.startTime)}</span>
         <span className="min-w-0 grow basis-12 truncate font-semibold">{title}</span>
         {origin}
-        {kind === 'absent' && <span className="shrink-0 font-medium">Absent</span>}
+        {mention && <span className="shrink-0 font-medium tracking-tighter text-foreground">{mention}</span>}
       </HourBlock>
     )
   }
@@ -278,7 +322,7 @@ export function HoursCalendar({ hourTypes, items, exercise, view, onDeclare, onE
           initialDate={range.initialDate}
           headerToolbar={HEADER_TOOLBAR}
           buttonText={BUTTON_TEXT}
-          views={VIEWS}
+          views={CALENDAR_VIEWS}
           firstDay={1}
           height={view === 'week' ? 640 : 'auto'}
           allDaySlot={false}

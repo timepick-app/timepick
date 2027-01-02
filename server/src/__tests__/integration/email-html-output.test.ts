@@ -34,6 +34,8 @@ import {
   seedShellPart,
 } from '../../services/shell-parts.service'
 import type { VariablesPayload } from '../../services/mjml-compile.service'
+import { sendHourEntryReviewEmail } from '../../services/email-send.service'
+import * as emailTransport from '../../services/email-transport.service'
 
 // ---------------------------------------------------------------------------
 // Deterministic sample variables (same constants as Story 25-4 baselines)
@@ -547,6 +549,8 @@ describe('member_space_url — lien « Mon espace » (story 29.10, AD-10)', () =
     'attendance_absent',
     'attendance_restored',
     'attendance_recorded',
+    'hour_entry_rejected',
+    'hour_entry_restored',
     'role_demoted',
   ]
 
@@ -567,6 +571,63 @@ describe('member_space_url — lien « Mon espace » (story 29.10, AD-10)', () =
     const $ = cheerio.load(html)
     expect($('a').filter((_, a) => $(a).text().trim() === 'Mes heures').attr('href')).toBe('https://asso.example.org/me/heures')
     expect($.text()).toContain('Heures comptées : 1h30')
+  })
+
+  describe('décision sur une heure déclarée : message envoyé', () => {
+    afterEach(() => jest.restoreAllMocks())
+
+    const data = {
+      userEmail: 'membre@example.com',
+      userFirstName: 'Camille',
+      userLastName: null,
+      // 23:00 → 01:30 à Paris : deux jours.
+      startTime: new Date('2026-12-20T22:00:00Z'),
+      endTime: new Date('2026-12-21T00:30:00Z'),
+      hourTypeName: 'Associatives <b>',
+      reason: 'Mauvaise date :\n<script>alert(1)</script> & "doublon"',
+    }
+    async function sentMail(overrides: { hourTypeName?: null; reason?: null } = {}) {
+      jest.spyOn(emailTransport, 'getTransporter').mockResolvedValue({} as never)
+      const send = jest.spyOn(emailTransport, 'sendMailWithFallback').mockResolvedValue(true)
+      expect(await sendHourEntryReviewEmail({ ...data, ...overrides })).toBe(true)
+      return send.mock.calls[0][1] as { to: string; subject: string; html: string; text: string }
+    }
+
+    it('date, horaires, durée, type et motif ; HTML échappé, retours à la ligne gardés, aucune accolade', async () => {
+      const mail = await sentMail()
+      const $ = cheerio.load(mail.html)
+      const body = $('body').text()
+
+      expect(mail.to).toBe('membre@example.com')
+      expect(mail.subject).toBe("Déclaration d'heures refusée - du 20/12/2026 au 21/12/2026")
+      expect(body).toContain('Date : du 20/12/2026 au 21/12/2026')
+      expect(body).toContain('Horaires : 23:00 → 01:30')
+      expect(body).toContain('Durée : 2h30')
+      expect(body).toContain('Type : Associatives <b>')
+      expect(body).toContain('<script>alert(1)</script> & "doublon"')
+      expect(mail.html).toMatch(/Mauvaise date :<br\s*\/?>&lt;script&gt;/)
+      expect(mail.text).toContain('Mauvaise date :')
+      for (const part of [mail.subject, mail.html, mail.text]) expect(part).not.toMatch(/\{\{|\}\}/)
+      expect($('a').filter((_, a) => $(a).text().trim() === 'Mes heures').attr('href')).toBe('https://asso.example.org/me/heures')
+    })
+
+    it('validation après un refus : même rappel, sans motif ni demande de correction', async () => {
+      const mail = await sentMail({ reason: null })
+      const body = cheerio.load(mail.html)('body').text()
+
+      expect(mail.subject).toBe("Déclaration d'heures validée - du 20/12/2026 au 21/12/2026")
+      expect(body).toContain('refusée auparavant : elle compte maintenant dans vos heures réalisées')
+      expect(body).toContain('Durée : 2h30')
+      expect(body).toContain('Type : Associatives <b>')
+      expect(body).not.toMatch(/Motif|supprimez/)
+      for (const part of [mail.subject, mail.html, mail.text]) expect(part).not.toMatch(/\{\{|\}\}/)
+    })
+
+    it("un seul type d'heures : le type n'est pas nommé", async () => {
+      const mail = await sentMail({ hourTypeName: null })
+      expect(cheerio.load(mail.html)('body').text()).not.toContain('Type :')
+      expect(mail.html).not.toMatch(/\{\{|\}\}/)
+    })
   })
 
   it("une valeur fournie explicitement par l'appelant l'emporte", async () => {

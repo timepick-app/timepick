@@ -185,7 +185,7 @@ export function MemberLayout() {
             <DeclareHoursButton variant="outline" />
           ) : pathname === '/me/heures' ? (
             <>
-              <MemberExerciseSelect id="hours-exercise" className="sm:w-[320px]" />
+              <MemberExerciseSelect id="hours-exercise" className="min-w-0 max-sm:!basis-full sm:w-[320px]" />
               <DeclareHoursButton />
             </>
           ) : undefined

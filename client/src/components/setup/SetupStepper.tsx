@@ -34,12 +34,12 @@ const STEP_META: Record<SetupStepItem, { label: string; description: string }> =
   smtp: {
     label: 'Serveur SMTP',
     description:
-      'Ce serveur achemine tous les emails de TimePick — liens de connexion, invitations, confirmations et notifications, pour tous les comptes. Sans lui, personne ne peut se connecter ni être prévenu.',
+      'Ce serveur achemine tous les e-mails de TimePick — liens de connexion, invitations, confirmations et notifications, pour tous les comptes. Sans lui, personne ne peut se connecter ni être prévenu.',
   },
   admin: {
     label: 'Administrateur',
     description:
-      'Créez le premier compte administrateur. Son lien de connexion étant envoyé par email, la configuration SMTP doit être faite au préalable.',
+      'Créez le premier compte administrateur. Son lien de connexion étant envoyé par e-mail, la configuration SMTP doit être faite au préalable.',
   },
   sharing: {
     label: 'Vos choix',
@@ -59,12 +59,12 @@ const STEP_META: Record<SetupStepItem, { label: string; description: string }> =
 const SKIPPABLE_SMTP_BY_SOURCE: Record<EmailTransportSource, string> = {
   db: 'Une configuration SMTP est déjà enregistrée et répond — champs pré-remplis ci-dessous.',
   env: 'Un serveur SMTP défini par l\'environnement du serveur répond ; une configuration saisie ici le remplacera.',
-  fallback: 'Un serveur SMTP local répond sur 127.0.0.1:1025 (typiquement Mailpit) : en développement, les emails y sont capturés au lieu d\'être réellement envoyés.',
+  fallback: 'Un serveur SMTP local répond sur 127.0.0.1:1025 (typiquement Mailpit) : en développement, les e-mails y sont capturés au lieu d\'être réellement envoyés.',
 }
 // Repli si la source manque (ne devrait pas arriver quand l'étape est sautable).
 const SKIPPABLE_SMTP_GENERIC = 'Un serveur d\'envoi a déjà été détecté : cette étape est facultative.'
 const SKIPPABLE_ADMIN =
-  'Créez le premier compte administrateur. Son lien de connexion lui sera envoyé par email — l\'envoi est déjà opérationnel, aucune configuration SMTP supplémentaire n\'est requise.'
+  'Créez le premier compte administrateur. Son lien de connexion lui sera envoyé par e-mail — l\'envoi est déjà opérationnel, aucune configuration SMTP supplémentaire n\'est requise.'
 
 function getStepMeta(
   key: SetupStepItem,

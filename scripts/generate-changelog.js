@@ -15,7 +15,8 @@
  *   --theme=<texte>   Ligne de thème ajoutée au titre du tag
  *   --public                Avec --tag-note : filtre pour une note publique (couches
  *                           1+2+3 du plan de filtrage des notes de release publiques) —
- *                           types feat/fix/perf/ux/revert, hors commits marqués [no-public]
+ *                           types feat/fix/perf/ux/revert, hors commits marqués [no-public],
+ *                           sans les mentions de suivi interne (« (lot 3) »…)
  *   --exclude-dir=<d>       Répertoire à traiter comme privé (préfixe de chemin) en mode
  *                           --public — répétable, fourni par l'appelant (générique)
  *   --exclude-file=<n>      Fichier à traiter comme privé (chemin complet ou nom de base)
@@ -357,6 +358,19 @@ function passesPublicFilter(commit, excludeDirs, excludeFiles) {
 }
 
 /**
+ * Mentions de suivi interne entre parenthèses : « (recette de X, étape 6) »,
+ * « (revue de X) », « (lot 3) », « (story 28.1) », « (29.4b) ».
+ * Un mot du domaine comme « (lot de chaises) » reste en place.
+ */
+const INTERNAL_MENTION =
+  /\s*\((?:(?:recette|revue|rétro|story|epic|gate|résidus story|validation UX)(?=[\s-])[^()]*|lot [A-Z]?\d+[^()]*|\d+\.\d+[a-z]?(?:-\d+)?)\)/gi;
+
+/** Retire d'une description les mentions qui ne disent rien à un lecteur externe. */
+function stripInternalMentions(description) {
+  return description.replace(INTERNAL_MENTION, '').trim();
+}
+
+/**
  * Formate un commit pour le markdown
  */
 function formatCommit(commit) {
@@ -536,7 +550,9 @@ function mainTagNote(args) {
     .filter((commit) => !isReleaseChore(commit));
 
   if (args.public) {
-    commits = commits.filter((commit) => passesPublicFilter(commit, args.excludeDirs, args.excludeFiles));
+    commits = commits
+      .filter((commit) => passesPublicFilter(commit, args.excludeDirs, args.excludeFiles))
+      .map((commit) => ({ ...commit, description: stripInternalMentions(commit.description) }));
   }
 
   const note = generateTagNote(args.version, args.theme, commits);
@@ -558,4 +574,4 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
 }
 
-export { parseArgs, gitLog, parseCommit, categorizeCommits, generateMarkdown, generateTagNote, isReleaseChore, getCommitFiles, isPrivateFile, passesPublicFilter, PUBLIC_TYPES, CHANGELOG_TYPES };
+export { parseArgs, gitLog, parseCommit, stripInternalMentions, categorizeCommits, generateMarkdown, generateTagNote, isReleaseChore, getCommitFiles, isPrivateFile, passesPublicFilter, PUBLIC_TYPES, CHANGELOG_TYPES };

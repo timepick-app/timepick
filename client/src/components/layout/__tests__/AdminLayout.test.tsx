@@ -72,8 +72,11 @@ vi.mock('@/components/ui/progress', () => ({
   Progress: ({ value }: { value?: number }) => <div data-testid="progress" data-value={value} />,
 }))
 
+vi.mock('@/hooks/useHourValidation', () => ({ usePendingHourEntriesCount: () => 6 }))
+
 vi.mock('../SidebarContent', () => ({
-  SidebarContent: () => <div data-testid="sidebar">Sidebar</div>,
+  adminNavItems: (pending: number) => [`${pending} à valider`],
+  SidebarContent: ({ items }: { items: string[] }) => <div data-testid="sidebar">{items}</div>,
 }))
 
 vi.mock('../SessionWarningToast', () => ({
@@ -121,6 +124,8 @@ describe('AdminLayout', () => {
     // Sidebar is rendered twice (mobile sheet + desktop), so use getAllByTestId
     const sidebars = screen.getAllByTestId('sidebar')
     expect(sidebars.length).toBeGreaterThan(0)
+    // Compteur du menu Heures, lu ici et transmis aux deux menus.
+    for (const sidebar of sidebars) expect(sidebar).toHaveTextContent('6 à valider')
   })
 
   it('should display correct page title for admin route', () => {

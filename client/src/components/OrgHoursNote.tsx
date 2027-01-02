@@ -1,6 +1,7 @@
 import { Globe } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { orgHoursMention } from '@/lib/orgTime'
+import { ofName } from '@/lib/ofName'
 
 interface OrgHoursNoteProps {
   /** Pour rattacher la mention aux champs de date par `aria-describedby`. */
@@ -33,7 +34,7 @@ export function OrgHoursNote({ id, className }: OrgHoursNoteProps) {
       id={id}
       className={className}
     >
-      {`Heures de ${label}`}
+      {`Heures ${ofName(label)}`}
       <span className="sr-only">, fuseau de l'association</span>
     </Badge>
   )

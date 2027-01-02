@@ -44,6 +44,9 @@ const entry = (o: Partial<MyHoursItem> & { id: string; startTime: string; endTim
   eventId: null,
   eventName: null,
   comment: null,
+  status: 'validated',
+  reviewedAt: null,
+  rejectionReason: null,
   changedByAdmin: null,
   ...o,
 } as MyHoursItem)
@@ -117,12 +120,12 @@ describe('HoursCalendar — rendu des blocs', () => {
     entry({ id: 'e1', startTime: '2026-06-04T08:00:00Z', endTime: '2026-06-04T09:00:00Z' }),
   ]
 
-  it('couleur du type ; filet plein, neutre avec « Absent », filet en pointillés ; heure de début en vue mois ; rôles', () => {
+  it('couleur du type ; contour plein quand l’heure compte, créneau ou déclaration, neutre avec « Absent » ; heure de début en vue mois ; rôles', () => {
     renderCalendar([...items, entry({ id: 'e2', eventName: 'Kermesse', eventId: 'evt-2', startTime: '2026-06-05T12:30:00Z', endTime: '2026-06-05T13:30:00Z' })])
 
     const slot = screen.getByText('Atelier').closest('.fc-event') as HTMLElement
     const slotBlock = screen.getByText('Atelier').parentElement as HTMLElement
-    expect(slotBlock).toHaveClass('border-solid')
+    expect(slotBlock).not.toHaveClass('border-dashed')
     expect(slotBlock.getAttribute('style')).toContain('--category: hsl(var(--category-blue))')
     expect(slot).toHaveAttribute('role', 'link')
     // 08:00Z = 10:00 à Paris (heure d'été), devant le titre.
@@ -134,13 +137,40 @@ describe('HoursCalendar — rendu des blocs', () => {
     expect(screen.getByText('Permanence').parentElement).not.toHaveClass('opacity-50')
 
     const declared = screen.getByText('Heure déclarée').closest('.fc-event') as HTMLElement
-    expect(screen.getByText('Heure déclarée').parentElement).toHaveClass('border-dashed')
+    expect(screen.getByText('Heure déclarée').parentElement).not.toHaveClass('border-dashed')
     expect(declared).toHaveAttribute('role', 'button')
     // Sans événement, le titre dit déjà l'origine : pas de « (heure déclarée) » répété.
     expect(declared.textContent?.match(/heure déclarée/gi)).toHaveLength(1)
     // Avec un événement, l'origine est dite aux technologies d'assistance.
     const named = screen.getByText('Kermesse').closest('.fc-event') as HTMLElement
     expect(named).toHaveTextContent('14:30Kermesse (heure déclarée)')
+  })
+
+  it.each(['calendar', 'week'] as const)('vue %s : « En attente » et « Refusée » sont écrits dans le bloc, une heure validée n’a pas de mention', (view) => {
+    const at = { startTime: '2026-06-18T08:00:00Z', endTime: '2026-06-18T10:00:00Z' }
+    renderCalendar([
+      entry({ id: 'p', eventName: 'Montage', status: 'pending', ...at }),
+      // Même période : une heure refusée et sa remplaçante se lisent toutes les deux.
+      entry({ id: 'r', eventName: 'Rangement', status: 'rejected', ...at }),
+      entry({ id: 'v', eventName: 'Accueil', startTime: '2026-06-17T08:00:00Z', endTime: '2026-06-17T09:00:00Z' }),
+    ], TYPES, view)
+
+    const block = (name: string) => screen.getByText(name).closest('.fc-event') as HTMLElement
+    expect(within(block('Montage')).getByText('En attente')).toBeInTheDocument()
+    expect(within(block('Rangement')).getByText('Refusée')).toBeInTheDocument()
+    expect(block('Accueil')).not.toHaveTextContent(/En attente|Refusée/)
+    // Le pointillé est réservé à l'attente.
+    expect(['Montage', 'Rangement', 'Accueil'].map((name) => block(name).querySelector('.border-dashed') !== null)).toEqual([true, false, false])
+  })
+
+  it('vue semaine, heure de nuit : la mention reste sur la ligne du titre dans le court morceau du lendemain', () => {
+    renderCalendar([
+      // 23:00 → 00:30 à Paris : une heure le jeudi, trente minutes le vendredi.
+      entry({ id: 'n', eventName: 'Veille', status: 'rejected', startTime: '2026-06-18T21:00:00Z', endTime: '2026-06-18T22:30:00Z' }),
+    ], TYPES, 'week')
+
+    const sameLine = screen.getAllByText('Veille').map((title) => title.parentElement?.contains(within(title.closest('.fc-event') as HTMLElement).getByText('Refusée')))
+    expect(sameLine).toEqual([false, true])
   })
 
   it('deux types : pastille du type dans chaque bloc (jamais le nom), légende au-dessus', () => {

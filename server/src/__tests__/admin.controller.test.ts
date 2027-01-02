@@ -78,7 +78,7 @@ describe('Admin User Management', () => {
         .send({ first_name: 'No Email User' })
 
       expect(res.status).toBe(400)
-      expect(res.body.error).toContain('email')
+      expect(res.body.error).toContain('e-mail')
     })
 
     it('returns 400 if email format is invalid', async () => {
@@ -88,7 +88,7 @@ describe('Admin User Management', () => {
         .send({ email: 'not-an-email' })
 
       expect(res.status).toBe(400)
-      expect(res.body.error).toContain('email')
+      expect(res.body.error).toContain('e-mail')
     })
 
     it('returns 409 if email already exists', async () => {

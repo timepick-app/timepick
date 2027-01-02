@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { formatFullName } from '@/lib/formatFullName'
+import { ofName } from '@/lib/ofName'
 import type { User } from '@/types/user'
 import { GroupNames } from './GroupNames'
 import { UsersRowActions } from './UsersRowActions'
@@ -15,6 +16,7 @@ export const openButtonId = (userId: string) => `open-user-${userId}`
 interface UsersColumnsHandlers {
   onEdit: (user: User) => void
   onOpen: (user: User) => void
+  onOpenHours: (user: User) => void
   onDelete: (user: User) => void
   /** Administrateur connecté : sa ligne n'offre pas « Déconnecter partout ». */
   currentUserId?: string
@@ -35,6 +37,7 @@ const RoleBadge = ({ role }: Pick<User, 'role'>) =>
 export function getUsersColumns({
   onEdit,
   onOpen,
+  onOpenHours,
   onDelete,
   currentUserId,
 }: UsersColumnsHandlers): ColumnDef<User>[] {
@@ -64,11 +67,11 @@ export function getUsersColumns({
     },
     {
       accessorKey: 'email',
-      header: 'Email',
+      header: 'E-mail',
       cell: ({ row }) => (
         <span className="font-medium">{row.original.email}</span>
       ),
-      meta: { label: 'Email', className: 'hidden md:table-cell' },
+      meta: { label: 'E-mail', className: 'hidden md:table-cell' },
       enableHiding: false,
     },
     {
@@ -84,7 +87,7 @@ export function getUsersColumns({
             variant="link"
             size="sm"
             className="h-auto min-h-6 whitespace-normal p-0 text-left font-medium"
-            aria-label={`Ouvrir la fiche de ${formatFullName(row.original.firstName, row.original.lastName) || row.original.email}`}
+            aria-label={`Ouvrir la fiche ${ofName(formatFullName(row.original.firstName, row.original.lastName) || row.original.email)}`}
             onClick={() => onOpen(row.original)}
           >
             {getValue<string>()}
@@ -144,6 +147,7 @@ export function getUsersColumns({
           isCurrentUser={row.original.id === currentUserId}
           onEdit={onEdit}
           onOpen={onOpen}
+          onOpenHours={onOpenHours}
           onDelete={onDelete}
         />
       ),

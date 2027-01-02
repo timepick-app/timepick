@@ -12,6 +12,7 @@ import { ToggleSwitch } from '@/components/admin/ToggleSwitch'
 import { useUpdateEvent, type Event, getEventPublicUrl } from '@/hooks/useEvents'
 import type { UseUpdateEventOptions } from '@/hooks/useEvents'
 import { isRichTextEmpty, normalizeStoredDescription } from '@/lib/richText'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import {
   AlertDialog,
@@ -381,6 +382,7 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
           </Label>
           <Input
             id="name"
+            {...noPasswordManager}
             aria-describedby={nameError ? 'name-error name-counter' : 'name-counter'}
             aria-invalid={nameError !== null}
             value={formData.name}
@@ -480,6 +482,7 @@ export const EventDetailsTab = forwardRef<EventDetailsTabRef, EventDetailsTabPro
           <div className="flex gap-2">
             <Input
               id="publicUrl"
+              {...noPasswordManager}
               value={getEventPublicUrl(event.id)}
               readOnly
               className="bg-muted text-muted-foreground cursor-text select-all"

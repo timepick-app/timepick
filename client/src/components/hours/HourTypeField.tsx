@@ -32,6 +32,7 @@ interface HourTypeFieldProps {
 /**
  * Champ « Type d'heures », unique dans l'application (P4) : formulaire
  * d'événement, dialogue de créneau, déclaration d'heures. Boutons radio
+ * côte à côte, avec retour à la ligne (un nom long prend la sienne),
  * jusqu'à 5 types, `Select` au-delà ; rien n'est rendu avec un seul type
  * (AD-5). Chaque type en badge à sa couleur, nom complet (AD-12, CategoryDot `badge`). La valeur choisie s'écrit dans la couleur normale du texte, jamais
  * dans le gris indicatif (revue du 2026-12-04).
@@ -86,15 +87,16 @@ export function HourTypeField({
         aria-labelledby={labelId}
         aria-describedby={describedBy}
         disabled={disabled}
+        className="flex flex-wrap gap-x-5"
       >
         {options.map((option) => (
           <label
             key={option.value}
             htmlFor={`${idPrefix}-type-${option.value}`}
-            className={cn('flex items-center gap-2 text-sm', disabled ? 'cursor-not-allowed' : 'cursor-pointer')}
+            className={cn('flex max-w-full items-center gap-2 text-sm', disabled ? 'cursor-not-allowed' : 'cursor-pointer')}
           >
             {/* Le cercle porte déjà sa propre atténuation : seul le libellé est atténué ici. */}
-            <RadioGroupItem value={option.value} id={`${idPrefix}-type-${option.value}`} />
+            <RadioGroupItem value={option.value} id={`${idPrefix}-type-${option.value}`} className="shrink-0" />
             <span className={cn('flex min-w-0 items-center', disabled && 'opacity-50')}>
               {option.type ? <HourTypeDot type={option.type} types={types} shape="badge" /> : option.label}
             </span>

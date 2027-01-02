@@ -11,6 +11,7 @@ import {
   seedHoursFixture,
   EXPECTED_ACCOUNTABLE,
   EXPECTED_ALL_TIME_BY_TYPE,
+  EXPECTED_ALL_TIME_PENDING,
   EXPECTED_BY_EXERCISE,
   EXPECTED_ENTRIES,
   EXPECTED_TABLE,
@@ -715,7 +716,12 @@ describe('GET /api/admin/hours — tableau des heures', () => {
      * `HoursImpact` attendu : un total par type existant (les deux du jeu),
      * zéros compris, dans l'ordre des types, et la liste des types.
      */
-    const impactOf = (minutes: MinutesByType, bookings: number, entries = 0) => ({
+    const impactOf = (
+      minutes: MinutesByType,
+      bookings: number,
+      entries = 0,
+      pending: { minutes: MinutesByType; entries: number } = { minutes: NONE, entries: 0 },
+    ) => ({
       hourTypes: [
         expect.objectContaining({ id: fx.hourTypes.default, isDefault: true }),
         expect.objectContaining({ id: fx.hourTypes.training, isDefault: false }),
@@ -726,6 +732,11 @@ describe('GET /api/admin/hours — tableau des heures', () => {
       ],
       bookings,
       entries,
+      pending: [
+        { hourTypeId: fx.hourTypes.default, total: totalOf(pending.minutes.default) },
+        { hourTypeId: fx.hourTypes.training, total: totalOf(pending.minutes.training) },
+      ],
+      pendingEntries: pending.entries,
     })
     const NONE: MinutesByType = { default: 0, training: 0 }
 
@@ -740,7 +751,12 @@ describe('GET /api/admin/hours — tableau des heures', () => {
 
         expect(res.status).toBe(200)
         expect(res.body.data).toEqual(
-          impactOf(EXPECTED_ALL_TIME_BY_TYPE[user], presentBookings(user), EXPECTED_ENTRIES[user]),
+          impactOf(
+            EXPECTED_ALL_TIME_BY_TYPE[user],
+            presentBookings(user),
+            EXPECTED_ENTRIES[user],
+            EXPECTED_ALL_TIME_PENDING[user],
+          ),
         )
       },
     )
@@ -757,6 +773,7 @@ describe('GET /api/admin/hours — tableau des heures', () => {
           { default: sum('default'), training: sum('training') },
           users.reduce((total, user) => total + presentBookings(user), 0),
           users.reduce((total, user) => total + EXPECTED_ENTRIES[user], 0),
+          EXPECTED_ALL_TIME_PENDING.alice,
         ),
       )
       // 490 min = 8,166… h : arrondi à deux décimales par le serveur.
@@ -909,8 +926,8 @@ describe('GET /api/admin/hours — tableau des heures', () => {
         `WITH members AS (
            SELECT id, ROW_NUMBER() OVER (ORDER BY id) - 1 AS k FROM users WHERE email LIKE $1
          )
-         INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time)
-         SELECT m.id, default_hour_type_id(), ts, ts + INTERVAL '90 minutes'
+         INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time, status)
+         SELECT m.id, default_hour_type_id(), ts, ts + INTERVAL '90 minutes', CASE WHEN n % 10 = 0 THEN 'pending' ELSE 'validated' END
          FROM generate_series(TIMESTAMPTZ '2024-09-03 18:00:00Z', TIMESTAMPTZ '2026-08-20 18:00:00Z', INTERVAL '17 hours') WITH ORDINALITY AS g(ts, n)
          JOIN members m ON m.k = n % 100`,
         [`nfr-hp3-%-${suffix}@example.com`],

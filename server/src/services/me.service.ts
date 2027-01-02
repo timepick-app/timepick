@@ -4,11 +4,19 @@ import type { z } from 'zod'
 import type { patchMeProfileSchema } from '../validators/user.validator'
 import { NotFoundError } from '../errors/NotFoundError'
 import { ValidationError } from '../errors/ValidationError'
-import { ERROR_CODES, type MemberGroup, type MyHoursItem } from '@timepick/shared'
+import {
+  ERROR_CODES,
+  type HourEntryStatus,
+  type MemberGroup,
+  type MyHoursEntryItem,
+  type MyHoursItem,
+} from '@timepick/shared'
 import { startsInExerciseSql } from '../utils/orgTimezone'
 import * as exercisesService from './exercises.service'
 import type { ExerciseRow } from './exercises.service'
-import { getHoursByType, type HoursByType } from './hours.service'
+import { needsValidation } from './hour-validation.service'
+import { getHoursByType, getPendingHoursByType, type HoursByType } from './hours.service'
+import type { HoursActor } from './hoursPolicy'
 import { getVisibleGroupsOf } from './member-groups.service'
 
 /**
@@ -226,12 +234,12 @@ function resolveMemberExercise(exerciseId: string | undefined): Promise<Exercise
 
 /**
  * Lignes de `GET /api/me/hours` : créneaux comptables du membre (absences
- * comprises) et ses heures déclarées, lus dans `accountable_hours`, du plus
- * récent au plus ancien. La trace d'administrateur (AD-8) se calcule ici, en
- * `IS DISTINCT FROM` (un auteur supprimé, `NULL`, compte comme « autre ») ;
- * aucune colonne d'auteur ne sort de la requête.
+ * comprises) et ses heures déclarées de tout statut, lus dans `hour_lines`, du
+ * plus récent au plus ancien. La trace d'administrateur (AD-8) se calcule ici,
+ * en `IS DISTINCT FROM` (un auteur supprimé, `NULL`, compte comme « autre ») ;
+ * aucune colonne d'auteur ne sort de la requête, ni le motif d'un ancien refus.
  */
-const myHoursItemsSql = (exerciseFilter: string): string => `
+const myHoursItemsSql = (filterSql: string): string => `
 SELECT
   ah.source,
   ah.source_id,
@@ -243,14 +251,18 @@ SELECT
   ah.duration_minutes,
   ah.is_absent,
   he.comment,
+  ah.status,
+  he.reviewed_at,
+  CASE WHEN ah.status = 'rejected' THEN he.rejection_reason END AS rejection_reason,
+  he.revision,
   CASE
     WHEN he.updated_at = he.created_at AND he.created_by IS DISTINCT FROM he.user_id THEN 'created'
     WHEN he.updated_at > he.created_at AND he.updated_by IS DISTINCT FROM he.user_id THEN 'modified'
   END AS changed_kind,
   he.updated_at AS changed_at
-FROM accountable_hours ah
+FROM hour_lines ah
 LEFT JOIN hour_entries he ON ah.source = 'entry' AND he.id = ah.source_id
-WHERE ah.user_id = $1${exerciseFilter}
+WHERE ah.user_id = $1${filterSql}
 ORDER BY ah.start_time DESC, ah.source_id DESC
 `
 
@@ -266,6 +278,10 @@ interface MyHoursItemRow {
   duration_minutes: number
   is_absent: boolean
   comment: string | null
+  status: HourEntryStatus
+  reviewed_at: Date | null
+  rejection_reason: string | null
+  revision: number | null
   changed_kind: 'created' | 'modified' | null
   changed_at: Date | null
 }
@@ -275,23 +291,36 @@ interface MyHoursItemRow {
  * un, jamais une ligne brute, pour qu'aucun auteur n'atteigne `/api/me/*`.
  */
 function rowToMyHoursItem(row: MyHoursItemRow): MyHoursItem {
-  const base = {
+  if (row.source === 'entry') return rowToMyHoursEntry(row)
+  return {
+    source: 'booking',
     id: row.source_id,
     hourTypeId: row.hour_type_id,
     startTime: row.start_time.toISOString(),
     endTime: row.end_time.toISOString(),
     durationMinutes: row.duration_minutes,
-  }
-  if (row.source === 'booking') {
     // Une réservation comptable a toujours un événement (vue 047).
-    return { ...base, source: 'booking', eventId: row.event_id!, eventName: row.event_name!, isAbsent: row.is_absent }
+    eventId: row.event_id!,
+    eventName: row.event_name!,
+    isAbsent: row.is_absent,
   }
+}
+
+function rowToMyHoursEntry(row: MyHoursItemRow): MyHoursEntryItem {
   return {
-    ...base,
     source: 'entry',
+    id: row.source_id,
+    hourTypeId: row.hour_type_id,
+    startTime: row.start_time.toISOString(),
+    endTime: row.end_time.toISOString(),
+    durationMinutes: row.duration_minutes,
     eventId: row.event_id,
     eventName: row.event_name,
     comment: row.comment,
+    status: row.status,
+    reviewedAt: row.reviewed_at?.toISOString() ?? null,
+    rejectionReason: row.rejection_reason,
+    revision: row.revision!,
     changedByAdmin:
       row.changed_kind && row.changed_at ? { at: row.changed_at.toISOString(), kind: row.changed_kind } : null,
   }
@@ -303,18 +332,21 @@ function rowToMyHoursItem(row: MyHoursItemRow): MyHoursItem {
  * `hour-entries.service`, jamais une ligne brute. Lue dans la transaction de
  * l'écriture.
  */
-export async function getMyHoursEntry(client: PoolClient, userId: string, entryId: string): Promise<MyHoursItem> {
+export async function getMyHoursEntry(client: PoolClient, userId: string, entryId: string): Promise<MyHoursEntryItem> {
   const result = await client.query<MyHoursItemRow>(
     myHoursItemsSql(" AND ah.source = 'entry' AND ah.source_id = $2"),
     [userId, entryId],
   )
-  return rowToMyHoursItem(result.rows[0])
+  return rowToMyHoursEntry(result.rows[0])
 }
 
 /** Réponse de `GET /api/me/hours` avant le middleware camelCase (wire `MyHours`). */
 export interface MyHoursResult extends HoursByType {
   exercise: ExerciseRow | null
+  pending_totals: HoursByType['totals']
+  validation_required: boolean
   items: MyHoursItem[]
+  unvalidated_entries: MyHoursEntryItem[]
 }
 
 /**
@@ -420,23 +452,35 @@ export const meService = {
    * (créneaux comptables, absences comprises, et heures déclarées). Exercice
    * demandé, sinon la référence ; sans référence, tout depuis le début.
    *
+   * Les heures en attente ont leurs propres totaux, jamais ajoutés aux heures
+   * validées. `unvalidated_entries` : déclarations en attente ou refusées de
+   * tous les exercices et hors exercice, sinon une heure refusée datée hors
+   * exercice resterait invisible, donc impossible à corriger.
+   *
    * @throws {NotFoundError} `EXERCISE_NOT_FOUND` si `exerciseId` est inconnu.
    */
-  async getMyHours(userId: string, exerciseId?: string): Promise<MyHoursResult> {
+  async getMyHours(actor: HoursActor, exerciseId?: string): Promise<MyHoursResult> {
+    const { userId } = actor
     const exercise = await resolveMemberExercise(exerciseId)
     const exerciseFilter = exercise
       ? ` AND ${startsInExerciseSql('ah.start_time', '$2::date', '$3::date')}`
       : ''
     const params = exercise ? [userId, exercise.starts_on, exercise.ends_on] : [userId]
-    const [byType, items] = await Promise.all([
+    const [byType, pending, items, unvalidated, validationRequired] = await Promise.all([
       getHoursByType(`ah.user_id = $1${exerciseFilter}`, params),
+      getPendingHoursByType(`ah.user_id = $1${exerciseFilter}`, params),
       query<MyHoursItemRow>(myHoursItemsSql(exerciseFilter), params),
+      query<MyHoursItemRow>(myHoursItemsSql(" AND ah.source = 'entry' AND ah.status <> 'validated'"), [userId]),
+      needsValidation(actor),
     ])
     return {
       exercise,
       hour_types: byType.hour_types,
       totals: byType.totals,
+      pending_totals: pending.totals,
+      validation_required: validationRequired,
       items: items.rows.map(rowToMyHoursItem),
+      unvalidated_entries: unvalidated.rows.map(rowToMyHoursEntry),
     }
   },
   /**

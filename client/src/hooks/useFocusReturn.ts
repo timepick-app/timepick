@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 
 const usable = (el: HTMLElement | null | undefined): el is HTMLElement =>
-  !!el && el.isConnected && el !== document.body
+  !!el && el.isConnected && el !== document.body && !el.matches(':disabled')
 
 /**
  * Rend le focus, à la fermeture d'un `Dialog` ou d'un `Sheet` ouvert par
@@ -15,7 +15,7 @@ const usable = (el: HTMLElement | null | undefined): el is HTMLElement =>
  *   déroulant, dont l'élément focalisé à l'ouverture est l'entrée du menu,
  *   démontée ensuite.
  * - `fallback` : repère stable quand l'ouvreur a disparu entre-temps (ligne
- *   supprimée, membre sorti du tableau).
+ *   supprimée, membre sorti du tableau) ou s'est désactivé.
  *
  * À passer à `onCloseAutoFocus` du contenu.
  */

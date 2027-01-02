@@ -92,18 +92,18 @@ export const dialogMeta: ComponentMeta = {
 </Dialog>`,
     },
     {
-      label: 'Dialog avec formulaire contrôlé (confirmation par saisie email)',
+      label: 'Dialog avec formulaire contrôlé (confirmation par saisie e-mail)',
       code: `<Dialog open={open} onOpenChange={onOpenChange}>
   <DialogContent>
     <DialogHeader>
       <DialogTitle>Régénérer les codes de secours ?</DialogTitle>
       <DialogDescription>
-        Tous vos codes actuels seront invalidés. Pour confirmer, saisissez votre adresse email.
+        Tous vos codes actuels seront invalidés. Pour confirmer, saisissez votre adresse e-mail.
       </DialogDescription>
     </DialogHeader>
 
     <div className="space-y-2">
-      <Label htmlFor="confirm-email">Votre email</Label>
+      <Label htmlFor="confirm-email">Votre e-mail</Label>
       <Input
         id="confirm-email"
         type="email"
@@ -130,7 +130,7 @@ export const dialogMeta: ComponentMeta = {
       code: `<Dialog open={open} onOpenChange={onOpenChange}>
   <DialogContent className="max-w-[95vw] h-[95vh] p-0">
     <DialogHeader className="sr-only">
-      <DialogTitle>Éditeur d'email</DialogTitle>
+      <DialogTitle>Éditeur d'e-mail</DialogTitle>
       <DialogDescription>
         Éditeur visuel MJML pour le template d'invitation
       </DialogDescription>

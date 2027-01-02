@@ -25,6 +25,8 @@ const impactResponse = (minutes: number, bookings: number): ImpactResponse => ({
       realized: [{ hourTypeId: 'ht-1', total: { minutes, hours: Math.round((minutes / 60) * 100) / 100 } }],
       bookings,
       entries: 0,
+      pending: [],
+      pendingEntries: 0,
     },
   },
 })

@@ -8,9 +8,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import type { MemberGroup } from '@timepick/shared'
-import { Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import {
   Select,
@@ -19,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { DataTableContent, DataTablePagination, DataTableViewOptions } from '@/components/ui/data-table'
+import { DataTableContent, DataTablePagination, DataTableSearch, DataTableViewOptions } from '@/components/ui/data-table'
 import type { User } from '@/types/user'
 import { MemberGroupSelect } from './MemberGroupSelect'
 import { getUsersColumns, openButtonId } from './usersColumns'
@@ -52,6 +50,8 @@ export interface UsersDataTableProps {
   onEdit: (user: User) => void
   /** Ouvre la fiche : clic sur la ligne, ou bouton du nom. */
   onOpen: (user: User) => void
+  /** Ouvre le panneau des heures du membre. */
+  onOpenHours: (user: User) => void
   onDelete: (user: User) => void
   /** Administrateur connecté, ignoré par la suppression groupée. */
   currentUserId?: string
@@ -79,14 +79,15 @@ export function UsersDataTable({
   onPaginationChange,
   onEdit,
   onOpen,
+  onOpenHours,
   onDelete,
   error,
   onRetry,
   currentUserId,
 }: UsersDataTableProps) {
   const columns = useMemo(
-    () => getUsersColumns({ onEdit, onOpen, onDelete, currentUserId }),
-    [onEdit, onOpen, onDelete, currentUserId]
+    () => getUsersColumns({ onEdit, onOpen, onOpenHours, onDelete, currentUserId }),
+    [onEdit, onOpen, onOpenHours, onDelete, currentUserId]
   )
 
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
@@ -95,15 +96,12 @@ export function UsersDataTable({
   const searchRef = useRef<HTMLInputElement>(null)
   const isFiltered = search !== '' || role !== '' || groupId !== ''
 
-  // Les deux boutons ci-dessous disparaissent une fois cliqués : le focus revient à la recherche.
-  const clearSearch = () => {
-    onSearchChange('')
-    searchRef.current?.focus()
-  }
+  // Le bouton disparaît une fois cliqué : le focus revient à la recherche.
   const clearFilters = () => {
     onRoleChange('')
     onGroupChange('')
-    clearSearch()
+    onSearchChange('')
+    searchRef.current?.focus()
   }
 
   const pagination: PaginationState = { pageIndex, pageSize }
@@ -143,32 +141,15 @@ export function UsersDataTable({
       {/* Barre d'outils */}
       <div className="border-b p-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative max-w-sm flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              ref={searchRef}
-              type="search"
-              size="sm"
-              // Croix native masquée : le bouton « Effacer la recherche » la remplace.
-              className="pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
-              placeholder="Rechercher par email ou nom..."
-              aria-label="Rechercher un membre par email ou nom"
-              autoComplete="off"
-              value={search}
-              onChange={(event) => onSearchChange(event.target.value)}
-            />
-            {search && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={clearSearch}
-                className="absolute right-1.5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground"
-                aria-label="Effacer la recherche"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
+          <DataTableSearch
+            inputRef={searchRef}
+            withIcon
+            placeholder="Rechercher par e-mail ou nom..."
+            label="Rechercher un membre par e-mail ou nom"
+            value={search}
+            onValueChange={onSearchChange}
+            className="max-w-sm flex-1"
+          />
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <MemberGroupSelect
               size="sm"

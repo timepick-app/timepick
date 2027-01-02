@@ -61,8 +61,8 @@ describe('Inscription d\'un membre par un administrateur', () => {
 
   const declareHours = (user: keyof typeof ids, startsIn: number, hours: number) =>
     query(
-      `INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time)
-       VALUES ($1, default_hour_type_id(), $2, $3)`,
+      `INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time, status)
+       VALUES ($1, default_hour_type_id(), $2, $3, 'validated')`,
       [ids[user], new Date(Date.now() + startsIn * HOUR), new Date(Date.now() + (startsIn + hours) * HOUR)],
     )
 
@@ -244,7 +244,7 @@ describe('Inscription d\'un membre par un administrateur', () => {
 
       const end = new Date(Date.now() - 10 * HOUR)
       await query(
-        `INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time) VALUES ($1, default_hour_type_id(), $2, $3)`,
+        `INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time, status) VALUES ($1, default_hour_type_id(), $2, $3, 'validated')`,
         [ids.alice, new Date(end.getTime() - HOUR), end],
       )
       const contiguous = await query<{ id: string }>(

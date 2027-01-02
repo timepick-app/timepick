@@ -198,7 +198,7 @@ export const LOCKED_SHELL_SIGNAL_CSS = `[data-gjs-type="mj-section"][css-class~=
   padding: 12px !important;
 }
 /* L3a (D6 affordance) — signal POSITIF inverse sur les 2 zones editables des
-   emails systeme (accroche + signature). ATTENTION Selecteur de CLASSE HTML :
+   e-mails systeme (accroche + signature). ATTENTION Selecteur de CLASSE HTML :
    le compilateur MJML projette le css-class d'un mj-text en vraie classe sur le
    td (PAS en attribut css-class comme les mj-section) — d'ou td.tp-edit-* et non
    la forme attribut css-class. Inerte hors mode systeme (aucun td ne porte ces

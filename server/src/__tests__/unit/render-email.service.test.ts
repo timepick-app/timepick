@@ -153,6 +153,16 @@ const FACTORY_BODIES: Record<TemplateKey, string> = {
     <mj-text>Participation : {{event_name}} le {{slot_date}} {{slot_time}}, {{slot_duration}}</mj-text>
     <mj-button href="{{member_space_url}}/heures">Mes heures</mj-button>
   </mj-column></mj-section>`,
+  hour_entry_rejected: `<mj-section><mj-column>
+    <mj-text>Bonjour {{user_first_name}},</mj-text>
+    <mj-text>Heure refusée : {{slot_date}} {{slot_time}}, {{slot_duration}} {{hour_type_name}} {{rejection_reason}}</mj-text>
+    <mj-button href="{{member_space_url}}/heures">Mes heures</mj-button>
+  </mj-column></mj-section>`,
+  hour_entry_restored: `<mj-section><mj-column>
+    <mj-text>Bonjour {{user_first_name}},</mj-text>
+    <mj-text>Heure rétablie : {{slot_date}} {{slot_time}}, {{slot_duration}} {{hour_type_name}}</mj-text>
+    <mj-button href="{{member_space_url}}/heures">Mes heures</mj-button>
+  </mj-column></mj-section>`,
 }
 
 const STUB_VARIABLES = {
@@ -1374,7 +1384,7 @@ describe('renderSmtpTestEmail()', () => {
     expect(html).not.toContain('Ce lien est personnel')
     // Message verbatim dans la version plain-text.
     expect(text).toContain(
-      'Connexion SMTP réussie ! Si vous recevez cet email, votre configuration SMTP est correcte.',
+      'Connexion SMTP réussie ! Si vous recevez cet e-mail, votre configuration SMTP est correcte.',
     )
   })
 

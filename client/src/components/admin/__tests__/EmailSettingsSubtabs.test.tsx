@@ -72,6 +72,8 @@ vi.mock('../EmailSystemTemplatePanel', () => ({
     attendance_absent: { displayName: 'Absence sur un créneau', description: '' },
     attendance_restored: { displayName: 'Rétablissement de présence', description: '' },
     attendance_recorded: { displayName: 'Participation enregistrée', description: '' },
+    hour_entry_rejected: { displayName: "Déclaration d'heures refusée", description: '' },
+    hour_entry_restored: { displayName: "Déclaration d'heures validée après un refus", description: '' },
   },
 }))
 
@@ -286,6 +288,14 @@ const SYSTEM_DEFAULTS: Record<SystemTemplateKey, { intro: string; sig: string }>
     intro: 'votre participation a été enregistrée :',
     sig: "Cordialement, L'équipe d'organisation",
   },
+  hour_entry_rejected: {
+    intro: 'votre déclaration a été refusée :',
+    sig: "Cordialement, L'équipe d'organisation",
+  },
+  hour_entry_restored: {
+    intro: 'votre déclaration a été validée :',
+    sig: "Cordialement, L'équipe d'organisation",
+  },
 }
 
 function makeSystemDto(key: SystemTemplateKey): SystemTemplate {
@@ -338,10 +348,10 @@ describe('EmailSettingsSubtabs', () => {
       Promise.resolve(makeDto(key as 'invitation' | SystemTemplateKey)) as never,
     )
     mockPatch.mockResolvedValue({} as never)
-    mockResetAll.mockResolvedValue({ templatesReset: 11, shellPartsDeleted: 0 })
+    mockResetAll.mockResolvedValue({ templatesReset: 12, shellPartsDeleted: 0 })
   })
 
-  it('exposes the eleven template options in the selector', async () => {
+  it('exposes the thirteen template options in the selector', async () => {
     const user = userEvent.setup()
     renderWith('template-invitation')
     await user.click(screen.getByRole('combobox'))
@@ -359,13 +369,15 @@ describe('EmailSettingsSubtabs', () => {
         expect.stringContaining('Absence'),
         expect.stringContaining('Présence rétablie'),
         expect.stringContaining('Participation'),
+        expect.stringContaining('Heures refusées'),
+        expect.stringContaining('Heures rétablies'),
       ]),
     )
     // Liste exacte : aucune option supplémentaire (ex. « Identité visuelle », dissoute en Plan 2).
-    expect(options).toHaveLength(11)
+    expect(options).toHaveLength(13)
   })
 
-  it('exports a VALID_EMAIL_SUBTABS list of exactly the eleven canonical ids', () => {
+  it('exports a VALID_EMAIL_SUBTABS list of exactly the thirteen canonical ids', () => {
     expect(VALID_EMAIL_SUBTABS).toEqual([
       'template-invitation',
       'emails-systeme-magic-link-login',
@@ -378,6 +390,8 @@ describe('EmailSettingsSubtabs', () => {
       'emails-systeme-absence',
       'emails-systeme-presence-retablie',
       'emails-systeme-participation',
+      'emails-systeme-heure-refusee',
+      'emails-systeme-heure-retablie',
     ])
   })
 
@@ -405,6 +419,8 @@ describe('EmailSettingsSubtabs', () => {
     ['emails-systeme-absence', 'email-system-template-panel-stub-attendance_absent'],
     ['emails-systeme-presence-retablie', 'email-system-template-panel-stub-attendance_restored'],
     ['emails-systeme-participation', 'email-system-template-panel-stub-attendance_recorded'],
+    ['emails-systeme-heure-refusee', 'email-system-template-panel-stub-hour_entry_rejected'],
+    ['emails-systeme-heure-retablie', 'email-system-template-panel-stub-hour_entry_restored'],
   ] as const)('renders the %s sub-tab as its panel (%s)', (subtab, testId) => {
     renderWith(subtab)
     const panel = screen.getByTestId(testId)
@@ -474,7 +490,7 @@ describe('EmailSettingsSubtabs', () => {
     renderWith('template-invitation')
     const note = screen.getByTestId('email-common-header-identity-note')
     expect(note).toHaveTextContent(
-      "L'en-tête et l'identité visuelle sont communs à tous les emails",
+      "L'en-tête et l'identité visuelle sont communs à tous les e-mails",
     )
     expect(note).toHaveTextContent("dans l'éditeur")
     expect(note).toHaveTextContent(
@@ -497,7 +513,7 @@ describe('EmailSettingsSubtabs', () => {
     it('renders the global reset-all button at the parent level', () => {
       renderWith('template-invitation')
       expect(screen.getByTestId('email-reset-all-btn')).toHaveTextContent(
-        "Réinitialiser tous les modèles d'emails",
+        "Réinitialiser tous les modèles d'e-mails",
       )
     })
 
@@ -506,7 +522,7 @@ describe('EmailSettingsSubtabs', () => {
       renderWith('template-invitation')
       await user.click(screen.getByTestId('email-reset-all-btn'))
       const dialog = await screen.findByTestId('email-reset-all-confirm')
-      expect(dialog).toHaveTextContent("Réinitialiser tous les modèles d'emails ?")
+      expect(dialog).toHaveTextContent("Réinitialiser tous les modèles d'e-mails ?")
       expect(dialog).toHaveTextContent("Les événements et l'identité visuelle sont préservés")
     })
 
@@ -541,13 +557,13 @@ describe('EmailSettingsSubtabs', () => {
       ).toBeInTheDocument()
     })
 
-    it('passes the template switcher with all 11 options and the current value', async () => {
+    it('passes the template switcher with all 13 options and the current value', async () => {
       const user = userEvent.setup()
       renderWith('template-invitation')
       await user.click(screen.getByTestId('invitation-open-editor-btn'))
       const overlay = await screen.findByTestId('mjml-editor-overlay-stub')
       expect(overlay).toHaveAttribute('data-switcher-value', 'template-invitation')
-      expect(overlay).toHaveAttribute('data-switcher-options-count', '11')
+      expect(overlay).toHaveAttribute('data-switcher-options-count', '13')
     })
 
     it('re-keys the overlay (template + mode) when the switcher requests a switch', async () => {

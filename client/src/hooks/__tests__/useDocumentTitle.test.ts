@@ -54,7 +54,7 @@ describe('useDocumentTitle Hook', () => {
       ['/admin', 'Tableau de bord - TimePick'],
       ['/admin/events', 'Événements - TimePick'],
       ['/admin/users', 'Membres - TimePick'],
-      ['/admin/heures', 'Heures réalisées - TimePick'],
+      ['/admin/heures', 'Heures - TimePick'],
       ['/admin/feedback', 'Retours - TimePick'],
       ['/admin/settings', 'Paramètres - TimePick'],
       ['/verify', 'Vérification - TimePick'],

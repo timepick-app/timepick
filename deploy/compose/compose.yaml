@@ -8,7 +8,7 @@ services:
     # Tag ÉPINGLÉ — ne jamais utiliser `latest` en production (contenu mouvant,
     # redéploiement imprévisible). Mise à jour : sauvegarder la base, éditer ce
     # tag, puis `docker compose pull && docker compose up -d`.
-    image: ghcr.io/timepick-app/timepick:v0.53.0
+    image: ghcr.io/timepick-app/timepick:v0.54.0
     restart: unless-stopped
     depends_on:
       db:
@@ -26,8 +26,8 @@ services:
       APP_URL: ${APP_URL:?URL publique de l'instance — voir .env.example}
       # Pré-provisionnement SMTP optionnel, lu au premier démarrage UNIQUEMENT
       # (SMTP_HOST est le déclencheur — bloc entier ignoré s'il est absent).
-      # Ensuite la configuration email vit en base (Paramètres > Serveur
-      # d'email) — ces variables n'ont alors plus aucun effet. Voir .env.example.
+      # Ensuite la configuration e-mail vit en base (Paramètres > Serveur
+      # d'e-mail) — ces variables n'ont alors plus aucun effet. Voir .env.example.
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_SECURE: ${SMTP_SECURE:-}
@@ -40,7 +40,7 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_DSN_CLIENT: ${SENTRY_DSN_CLIENT:-}
     volumes:
-      # Images uploadées dans l'éditeur d'emails — perdues à la recréation du
+      # Images uploadées dans l'éditeur d'e-mails — perdues à la recréation du
       # conteneur sans ce volume (STORAGE_DRIVER=local, le défaut).
       - uploads:/app/server/uploads
     healthcheck:

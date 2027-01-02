@@ -43,47 +43,57 @@ export const SYSTEM_TEMPLATE_LABELS: Record<
 > = {
   magic_link_login: {
     displayName: 'Connexion',
-    description: "Email envoyé à l'utilisateur lors d'une demande de connexion.",
+    description: "E-mail envoyé à l'utilisateur lors d'une demande de connexion.",
   },
   reservation_confirmation: {
     displayName: 'Confirmation de réservation',
     description:
-      "Email envoyé au membre après chaque réservation de créneau, faite par lui ou par un administrateur.",
+      "E-mail envoyé au membre après chaque réservation de créneau, faite par lui ou par un administrateur.",
   },
   account_created: {
     displayName: 'Création de compte',
-    description: "Email de bienvenue envoyé à la création d'un profil membre.",
+    description: "E-mail de bienvenue envoyé à la création d'un profil membre.",
   },
   cancellation_confirmation: {
     displayName: 'Annulation de créneau',
-    description: 'Email envoyé au membre quand son créneau de participation est annulé.',
+    description: 'E-mail envoyé au membre quand son créneau de participation est annulé.',
   },
   role_promoted: {
     displayName: 'Promotion administrateur',
-    description: "Email envoyé au membre lorsqu'il est promu administrateur.",
+    description: "E-mail envoyé au membre lorsqu'il est promu administrateur.",
   },
   role_demoted: {
     displayName: 'Retour au rang de membre',
-    description: "Email envoyé à l'administrateur lorsqu'il revient au rang de membre.",
+    description: "E-mail envoyé à l'administrateur lorsqu'il revient au rang de membre.",
   },
   unregistration_confirmation: {
     displayName: 'Désinscription de créneau',
-    description: "Email envoyé au membre lorsqu'il se désinscrit d'un créneau, ou quand un administrateur l'en retire.",
+    description: "E-mail envoyé au membre lorsqu'il se désinscrit d'un créneau, ou quand un administrateur l'en retire.",
   },
   attendance_absent: {
     displayName: 'Absence sur un créneau',
     description:
-      "Email envoyé au membre quand un administrateur le marque absent sur un créneau terminé.",
+      "E-mail envoyé au membre quand un administrateur le marque absent sur un créneau terminé.",
   },
   attendance_restored: {
     displayName: 'Rétablissement de présence',
     description:
-      "Email envoyé au membre quand un administrateur annule l'absence enregistrée à son nom.",
+      "E-mail envoyé au membre quand un administrateur annule l'absence enregistrée à son nom.",
   },
   attendance_recorded: {
     displayName: 'Participation enregistrée',
     description:
-      "Email envoyé au membre quand un administrateur l'inscrit sur un créneau déjà terminé.",
+      "E-mail envoyé au membre quand un administrateur l'inscrit sur un créneau déjà terminé.",
+  },
+  hour_entry_rejected: {
+    displayName: "Déclaration d'heures refusée",
+    description:
+      'E-mail envoyé au membre quand un administrateur refuse une de ses heures déclarées, avec le motif.',
+  },
+  hour_entry_restored: {
+    displayName: "Déclaration d'heures validée après un refus",
+    description:
+      'E-mail envoyé au membre quand un administrateur valide une heure déclarée qui avait été refusée.',
   },
 }
 

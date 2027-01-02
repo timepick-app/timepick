@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Banner, BannerDescription } from '@/components/ui/banner'
 import { SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { formatFullName } from '@/lib/formatFullName'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { SheetPanel } from './SheetShell'
 import { SelfDemotionConfirmDialog } from './SelfDemotionConfirmDialog'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
@@ -78,8 +79,8 @@ export function UserForm({ user, currentUser, onSave, onSaved, onLeave, onStatus
   }, [dirty, busy, onStatusChange])
 
   const validateEmail = (value: string): string | undefined => {
-    if (!value.trim()) return 'L\'email est requis'
-    if (!EMAIL_REGEX.test(value)) return 'Format d\'email invalide'
+    if (!value.trim()) return 'L\'e-mail est requis'
+    if (!EMAIL_REGEX.test(value)) return 'Format d\'e-mail invalide'
     return undefined
   }
 
@@ -285,9 +286,10 @@ export function UserForm({ user, currentUser, onSave, onSaved, onLeave, onStatus
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="user-email">Email</Label>
+            <Label htmlFor="user-email">E-mail</Label>
             <Input
               id="user-email"
+              {...noPasswordManager}
               type="email"
               value={email}
               onChange={e => handleEmailChange(e.target.value)}
@@ -309,7 +311,7 @@ export function UserForm({ user, currentUser, onSave, onSaved, onLeave, onStatus
               emailValidation.status === 'warning' &&
               emailValidation.warningCode === 'NO_MX_RECORD' && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Ce domaine ne semble pas accepter les emails. Vérifiez la saisie.
+                  Ce domaine ne semble pas accepter les e-mails. Vérifiez la saisie.
                 </p>
               )}
           </div>
@@ -319,6 +321,7 @@ export function UserForm({ user, currentUser, onSave, onSaved, onLeave, onStatus
               <Label htmlFor="firstName">Prénom</Label>
               <Input
                 id="firstName"
+                {...noPasswordManager}
                 type="text"
                 value={firstName}
                 onChange={e => {
@@ -338,6 +341,7 @@ export function UserForm({ user, currentUser, onSave, onSaved, onLeave, onStatus
               <Label htmlFor="lastName">Nom</Label>
               <Input
                 id="lastName"
+                {...noPasswordManager}
                 type="text"
                 value={lastName}
                 onChange={e => setLastName(e.target.value)}
@@ -360,6 +364,7 @@ export function UserForm({ user, currentUser, onSave, onSaved, onLeave, onStatus
                 <Label htmlFor="user-phone">Téléphone</Label>
                 <Input
                   id="user-phone"
+                  {...noPasswordManager}
                   type="tel"
                   value={phone}
                   onChange={e => handlePhoneChange(e.target.value)}
@@ -375,6 +380,7 @@ export function UserForm({ user, currentUser, onSave, onSaved, onLeave, onStatus
                 <Label htmlFor="user-profession">Profession</Label>
                 <Input
                   id="user-profession"
+                  {...noPasswordManager}
                   type="text"
                   value={profession}
                   onChange={e => setProfession(e.target.value)}
@@ -464,10 +470,10 @@ export function UserForm({ user, currentUser, onSave, onSaved, onLeave, onStatus
                   checked={sendRoleNotification}
                   onCheckedChange={(v) => setSendRoleNotification(v === true)}
                 />
-                <span className="text-sm text-gray-700">Notifier le membre du changement de rôle par email</span>
+                <span className="text-sm text-gray-700">Notifier le membre du changement de rôle par e-mail</span>
               </label>
               <p className="text-xs text-gray-500 mt-1 ml-6">
-                Le membre recevra un email l'informant de son nouveau rôle
+                Le membre recevra un e-mail l'informant de son nouveau rôle
               </p>
             </div>
           )}
@@ -480,10 +486,10 @@ export function UserForm({ user, currentUser, onSave, onSaved, onLeave, onStatus
                   checked={sendInvitation}
                   onCheckedChange={(v) => setSendInvitation(v === true)}
                 />
-                <span className="text-sm text-gray-700">Envoyer un email d'invitation</span>
+                <span className="text-sm text-gray-700">Envoyer un e-mail d'invitation</span>
               </label>
               <p className="text-xs text-gray-500 mt-1 ml-6">
-                Le membre recevra un email de bienvenue avec un lien vers la page de connexion
+                Le membre recevra un e-mail de bienvenue avec un lien vers la page de connexion
               </p>
             </div>
           )}

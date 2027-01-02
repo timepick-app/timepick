@@ -2,9 +2,12 @@ import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   ERROR_CODES,
-  type AdminHoursItem,
+  type HourEntryUpdate,
+  type AdminHoursEntryItem,
   type AdminMemberHours,
+  type DeclaredHourEntries,
   type HourEntryInput,
+  type HourEntryRef,
   type HoursImpact,
   type HoursImpactTarget,
   type HoursTable,
@@ -13,7 +16,8 @@ import {
 } from '@timepick/shared'
 import api, { type ApiResponse } from '@/services/api'
 import { hasErrorCode } from '@/lib/apiErrorCode'
-import { invalidateAfterHourWrite, type HourEntrySource } from '@/hooks/useMyHours'
+import { HOUR_ENTRIES_LIST_KEY, usePolling } from '@/hooks/useHourValidation'
+import { invalidateAfterHourWrite, storeHourEntry, type HourEntrySource } from '@/hooks/useMyHours'
 import type { MemberEvent } from '@/types/member'
 
 /**
@@ -25,7 +29,8 @@ import type { MemberEvent } from '@/types/member'
  * modifié dans Paramètres, ou par un autre administrateur). Relire à chaque
  * ouverture de la page couvre toutes ces sources sans que chaque mutation ait
  * à connaître cette requête ; le défaut global de 5 min afficherait des
- * heures périmées.
+ * heures périmées. Relu aussi au rythme du nombre d'heures à valider, pour que
+ * les totaux suivent une décision prise ailleurs.
  */
 export function useHours(exerciseId?: string) {
   return useQuery<HoursTable>({
@@ -36,6 +41,7 @@ export function useHours(exerciseId?: string) {
       })
       return data.data
     },
+    ...usePolling(),
     staleTime: 0,
   })
 }
@@ -132,8 +138,9 @@ export function invalidateReclassifiedHours(queryClient: QueryClient): void {
  * toute écriture d'heure, un marquage de présence ou un reclassement.
  * `staleTime: 0` pour la même raison que le tableau.
  */
-export function useMemberHoursDetail(memberId: string, exerciseId?: string) {
+export function useMemberHoursDetail(memberId: string, exerciseId?: string, enabled = true) {
   return useQuery<AdminMemberHours>({
+    enabled,
     queryKey: ['admin', 'users', memberId, 'hours', exerciseId ?? 'reference'],
     queryFn: async () => {
       const { data } = await api.get<ApiResponse<AdminMemberHours>>(`/admin/users/${memberId}/hours`, {
@@ -151,7 +158,7 @@ export function useMemberHoursDetail(memberId: string, exerciseId?: string) {
  * dernière déclaration, écriture par les routes admin. `member: null` (ajout
  * depuis l'en-tête, membre pas encore choisi) : rien n'est lu.
  */
-export function useMemberHourEntrySource(member: { id: string; name: string } | null): HourEntrySource {
+export function useMemberHourEntrySource(member: { id: string; name: string } | null): HourEntrySource<AdminHoursEntryItem> {
   const queryClient = useQueryClient()
   const id = member?.id ?? null
   const eventsKey = ['admin', 'users', id, 'events']
@@ -167,16 +174,20 @@ export function useMemberHourEntrySource(member: { id: string; name: string } | 
   })
   const create = useMutation({
     mutationFn: async (input: HourEntryInput) =>
-      (await api.post<ApiResponse<AdminHoursItem>>(`/admin/users/${id}/hour-entries`, input)).data.data,
+      (await api.post<ApiResponse<AdminHoursEntryItem>>(`/admin/users/${id}/hour-entries`, input)).data.data,
     onSuccess: () => invalidateAfterHourWrite(queryClient),
   })
   const update = useMutation({
-    mutationFn: async ({ entryId, input }: { entryId: string; input: HourEntryInput }) =>
-      (await api.put<ApiResponse<AdminHoursItem>>(`/admin/hour-entries/${entryId}`, input)).data.data,
-    onSuccess: () => invalidateAfterHourWrite(queryClient),
-    // Heure supprimée entre-temps : elle doit disparaître du panneau.
+    mutationFn: async ({ entryId, input }: { entryId: string; input: HourEntryUpdate }) =>
+      (await api.put<ApiResponse<AdminHoursEntryItem>>(`/admin/hour-entries/${entryId}`, input)).data.data,
+    onSuccess: (item) => {
+      storeHourEntry<AdminMemberHours>(queryClient, { queryKey: ['admin', 'users', id, 'hours'] }, ['items', 'unvalidatedElsewhere'], item)
+      storeHourEntry<DeclaredHourEntries>(queryClient, { queryKey: HOUR_ENTRIES_LIST_KEY }, ['entries'], item)
+      invalidateAfterHourWrite(queryClient)
+    },
+    // Heure supprimée, modifiée ou traitée entre-temps : le panneau doit montrer son état actuel.
     onError: (error) => {
-      if (hasErrorCode(error, ERROR_CODES.HOUR_ENTRY_NOT_FOUND)) {
+      if (hasErrorCode(error, ERROR_CODES.HOUR_ENTRY_NOT_FOUND) || hasErrorCode(error, ERROR_CODES.HOUR_ENTRY_CHANGED)) {
         invalidateAfterHourWrite(queryClient)
       }
     },
@@ -186,8 +197,11 @@ export function useMemberHourEntrySource(member: { id: string; name: string } | 
     last: id === null ? undefined : last,
     eventsKey,
     ownerName: member?.name ?? null,
-    save: (input, entryId) => (entryId ? update.mutateAsync({ entryId, input }) : create.mutateAsync(input)),
-    pending: create.isPending || update.isPending,
+    // La révision affichée part avec la saisie : un formulaire périmé n'écrase pas une correction du membre.
+    save: (input, editing) =>
+      editing
+        ? update.mutateAsync({ entryId: editing.id, input: { ...input, revision: editing.revision } })
+        : create.mutateAsync(input),
   }
 }
 
@@ -195,8 +209,8 @@ export function useMemberHourEntrySource(member: { id: string; name: string } | 
 export function useDeleteMemberHourEntry() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (entryId: string): Promise<void> => {
-      await api.delete(`/admin/hour-entries/${entryId}`)
+    mutationFn: async ({ id, revision }: HourEntryRef): Promise<void> => {
+      await api.delete(`/admin/hour-entries/${id}`, { params: { revision } })
     },
     onSettled: () => invalidateAfterHourWrite(queryClient),
   })

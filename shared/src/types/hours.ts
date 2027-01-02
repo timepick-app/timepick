@@ -8,6 +8,8 @@
  * exercice se calcule côté serveur, en heure de l'organisation.
  */
 
+import type { ErrorCode } from '../errorCodes'
+
 /** Exercice : période nommée servant de filtre de lecture aux heures. */
 export interface Exercise {
   id: string
@@ -46,6 +48,12 @@ export type HourTypeColorKey = (typeof HOUR_TYPE_COLORS)[number]
 
 /** Longueur maximale du commentaire d'une déclaration d'heures, après élagage. */
 export const HOUR_ENTRY_COMMENT_MAX = 500
+
+/** Longueur maximale du motif de refus d'une déclaration, après élagage. */
+export const HOUR_ENTRY_REJECTION_REASON_MAX = 500
+
+/** Nombre maximal de déclarations validées en un appel. */
+export const HOUR_ENTRIES_VALIDATION_MAX = 100
 
 /** Durée maximale d'une déclaration d'heures, en minutes (24 h). */
 export const HOUR_ENTRY_MAX_MINUTES = 24 * 60
@@ -202,6 +210,10 @@ export interface HoursImpact {
   bookings: number
   /** Nombre d'heures déclarées comptées ; toujours 0 pour un événement ou un créneau. */
   entries: number
+  /** Heures en attente de validation supprimées avec le membre, jamais comprises dans `realized`. */
+  pending: HoursTypeTotal[]
+  /** Nombre de déclarations en attente ; toujours 0 pour un événement ou un créneau. */
+  pendingEntries: number
 }
 
 /**
@@ -232,6 +244,12 @@ export interface MyHoursBookingItem extends MyHoursItemBase {
   isAbsent: boolean
 }
 
+/**
+ * Statut d'une heure déclarée : seule une heure validée compte dans les totaux.
+ * Décidé par le serveur, jamais accepté du client.
+ */
+export type HourEntryStatus = 'pending' | 'validated' | 'rejected'
+
 /** Heure déclarée du membre ; `id` = heure déclarée. */
 export interface MyHoursEntryItem extends MyHoursItemBase {
   source: 'entry'
@@ -239,6 +257,16 @@ export interface MyHoursEntryItem extends MyHoursItemBase {
   eventId: string | null
   eventName: string | null
   comment: string | null
+  status: HourEntryStatus
+  /**
+   * Date de la dernière décision d'un administrateur, sans son identité (AD-8) ;
+   * `null` : en attente, ou validée d'office.
+   */
+  reviewedAt: string | null
+  /** Motif du refus ; `null` si l'heure n'est pas refusée. */
+  rejectionReason: string | null
+  /** Augmente à chaque modification ; renvoyée avec toute modification ou décision. */
+  revision: number
   changedByAdmin: ChangedByAdmin | null
 }
 
@@ -247,13 +275,20 @@ export type MyHoursItem = MyHoursBookingItem | MyHoursEntryItem
 /**
  * Réponse de `GET /api/me/hours?exerciseId=` : exercice résolu (référence par
  * défaut ; `null` sans référence, tout est alors compté depuis le début),
- * totaux par type (AD-5) et lignes, du plus récent au plus ancien.
+ * totaux par type (AD-5) et lignes, du plus récent au plus ancien. `totals` ne
+ * compte que les heures validées ; `items` liste tous les statuts.
  */
 export interface MyHours {
   exercise: Exercise | null
   hourTypes: HourType[]
   totals: HoursTypeTotal[]
+  /** Heures en attente du même exercice, à montrer à côté de `totals`, jamais additionnées. */
+  pendingTotals: HoursTypeTotal[]
+  /** Les déclarations du membre attendent une validation (réglage activé, membre non administrateur). */
+  validationRequired: boolean
   items: MyHoursItem[]
+  /** Déclarations en attente ou refusées, tous exercices et hors exercice, de la plus récente à la plus ancienne. */
+  unvalidatedEntries: MyHoursEntryItem[]
 }
 
 /**
@@ -267,9 +302,81 @@ export interface HourEntryLastChange {
   by: { firstName: string; lastName: string | null } | null
 }
 
+/** Dernière décision sur une heure déclarée, côté admin ; `by: null` = compte supprimé depuis. */
+export interface HourEntryReview {
+  at: string
+  by: { firstName: string; lastName: string | null } | null
+}
+
 /** Heure déclarée d'un membre vue par un administrateur (`GET /api/admin/users/:id/hours`). */
-export interface AdminHoursEntryItem extends Omit<MyHoursEntryItem, 'changedByAdmin'> {
+export interface AdminHoursEntryItem extends Omit<MyHoursEntryItem, 'changedByAdmin' | 'reviewedAt' | 'rejectionReason'> {
   lastChange: HourEntryLastChange
+  /** `null` : en attente, ou validée d'office. */
+  review: HourEntryReview | null
+  /** Motif du dernier refus ; reste présent quand le membre a corrigé l'heure et qu'elle attend de nouveau. */
+  rejectionReason: string | null
+}
+
+/** Ligne de `GET /api/admin/hour-entries` : déclaration et son membre. */
+export interface DeclaredHourEntry extends AdminHoursEntryItem {
+  member: { id: string; firstName: string; lastName: string | null }
+}
+
+/** Tris de `GET /api/admin/hour-entries`. */
+export const HOUR_ENTRIES_SORTS = ['startTime', 'member', 'durationMinutes'] as const
+export type HourEntriesSort = (typeof HOUR_ENTRIES_SORTS)[number]
+
+/** Réponse de `GET /api/admin/hour-entries` : une page de déclarations, tous exercices et hors exercice. */
+export interface DeclaredHourEntries {
+  hourTypes: HourType[]
+  /** Déclarations correspondant aux filtres, toutes pages confondues. */
+  total: number
+  entries: DeclaredHourEntry[]
+}
+
+/** Heure déclarée et la révision affichée : la décision ne porte que sur cette version. */
+export interface HourEntryRef {
+  id: string
+  revision: number
+}
+
+/** Corps de `POST /api/admin/hour-entries/validation` : 1 à `HOUR_ENTRIES_VALIDATION_MAX` déclarations distinctes. */
+export interface HourEntriesValidationInput {
+  entries: HourEntryRef[]
+}
+
+/** Réponse de `POST /api/admin/hour-entries/validation` : les déclarations non validées et la raison de chacune. */
+export interface HourEntriesValidationResult {
+  validated: number
+  failures: Array<{
+    id: string
+    code: ErrorCode
+    message: string
+    /** Heure en conflit d'un `HOUR_ENTRY_OVERLAP`, sinon `null`. */
+    conflict: HourEntryConflict | null
+  }>
+}
+
+/** Corps de `POST /api/admin/hour-entries/:id/rejection`. */
+export interface HourEntryRejectionInput {
+  revision: number
+  /** 1 à `HOUR_ENTRY_REJECTION_REASON_MAX` caractères après élagage, montré au membre. */
+  reason: string
+}
+
+/** Réponse de `GET /api/admin/hours/validation` : réglage et nombre de déclarations en attente. */
+export interface HourValidationSetting {
+  enabled: boolean
+  pendingEntries: number
+}
+
+/**
+ * Réponse de `PUT /api/admin/hours/validation` `{ enabled }`. `validated` :
+ * déclarations en attente validées par la désactivation.
+ */
+export interface HourValidationUpdateResult {
+  enabled: boolean
+  validated: number
 }
 
 export type AdminHoursItem = MyHoursBookingItem | AdminHoursEntryItem
@@ -284,6 +391,8 @@ export interface AdminMemberHours {
   hourTypes: HourType[]
   totals: HoursTypeTotal[]
   items: AdminHoursItem[]
+  /** Déclarations en attente ou refusées datées hors de l'exercice affiché, de la plus récente à la plus ancienne ; absentes de `items`. */
+  unvalidatedElsewhere: AdminHoursEntryItem[]
 }
 
 /**
@@ -302,16 +411,23 @@ export interface HourEntryInput {
   comment?: string | null
 }
 
+/** Corps de `PUT /api/me/hour-entries/:id` et `PUT /api/admin/hour-entries/:id` : la révision affichée accompagne la saisie. */
+export interface HourEntryUpdate extends HourEntryInput {
+  revision: number
+}
+
 /**
  * Heure en conflit d'un refus `409 HOUR_ENTRY_OVERLAP` (`details`) : la
- * première, par début, des heures déclarées et des créneaux du membre qui
- * chevauchent la saisie.
+ * première, par début, des heures déclarées non refusées et des créneaux du
+ * membre qui chevauchent la saisie.
  */
 export interface HourEntryConflict {
   startTime: string
   endTime: string
   eventName: string | null
   source: 'booking' | 'entry'
+  /** `validated` pour un créneau. */
+  status: Exclude<HourEntryStatus, 'rejected'>
 }
 
 /**

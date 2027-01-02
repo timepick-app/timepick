@@ -90,7 +90,7 @@ export default function Login() {
       if (errorCode === 'RATE_LIMITED') {
         setResendStatus('rate_limited');
       } else if (errorCode === 'EMAIL_SERVICE_UNAVAILABLE') {
-        setResendError("Le service d'envoi d'email est temporairement indisponible. Veuillez réessayer plus tard.");
+        setResendError("Le service d'envoi d'e-mail est temporairement indisponible. Veuillez réessayer plus tard.");
         setResendStatus('error');
       } else if (errorCode === 'RESEND_NOT_AVAILABLE') {
         setResendError("Impossible de renvoyer un lien pour cette invitation. Contactez l'administrateur.");
@@ -222,9 +222,9 @@ export default function Login() {
       const apiError = err as ApiError;
       const errorCode = apiError.response?.data?.error?.code;
       if (errorCode === 'EMAIL_SERVICE_UNAVAILABLE') {
-        setError("Le service d'envoi d'email est temporairement indisponible. Veuillez réessayer plus tard.");
+        setError("Le service d'envoi d'e-mail est temporairement indisponible. Veuillez réessayer plus tard.");
       } else {
-        setError('Une erreur est survenue. Vérifiez votre email et réessayez.');
+        setError('Une erreur est survenue. Vérifiez votre e-mail et réessayez.');
       }
       setStatus('error');
     }
@@ -275,7 +275,7 @@ export default function Login() {
     if (linkState === 'invalid') return (
       <MagicLinkErrorCard
         title="Lien invalide"
-        description="Ce lien semble incomplet. Les liens sont parfois coupés dans les emails — copiez-le en entier, ou retournez à la connexion pour en demander un nouveau."
+        description="Ce lien semble incomplet. Les liens sont parfois coupés dans les e-mails — copiez-le en entier, ou retournez à la connexion pour en demander un nouveau."
         onBackToLogin={backToLogin}
       />
     );

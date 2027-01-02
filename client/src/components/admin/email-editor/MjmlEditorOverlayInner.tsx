@@ -1200,7 +1200,7 @@ export default function MjmlEditorOverlayInner({
   // Le titre affiché dans la barre d'outils. Au niveau événement c'est le NOM
   // DE L'ÉVÉNEMENT — du texte libre borné à 200 caractères par le formulaire,
   // donc une largeur que la barre ne peut pas prévoir.
-  const headerTitle = title ?? "Éditeur d'email"
+  const headerTitle = title ?? "Éditeur d'e-mail"
 
   // Le badge de verrou annonce-t-il un bloc HÉRITÉ ? Même prédicat que le
   // verrou du canvas et que la garde de montage du panneau d'héritage : sans

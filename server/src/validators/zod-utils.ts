@@ -7,6 +7,23 @@ export const formatZodError = (error: z.ZodError): string => {
 }
 
 /**
+ * Texte libre sur plusieurs lignes, élagué. Saut de ligne Windows ramené à
+ * `\n` ; les autres caractères de contrôle sont refusés. `label` ouvre les
+ * messages : « Le commentaire ».
+ */
+export const multilineText = (label: string, max: number) =>
+  z
+    .string(`${label} est requis`)
+    .transform((value) => value.replace(/\r\n?/g, '\n'))
+    .pipe(
+      z
+        .string()
+        .trim()
+        .max(max, `${label} ne peut pas dépasser ${max} caractères`)
+        .regex(/^(?:[^\p{Cc}]|\n)*$/u, `${label} contient un caractère non autorisé`),
+    )
+
+/**
  * Instant ISO 8601 à décalage explicite (`Z` ou `±hh:mm`), converti en `Date`.
  * Une date-heure naïve (`YYYY-MM-DDTHH:mm`) est refusée : le serveur
  * l'interpréterait dans le fuseau de son process (UTC en conteneur), ni dans

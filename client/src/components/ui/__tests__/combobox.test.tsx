@@ -59,6 +59,11 @@ describe('Combobox', () => {
     expect(trigger).toHaveClass('text-foreground')
   })
 
+  it('champ de recherche nommé « search » : Bitwarden ne le prend pas pour un champ de connexion', async () => {
+    render(<Harness />)
+    expect(await openWith(userEvent.setup())).toHaveAttribute('name', 'search')
+  })
+
   it('filtre sans tenir compte de la casse ni des accents', async () => {
     const user = userEvent.setup()
     render(<Harness />)

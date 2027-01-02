@@ -49,7 +49,7 @@ export function EventCancellationNotificationsSection({
         </CardTitle>
         <CardDescription className="text-amber-800">
           {pending} participant{plural ? 's' : ''} de cet événement {plural ? "n'ont" : "n'a"} pas
-          reçu la notification d'annulation de son créneau (panne d'envoi d'email).
+          reçu la notification d'annulation de son créneau (panne d'envoi d'e-mail).
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

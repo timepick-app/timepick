@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useLayoutEffect, useState, type ReactNode } from "react"
 import {
   type ColumnDef,
   type ColumnFiltersState,
@@ -66,7 +66,7 @@ export function DataTable<TData, TValue>({
   onRowClick,
 }: DataTableProps<TData, TValue>) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(initialState?.columnVisibility ?? {})
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [sorting, setSorting] = useState<SortingState>([])
   const [globalFilter, setGlobalFilter] = useState("")
@@ -84,11 +84,23 @@ export function DataTable<TData, TValue>({
     initialState,
     getRowId,
     enableRowSelection: true,
+    // Une relecture des données garde la page affichée ; seuls un tri, un filtre
+    // ou une recherche ramènent à la première.
+    autoResetPageIndex: false,
     onRowSelectionChange: setRowSelection,
-    onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
+    onSortingChange: (updater) => {
+      setSorting(updater)
+      table.setPageIndex(0)
+    },
+    onColumnFiltersChange: (updater) => {
+      setColumnFilters(updater)
+      table.setPageIndex(0)
+    },
     onColumnVisibilityChange: setColumnVisibility,
-    onGlobalFilterChange: setGlobalFilter,
+    onGlobalFilterChange: (updater) => {
+      setGlobalFilter(updater)
+      table.setPageIndex(0)
+    },
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -96,6 +108,13 @@ export function DataTable<TData, TValue>({
     getFacetedRowModel: getFacetedRowModel(),
     getFacetedUniqueValues: getFacetedUniqueValues(),
   })
+
+  // La page affichée a pu se vider (dernières lignes retirées) : retour à la dernière page restante.
+  const { pageIndex } = table.getState().pagination
+  const lastPageIndex = Math.max(0, table.getPageCount() - 1)
+  useLayoutEffect(() => {
+    if (pageIndex > lastPageIndex) table.setPageIndex(lastPageIndex)
+  }, [table, pageIndex, lastPageIndex])
 
   return (
     <div className="space-y-4">

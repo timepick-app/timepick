@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   eventsLoading: false,
   stats: [] as unknown[],
   engagement: undefined as unknown,
+  activity: [] as unknown[],
   memberTotal: 0,
   membersError: null as string | null,
 }))
@@ -26,7 +27,7 @@ vi.mock('@/hooks/useStats', () => ({
 }))
 vi.mock('@/hooks/useDashboardAnalytics', () => ({
   useDashboardEngagement: () => ({ data: h.engagement, isLoading: false, isError: false }),
-  useEventActivity: () => ({ data: [], isLoading: false, isError: false }),
+  useEventActivity: () => ({ data: h.activity, isLoading: false, isError: false }),
   useBookingTimestamps: () => ({ data: undefined, isLoading: false, isError: false }),
 }))
 vi.mock('@/hooks/useUsers', () => ({
@@ -89,6 +90,7 @@ describe('Admin — orchestration des phases d\'onboarding', () => {
     h.eventsLoading = false
     h.stats = []
     h.engagement = undefined
+    h.activity = []
     h.memberTotal = 0
     h.membersError = null
   })
@@ -126,6 +128,17 @@ describe('Admin — orchestration des phases d\'onboarding', () => {
     // Analyse masquée (aucune réservation).
     expect(screen.queryByText('Analyse')).toBeNull()
     expect(screen.getByTestId('event-list')).toHaveAttribute('data-count', '1')
+  })
+
+  it('tous les invités retirés après un envoi : le guide ne revient pas', () => {
+    h.events = [ev()]
+    h.engagement = eng({ invited: 0, sent: 0 })
+    h.activity = [{ eventId: 'e1', lastSentAt: '2026-06-01T10:00:00.000Z', lastBookingAt: null, unansweredOver3Days: 0 }]
+    h.memberTotal = 5
+
+    render(<Admin />)
+
+    expect(screen.queryByTestId('onboarding-guide')).toBeNull()
   })
 
   it('Phase 2 (pipeline complet) : plus de guide, dashboard analytique complet', () => {

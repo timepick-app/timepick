@@ -12,11 +12,8 @@ import type { UserRole } from './user'
  * le client ; le serveur produit cette forme via la sérialisation JSON.
  *
  * Décisions wire (G7) :
- *  • SendInvitationsResult = UNIFICATION `{ sent, failed, results, message }`.
- *    Le controller sendInvitations (invitations.controller.ts:21-26) construit
- *    TOUJOURS les DEUX : `results` (détail par destinataire) ET `message`
- *    (résumé human-readable). Ni le type client d'origine (message seul) ni le
- *    type serveur InvitationSendResult (results seul) n'était complet.
+ *  • SendInvitationsResult = `{ sent, failed, results }` ; le client rédige
+ *    lui-même le message affiché.
  *  • Toutes les dates → `string` (sérialisation JSON). Le type serveur `Date`
  *    est un mensonge type pré-existant (G2).
  *  • InvitationStatusUser.role → `UserRole` (union stricte, enum DB).
@@ -58,6 +55,8 @@ export interface InvitationStatusUser {
   /** ISO 8601 (invitations.created_at — premier envoi). */
   firstSentAt: string | null
   sendCount: number
+  /** Créneaux de l'événement réservés par le membre, passés compris, annulés exclus. */
+  bookingCount: number
 }
 
 /**
@@ -69,7 +68,6 @@ export interface SendInvitationsResult {
   sent: number
   failed: number
   results: Array<{ userId: string; email: string; success: boolean; error?: string }>
-  message: string
 }
 
 /** Wire : POST /api/admin/events/:id/invitations/:userId/resend — réponse. */

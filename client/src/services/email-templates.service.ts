@@ -13,6 +13,8 @@ export type TemplateKey =
   | 'attendance_absent'
   | 'attendance_restored'
   | 'attendance_recorded'
+  | 'hour_entry_rejected'
+  | 'hour_entry_restored'
 
 /**
  * Part « objet » commune aux deux formes de DTO. Le serveur est propriétaire de

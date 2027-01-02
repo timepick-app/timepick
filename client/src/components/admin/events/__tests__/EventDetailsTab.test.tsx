@@ -194,7 +194,7 @@ describe('EventDetailsTab', () => {
     // Vérifier que le ToggleSwitch est activé quand opensAt est défini
     expect(screen.getByTestId('toggle-isScheduled')).toBeChecked()
     // Vérifier que le trigger affiche la date opensAt dans le fuseau de l'organisation
-    expect(screen.getByLabelText(/date d'ouverture des inscriptions/i)).toHaveTextContent('1 février 2026 à 01:00')
+    expect(screen.getByLabelText(/date d'ouverture des inscriptions/i)).toHaveTextContent('1er février 2026 à 01:00')
   })
 
   it('devrait afficher le sélecteur de date pour les événements sans date d\'ouverture', () => {

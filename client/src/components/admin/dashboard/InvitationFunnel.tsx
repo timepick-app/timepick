@@ -9,10 +9,10 @@ const STEPS: { key: 'invited' | 'sent' | 'clicked' | 'booked'; label: string }[]
   { key: 'invited', label: 'Invités' },
   { key: 'sent', label: 'Envoyées' },
   { key: 'clicked', label: 'Cliquées' },
-  { key: 'booked', label: 'Réservations' },
+  { key: 'booked', label: 'Inscrits' },
 ]
 
-/** Entonnoir des invitations : 4 barres décroissantes relatives au nombre d'invités. */
+/** Entonnoir des invitations : 4 barres relatives au nombre d'invités. */
 export function InvitationFunnel({ engagement }: InvitationFunnelProps) {
   const max = engagement.invited || 0
   return (

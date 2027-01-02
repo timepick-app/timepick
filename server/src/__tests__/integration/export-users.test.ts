@@ -171,7 +171,7 @@ describe('GET /api/admin/users/export', () => {
     const lines = textWithoutBOM.split('\n')
 
     // En-tête exact, jamais asservi auparavant (décision 5 : 2 colonnes séparées)
-    expect(lines[0]).toBe('email;prénom;nom;téléphone;rôle;profession;informations;groupes')
+    expect(lines[0]).toBe('e-mail;prénom;nom;téléphone;rôle;profession;informations;groupes')
 
     // Valeurs distinctes : détecte un swap Prénom↔Nom (Prénom=index 1, Nom=index 2)
     const userLine = lines.find(l => l.includes('export-split-name@example.com'))

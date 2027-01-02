@@ -73,13 +73,13 @@ export const useTestSmtpConnection = () => {
     mutationFn: testSmtpConnection,
     onSuccess: (result) => {
       if (result.success) {
-        toast.success('Connexion réussie ! Email de test envoyé.')
+        toast.success('Connexion réussie ! E-mail de test envoyé.')
       } else {
         toast.error(`Échec de connexion : ${result.message}`)
       }
     },
     onError: (err: unknown) => {
-      toast.error(userFacingErrorMessage(err, "Le test a échoué. Aucun email de test n'a été envoyé, réessayez."))
+      toast.error(userFacingErrorMessage(err, "Le test a échoué. Aucun e-mail de test n'a été envoyé, réessayez."))
     },
   })
 }

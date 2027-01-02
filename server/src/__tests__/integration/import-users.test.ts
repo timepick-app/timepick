@@ -29,7 +29,7 @@ describe('user-import.service', () => {
   })
 
   it('lève CsvFormatError si en-tête email manquant', () => {
-    expect(() => parseUsersCsv('nom;prenom\nx;y')).toThrow(/colonne « email » est introuvable/)
+    expect(() => parseUsersCsv('nom;prenom\nx;y')).toThrow(/colonne « e-mail » est introuvable/)
   })
 
   it("dryRun n'écrit rien et rapporte create/update", async () => {
@@ -268,7 +268,7 @@ describe('user-import.service', () => {
     const csv = 'email;prénom;nom\n;Anne;Dupont\nimport-user-ok@x.fr;Jean;Martin'
     const res = await importUsersCsv(csv, { dryRun: true, sendInvitation: false, currentUserId: undefined })
     expect(res.rows).toEqual([
-      { line: 2, email: '', action: 'error', name: 'Anne Dupont', error: "L'email est requis" },
+      { line: 2, email: '', action: 'error', name: 'Anne Dupont', error: "L'e-mail est requis" },
       { line: 3, email: 'import-user-ok@x.fr', action: 'create', name: 'Jean Martin' },
     ])
   })
@@ -410,7 +410,7 @@ describe('user-import.service', () => {
 
   it('liste précédée d’un titre → colonne email introuvable', () => {
     expect(() => parseUsersCsv(',"HEURES\nde commissions",\nNOM PARENT,MAIL,COMMISSION\nDUPONT Jean,a@x.fr,Jardin')).toThrow(
-      /colonne « email » est introuvable/,
+      /colonne « e-mail » est introuvable/,
     )
   })
 

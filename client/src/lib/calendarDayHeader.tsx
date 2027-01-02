@@ -1,6 +1,30 @@
-import type { DayHeaderContentArg } from '@fullcalendar/core'
+import type { DayHeaderContentArg, FormatterInput } from '@fullcalendar/core'
 import { fr } from 'date-fns/locale'
-import { formatOrgDay, orgDayOfMarker } from '@/lib/orgTime'
+import { formatOrgDay, orgDayNumber, orgDayOfMarker } from '@/lib/orgTime'
+
+type TitleFormatter = Extract<FormatterInput, (...args: never[]) => string>
+
+/**
+ * Titre de la vue Semaine, « 1er – 7 févr. 2027 », « 30 nov. – 6 déc. 2026 » :
+ * le format par défaut de FullCalendar écrit « 1 » et non « 1er ».
+ */
+const weekTitle: TitleFormatter = ({ start, end }) => {
+  const first = orgDayOfMarker(start.marker)
+  const last = orgDayOfMarker((end ?? start).marker)
+  const to = formatOrgDay(last, 'd MMM yyyy', { locale: fr })
+  if (first.slice(0, 7) === last.slice(0, 7)) return `${orgDayNumber(first)} – ${to}`
+  return `${formatOrgDay(first, first.slice(0, 4) === last.slice(0, 4) ? 'd MMM' : 'd MMM yyyy', { locale: fr })} – ${to}`
+}
+
+/** Titre de la fenêtre « +N » d'un jour, « 1er juillet 2026 », pour la même raison. */
+const dayPopoverFormat: TitleFormatter = ({ start }) => formatOrgDay(orgDayOfMarker(start.marker), 'd MMMM yyyy', { locale: fr })
+
+/** Prop `views` commune aux calendriers. */
+export const CALENDAR_VIEWS = {
+  timeGridWeek: { titleFormat: weekTitle, dayPopoverFormat },
+  dayGridMonth: { dayPopoverFormat },
+  multiMonthYear: { dayPopoverFormat },
+}
 
 /**
  * Rendu personnalisé des en-têtes de jour pour la vue Semaine (timeGridWeek) —

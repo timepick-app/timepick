@@ -148,8 +148,8 @@ export function SetupWizard() {
   // que le formulaire n'est pas valide, motifs révélés au fil de la saisie (R12a).
   const firstNameIssue = firstName.trim() ? undefined : 'Le prénom est requis';
   const emailIssue = !email.trim()
-    ? "L'email est requis"
-    : EMAIL_RE.test(email.trim()) ? undefined : "Format d'email invalide";
+    ? "L'e-mail est requis"
+    : EMAIL_RE.test(email.trim()) ? undefined : "Format d'e-mail invalide";
   const adminGateReason = firstNameIssue ?? emailIssue ?? null;
   const firstNameError = adminTouched.firstName ? firstNameIssue : undefined;
   const emailError = adminTouched.email ? emailIssue : undefined;
@@ -294,7 +294,7 @@ export function SetupWizard() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="admin-email">Email</Label>
+                    <Label htmlFor="admin-email">E-mail</Label>
                     <Input
                       id="admin-email"
                       type="email"
@@ -367,7 +367,7 @@ export function SetupWizard() {
                       variant="outline"
                       onClick={() => setStep('admin')}
                     >
-                      Renvoyer / changer d&apos;email
+                      Renvoyer / changer d&apos;e-mail
                     </Button>
                   </div>
                 </div>

@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/select'
 import { Typography } from '@/components/ui/typography'
 import { cn } from '@/lib/utils'
-import { Mail, KeyRound, CheckCircle, RotateCcw, UserPlus, CalendarX2, ShieldCheck, ShieldOff, UserMinus, UserX, UserCheck, ClipboardCheck, type LucideIcon } from 'lucide-react'
+import { Mail, KeyRound, CheckCircle, RotateCcw, UserPlus, CalendarX2, ShieldCheck, ShieldOff, UserMinus, UserX, UserCheck, ClipboardCheck, ClipboardX, BadgeCheck, type LucideIcon } from 'lucide-react'
 import { EmailInvitationTemplatePanel } from './EmailInvitationTemplatePanel'
 import { EmailSystemTemplatePanel, SYSTEM_TEMPLATE_LABELS } from './EmailSystemTemplatePanel'
 import { EmailReservationConfirmationPanel } from './EmailReservationConfirmationPanel'
@@ -53,10 +53,10 @@ import type {
 
 // Libellés locaux (non exportés) de la réinitialisation globale, utilisés
 // uniquement dans ce composant.
-const RESET_ALL_BUTTON_LABEL = "Réinitialiser tous les modèles d'emails"
-const RESET_ALL_DIALOG_TITLE = "Réinitialiser tous les modèles d'emails ?"
+const RESET_ALL_BUTTON_LABEL = "Réinitialiser tous les modèles d'e-mails"
+const RESET_ALL_DIALOG_TITLE = "Réinitialiser tous les modèles d'e-mails ?"
 const RESET_ALL_DIALOG_DESCRIPTION =
-  "Le design partagé (en-tête, fond, marges) et le contenu des 11 modèles (invitation, connexion, confirmation, création de compte, annulation, désinscription, promotion administrateur, retour au rang de membre, absence, présence rétablie, participation) reviendront à l'usine. Les événements et l'identité visuelle sont préservés. Cette action est immédiate et écrase le contenu courant."
+  "Le design partagé (en-tête, fond, marges) et le contenu de tous les modèles reviendront à leur version d'origine. Les événements et l'identité visuelle sont préservés. Cette action est immédiate et écrase le contenu courant."
 const RESET_ALL_CONFIRM_LABEL = 'Réinitialiser'
 
 const SUBTAB_ITEMS: { value: EmailSubtabId; label: string; icon: LucideIcon }[] = [
@@ -75,6 +75,8 @@ const SUBTAB_ITEMS: { value: EmailSubtabId; label: string; icon: LucideIcon }[] 
   { value: 'emails-systeme-absence', label: 'Absence', icon: UserX },
   { value: 'emails-systeme-presence-retablie', label: 'Présence rétablie', icon: UserCheck },
   { value: 'emails-systeme-participation', label: 'Participation', icon: ClipboardCheck },
+  { value: 'emails-systeme-heure-refusee', label: 'Heures refusées', icon: ClipboardX },
+  { value: 'emails-systeme-heure-retablie', label: 'Heures rétablies', icon: BadgeCheck },
 ]
 
 /**
@@ -99,6 +101,8 @@ const SUBTAB_TO_TEMPLATE: Record<
   'emails-systeme-absence': { mode: 'system', templateKey: 'attendance_absent' },
   'emails-systeme-presence-retablie': { mode: 'system', templateKey: 'attendance_restored' },
   'emails-systeme-participation': { mode: 'system', templateKey: 'attendance_recorded' },
+  'emails-systeme-heure-refusee': { mode: 'system', templateKey: 'hour_entry_rejected' },
+  'emails-systeme-heure-retablie': { mode: 'system', templateKey: 'hour_entry_restored' },
 }
 
 interface EmailSettingsSubtabsProps {
@@ -153,7 +157,7 @@ export const EmailSettingsSubtabs = ({
     if (missing.length > 0) {
       const tokens = missing.map((n) => `{{${n}}}`).join(', ')
       toast.warning(
-        `Le modèle enregistré ne contient plus : ${tokens}. Les emails risquent d'être inutilisables.`,
+        `Le modèle enregistré ne contient plus : ${tokens}. Les e-mails risquent d'être inutilisables.`,
       )
     }
     toast.success("Modèle d'invitation enregistré")
@@ -196,7 +200,7 @@ export const EmailSettingsSubtabs = ({
         data-testid="email-common-header-identity-note"
       >
         <strong>
-          L&apos;en-tête et l&apos;identité visuelle sont communs à tous les emails
+          L&apos;en-tête et l&apos;identité visuelle sont communs à tous les e-mails
         </strong>{' '}
         (invitations, liens de connexion, confirmations de
         réservation). Vous les modifiez dans l&apos;éditeur, via le bouton
@@ -403,6 +407,34 @@ export const EmailSettingsSubtabs = ({
           <EmailSystemTemplatePanel
             templateKey="attendance_recorded"
             onOpenEditor={() => setEditingSubtab('emails-systeme-participation')}
+          />
+        </TabsContent>
+
+        <TabsContent
+          value="emails-systeme-heure-refusee"
+          forceMount
+          className={cn(
+            'mt-6',
+            activeSubtab !== 'emails-systeme-heure-refusee' && 'hidden',
+          )}
+        >
+          <EmailSystemTemplatePanel
+            templateKey="hour_entry_rejected"
+            onOpenEditor={() => setEditingSubtab('emails-systeme-heure-refusee')}
+          />
+        </TabsContent>
+
+        <TabsContent
+          value="emails-systeme-heure-retablie"
+          forceMount
+          className={cn(
+            'mt-6',
+            activeSubtab !== 'emails-systeme-heure-retablie' && 'hidden',
+          )}
+        >
+          <EmailSystemTemplatePanel
+            templateKey="hour_entry_restored"
+            onOpenEditor={() => setEditingSubtab('emails-systeme-heure-retablie')}
           />
         </TabsContent>
       </Tabs>

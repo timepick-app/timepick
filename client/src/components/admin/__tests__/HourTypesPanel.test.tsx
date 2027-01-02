@@ -49,7 +49,7 @@ describe('HourTypesPanel', () => {
     const row = (await screen.findByText('Associatives')).closest('tr')!
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
     const cells = within(row).getAllByRole('cell').map((c) => c.textContent)
-    expect(headers.slice(1, 4)).toEqual(['Événements', 'Créneaux', 'Heures déclarées'])
+    expect(headers.slice(1, 4)).toEqual(['Événements', 'Créneaux', 'Déclarations'])
     expect(cells.slice(1, 4)).toEqual(['2', '1', '7'])
   })
 
@@ -278,7 +278,7 @@ describe('HourTypesPanel', () => {
     expect(within(group).getByRole('radio', { name: 'Vert' })).toBeChecked()
   })
 
-  it('Personnalisée : #RRGGBB validé, enregistré en minuscules ; avertissement sans blocage si le code est peu lisible', async () => {
+  it('Personnalisée : #RRGGBB validé, enregistré en minuscules ; avertissement sans blocage si la pastille se détache peu', async () => {
     vi.mocked(api.post).mockResolvedValue({ data: { data: { id: 'n', name: 'Gris', code: 'G', color: '#777777', isDefault: false } } })
     const user = setup([HEURES])
     const dialog = await openCreate(user)
@@ -292,20 +292,14 @@ describe('HourTypesPanel', () => {
     expect(save).toHaveAccessibleDescription('Saisissez la couleur personnalisée au format #RRGGBB.')
 
     await user.clear(hex)
-    await user.type(hex, '#A1B2C3') // code à l'encre lisible (8,8:1), mais teinte claire : la pastille se détache peu du fond blanc
+    await user.type(hex, '#A1B2C3') // teinte claire : la bordure se détache peu du fond blanc
     expect(save).toBeEnabled()
-    expect(within(dialog).queryByText(/peu lisible/)).not.toBeInTheDocument()
     const fillWarning = within(dialog).getByText(/se détachera peu du fond blanc/)
     expect(hex).toHaveAccessibleDescription(fillWarning.textContent!)
 
     await user.clear(hex)
-    await user.type(hex, '#777777') // meilleur contraste 4,48:1
-    const warning = within(dialog).getByText(/Le code sera peu lisible sur cette couleur/)
-    expect(hex).toHaveAccessibleDescription(warning.textContent!)
-    expect(save).toBeEnabled()
-
-    await user.clear(hex)
     await user.type(hex, '#7A7A7A')
+    expect(within(dialog).queryByText(/se détachera peu/)).not.toBeInTheDocument()
     await user.click(save)
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/hour-types', { name: 'Gris', code: 'G', color: '#7a7a7a' }))
   })

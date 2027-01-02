@@ -70,6 +70,18 @@ describe('UserModal', () => {
       expect(emailInput).not.toBeDisabled()
     })
 
+    it("fiche d'une autre personne : champs écartés par les gestionnaires de mots de passe, clavier et validation gardés", () => {
+      render(
+        <UserModal mode="create" onSave={mockOnSave} onClose={mockOnClose} currentUser={null} />
+      )
+      const emailInput = screen.getByPlaceholderText('membre@example.com')
+      // Bitwarden écarte un champ nommé « search » ; le type doit rester celui du contenu.
+      expect(emailInput).toHaveAttribute('name', 'search')
+      expect(emailInput).toHaveAttribute('type', 'email')
+      expect(emailInput).toBeRequired()
+      expect(screen.getByPlaceholderText('+33 6 12 34 56 78')).toHaveAttribute('type', 'tel')
+    })
+
     it('validates email on blur', async () => {
       render(
         <UserModal mode="create" onSave={mockOnSave} onClose={mockOnClose} currentUser={null} />
@@ -80,7 +92,7 @@ describe('UserModal', () => {
 
       // Description accessible ⇒ le motif est rendu ET rattaché au champ.
       await waitFor(() => {
-        expect(emailInput).toHaveAccessibleDescription("Format d'email invalide")
+        expect(emailInput).toHaveAccessibleDescription("Format d'e-mail invalide")
       })
     })
 
@@ -93,7 +105,7 @@ describe('UserModal', () => {
 
       await waitFor(() => {
         expect(screen.getByPlaceholderText('membre@example.com')).toHaveAccessibleDescription(
-          "L'email est requis",
+          "L'e-mail est requis",
         )
       })
       expect(mockOnSave).not.toHaveBeenCalled()
@@ -142,7 +154,7 @@ describe('UserModal', () => {
       mockOnSave.mockRejectedValue({
         response: {
           data: {
-            error: 'Un utilisateur avec cet email existe déjà',
+            error: 'Un utilisateur avec cet e-mail existe déjà',
             code: 'EMAIL_ALREADY_EXISTS'
           }
         }
@@ -159,7 +171,7 @@ describe('UserModal', () => {
       // pour un lecteur d'écran (l'ancien <div> n'en portait aucun).
       await waitFor(() =>
         expect(screen.getByRole('alert')).toHaveTextContent(
-          'Un utilisateur avec cet email existe déjà'
+          'Un utilisateur avec cet e-mail existe déjà'
         )
       )
     })
@@ -423,7 +435,7 @@ describe('UserModal', () => {
   })
 
   describe('Email MX validation (create mode)', () => {
-    const NO_MX_TEXT = 'Ce domaine ne semble pas accepter les emails. Vérifiez la saisie.'
+    const NO_MX_TEXT = 'Ce domaine ne semble pas accepter les e-mails. Vérifiez la saisie.'
 
     it('shows the amber warning when the server flags NO_MX_RECORD', async () => {
       mockedGet.mockResolvedValueOnce({

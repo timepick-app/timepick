@@ -7,7 +7,7 @@ import type { EventContentArg, EventMountArg, DatesSetArg } from '@fullcalendar/
 import type { Slot } from '../../types/slot'
 import { getAvailabilityStatus } from '../../types/slot'
 import { getSlotClassNames } from '../../lib/slotClassNames'
-import { renderWeekDayHeader } from '../../lib/calendarDayHeader'
+import { CALENDAR_VIEWS, renderWeekDayHeader } from '../../lib/calendarDayHeader'
 import { isMultiDaySlot, formatSlotRange, formatSlotRangeCompact, formatTimeRangeFrench, getAllDayExclusiveEnd } from '../../lib/utils'
 import { addOrgDays, formatOrgDay, formatOrgInstant, getOrgTimezone, orgDayOf, orgWallNow, orgWallOf, type OrgDay, type OrgWall } from '../../lib/orgTime'
 import { fr } from 'date-fns/locale'
@@ -527,6 +527,7 @@ function CalendarViewInner({
             eventWillUnmount={handleEventWillUnmount}
             datesSet={handleDatesSet}
             firstDay={1}
+            views={CALENDAR_VIEWS}
             dayHeaderContent={renderWeekDayHeader}
             height="auto"
             allDaySlot

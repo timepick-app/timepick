@@ -25,6 +25,8 @@ const impactResponse = (minutes: number, bookings: number): ImpactResponse => ({
       realized: [{ hourTypeId: 'ht-1', total: { minutes, hours: Math.round((minutes / 60) * 100) / 100 } }],
       bookings,
       entries: 0,
+      pending: [],
+      pendingEntries: 0,
     },
   },
 })
@@ -72,11 +74,11 @@ describe('DeleteConfirmModal', () => {
     expect(screen.getByText('Confirmer la suppression')).toBeInTheDocument()
   })
 
-  it('displays user email', () => {
+  it('nomme le membre et donne son adresse', () => {
     render(
       <DeleteConfirmModal user={mockUser} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />
     )
-    expect(screen.getByText('test@example.com')).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(`le membre ${mockUser.firstName} ${mockUser.lastName}, test@example.com ?`)
   })
 
   it('shows booking count warning when user has bookings', () => {
@@ -185,8 +187,7 @@ describe('DeleteConfirmModal', () => {
       <DeleteConfirmModal user={userWithoutName} onConfirm={mockOnConfirm} onCancel={mockOnCancel} />
     )
 
-    // Should still display email
-    expect(screen.getByText('test@example.com')).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('le membre test@example.com ?')
   })
 
   describe('avertissement d’heures réalisées (FR78)', () => {

@@ -5,6 +5,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { usePublicConfig } from '@/hooks/usePublicConfig'
 import { usePublicOrganization } from '@/hooks/usePublicOrganization'
 import { SHARING_CONTACT, SHARING_PRIVACY_URL } from '@/components/sharing/sharingTexts'
+import { ofName } from '@/lib/ofName'
 
 /** Sans nom configuré, la page parle de l'organisation sans la nommer. */
 const UNNAMED = "l'organisation qui vous a invité"
@@ -25,7 +26,7 @@ export function PrivacyPage() {
   const name = organization?.name.trim()
   const org = name || UNNAMED
   const Org = name || UNNAMED.charAt(0).toUpperCase() + UNNAMED.slice(1)
-  const team = `l'équipe de ${org}`
+  const team = `l'équipe ${ofName(org)}`
   const errorTracking = config.data?.errorTracking ?? 'off'
   const errorCopies = errorTracking !== 'timepick' && (config.data?.errorCopies ?? false)
   const transmission = config.data?.feedbackForwarding ?? 'off'

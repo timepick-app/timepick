@@ -33,6 +33,8 @@ function getValidNumber(value: string, max: number): string {
 }
 
 const HOURS: readonly number[] = Array.from({ length: 24 }, (_, i) => i)
+/** Première heure visible à l'ouverture d'un champ vide : la journée, pas minuit. */
+const FIRST_SHOWN_HOUR = 8
 const MINUTES: readonly number[] = Array.from({ length: 60 }, (_, i) => i)
 
 const sizeClasses: Record<NonNullable<TimePickerProps["size"]>, string> = {
@@ -131,31 +133,34 @@ export interface TimeColumnsProps {
 /**
  * Colonnes défilantes heures/minutes (sans popover), alignées sur la grammaire
  * du `Calendar`. Réutilisable inline, notamment par `DateTimePicker` à côté du
- * calendrier.
+ * calendrier. `value` vide : rien n'est surligné, et les minutes attendent le
+ * choix d'une heure (sinon « 30 » inscrirait 00:30).
  */
 export function TimeColumns({ value, onChange, onMinutePick, disabled, className }: TimeColumnsProps) {
+  const empty = !value
   const [rawHour, rawMinute] = (value || "00:00").split(":")
   const hour = getValidNumber(rawHour ?? "00", 23)
   const minute = getValidNumber(rawMinute ?? "00", 59)
 
   return (
-    <div className={cn("flex gap-1 p-3", className)}>
+    <div className={cn("flex gap-4 p-3", className)}>
       <TimeColumn
         label="Heures"
         options={HOURS}
-        selected={Number.parseInt(hour, 10)}
+        selected={empty ? null : Number.parseInt(hour, 10)}
+        firstShown={FIRST_SHOWN_HOUR}
         onSelect={(h) => onChange(`${pad(h)}:${minute}`)}
         disabled={disabled}
       />
       <TimeColumn
         label="Minutes"
         options={MINUTES}
-        selected={Number.parseInt(minute, 10)}
+        selected={empty ? null : Number.parseInt(minute, 10)}
         onSelect={(m) => {
           onChange(`${hour}:${pad(m)}`)
           onMinutePick?.()
         }}
-        disabled={disabled}
+        disabled={disabled || empty}
       />
     </div>
   )
@@ -164,16 +169,20 @@ export function TimeColumns({ value, onChange, onMinutePick, disabled, className
 interface TimeColumnProps {
   label: string
   options: readonly number[]
-  selected: number
+  /** `null` : aucune option choisie. */
+  selected: number | null
+  /** Option placée en haut de la liste tant que rien n'est choisi. */
+  firstShown?: number
   onSelect: (value: number) => void
   disabled?: boolean
 }
 
-function TimeColumn({ label, options, selected, onSelect, disabled }: TimeColumnProps) {
-  const selectedRef = React.useRef<HTMLButtonElement>(null)
+function TimeColumn({ label, options, selected, firstShown, onSelect, disabled }: TimeColumnProps) {
+  const anchor = selected ?? firstShown
+  const anchorRef = React.useRef<HTMLButtonElement>(null)
 
   React.useEffect(() => {
-    selectedRef.current?.scrollIntoView({ block: "center" })
+    anchorRef.current?.scrollIntoView({ block: selected === null ? "start" : "center" })
   }, [selected])
 
   return (
@@ -184,14 +193,16 @@ function TimeColumn({ label, options, selected, onSelect, disabled }: TimeColumn
       <div
         role="listbox"
         aria-label={label}
-        className="flex h-[244px] touch-pan-y flex-col items-center gap-1 overflow-y-auto overscroll-contain pr-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]"
+        // Place réservée des deux côtés : les heures restent centrées sous leur en-tête
+        // quand la barre de défilement est visible en permanence.
+        className="flex h-[244px] touch-pan-y flex-col items-center gap-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-gutter:stable_both-edges] [scrollbar-width:thin]"
       >
         {options.map((option) => {
           const isSelected = option === selected
           return (
             <button
               key={option}
-              ref={isSelected ? selectedRef : undefined}
+              ref={option === anchor ? anchorRef : undefined}
               type="button"
               role="option"
               aria-selected={isSelected}

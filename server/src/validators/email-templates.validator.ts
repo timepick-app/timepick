@@ -148,6 +148,6 @@ export const testSendBodySchema = z
         error: (issue) => issue.input === undefined ? 'to est requis' : 'to doit être une chaîne',
       })
       .trim()
-      .regex(STRICT_EMAIL_REGEX, 'Adresse email invalide'),
+      .regex(STRICT_EMAIL_REGEX, 'Adresse e-mail invalide'),
   })
   .strict()

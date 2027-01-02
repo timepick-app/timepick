@@ -212,7 +212,7 @@ export function HoursStoreProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           reason: 'conflict',
-          message: `Ces horaires chevauchent ${owner} du ${fmtDay(overlap.day, 'd MMMM')}, ${overlap.start}–${overlap.end}${title ? ` (${title})` : ''}. Modifiez le début ou la fin.`,
+          message: `Ces horaires chevauchent ${owner} du ${fmtDay(overlap.day, 'd MMMM')}, ${overlap.start}–${overlap.end}${title ? ` (${title})` : ''}. Modifiez la date ou les horaires.`,
         }
       }
 

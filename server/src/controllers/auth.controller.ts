@@ -271,7 +271,7 @@ export const verifyMagicLink = async (req: Request, res: Response): Promise<void
     // normal (chargement user + émission session) continuer avec le nouvel userId.
     if (magicLinkPayload.bootstrap) {
       if (!magicLinkPayload.email) {
-        logRejectedMagicLink(ERROR_CODES.INVALID_TOKEN, 'bootstrap sans email')
+        logRejectedMagicLink(ERROR_CODES.INVALID_TOKEN, 'bootstrap sans e-mail')
         res.status(401).json({ error: { code: ERROR_CODES.INVALID_TOKEN, message: 'Lien de connexion invalide.' } })
         return
       }
@@ -645,7 +645,7 @@ export const requestMagicLink = async (req: Request, res: Response): Promise<voi
       await enforceLoginTimingFloor(startedAt);
       res.status(200).json({
         data: {
-          message: 'Si cet email est enregistré, vous recevrez un lien de connexion.'
+          message: 'Si cet e-mail est enregistré, vous recevrez un lien de connexion.'
         }
       });
       return;
@@ -676,7 +676,7 @@ export const requestMagicLink = async (req: Request, res: Response): Promise<voi
     await enforceLoginTimingFloor(startedAt);
     res.status(200).json({
       data: {
-        message: 'Si cet email est enregistré, vous recevrez un lien de connexion.'
+        message: 'Si cet e-mail est enregistré, vous recevrez un lien de connexion.'
       }
     });
   } catch (error) {
@@ -746,10 +746,10 @@ const reissueMagicLinkForUserRow = async (
 ): Promise<void> => {
   const sent = await issueAndSendMagicLinkForUser(row);
   if (!sent) {
-    res.status(503).json({ error: { code: ERROR_CODES.EMAIL_SERVICE_UNAVAILABLE, message: "Le service d'envoi d'email est temporairement indisponible. Veuillez réessayer plus tard." } });
+    res.status(503).json({ error: { code: ERROR_CODES.EMAIL_SERVICE_UNAVAILABLE, message: "Le service d'envoi d'e-mail est temporairement indisponible. Veuillez réessayer plus tard." } });
     return;
   }
-  res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par email.' } });
+  res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par e-mail.' } });
 };
 
 /**
@@ -776,7 +776,7 @@ export const resendInvitation = async (req: Request, res: Response): Promise<voi
     } catch (verifyError) {
       // Signature invalide ou token malformé → réponse générique 200, pas d'énumération
       console.error('Resend invitation: signature de token invalide:', verifyError);
-      res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par email.' } });
+      res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par e-mail.' } });
       return;
     }
 
@@ -816,7 +816,7 @@ export const resendInvitation = async (req: Request, res: Response): Promise<voi
         return;
       }
       if (!adminRow) {
-        res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par email.' } });
+        res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par e-mail.' } });
         return;
       }
       await reissueMagicLinkForUserRow(adminRow, res);
@@ -825,7 +825,7 @@ export const resendInvitation = async (req: Request, res: Response): Promise<voi
 
     // Sans userId fiable dans le token → succès générique (anti-énumération)
     if (!decoded.userId) {
-      res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par email.' } });
+      res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par e-mail.' } });
       return;
     }
 
@@ -851,7 +851,7 @@ export const resendInvitation = async (req: Request, res: Response): Promise<voi
       // (cast UUID SQL), contrairement au chemin événement qui délègue à
       // invitationsService.resendInvitation (userId/eventId opaques pour ce contrôleur).
       if (!uuidRegex.test(decoded.userId)) {
-        res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par email.' } });
+        res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par e-mail.' } });
         return;
       }
 
@@ -864,7 +864,7 @@ export const resendInvitation = async (req: Request, res: Response): Promise<voi
       // User introuvable (signature valide mais ligne absente/supprimée) → succès générique
       // SANS email (anti-énumération : ni existence ni rôle divulgués).
       if (identityUserResult.rows.length === 0) {
-        res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par email.' } });
+        res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par e-mail.' } });
         return;
       }
 
@@ -883,8 +883,8 @@ export const resendInvitation = async (req: Request, res: Response): Promise<voi
         return;
       }
       if (resendError instanceof EmailDeliveryError) {
-        console.error('Resend invitation: échec envoi email:', resendError);
-        res.status(503).json({ error: { code: ERROR_CODES.EMAIL_SERVICE_UNAVAILABLE, message: "Le service d'envoi d'email est temporairement indisponible. Veuillez réessayer plus tard." } });
+        console.error('Resend invitation: échec envoi e-mail:', resendError);
+        res.status(503).json({ error: { code: ERROR_CODES.EMAIL_SERVICE_UNAVAILABLE, message: "Le service d'envoi d'e-mail est temporairement indisponible. Veuillez réessayer plus tard." } });
         return;
       }
       console.error('Resend invitation: erreur inattendue:', resendError);
@@ -893,7 +893,7 @@ export const resendInvitation = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par email.' } });
+    res.status(200).json({ data: { message: 'Un nouveau lien vous a été envoyé par e-mail.' } });
 
   } catch (error) {
     if (error instanceof z.ZodError) {

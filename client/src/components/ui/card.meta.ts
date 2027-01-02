@@ -64,7 +64,7 @@ export const cardMeta: ComponentMeta = {
   <CardHeader>
     <CardTitle>Liens de connexion (Magic Links)</CardTitle>
     <CardDescription>
-      Durée de validité des liens envoyés par email.
+      Durée de validité des liens envoyés par e-mail.
     </CardDescription>
   </CardHeader>
   <CardContent className="space-y-6">
@@ -77,7 +77,7 @@ export const cardMeta: ComponentMeta = {
       code: `<Card>
   <CardHeader>
     <CardTitle>Configuration SMTP</CardTitle>
-    <CardDescription>Paramètres du serveur d'envoi d'emails</CardDescription>
+    <CardDescription>Paramètres du serveur d'envoi d'e-mails</CardDescription>
   </CardHeader>
   <CardContent className="space-y-4">
     {/* Formulaire SMTP */}

@@ -51,7 +51,7 @@ export const useResetAllEmailTemplates = () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'editor-context'] })
       queryClient.invalidateQueries({ queryKey: ['settings', 'email-template'] })
       queryClient.invalidateQueries({ queryKey: ['settings', 'email-template-preview'] })
-      toast.success('Tous les modèles d’emails ont été réinitialisés.')
+      toast.success('Tous les modèles d’e-mails ont été réinitialisés.')
     },
     onError: (err: unknown) => {
       toast.error(userFacingErrorMessage(err, "La réinitialisation des modèles d'e-mails a échoué. Vos modèles actuels sont conservés, réessayez."))

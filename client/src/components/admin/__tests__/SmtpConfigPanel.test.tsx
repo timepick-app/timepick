@@ -312,7 +312,7 @@ describe('SmtpConfigPanel', () => {
     const saveBtn = screen.getByTestId('smtp-save-btn')
     fireEvent.click(saveBtn)
 
-    expect(screen.getByText(/Format d'email invalide/)).toBeInTheDocument()
+    expect(screen.getByText(/Format d'e-mail invalide/)).toBeInTheDocument()
   })
 
   it('shows error and blocks save when sender email is empty with a host set', () => {
@@ -325,7 +325,7 @@ describe('SmtpConfigPanel', () => {
     const saveBtn = screen.getByTestId('smtp-save-btn')
     fireEvent.click(saveBtn)
 
-    expect(screen.getByText(/L'email de l'expéditeur est requis/)).toBeInTheDocument()
+    expect(screen.getByText(/L'e-mail de l'expéditeur est requis/)).toBeInTheDocument()
     expect(mockSave).not.toHaveBeenCalled()
     expect(mockClear).not.toHaveBeenCalled()
   })
@@ -810,7 +810,7 @@ describe('SmtpConfigPanel', () => {
       // Dialog de désactivation
       await user.click(screen.getByTestId('smtp-disable-btn'))
       const dialog = screen.getByRole('alertdialog')
-      expect(dialog.textContent).toMatch(/Désactiver l'envoi d'emails/)
+      expect(dialog.textContent).toMatch(/Désactiver l'envoi d'e-mails/)
       expect(dialog.textContent).not.toMatch(/Resend/)
     })
 

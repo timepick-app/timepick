@@ -57,6 +57,16 @@ describe('orgTime', () => {
       .toBe('15 janvier 18h30')
   })
 
+  it.each([
+    ['2026-02-01T12:00:00Z', 'd MMMM yyyy', '1er février 2026'],
+    ['2026-02-01T12:00:00Z', 'eee d MMM HH:mm', 'dim. 1er févr. 13:00'],
+    ['2026-02-02T12:00:00Z', 'd MMMM yyyy', '2 février 2026'],
+    ['2026-02-11T12:00:00Z', 'd MMM', '11 févr.'],
+    ['2026-02-01T12:00:00Z', 'dd/MM/yyyy', '01/02/2026'],
+  ])('écrit « 1er » le premier du mois seulement : %s, %s', (instant, pattern, expected) => {
+    expect(formatOrgInstant(instant, pattern, { locale: fr })).toBe(expected)
+  })
+
   it('rattache un instant au jour civil de l’organisation, qui change avec le fuseau', () => {
     const instant = '2026-01-15T23:30:00Z'
     expect(orgDayOf(instant)).toBe('2026-01-16')

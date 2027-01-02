@@ -147,7 +147,7 @@ describe('SetupRedirect — intégration : race de redirection setup', () => {
 
     // Étape 2 — admin : saisir prénom + email et soumettre
     await user.type(await screen.findByLabelText('Prénom'), 'Camille');
-    await user.type(screen.getByLabelText('Email'), 'admin@exemple.com');
+    await user.type(screen.getByLabelText('E-mail'), 'admin@exemple.com');
     await user.click(screen.getByRole('button', { name: 'Devenir administrateur' }));
 
     // P3 : le wizard affiche la confirmation d'envoi du lien bootstrap.

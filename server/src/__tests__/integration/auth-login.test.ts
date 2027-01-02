@@ -107,7 +107,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
-      expect(res.body.error.message).toContain('email');
+      expect(res.body.error.message).toContain('e-mail');
     });
 
     it('retourne 400 pour email vide', async () => {
@@ -129,7 +129,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
         .send({ email: user.email });
 
       expect(res.status).toBe(200);
-      expect(res.body.data.message).toContain('Si cet email est enregistré');
+      expect(res.body.data.message).toContain('Si cet e-mail est enregistré');
 
       await waitForMagicLink();
 
@@ -303,7 +303,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
           .send({ email: adminUser.email });
 
         expect(res.status).toBe(200);
-        expect(res.body.data.message).toContain('Si cet email est enregistré');
+        expect(res.body.data.message).toContain('Si cet e-mail est enregistré');
 
         // L'échec est bien tenté et journalisé en tâche de fond, jamais remonté au client.
         await waitForCalls(errorSpy);
@@ -329,7 +329,7 @@ describe('POST /api/auth/login - Public Magic Link Request', () => {
           .send({ email: user.email });
 
         expect(res.status).toBe(200);
-        expect(res.body.data.message).toContain('Si cet email est enregistré');
+        expect(res.body.data.message).toContain('Si cet e-mail est enregistré');
 
         await waitForCalls(errorSpy);
         expect(sendUserSpy).toHaveBeenCalled();

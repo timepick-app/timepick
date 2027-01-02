@@ -151,7 +151,6 @@ describe('Invitations API', () => {
       expect(res.status).toBe(200)
       expect(res.body.data).toHaveProperty('sent')
       expect(res.body.data).toHaveProperty('failed')
-      expect(res.body.data).toHaveProperty('message')
 
       // Vérifier que les invitations sont enregistrées en base
       const invitations = await query(
@@ -418,6 +417,36 @@ describe('Invitations API', () => {
       expect(res.body.data[2].invitationStatus).toBe('sent')
     })
 
+    it('bookingCount : créneaux de l’événement réservés, annulés et autres événements exclus, une ligne par membre', async () => {
+      const addSlot = async (eventId: string, day: number, cancelled = false) =>
+        (
+          await query(
+            `INSERT INTO slots (event_id, start_time, end_time, capacity, cancelled_at)
+             VALUES ($1, NOW() + $2 * INTERVAL '1 day', NOW() + $2 * INTERVAL '1 day' + INTERVAL '1 hour', 5, CASE WHEN $3 THEN NOW() END)
+             RETURNING id`,
+            [eventId, day, cancelled],
+          )
+        ).rows[0].id
+      const past = await addSlot(testEventId, -2)
+      const upcoming = await addSlot(testEventId, 5)
+      const cancelled = await addSlot(testEventId, 6, true)
+      const elsewhere = await addSlot(await createTestEvent(), 5)
+      const [none, one, several] = testUserIds
+      await query(
+        `INSERT INTO bookings (slot_id, user_id)
+         VALUES ($3,$5),($4,$5),($1,$6),($1,$7),($2,$7),($3,$7),($4,$7)`,
+        [past, upcoming, cancelled, elsewhere, none, one, several],
+      )
+
+      const res = await request(testServer())
+        .get(`/api/admin/events/${testEventId}/invitations/status`)
+        .set('Authorization', `Bearer ${adminToken}`)
+
+      const counts = res.body.data.map((u: { id: string; bookingCount: number }) => [u.id, u.bookingCount])
+      expect(counts).toHaveLength(3)
+      expect(Object.fromEntries(counts)).toEqual({ [none]: 0, [one]: 1, [several]: 2 })
+    })
+
     it('inclut les timestamps sentAt et clickedAt pour les invitations envoyées', async () => {
       await request(testServer())
         .post(`/api/admin/events/${testEventId}/invitations/send`)
@@ -669,6 +698,54 @@ describe('Invitations API', () => {
       const u2 = await query('SELECT send_count FROM invitations WHERE event_id = $1 AND user_id = $2', [testEventId, testUserIds[2]])
       expect(u1.rows[0].send_count).toBe(1)
       expect(u2.rows[0].send_count).toBe(1)
+    })
+
+    describe('réservation du membre : vaut réponse, et le compte affiché reste égal à la cible', () => {
+      async function addSlot(eventId: string, cancelled = false): Promise<string> {
+        const slot = await query(
+          `INSERT INTO slots (event_id, start_time, end_time, capacity, cancelled_at)
+           VALUES ($1, NOW() + INTERVAL '5 days', NOW() + INTERVAL '5 days 1 hour', 5, CASE WHEN $2 THEN NOW() END)
+           RETURNING id`,
+          [eventId, cancelled],
+        )
+        return slot.rows[0].id
+      }
+      const book = (slotId: string, byAdmin: boolean) =>
+        query(
+          `INSERT INTO bookings (slot_id, user_id, admin_booked_at, admin_booked_by)
+           VALUES ($1, $2, CASE WHEN $3 THEN NOW() END, CASE WHEN $3 THEN $4::uuid END)`,
+          [slotId, testUserIds[0], byAdmin, adminUserId],
+        )
+
+      it.each<[string, () => Promise<unknown>, number]>([
+        ['réservé par lui-même : exclu', async () => book(await addSlot(testEventId), false), 0],
+        ['réservé par lui-même, créneau annulé depuis : exclu', async () => book(await addSlot(testEventId, true), false), 0],
+        ['inscrit par un administrateur : relancé', async () => book(await addSlot(testEventId), true), 1],
+        [
+          'les deux à la fois : exclu',
+          async () => {
+            await book(await addSlot(testEventId), true)
+            await book(await addSlot(testEventId), false)
+          },
+          0,
+        ],
+        ['réservé sur un autre événement : relancé', async () => book(await addSlot(await createTestEvent()), false), 1],
+      ])('%s', async (_label, arrange, expected) => {
+        await query(`INSERT INTO invitations (event_id, user_id, status, sent_at) VALUES ($1,$2,'sent', NOW() - INTERVAL '5 days')`, [testEventId, testUserIds[0]])
+        await arrange()
+
+        const get = (path: string) => request(testServer()).get(path).set('Authorization', `Bearer ${adminToken}`)
+        const activity = await get('/api/admin/analytics/event-activity')
+        const engagement = await get(`/api/admin/analytics/engagement?event_id=${testEventId}`)
+        const entry = activity.body.data.find((a: { eventId: string }) => a.eventId === testEventId)
+        expect(entry.unansweredOver3Days).toBe(expected)
+        expect(engagement.body.data.unansweredOver3Days).toBe(expected)
+
+        const res = await request(testServer())
+          .post(`/api/admin/events/${testEventId}/invitations/resend-unanswered`)
+          .set('Authorization', `Bearer ${adminToken}`)
+        expect(res.body).toEqual({ data: { targeted: expected, resent: expected, failed: 0 } })
+      })
     })
 
     it('ne renvoie pas aux non-cliqueurs récents (<3j) ni aux cliqués', async () => {

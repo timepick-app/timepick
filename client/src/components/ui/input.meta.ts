@@ -26,9 +26,9 @@ export const inputMeta: ComponentMeta = {
     {
       rule: 'Spécifier un `type` adapté au contenu (`email`, `tel`, `url`, `number`, `password`, `datetime-local`) pour activer le clavier mobile et la validation native',
       correct:
-        '<Input id="user-email" type="email" autoComplete="email" value={email} onChange={...} />',
+        '<Input id="login-email" type="email" autoComplete="email" value={email} onChange={...} />',
       wrong:
-        '<Input id="user-email" type="text" value={email} onChange={...} />',
+        '<Input id="login-email" type="text" value={email} onChange={...} />',
     },
     {
       rule: 'Pour un champ contrôlé, fournir simultanément `value` et `onChange` (sinon React émet un warning et l\'input devient en lecture seule)',
@@ -49,6 +49,18 @@ export const inputMeta: ComponentMeta = {
         '<Input size="sm" type="search" placeholder="Filtrer les membres…" /> {/* toolbar de data-table : h-8 */}\n<Input type="search" placeholder="Rechercher une app…" /> {/* filtre de page / carte : h-9 */}',
       wrong:
         '<Input size="sm" type="search" placeholder="Filtrer…" /> {/* h-8 dans un en-tête de carte hors data-table : compacité injustifiée */}',
+    },
+    {
+      rule: "Champ de recherche : toujours `type=\"search\"`, y compris quand son texte d'invite cite « nom » ou « e-mail ». C'est ce qui évite que Bitwarden le prenne pour un champ de connexion ; `data-bwignore` est sans effet par défaut depuis 2026",
+      correct: '<Input type="search" placeholder="Rechercher par nom ou e-mail…" autoComplete="off" />',
+      wrong: '<Input placeholder="Rechercher par nom ou e-mail…" data-bwignore="true" /> // menu de Bitwarden par-dessus le champ',
+    },
+    {
+      rule: "Gestionnaires de mots de passe, hors recherche : étaler `noPasswordManager` (`@/lib/passwordManagers`) sur un champ court où ils n'ont rien à proposer — information sur quelqu'un d'autre, nom d'un objet, réglage, adresse de test. Ne pas l'étaler là où la personne saisit ses propres informations (connexion, profil, installation) ni sur un identifiant ou un secret qu'elle garde dans son gestionnaire (serveur d'e-mail). Le `type` reste celui du contenu : `email` garde son clavier et sa validation. Inutile sur un `Textarea`, sans effet sur `type=\"password\"`",
+      correct:
+        '<Input id="user-email" type="email" {...noPasswordManager} value={email} onChange={...} /> // fiche d\'un membre, remplie par un administrateur\n<Input id="login-email" type="email" value={email} onChange={...} /> // sa propre adresse : remplissage utile',
+      wrong:
+        '<Input id="user-email" type="text" data-bwignore="true" value={email} onChange={...} /> // clavier et validation perdus, Bitwarden s\'ouvre quand même',
     },
   ],
   antiPatterns: [
@@ -74,9 +86,9 @@ export const inputMeta: ComponentMeta = {
       code: 'import { Input } from "@/components/ui/input"\nimport { Label } from "@/components/ui/label"',
     },
     {
-      label: 'Champ email avec Label associé (flux magic link)',
+      label: 'Champ e-mail avec Label associé (flux magic link)',
       code: `<div className="space-y-2">
-  <Label htmlFor="login-email">Adresse email</Label>
+  <Label htmlFor="login-email">Adresse e-mail</Label>
   <Input
     id="login-email"
     type="email"

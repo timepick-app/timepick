@@ -1,4 +1,4 @@
-import { type ReactNode } from "react"
+import { type MouseEvent, type ReactNode } from "react"
 import { type Table as TanstackTable, flexRender } from "@tanstack/react-table"
 
 import { cn } from "@/lib/utils"
@@ -41,6 +41,21 @@ const ARIA_SORT = { asc: "ascending", desc: "descending", false: "none" } as con
 const fromControl = (target: EventTarget) =>
   (target as HTMLElement).closest('button, a, input, select, textarea, label, [role="checkbox"], [role="combobox"], [role="option"], [role="menuitem"]') !== null
 
+/** Case à cocher d'une colonne de sélection : enfant direct de sa cellule. */
+const cellCheckbox = (target: EventTarget) =>
+  (target as HTMLElement).closest('td, th')?.querySelector<HTMLElement>(':scope > [role="checkbox"]') ?? null
+
+/**
+ * Toute la cellule coche : la case ne fait que 16 px, et un doigt posé à côté
+ * ouvrirait la ligne au lieu de la sélectionner.
+ */
+const toggleCellCheckbox = (event: MouseEvent<HTMLTableCellElement>) => {
+  const checkbox = cellCheckbox(event.target)
+  if (!checkbox || checkbox.contains(event.target as Node)) return
+  event.stopPropagation()
+  checkbox.click()
+}
+
 /**
  * Corps de table partagé (en-têtes + lignes) avec états erreur / chargement /
  * vide. Mutualisé entre le DataTable client (design system) et les tableaux en
@@ -69,6 +84,7 @@ export function DataTableContent<TData>({
                 colSpan={header.colSpan}
                 aria-sort={header.column.getCanSort() ? ARIA_SORT[`${header.column.getIsSorted()}`] : undefined}
                 className={cn(header.column.columnDef.meta?.className)}
+                onClick={toggleCellCheckbox}
               >
                 {header.isPlaceholder
                   ? null
@@ -117,8 +133,8 @@ export function DataTableContent<TData>({
               onDoubleClick={
                 onRowActivate
                   ? (event) => {
-                      // Ignore le double-clic depuis un contrôle interactif (checkbox, menu).
-                      if ((event.target as HTMLElement).closest('button, a')) return
+                      // Ignore le double-clic depuis un contrôle interactif (checkbox et sa cellule, menu).
+                      if ((event.target as HTMLElement).closest('button, a') || cellCheckbox(event.target)) return
                       onRowActivate(row.original)
                     }
                   : undefined
@@ -140,6 +156,7 @@ export function DataTableContent<TData>({
                 <TableCell
                   key={cell.id}
                   className={cn(cell.column.columnDef.meta?.className)}
+                  onClick={toggleCellCheckbox}
                 >
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </TableCell>

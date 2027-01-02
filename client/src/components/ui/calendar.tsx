@@ -7,7 +7,7 @@ import {
 } from "react-day-picker"
 // Locale de react-day-picker (et non date-fns) : elle traduit aussi les libellés
 // accessibles (« Aller au mois précédent », « Aujourd'hui, … »).
-import { fr } from "react-day-picker/locale"
+import { fr as dayPickerFr } from "react-day-picker/locale"
 
 import { cn } from "@/lib/utils"
 import { getOrgTimezone } from "@/lib/orgTime"
@@ -20,6 +20,18 @@ import { buttonVariants } from "@/components/ui/button"
  */
 type WithoutTimeZone<T> = T extends unknown ? Omit<T, "timeZone"> : never
 export type CalendarProps = WithoutTimeZone<React.ComponentProps<typeof DayPicker>>
+
+/**
+ * Libellés accessibles des jours : « jeudi 1er juillet 2027 », que la locale écrit
+ * « 1 juillet ». `do` n'ajoute « er » qu'au premier du mois.
+ */
+const fr: typeof dayPickerFr = {
+  ...dayPickerFr,
+  formatLong: {
+    ...dayPickerFr.formatLong,
+    date: (options) => (options?.width === "full" ? "EEEE do MMMM y" : dayPickerFr.formatLong.date(options)),
+  },
+}
 
 /**
  * Calendar — wrapper TimePick autour de `react-day-picker` v9, porté en

@@ -42,11 +42,7 @@ export function useEventMode(opensAt: string | null): EventModeResult {
 
     const isConsultative = new Date(opensAt) > new Date()
 
-    // Formatage de la date en français avec gestion du "1er" du mois
-    const formattedDate = formatOrgInstant(opensAt, 'd MMMM yyyy', { locale: fr })
-    const opensAtDate = formatOrgInstant(opensAt, 'd') === '1'
-      ? formattedDate.replace(/^1\s/, '1er ')
-      : formattedDate
+    const opensAtDate = formatOrgInstant(opensAt, 'd MMMM yyyy', { locale: fr })
 
     // Formatage de l'heure uniquement si pas à minuit (heure de l'organisation)
     const time = formatOrgTime(opensAt)

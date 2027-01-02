@@ -1,28 +1,8 @@
-import { describe, it, expect } from '@jest/globals'
+import { describe, it, expect, jest } from '@jest/globals'
+import { substituteSubjectVariables, substituteVariables, type VariablesPayload } from '../../services/mjml-compile.service'
 
-// NOTE: this file intentionally avoids importing from
-// `../../services/mjml-compile.service` because that module pulls in
-// `isomorphic-dompurify` → `jsdom` → `@exodus/bytes`, the latter being a pure
-// ESM package that Jest's CJS transform can't parse without a heavier rig
-// (babel-jest, ESM mode, etc.). The DOMPurify-dependent regression test for
-// `KEEP_CONTENT: true` lives in `scripts/verify-mjml-sanitizer.mjs` and is run
-// as a Node smoke-test, not via Jest. See that script for the actual fix
-// verification (issue: empty <div>'s in sent emails).
-//
-// Here we only test pure functions that have no DOMPurify dependency.
-
-// Re-implementing the regex inline to avoid the import. Kept byte-identical
-// avec `substituteVariables` dans mjml-compile.service.ts — mettre à jour les
-// deux ensemble si la liste des variables whitelistées change.
-function substituteVariables(
-  html: string,
-  vars: Record<string, string | undefined>
-): string {
-  return html.replace(
-    /\{\{(event_name|event_description|magic_link|expiration_date|slot_date|slot_time|user_first_name|user_last_name|user_full_name|cancellation_reason|login_url|changes_blocks|calendar_url)\}\}/g,
-    (_match, key: string) => vars[key] ?? ''
-  )
-}
+// Le vrai module tire un paquet ESM que Jest ne sait pas transformer.
+jest.mock('isomorphic-dompurify')
 
 describe('substituteVariables', () => {
   it('replaces all four legacy variables', () => {
@@ -71,7 +51,32 @@ describe('substituteVariables', () => {
     const out = substituteVariables('<p>{{event_name}}</p>', {
       event_name: 'Pay $50 for $& and $1',
     })
-    expect(out).toBe('<p>Pay $50 for $& and $1</p>')
+    expect(out).toBe('<p>Pay $50 for $&amp; and $1</p>')
+  })
+
+  it('échappe les noms et le nom de l’événement dans le corps, pas dans l’objet', () => {
+    const vars = {
+      user_first_name: '<a href="https://x.test">Ici</a>',
+      user_last_name: "O'Neil & fils",
+      user_full_name: '<b>Ici</b>',
+      event_name: 'Repas <18 ans> & "jeux"',
+    }
+    const source = '{{user_first_name}} {{user_last_name}} {{user_full_name}} {{event_name}}'
+    expect(substituteVariables(source, vars)).toBe(
+      '&lt;a href=&quot;https://x.test&quot;&gt;Ici&lt;/a&gt; O&#39;Neil &amp; fils &lt;b&gt;Ici&lt;/b&gt; Repas &lt;18 ans&gt; &amp; &quot;jeux&quot;',
+    )
+    expect(substituteSubjectVariables('{{event_name}}', vars)).toBe('Repas <18 ans> & "jeux"')
+  })
+
+  it('insère telles quelles les valeurs déjà en HTML et les URL', () => {
+    const vars = {
+      event_description: '<p>Venez <strong>nombreux</strong></p>',
+      cancellation_reason: '<strong>Motif :</strong> Pluie &amp; vent',
+      magic_link: 'https://x.test/?a=1&b=2',
+    }
+    expect(substituteVariables('{{event_description}}{{cancellation_reason}}{{magic_link}}', vars)).toBe(
+      vars.event_description + vars.cancellation_reason + vars.magic_link,
+    )
   })
 
   it('keeps regex-safety on the new variables (slot_time with $1)', () => {
@@ -91,10 +96,8 @@ describe('substituteVariables', () => {
   it('laisse littérales les anciennes clés supprimées (user_name, cancel_link hors whitelist)', () => {
     // user_name et cancel_link ont été retirées de SUBSTITUTABLE_KEYS :
     // elles doivent rester littérales plutôt que d'être substituées par ''.
-    const out = substituteVariables(
-      '<p>{{user_name}} <a href="{{cancel_link}}">Annuler</a></p>',
-      { user_name: 'Alice', cancel_link: 'https://x/cancel' }
-    )
+    const retired = { user_name: 'Alice', cancel_link: 'https://x/cancel' }
+    const out = substituteVariables('<p>{{user_name}} <a href="{{cancel_link}}">Annuler</a></p>', retired as VariablesPayload)
     expect(out).toBe('<p>{{user_name}} <a href="{{cancel_link}}">Annuler</a></p>')
   })
 })

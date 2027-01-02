@@ -12,6 +12,13 @@ export const selectMeta: ComponentMeta = {
   ],
   guidelines: [
     {
+      rule: "Statut d'une option (« Référence », « Par défaut ») : un `Badge` après le nom, dans l'option comme dans le champ refermé, jamais entre parenthèses ni répété à côté du sélecteur. Donner `textValue` à l'option pour que la recherche au clavier porte sur le seul nom",
+      correct:
+        '<SelectItem value={item.id} textValue={item.name}>\n  <ExerciseOptionLabel name={item.name} isReference={item.isReference} />\n</SelectItem>',
+      wrong:
+        '<SelectItem value={item.id}>{`${item.name} (référence)`}</SelectItem>',
+    },
+    {
       rule: 'Toujours fournir un `placeholder` à `<SelectValue />` pour l\'indication visuelle initiale (sinon le trigger reste vide tant que l\'utilisateur n\'a pas choisi)',
       correct:
         '<SelectTrigger>\n  <SelectValue placeholder="Tous les événements" />\n</SelectTrigger>',

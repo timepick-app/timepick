@@ -25,8 +25,7 @@ export const sendInvitations = async (req: Request, res: Response): Promise<void
       data: {
         sent: result.sent,
         failed: result.failed,
-        results: result.results,
-        message: `${result.sent} invitation(s) envoyée(s) avec succès${result.failed > 0 ? `, ${result.failed} échec(s)` : ''}`
+        results: result.results
       }
     })
   } catch (error) {

@@ -31,7 +31,7 @@ interface ImportUsersDialogProps {
 const MAX_SIZE_BYTES = 5 * 1024 * 1024
 
 const COLUMNS: { name: string; help: string }[] = [
-  { name: 'email', help: 'obligatoire' },
+  { name: 'e-mail', help: 'obligatoire' },
   { name: 'prénom', help: 'obligatoire pour un nouveau membre' },
   { name: 'nom, téléphone, profession, informations', help: 'facultatifs' },
   { name: 'groupes', help: 'facultatif, noms séparés par des virgules' },
@@ -39,7 +39,7 @@ const COLUMNS: { name: string; help: string }[] = [
 ]
 
 /** Titres seuls : une ligne d'exemple oubliée créerait un faux membre. */
-const TEMPLATE = '\uFEFFemail;prénom;nom;groupes\r\n'
+const TEMPLATE = '\uFEFFe-mail;prénom;nom;groupes\r\n'
 
 /** « Ligne 4, Anne Dupont (anne@x.fr) » : ce que le fichier dit de la personne. */
 const rowLabel = ({ line, name, email }: ImportRow) =>

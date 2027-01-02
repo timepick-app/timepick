@@ -15,7 +15,7 @@ describe('FillDonut', () => {
 
   it('affiche la légende remplis / vacants', () => {
     render(<FillDonut filled={6} vacant={4} />)
-    expect(screen.getByText('Remplis (6)')).toBeInTheDocument()
-    expect(screen.getByText('Vacants (4)')).toBeInTheDocument()
+    expect(screen.getByText('Avec inscrits (6)')).toBeInTheDocument()
+    expect(screen.getByText('Sans inscrit (4)')).toBeInTheDocument()
   })
 })

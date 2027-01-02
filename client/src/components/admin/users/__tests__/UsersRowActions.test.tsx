@@ -21,11 +21,13 @@ const ALICE: User = {
   bookingCount: 0,
 }
 
+const onOpenHours = vi.fn()
+
 function renderActions(isCurrentUser = false) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <UsersRowActions user={ALICE} isCurrentUser={isCurrentUser} onEdit={vi.fn()} onOpen={vi.fn()} onDelete={vi.fn()} />
+      <UsersRowActions user={ALICE} isCurrentUser={isCurrentUser} onEdit={vi.fn()} onOpen={vi.fn()} onOpenHours={onOpenHours} onDelete={vi.fn()} />
     </QueryClientProvider>,
   )
 }
@@ -37,6 +39,18 @@ async function openConfirmation() {
   await screen.findByRole('alertdialog', { name: 'Déconnecter Alice Martin partout ?' })
   return user
 }
+
+describe('UsersRowActions — heures', () => {
+  it('« Voir ses heures » ouvre le panneau du membre, le focus rendu au bouton du menu', async () => {
+    renderActions()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Actions du membre' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Voir ses heures' }))
+
+    await waitFor(() => expect(onOpenHours).toHaveBeenCalledWith(ALICE))
+    expect(screen.getByRole('button', { name: 'Actions du membre' })).toHaveFocus()
+  })
+})
 
 describe('UsersRowActions — Déconnecter partout', () => {
   beforeEach(() => {
@@ -54,7 +68,7 @@ describe('UsersRowActions — Déconnecter partout', () => {
     await user.click(screen.getByRole('button', { name: 'Déconnecter partout' }))
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/admin/users/${ALICE.id}/revoke-sessions`))
-    expect(toastSuccess).toHaveBeenCalledWith('Sessions de Alice Martin fermées sur tous ses appareils.')
+    expect(toastSuccess).toHaveBeenCalledWith("Sessions d'Alice Martin fermées sur tous ses appareils.")
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
@@ -79,7 +93,7 @@ describe('UsersRowActions — Déconnecter partout', () => {
     await user.click(screen.getByRole('button', { name: 'Déconnecter partout' }))
 
     await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith("La déconnexion n'a pas abouti : les sessions de Alice Martin restent ouvertes. Réessayez."),
+      expect(toastError).toHaveBeenCalledWith("La déconnexion n'a pas abouti : les sessions d'Alice Martin restent ouvertes. Réessayez."),
     )
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   })

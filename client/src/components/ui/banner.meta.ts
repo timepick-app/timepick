@@ -22,7 +22,7 @@ export const bannerMeta: ComponentMeta = {
       name: 'warning',
       description: 'Attention requise sans blocage',
       whenToUse:
-        "État dégradé ou risque à venir qui ne bloque pas (service email dégradé, session bientôt expirée, capacité limitée). Ambre.",
+        "État dégradé ou risque à venir qui ne bloque pas (service e-mail dégradé, session bientôt expirée, capacité limitée). Ambre.",
     },
     {
       name: 'success',
@@ -93,7 +93,7 @@ export const bannerMeta: ComponentMeta = {
   ],
   examples: [
     { label: 'Import', code: 'import { Banner, BannerTitle, BannerDescription } from "@/components/ui/banner"' },
-    { label: 'Avertissement', code: '<Banner variant="warning"><AlertTriangle /><BannerDescription>Service email dégradé.</BannerDescription></Banner>' },
+    { label: 'Avertissement', code: '<Banner variant="warning"><AlertTriangle /><BannerDescription>Service e-mail dégradé.</BannerDescription></Banner>' },
     { label: 'Avec titre', code: '<Banner variant="info"><Info /><BannerTitle>Session bientôt expirée</BannerTitle><BannerDescription>Expire dans 5 min.</BannerDescription></Banner>' },
     { label: 'Densité compacte', code: '<Banner variant="warning" density="compact"><AlertTriangle /><BannerDescription>…</BannerDescription></Banner>' },
   ],

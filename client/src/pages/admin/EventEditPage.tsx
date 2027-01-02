@@ -399,7 +399,7 @@ export function EventEditPage() {
                           </button>
                         </TooltipTrigger>
                         <TooltipContent className="max-w-xs">
-                          Parcours d'un invité de la réception de l'email à la réservation confirmée, pour cet événement. Chaque barre est relative au nombre total d'invités (100 %).
+                          Parcours d'un invité, de la réception de l'e-mail à l'inscription à un créneau (créneaux annulés exclus), pour cet événement. Chaque barre est relative au nombre total d'invités (100 %).
                         </TooltipContent>
                       </Tooltip>
                     </div>
@@ -425,7 +425,7 @@ export function EventEditPage() {
                           </button>
                         </TooltipTrigger>
                         <TooltipContent className="max-w-xs">
-                          Créneaux ayant au moins une réservation (Remplis) vs créneaux encore disponibles (Vacants), pour cet événement.
+                          Part des créneaux ayant au moins un inscrit, même s'il y reste des places, pour cet événement. Créneaux annulés exclus.
                         </TooltipContent>
                       </Tooltip>
                     </div>

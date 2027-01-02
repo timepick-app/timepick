@@ -33,6 +33,8 @@ const SYSTEM_KEYS: readonly SystemTemplateKey[] = [
   'attendance_absent',
   'attendance_restored',
   'attendance_recorded',
+  'hour_entry_rejected',
+  'hour_entry_restored',
 ] as const
 
 function makeDto(key: SystemTemplateKey, intro?: string, sig?: string): SystemTemplate {
@@ -49,7 +51,7 @@ function makeDto(key: SystemTemplateKey, intro?: string, sig?: string): SystemTe
     account_created: {
       intro:
         'votre compte vient d\'être créé. Cliquez sur le bouton ci-dessous pour vous connecter à votre espace.',
-      sig: 'Saisissez votre adresse email pour recevoir un lien de connexion sécurisé. À bientôt !',
+      sig: 'Saisissez votre adresse e-mail pour recevoir un lien de connexion sécurisé. À bientôt !',
     },
     cancellation_confirmation: {
       intro:
@@ -59,12 +61,12 @@ function makeDto(key: SystemTemplateKey, intro?: string, sig?: string): SystemTe
     role_promoted: {
       intro:
         'votre accès a été mis à jour.\n\nVous êtes désormais Administrateur : vous pouvez gérer les membres, les événements et les paramètres.',
-      sig: 'Connectez-vous avec votre adresse email pour retrouver votre espace. À bientôt !',
+      sig: 'Connectez-vous avec votre adresse e-mail pour retrouver votre espace. À bientôt !',
     },
     role_demoted: {
       intro:
         "votre accès a été ajusté.\n\nVous êtes désormais Membre : vous continuez à accéder à vos événements et à votre profil ; les fonctions d'administration ne sont plus disponibles.",
-      sig: 'Connectez-vous avec votre adresse email pour retrouver votre espace. À bientôt !',
+      sig: 'Connectez-vous avec votre adresse e-mail pour retrouver votre espace. À bientôt !',
     },
     unregistration_confirmation: {
       intro:
@@ -83,6 +85,14 @@ function makeDto(key: SystemTemplateKey, intro?: string, sig?: string): SystemTe
     },
     attendance_recorded: {
       intro: "l'équipe d'organisation a enregistré votre participation au créneau ci-dessous.",
+      sig: "Cordialement, L'équipe d'organisation",
+    },
+    hour_entry_rejected: {
+      intro: "l'équipe d'organisation a refusé votre déclaration d'heures ci-dessous.",
+      sig: "Cordialement, L'équipe d'organisation",
+    },
+    hour_entry_restored: {
+      intro: "l'équipe d'organisation a validé votre déclaration d'heures ci-dessous, refusée auparavant.",
       sig: "Cordialement, L'équipe d'organisation",
     },
   }

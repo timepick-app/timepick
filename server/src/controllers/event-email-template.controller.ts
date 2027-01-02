@@ -213,7 +213,7 @@ export const testSendEventEmailTemplateHandler = async (
         error: {
           code: ERROR_CODES.SMTP_NOT_CONFIGURED,
           message:
-            "Aucun serveur SMTP n'est configuré. Configurez l'envoi d'emails dans les paramètres.",
+            "Aucun serveur SMTP n'est configuré. Configurez l'envoi d'e-mails dans les paramètres.",
         },
       })
       return
@@ -239,7 +239,7 @@ export const testSendEventEmailTemplateHandler = async (
       res.status(404).json({ error: { code: error.code, message: error.message } })
       return
     }
-    const apiError = formatApiError(error, "Erreur lors de l'envoi de l'email de test")
+    const apiError = formatApiError(error, "Erreur lors de l'envoi de l'e-mail de test")
     res.status(apiError.code === ERROR_CODES.VALIDATION_ERROR ? 400 : 500).json({ error: apiError })
   }
 }

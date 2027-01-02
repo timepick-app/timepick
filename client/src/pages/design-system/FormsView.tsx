@@ -58,7 +58,7 @@ export function FormsView() {
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-2 max-w-md">
-            <Label htmlFor="ds-input-email">Adresse email</Label>
+            <Label htmlFor="ds-input-email">Adresse e-mail</Label>
             <Input
               id="ds-input-email"
               type="email"
@@ -68,7 +68,7 @@ export function FormsView() {
               onChange={(e) => setInputEmailDemo(e.target.value)}
             />
             <Typography variant="body-xs" color="muted">
-              <code className="bg-muted px-1 rounded text-xs">type="email"</code> active le clavier email sur mobile
+              <code className="bg-muted px-1 rounded text-xs">type="email"</code> active le clavier e-mail sur mobile
             </Typography>
           </div>
           <div className="space-y-2 max-w-md">
@@ -81,7 +81,7 @@ export function FormsView() {
               <Input
                 id="ds-input-search"
                 type="search"
-                placeholder="Nom, email…"
+                placeholder="Nom, e-mail…"
                 value={inputSearchDemo}
                 onChange={(e) => setInputSearchDemo(e.target.value)}
                 className="pl-9"
@@ -413,7 +413,7 @@ export function FormsView() {
               onCheckedChange={(v) => setCheckboxInviteDemo(v === true)}
             />
             <label htmlFor="ds-cb-invite" className="text-sm cursor-pointer">
-              Envoyer une invitation par email
+              Envoyer une invitation par e-mail
             </label>
           </div>
           <div className="flex items-center gap-2">
@@ -497,7 +497,7 @@ export function FormsView() {
               onCheckedChange={setSwitchNotifyDemo}
             />
             <label htmlFor="ds-switch-notify" className="text-sm cursor-pointer">
-              Recevoir les notifications par email
+              Recevoir les notifications par e-mail
             </label>
           </div>
         </CardContent>

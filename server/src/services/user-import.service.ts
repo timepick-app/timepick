@@ -163,7 +163,7 @@ export function parseUsersCsv(content: string): ParsedCsv {
   }
   if (!headers.includes('email')) {
     throw new CsvFormatError(
-      "La colonne « email » est introuvable. Rien n'a été importé : la première ligne du fichier doit contenir les titres des colonnes, comme dans le modèle."
+      "La colonne « e-mail » est introuvable. Rien n'a été importé : la première ligne du fichier doit contenir les titres des colonnes, comme dans le modèle."
     )
   }
   const seen = new Map<string, string>()
@@ -282,7 +282,7 @@ export async function importUsersCsv(
     }
     const email = parsedEmail.data.toLowerCase()
     if (seen.has(email)) {
-      rows.push({ line, email, action: 'error', name, error: 'Email en double dans le fichier' })
+      rows.push({ line, email, action: 'error', name, error: 'E-mail en double dans le fichier' })
       return
     }
     seen.add(email)

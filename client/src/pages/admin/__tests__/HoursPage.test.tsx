@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import type { Exercise, HourType, HoursTable, MemberHoursRow } from '@timepick/shared'
+import type { Exercise, HourType, HoursTable, MemberHoursRow, DeclaredHourEntry } from '@timepick/shared'
 import { setOrgTimezone } from '@/lib/orgTime'
 import HoursPage from '../HoursPage'
 
@@ -14,6 +14,7 @@ beforeAll(() => {
   }
 })
 
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('@/hooks/useAdminAuth', () => ({ useAdminAuth: () => ({ isAuthChecked: true }) }))
 vi.mock('@/components/layout/AdminLayout', () => ({
   AdminLayout: ({ children, pageActions }: { children: React.ReactNode; pageActions?: React.ReactNode }) => (
@@ -84,8 +85,28 @@ const twoTypeRows = [
   twoTypeRow({ userId: 'u-denis', firstName: 'Denis', lastName: 'Petit', realizedSlots: 0, absences: 0, asso: 60, form: 330 }),
 ]
 
+const PENDING: DeclaredHourEntry = {
+  source: 'entry',
+  id: 'h-1',
+  hourTypeId: 'ht-1',
+  startTime: '2026-06-12T08:00:00.000Z',
+  endTime: '2026-06-12T10:00:00.000Z',
+  durationMinutes: 120,
+  eventId: null,
+  eventName: null,
+  comment: null,
+  status: 'pending',
+  revision: 1,
+  review: null,
+  rejectionReason: null,
+  lastChange: { kind: 'created', at: '2026-06-12T11:00:00.000Z', by: { firstName: 'Alice', lastName: null } },
+  member: { id: 'u-alice', firstName: 'Alice', lastName: 'Martin' },
+}
+
 /** Réponses du serveur simulé : la liste d'exercices, et le tableau par exercice demandé. */
 let exercisesResponse: Exercise[]
+let pendingQueue: DeclaredHourEntry[]
+let pollingInterval: number
 let hoursResponse: (exerciseId: string | undefined) => HoursTable | { status: number; code: string; message: string }
 
 function mockServer() {
@@ -104,9 +125,13 @@ function mockServer() {
     // Panneau du membre et formulaire admin (story 29.8).
     const member = url.match(/^\/admin\/users\/([^/]+)\/(hours|events|hour-entries\/last)$/)
     if (member) {
-      const data = member[2] === 'hours' ? { exercise: reference, hourTypes: ONE_TYPE, totals: [], items: [] } : member[2] === 'events' ? [] : null
+      const data = member[2] === 'hours' ? { exercise: reference, hourTypes: ONE_TYPE, totals: [], items: [], unvalidatedElsewhere: [] } : member[2] === 'events' ? [] : null
       return { data: { data } }
     }
+    if (url === '/admin/hour-entries') return { data: { data: { hourTypes: ONE_TYPE, total: pendingQueue.length, entries: pendingQueue } } }
+    if (url === '/admin/hour-entries/pending/count') return { data: { data: { count: pendingQueue.length } } }
+    if (url === '/admin/hours/validation') return { data: { data: { enabled: true, pendingEntries: 0 } } }
+    if (url === '/me/config/polling-interval') return { data: { data: { interval: pollingInterval } } }
     if (url === '/me/hour-types') return { data: { data: ONE_TYPE } }
     if (url === '/admin/users?limit=1000') return { data: { users: [], pagination: { page: 1, limit: 1000, total: 0, totalPages: 0 } } }
     if (url === '/admin/hours/export') {
@@ -118,13 +143,14 @@ function mockServer() {
 
 function renderPage(url = '/admin/heures') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[url]}>
         <HoursPage />
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return { queryClient }
 }
 
 /** Paramètres de chaque appel `GET /admin/hours`, dans l'ordre. */
@@ -142,6 +168,8 @@ describe('HoursPage', () => {
   beforeEach(() => {
     apiGet.mockReset()
     exercisesResponse = [reference, quarter]
+    pendingQueue = []
+    pollingInterval = 0
     hoursResponse = (exerciseId) =>
       exerciseId === quarter.id ? { exercise: quarter, hourTypes: ONE_TYPE, rows: rows.slice(0, 1) }
         : { exercise: reference, hourTypes: ONE_TYPE, rows }
@@ -154,7 +182,7 @@ describe('HoursPage', () => {
     const bruno = await screen.findByRole('row', { name: /Bruno/ })
     // Sans choix explicite, aucun exerciseId n'est envoyé : le serveur résout la référence.
     expect(hoursRequests()).toEqual([{ params: undefined }])
-    expect(screen.getByRole('combobox', { name: 'Exercice' })).toHaveTextContent('2025-2026 (référence)')
+    expect(screen.getByRole('combobox', { name: 'Exercice' })).toHaveTextContent('2025-2026 Référence')
     expect(screen.getByText('Du 01/09/2025 au 31/08/2026')).toBeInTheDocument()
 
     expect(within(bruno).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
@@ -167,6 +195,57 @@ describe('HoursPage', () => {
     // Membre n'ayant que des absences : présent, à 0h.
     const chloe = screen.getByRole('row', { name: /Chloé/ })
     expect(within(chloe).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Chloé', '—', '0', '0h', '1'])
+    expect(screen.getByRole('region', { name: 'Totaux par membre' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['aucun exercice', () => ({ exercises: [], table: { exercise: null, hourTypes: ONE_TYPE, rows: [] } })],
+    ['aucune référence', () => ({ exercises: [quarter], table: { exercise: null, hourTypes: ONE_TYPE, rows: [] } })],
+    ['erreur du tableau', () => ({ exercises: [reference], table: { status: 404, code: 'EXERCISE_NOT_FOUND', message: 'x' } })],
+  ])('« Déclarations » affichées avec %s', async (_label, state) => {
+    setOrgTimezone('Europe/Paris')
+    const { exercises, table } = state()
+    exercisesResponse = exercises
+    hoursResponse = () => table
+    pendingQueue = [PENDING]
+    renderPage('/admin/heures?tab=declarations')
+
+    expect(await screen.findByRole('heading', { name: 'Déclarations' })).toHaveAccessibleDescription('1 déclaration')
+    expect(screen.queryByRole('region', { name: 'Totaux par membre' })).toBeNull()
+  })
+
+  it('ouverte sur les totaux : le bloc signale les heures à valider et y mène, focus compris', async () => {
+    setOrgTimezone('Europe/Paris')
+    pendingQueue = [PENDING]
+    const user = userEvent.setup()
+    renderPage('/admin/heures?exerciseId=x-t1')
+
+    await user.click(await screen.findByRole('button', { name: 'Traiter' }))
+    expect(screen.getByRole('radio', { name: 'Déclarations, 1 à valider' })).toHaveFocus()
+    expect(await screen.findByRole('region', { name: 'Déclarations' })).toBeInTheDocument()
+    expect(screen.queryByText(/Elles ne comptent pas encore/)).toBeNull()
+
+    // Retour aux totaux : l'exercice choisi est conservé.
+    await user.click(screen.getByRole('radio', { name: 'Totaux par membre' }))
+    expect(screen.getByRole('combobox', { name: 'Exercice' })).toHaveTextContent('T1 2025-2026')
+  })
+
+  it('rien à valider : ni bloc ni nombre', async () => {
+    renderPage()
+    await screen.findByRole('row', { name: /Bruno/ })
+    expect(screen.getByRole('radio', { name: 'Déclarations' })).toBeInTheDocument()
+    expect(screen.queryByText(/sont à valider/)).toBeNull()
+  })
+
+  it('décision prise ailleurs : les totaux et le bloc suivent, sans action', async () => {
+    pollingInterval = 30
+    renderPage()
+    await screen.findByRole('row', { name: /Bruno/ })
+
+    pendingQueue = [PENDING]
+    hoursResponse = () => ({ exercise: reference, hourTypes: ONE_TYPE, rows: rows.slice(0, 1) })
+    expect(await screen.findByText(/sont à valider/)).toBeInTheDocument()
+    await vi.waitFor(() => expect(firstNames()).toEqual(['Alice']))
   })
 
   it('trie les heures sur les minutes et range les noms absents en dernier dans les deux sens', async () => {

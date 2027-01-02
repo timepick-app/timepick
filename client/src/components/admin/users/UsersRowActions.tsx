@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { MoreHorizontal, Pencil, Eye, Trash2, LogOut } from 'lucide-react'
+import { Clock, MoreHorizontal, Pencil, Eye, Trash2, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -27,6 +27,8 @@ interface UsersRowActionsProps {
   isCurrentUser: boolean
   onEdit: (user: User) => void
   onOpen: (user: User) => void
+  /** Ouvre le panneau « Heures de … ». */
+  onOpenHours: (user: User) => void
   onDelete: (user: User) => void
 }
 
@@ -40,6 +42,7 @@ export function UsersRowActions({
   isCurrentUser,
   onEdit,
   onOpen,
+  onOpenHours,
   onDelete,
 }: UsersRowActionsProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -78,6 +81,10 @@ export function UsersRowActions({
           <DropdownMenuItem onSelect={() => (action.current = () => onEdit(user))}>
             <Pencil className="mr-2 h-4 w-4" />
             Modifier
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => (action.current = () => onOpenHours(user))}>
+            <Clock className="mr-2 h-4 w-4" aria-hidden="true" />
+            Voir ses heures
           </DropdownMenuItem>
           {!isCurrentUser && (
             <DropdownMenuItem onSelect={() => (action.current = () => setConfirmOpen(true))}>

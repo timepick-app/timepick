@@ -72,7 +72,7 @@ export function EventsBulkActions({ table }: EventsBulkActionsProps) {
             <AlertDialogDescription>
               Cette action est irréversible : les créneaux et réservations associés
               seront aussi supprimés. Les membres inscrits à un créneau à venir seront
-              prévenus par email.
+              prévenus par e-mail.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <HoursImpactWarning {...hoursImpact} />

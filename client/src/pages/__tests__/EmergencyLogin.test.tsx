@@ -53,7 +53,7 @@ describe('EmergencyLogin page', () => {
 
   it('renders email + code fields with helper text', () => {
     render(<EmergencyLogin />, { wrapper: makeWrapper() })
-    expect(screen.getByLabelText(/Adresse email/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Adresse e-mail/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Code de secours/i)).toBeInTheDocument()
     expect(screen.getByText(/Entrez l'un de vos codes de secours/i)).toBeInTheDocument()
   })
@@ -64,7 +64,7 @@ describe('EmergencyLogin page', () => {
     })
 
     render(<EmergencyLogin />, { wrapper: makeWrapper() })
-    fireEvent.change(screen.getByLabelText(/Adresse email/i), { target: { value: 'x@test.com' } })
+    fireEvent.change(screen.getByLabelText(/Adresse e-mail/i), { target: { value: 'x@test.com' } })
     fireEvent.change(screen.getByLabelText(/Code de secours/i), { target: { value: 'TIMEPICK-AAAA-BBBB' } })
     fireEvent.click(screen.getByRole('button', { name: /Se connecter/i }))
 
@@ -78,7 +78,7 @@ describe('EmergencyLogin page', () => {
     mockEmergencyLogin.mockImplementation(() => new Promise((r) => { resolve = r }))
 
     render(<EmergencyLogin />, { wrapper: makeWrapper() })
-    fireEvent.change(screen.getByLabelText(/Adresse email/i), { target: { value: 'x@test.com' } })
+    fireEvent.change(screen.getByLabelText(/Adresse e-mail/i), { target: { value: 'x@test.com' } })
     fireEvent.change(screen.getByLabelText(/Code de secours/i), { target: { value: 'TIMEPICK-AAAA-BBBB' } })
 
     const button = screen.getByRole('button', { name: /Se connecter/i })
@@ -109,7 +109,7 @@ describe('EmergencyLogin page', () => {
     })
 
     render(<EmergencyLogin />, { wrapper: makeWrapper() })
-    fireEvent.change(screen.getByLabelText(/Adresse email/i), { target: { value: 'x@test.com' } })
+    fireEvent.change(screen.getByLabelText(/Adresse e-mail/i), { target: { value: 'x@test.com' } })
     fireEvent.change(screen.getByLabelText(/Code de secours/i), { target: { value: 'TIMEPICK-AAAA-BBBB' } })
     fireEvent.click(screen.getByRole('button', { name: /Se connecter/i }))
 

@@ -37,7 +37,7 @@ const smtpSettingsShape = z.object({
   smtpUser: z.string().optional(),
   smtpPassword: z.string().optional(),
   smtpFromName: z.string().optional(),
-  smtpFromEmail: z.string().email("L'email de l'expéditeur doit être une adresse email valide").optional().or(z.literal(''))
+  smtpFromEmail: z.string().email("L'e-mail de l'expéditeur doit être une adresse e-mail valide").optional().or(z.literal(''))
 })
 
 /** Refine partagé — `smtpFromEmail` requis UNIQUEMENT quand `smtpHost` est
@@ -55,7 +55,7 @@ function checkSmtpFromEmailRequired(data: z.infer<typeof smtpSettingsShape>, ctx
     ctx.addIssue({
       code: 'custom',
       path: ['smtpFromEmail'],
-      message: "L'email de l'expéditeur est requis lorsqu'un serveur SMTP est configuré",
+      message: "L'e-mail de l'expéditeur est requis lorsqu'un serveur SMTP est configuré",
     })
   }
 }
@@ -98,7 +98,7 @@ export const smtpTestSchema = z.object({
     })
     .optional(),
   smtpFromName: z.string().optional(),
-  smtpFromEmail: z.string().email("L'email de l'expéditeur doit être une adresse email valide").optional().or(z.literal(''))
+  smtpFromEmail: z.string().email("L'e-mail de l'expéditeur doit être une adresse e-mail valide").optional().or(z.literal(''))
 })
 
 /**
@@ -108,7 +108,7 @@ export const smtpTestSchema = z.object({
  * est surchargé ici : la sentinelle est autorisée, le contrôleur résout le vrai mot de passe depuis la DB.
  */
 export const smtpSetupTestSchema = smtpTestSchema.extend({
-  recipient: z.string().email('Email de test invalide'),
+  recipient: z.string().email('E-mail de test invalide'),
   smtpPassword: z.string().optional(),
 })
 
@@ -120,7 +120,7 @@ const emailApiProviderShape = z.object({
   provider: z.string(),
   credentials: z.record(z.string(), z.string()).optional().default({}),
   smtpFromName: z.string().optional(),
-  smtpFromEmail: z.string().email("L'email de l'expéditeur doit être une adresse email valide").optional().or(z.literal('')),
+  smtpFromEmail: z.string().email("L'e-mail de l'expéditeur doit être une adresse e-mail valide").optional().or(z.literal('')),
 })
 
 /** Refine partagé (contrat §5) — appliqué aux DEUX schémas ci-dessous (base
@@ -134,7 +134,7 @@ function checkProviderCredentials(data: z.infer<typeof emailApiProviderShape>, c
     ctx.addIssue({
       code: 'custom',
       path: ['provider'],
-      message: `Fournisseur email non supporté (disponibles : smtp, ${HTTP_PROVIDER_IDS.join(', ')})`,
+      message: `Fournisseur e-mail non supporté (disponibles : smtp, ${HTTP_PROVIDER_IDS.join(', ')})`,
     })
     return
   }
@@ -143,7 +143,7 @@ function checkProviderCredentials(data: z.infer<typeof emailApiProviderShape>, c
     ctx.addIssue({
       code: 'custom',
       path: ['smtpFromEmail'],
-      message: "L'email de l'expéditeur est requis pour un fournisseur d'envoi par API",
+      message: "L'e-mail de l'expéditeur est requis pour un fournisseur d'envoi par API",
     })
   }
 
@@ -196,5 +196,5 @@ export const emailApiProviderSettingsSchema = emailApiProviderShape.superRefine(
  * Test provider API depuis le wizard de setup : + recipient.
  */
 export const emailApiProviderSetupTestSchema = emailApiProviderShape
-  .extend({ recipient: z.string().email('Email de test invalide') })
+  .extend({ recipient: z.string().email('E-mail de test invalide') })
   .superRefine(checkProviderCredentials)

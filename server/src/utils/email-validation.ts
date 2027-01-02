@@ -405,9 +405,9 @@ function isDisposableEmail(email: string): boolean {
  * Identique à emailSchema mais avec un message d'erreur plus spécifique
  */
 export const adminEmailSchema = z.string({ error: (issue) => issue.input === undefined ? 'Required' : undefined })
-  .max(254, 'Email trop long (maximum 254 caractères)')
-  .email('Email invalide')
+  .max(254, 'E-mail trop long (maximum 254 caractères)')
+  .email('E-mail invalide')
   .refine(
     (email) => !isDisposableEmail(email),
-    { message: 'Les adresses email temporaires ou jetables ne sont pas autorisées pour les administrateurs' }
+    { message: 'Les adresses e-mail temporaires ou jetables ne sont pas autorisées pour les administrateurs' }
   );

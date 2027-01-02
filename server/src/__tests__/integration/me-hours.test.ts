@@ -9,6 +9,8 @@ import {
   seedHoursFixture,
   EXPECTED_ALL_TIME_BY_TYPE,
   EXPECTED_BY_TYPE,
+  EXPECTED_PENDING_BY_TYPE,
+  REJECTION_REASON,
   type FixtureExercise,
   type FixtureUser,
   type HoursFixture,
@@ -66,18 +68,45 @@ describe('GET /api/me/hours — heures du membre par type', () => {
 
     expect(res.status).toBe(200)
     const body = res.body.data as MyHours
-    expect(Object.keys(body).sort()).toEqual(['exercise', 'hourTypes', 'items', 'totals'])
+    expect(Object.keys(body).sort()).toEqual([
+      'exercise',
+      'hourTypes',
+      'items',
+      'pendingTotals',
+      'totals',
+      'unvalidatedEntries',
+      'validationRequired',
+    ])
     expect(body.exercise?.id).toBe(fx.exercises[exercise])
     expect(body.hourTypes.map((t) => t.id)).toEqual([fx.hourTypes.default, fx.hourTypes.training])
     expect(body.totals).toEqual(totalsOf(EXPECTED_BY_TYPE[exercise][user]))
 
-    // Les lignes non absentes somment, type par type, aux totaux.
-    for (const { hourTypeId, total } of body.totals) {
-      const minutes = body.items
-        .filter((item) => item.hourTypeId === hourTypeId && !(item.source === 'booking' && item.isAbsent))
-        .reduce((sum, item) => sum + item.durationMinutes, 0)
-      expect(minutes).toBe(total.minutes)
+    expect(body.pendingTotals).toEqual(totalsOf(EXPECTED_PENDING_BY_TYPE[exercise]?.[user]))
+
+    // Les lignes non absentes somment, type par type, aux totaux de leur statut.
+    for (const [status, totals] of [['validated', body.totals], ['pending', body.pendingTotals]] as const) {
+      for (const { hourTypeId, total } of totals) {
+        const minutes = body.items
+          .filter((item) => item.hourTypeId === hourTypeId)
+          .filter((item) => (item.source === 'booking' ? status === 'validated' && !item.isAbsent : item.status === status))
+          .reduce((sum, item) => sum + item.durationMinutes, 0)
+        expect(minutes).toBe(total.minutes)
+      }
     }
+  })
+
+  it('déclarations en attente ou refusées : de tous les exercices et hors exercice, quel que soit l’exercice affiché', async () => {
+    const alice = (await getMyHours('alice', fx.exercises.y2627)).body.data as MyHours
+    expect(alice.items.map((item) => item.id)).toEqual([fx.bookingId('alice', 'firstDayNext')])
+    expect(alice.unvalidatedEntries.map(({ id, status, rejectionReason }) => [id, status, rejectionReason])).toEqual([
+      [fx.entries.rejected, 'rejected', REJECTION_REASON],
+      [fx.entries.pending, 'pending', null],
+      [fx.entries.pendingNoExercise, 'pending', null],
+    ])
+    expect(JSON.stringify(alice)).not.toContain('bruno')
+
+    const denis = (await getMyHours('denis')).body.data as MyHours
+    expect(denis.unvalidatedEntries.map(({ id }) => id)).toEqual([fx.entries.rejectedNoExercise])
   })
 
   it('lignes : créneaux comptables absences comprises et heures déclarées, du plus récent au plus ancien', async () => {
@@ -95,6 +124,10 @@ describe('GET /api/me/hours — heures du membre par type', () => {
         eventId: null,
         eventName: null,
         comment: null,
+        status: 'validated',
+        reviewedAt: null,
+        rejectionReason: null,
+        revision: 1,
         changedByAdmin: null,
       },
       {

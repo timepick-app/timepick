@@ -112,7 +112,7 @@ describe('Login — 503 persistent error', () => {
         data: {
           error: {
             code: 'EMAIL_SERVICE_UNAVAILABLE',
-            message: "Le service d'envoi d'email est temporairement indisponible.",
+            message: "Le service d'envoi d'e-mail est temporairement indisponible.",
           },
         },
       },
@@ -194,7 +194,7 @@ describe('Login — emergency-login reveal', () => {
     const banner = await screen.findByTestId('smtp-degraded-banner');
     const recoveryLink = banner.querySelector('a[href="/emergency-login"]');
     expect(recoveryLink).not.toBeNull();
-    expect(banner).toHaveTextContent(/service email dégradé/i);
+    expect(banner).toHaveTextContent(/service e-mail dégradé/i);
     expect(banner).toHaveTextContent(/vous êtes administrateur/i);
   });
 
@@ -215,7 +215,7 @@ describe('Login — emergency-login reveal', () => {
     await user.click(submit);
 
     const successBlock = await screen.findByTestId('login-success');
-    expect(successBlock).toHaveTextContent(/si cet email est enregistré/i);
+    expect(successBlock).toHaveTextContent(/si cet e-mail est enregistré/i);
     expect(successBlock).toHaveTextContent(/vous êtes administrateur/i);
     // Scope link assertion to the success block so a future persistent layout
     // link outside the success container cannot satisfy this test (F13).
@@ -236,7 +236,7 @@ describe('Login — emergency-login reveal', () => {
     await screen.findByRole('button', { name: /recevoir mon lien de connexion/i });
     const recoveryLink = container.querySelector('a[href="/emergency-login"]');
     expect(recoveryLink).not.toBeNull();
-    expect(screen.getByText(/administrateur en panne d'email/i)).toBeInTheDocument();
+    expect(screen.getByText(/administrateur en panne d'e-mail/i)).toBeInTheDocument();
   });
 
   it.each([
@@ -455,7 +455,7 @@ describe("renvoi d'invitation expirée", () => {
     renderWithAutoResend({ ok: true });
 
     expect(
-      await screen.findByText(/un nouveau lien vous a été envoyé par email/i),
+      await screen.findByText(/un nouveau lien vous a été envoyé par e-mail/i),
     ).toBeInTheDocument();
     // Le bouton « Demander » n'apparaît jamais : le renvoi est parti tout seul.
     expect(
@@ -481,7 +481,7 @@ describe("renvoi d'invitation expirée", () => {
     await user.click(retryButton);
 
     expect(
-      await screen.findByText(/un nouveau lien vous a été envoyé par email/i),
+      await screen.findByText(/un nouveau lien vous a été envoyé par e-mail/i),
     ).toBeInTheDocument();
     expect(
       mockedApiPost.mock.calls.filter((c) => c[0] === '/auth/resend-invitation'),
@@ -582,7 +582,7 @@ describe("renvoi d'invitation expirée — lien admin (isAdmin)", () => {
     renderWithAutoResend(tokenExpiredAdminError, '/login?token=expired-admin-token', { ok: true });
 
     expect(
-      await screen.findByText(/un nouveau lien vous a été envoyé par email/i),
+      await screen.findByText(/un nouveau lien vous a été envoyé par e-mail/i),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /demander un nouveau lien/i }),
@@ -627,7 +627,7 @@ describe('Login — préservation du lien profond via next', () => {
     mockedApiPost.mockResolvedValue({ data: { message: 'ok' } });
     renderLogin('/login?next=/me/events/abc');
 
-    await user.type(screen.getByLabelText(/adresse email/i), 'membre@timepick.fr');
+    await user.type(screen.getByLabelText(/adresse e-mail/i), 'membre@timepick.fr');
     await user.click(screen.getByRole('button', { name: /recevoir mon lien de connexion/i }));
 
     expect(mockedApiPost).toHaveBeenCalledWith('/auth/login', {
@@ -641,7 +641,7 @@ describe('Login — préservation du lien profond via next', () => {
     mockedApiPost.mockResolvedValue({ data: { message: 'ok' } });
     renderLogin('/login');
 
-    await user.type(screen.getByLabelText(/adresse email/i), 'membre@timepick.fr');
+    await user.type(screen.getByLabelText(/adresse e-mail/i), 'membre@timepick.fr');
     await user.click(screen.getByRole('button', { name: /recevoir mon lien de connexion/i }));
 
     expect(mockedApiPost).toHaveBeenCalledWith('/auth/login', {
@@ -724,7 +724,7 @@ describe('lien de setup déjà utilisé — SETUP_ALREADY_DONE', () => {
 
     expect(mockedApiPost).toHaveBeenCalledWith('/auth/resend-invitation', { token: 'boot.tok.en' });
     expect(
-      await screen.findByText(/un nouveau lien vous a été envoyé par email/i),
+      await screen.findByText(/un nouveau lien vous a été envoyé par e-mail/i),
     ).toBeInTheDocument();
   });
 });
@@ -787,7 +787,7 @@ describe('lien magique déjà utilisé — TOKEN_ALREADY_USED', () => {
     // et à afficher le bandeau de succès. Ce test échouerait si le bouton
     // « Demander un nouveau lien » redevenait nécessaire.
     expect(
-      await screen.findByText(/un nouveau lien vous a été envoyé par email/i),
+      await screen.findByText(/un nouveau lien vous a été envoyé par e-mail/i),
     ).toBeInTheDocument();
     expect(mockedApiPost).toHaveBeenCalledWith('/auth/resend-invitation', { token: 'used-token' });
   });

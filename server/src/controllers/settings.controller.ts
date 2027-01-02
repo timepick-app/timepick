@@ -74,7 +74,7 @@ export const saveSmtpSettingsHandler = async (req: Request, res: Response): Prom
       const meta = getProviderMeta(validatedData.provider)
       if (!meta) {
         // Filet défensif — déjà rejeté par le schéma ci-dessus en principe.
-        res.status(400).json({ error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Fournisseur email non supporté' } })
+        res.status(400).json({ error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Fournisseur e-mail non supporté' } })
         return
       }
 
@@ -85,7 +85,7 @@ export const saveSmtpSettingsHandler = async (req: Request, res: Response): Prom
       const { raw, missingLabels } = resolveProviderCredentials(meta, validatedData.credentials, stored.provider, stored.credentials)
       if (missingLabels.length > 0) {
         res.status(400).json({
-          error: { code: ERROR_CODES.VALIDATION_ERROR, message: `Champ(s) requis manquant(s) : ${missingLabels.join(', ')}.` },
+          error: { code: ERROR_CODES.VALIDATION_ERROR, message: `Il manque : ${missingLabels.join(', ')}.` },
         })
         return
       }
@@ -130,7 +130,7 @@ async function resolveAdminEmail(req: Request, res: Response): Promise<string | 
   const adminEmail = result.rows[0]?.email
 
   if (!adminEmail) {
-    res.status(400).json({ error: { code: ERROR_CODES.USER_NOT_FOUND, message: 'Impossible de trouver votre adresse email' } })
+    res.status(400).json({ error: { code: ERROR_CODES.USER_NOT_FOUND, message: 'Impossible de trouver votre adresse e-mail' } })
     return null
   }
 
@@ -164,7 +164,7 @@ export const testSmtpConnectionHandler = async (req: Request, res: Response): Pr
 
       const meta = getProviderMeta(validated.provider)
       if (!meta) {
-        res.status(400).json({ error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Fournisseur email non supporté' } })
+        res.status(400).json({ error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Fournisseur e-mail non supporté' } })
         return
       }
 
@@ -174,7 +174,7 @@ export const testSmtpConnectionHandler = async (req: Request, res: Response): Pr
 
       const { resolved, missingLabels } = resolveProviderCredentials(meta, validated.credentials, stored.provider, stored.credentials)
       if (missingLabels.length > 0) {
-        res.json({ success: false, message: `Champ(s) requis manquant(s) pour ce fournisseur : ${missingLabels.join(', ')}.` })
+        res.json({ success: false, message: `Il manque : ${missingLabels.join(', ')}.` })
         return
       }
 

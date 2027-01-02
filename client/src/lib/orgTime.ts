@@ -194,13 +194,19 @@ export function orgHoursMention(now: number = Date.now(), browser: string = brow
   return differs ? orgTimezoneLabel(zone, now) : null
 }
 
+/**
+ * « 1er janvier », mais « 2 janvier » : un `d` suivi du mois en lettres devient
+ * `do`, que la locale française n'applique qu'au premier du mois. Écrire « d MMMM ».
+ */
+const withFrenchFirst = (pattern: string): string => pattern.replace(/\bd(?= MMM)/, 'do')
+
 /** Formate un instant dans le fuseau de l'organisation (motif date-fns). */
 export function formatOrgInstant(
   instant: Instant,
   pattern: string,
   options?: Omit<FormatOptions, 'in'>,
 ): string {
-  return format(checkedInstant(instant), pattern, { ...options, in: tz(getOrgTimezone()) })
+  return format(checkedInstant(instant), withFrenchFirst(pattern), { ...options, in: tz(getOrgTimezone()) })
 }
 
 /**
@@ -221,7 +227,12 @@ export function formatOrgDay(
   pattern: string,
   options?: Omit<FormatOptions, 'in'>,
 ): string {
-  return format(dayAnchor(day), pattern, { ...options, in: tz('UTC') })
+  return format(dayAnchor(day), withFrenchFirst(pattern), { ...options, in: tz('UTC') })
+}
+
+/** Numéro du jour écrit sans son mois dans une période : « 1er » (au 5 juin), « 12 ». */
+export function orgDayNumber(day: OrgDay): string {
+  return day.endsWith('-01') ? '1er' : formatOrgDay(day, 'd')
 }
 
 /** Jour civil décalé de `days` jours (négatif : en arrière). */

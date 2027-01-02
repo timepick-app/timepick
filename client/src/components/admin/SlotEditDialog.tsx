@@ -118,7 +118,7 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
   // invalide ; date-fns throw sur une date invalide → on éviterait un crash écran.
   const cancelledAtLabel =
     slot.cancelledAt && !Number.isNaN(new Date(slot.cancelledAt).getTime())
-      ? formatOrgInstant(slot.cancelledAt, 'dd MMMM yyyy', { locale: fr })
+      ? formatOrgInstant(slot.cancelledAt, 'd MMMM yyyy', { locale: fr })
       : 'date inconnue'
 
   // Bornes saisies : jour + heure murale de l'organisation (AD-6), jamais un
@@ -435,6 +435,7 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
                 <Button
                   type="button"
                   variant="outline-destructive"
+                  className="mr-auto"
                   onClick={() => setDeleteDialogOpen(true)}
                   disabled={isPending}
                 >
@@ -500,7 +501,7 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="edit-start">Date et heure de début *</Label>
+                <Label htmlFor="edit-start">Date et heure de début{!cancelled && ' *'}</Label>
                 <DateTimePicker
                   id="edit-start"
                   value={start}
@@ -527,7 +528,7 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="edit-end">Date et heure de fin *</Label>
+                <Label htmlFor="edit-end">Date et heure de fin{!cancelled && ' *'}</Label>
                 <DateTimePicker
                   id="edit-end"
                   value={end}
@@ -601,7 +602,7 @@ export function SlotEditDialog({ slot, open, onOpenChange }: SlotEditDialogProps
               preuve (roster). Proximité cause → contrainte → preuve. */}
           <div className="space-y-3">
             <div className="space-y-2">
-              <Label htmlFor="edit-capacity">Capacité (nombre de participants) *</Label>
+              <Label htmlFor="edit-capacity">Capacité (nombre de participants){!cancelled && ' *'}</Label>
               <Input
                 id="edit-capacity"
                 type="number"

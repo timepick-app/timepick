@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FileEdit, Clock, TrendingDown, Mail } from 'lucide-react'
 import type { AttentionItem, AttentionKind } from '@/lib/dashboard'
@@ -8,7 +8,9 @@ import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose,
 } from '@/components/ui/dialog'
+import { useFocusReturn } from '@/hooks/useFocusReturn'
 import { useResendUnanswered } from '@/hooks/useResendUnanswered'
+import { counted } from '@/lib/counted'
 import { AttentionRow } from './AttentionRow'
 
 const KIND_META: Record<AttentionKind, { icon: ReactNode; actionLabel: string; badge: BadgeVariant }> = {
@@ -85,6 +87,8 @@ function UnansweredAttentionRow({ eventId, item }: { eventId: string; item: Atte
   const [open, setOpen] = useState(false)
   const { resend, isResending } = useResendUnanswered(eventId)
   const meta = KIND_META['unanswered']
+  const resent = useRef(false)
+  const focusReturn = useFocusReturn(open)
   return (
     <AttentionRow
       aria-label={item.message}
@@ -95,18 +99,37 @@ function UnansweredAttentionRow({ eventId, item }: { eventId: string; item: Atte
             {meta.actionLabel}
           </Button>
           <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent>
-              <DialogHeader>
+            <DialogContent
+              position="bottom-on-phone"
+              onCloseAutoFocus={(event) => {
+                if (!resent.current) return focusReturn.onCloseAutoFocus(event)
+                // La ligne disparaît après la relance, son bouton ne peut pas reprendre le focus.
+                resent.current = false
+                event.preventDefault()
+                document.getElementById('dashboard-attention-heading')?.focus()
+              }}
+            >
+              <DialogHeader className="text-left">
                 <DialogTitle>Relancer les invitations ?</DialogTitle>
                 <DialogDescription>
-                  Un email d'invitation sera renvoyé aux destinataires sans réponse depuis plus de 3 jours pour cet événement.
+                  Vous êtes sur le point de relancer {counted(item.count ?? 0, 'invitation')} pour «&nbsp;{item.eventName}&nbsp;», sans réponse depuis plus de 3 jours.
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <DialogClose asChild>
                   <Button variant="outline">Annuler</Button>
                 </DialogClose>
-                <Button disabled={isResending} onClick={() => resend({ onSuccess: () => setOpen(false) })}>
+                <Button
+                  disabled={isResending}
+                  onClick={() =>
+                    resend({
+                      onSuccess: () => {
+                        resent.current = true
+                        setOpen(false)
+                      },
+                    })
+                  }
+                >
                   {isResending ? 'Relance…' : 'Relancer'}
                 </Button>
               </DialogFooter>

@@ -4,6 +4,7 @@ import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin from '@fullcalendar/interaction'
 import frLocale from '@fullcalendar/core/locales/fr'
+import { CALENDAR_VIEWS } from '@/lib/calendarDayHeader'
 import type {
   DateSelectArg,
   EventClickArg,
@@ -31,7 +32,6 @@ import { HourTypeDot } from '@/components/hours/HourTypeDot'
 const PLUGINS = [dayGridPlugin, timeGridPlugin, interactionPlugin]
 const LOCALES = [frLocale]
 const BUTTON_TEXT = { today: "Aujourd'hui" }
-const VIEWS = { timeGridWeek: { titleFormat: { year: 'numeric', month: 'short', day: 'numeric' } } } as const
 const HEADER_TOOLBAR = { left: 'prev,next today', center: 'title', right: '' }
 
 interface HoursCalendarProps {
@@ -181,7 +181,7 @@ export function HoursCalendar({
           dayMaxEvents={3}
           slotEventOverlap={false}
           eventMinHeight={24}
-          views={VIEWS}
+          views={CALENDAR_VIEWS}
           selectable={view === 'week'}
           selectAllow={(span) => orgDayOfMarker(span.start) <= today}
           dateClick={handleDateClick}

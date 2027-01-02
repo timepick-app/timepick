@@ -18,6 +18,8 @@ const SYSTEM_KEYS: readonly SystemTemplateKey[] = [
   'attendance_absent',
   'attendance_restored',
   'attendance_recorded',
+  'hour_entry_rejected',
+  'hour_entry_restored',
 ] as const
 
 describe('email-system-template-constants', () => {
@@ -40,6 +42,8 @@ describe('email-system-template-constants', () => {
         attendance_absent: [],
         attendance_restored: [],
         attendance_recorded: [],
+        hour_entry_rejected: [],
+        hour_entry_restored: [],
       })
     })
 

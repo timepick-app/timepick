@@ -134,7 +134,7 @@ describe('Export Réservations CSV', () => {
       expect(res.headers['content-type']).toContain('text/csv')
       expect(res.headers['content-disposition']).toContain('attachment')
       // Vérifier que le contenu contient les en-têtes CSV (avec ou sans BOM)
-      expect(res.text).toMatch(/Prénom;Nom;Email;Téléphone/)
+      expect(res.text).toMatch(/Prénom;Nom;E-mail;Téléphone/)
     })
 
     it('inclut l\'UTF-8 BOM pour Excel', async () => {
@@ -289,7 +289,7 @@ describe('Export Réservations CSV', () => {
       const lines = textWithoutBOM.split('\n').filter((line: string) => line.trim())
       // Seulement la ligne d'en-têtes
       expect(lines.length).toBe(1)
-      expect(lines[0]).toBe('Prénom;Nom;Email;Téléphone;Date de réservation;Créneau;Événement')
+      expect(lines[0]).toBe('Prénom;Nom;E-mail;Téléphone;Date de réservation;Créneau;Événement')
     })
 
     it('trie les réservations par date de créneau puis par nom', async () => {
@@ -404,7 +404,7 @@ describe('Export Réservations CSV', () => {
       // Vérifier que le téléphone est vide (3ème colonne après le nom et l'email)
       // Format: Nom;Email;Téléphone;...
       const parts = userLine!.split(';')
-      expect(parts[3]).toBe('') // Téléphone vide (index 3 : colonnes Prénom;Nom;Email;Téléphone)
+      expect(parts[3]).toBe('') // Téléphone vide (index 3 : colonnes Prénom;Nom;E-mail;Téléphone)
       // Nettoyer
       await query('DELETE FROM users WHERE id = $1', [userId])
     })

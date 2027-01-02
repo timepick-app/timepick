@@ -1,5 +1,14 @@
 import type { PoolClient } from 'pg'
-import { ERROR_CODES, type AdminHoursItem, type HoursImpactTarget, type HoursTotal } from '@timepick/shared'
+import {
+  ERROR_CODES,
+  type AdminHoursEntryItem,
+  type AdminHoursItem,
+  type HourEntryStatus,
+  type HoursImpactTarget,
+  type HoursTotal,
+  type DeclaredHourEntry,
+  type HourEntriesSort,
+} from '@timepick/shared'
 import { query } from '../db'
 import { NotFoundError } from '../errors/NotFoundError'
 import { orgDateTimeTextSql, startsInExerciseSql } from '../utils/orgTimezone'
@@ -7,18 +16,21 @@ import * as exercisesService from './exercises.service'
 import type { ExerciseRow } from './exercises.service'
 import * as hourTypesService from './hour-types.service'
 import type { HourTypeRow } from './hour-types.service'
+import type { HourEntriesQuery } from '../validators/hour-validation.validator'
 
 /**
  * Heures réalisées (heures & présences, AD-1 / AD-3 / AD-9 ; types d'heures,
  * AD-4 / AD-5).
  *
  * Toute somme d'heures lit la vue `accountable_hours` (réservations comptables
- * et heures déclarées, typées) : tableau, exports, impact de suppression. Seul
- * le reclassement, qui ne concerne que les réservations, lit
- * `accountable_bookings`. Leurs filtres ne se réécrivent jamais ici. Une ligne
- * appartient à l'exercice où elle commence, en heure de l'organisation
- * (`startsInExerciseSql`). Unité canonique : la minute entière ; `hours` en
- * dérive, `ROUND(minutes / 60.0, 2)`. Jamais de somme inter-types (AD-5).
+ * et heures déclarées validées, typées) : tableau, exports, impact de
+ * suppression. Les listes et les totaux en attente lisent `hour_lines`, qui
+ * porte tous les statuts. Seul le reclassement, qui ne concerne que les
+ * réservations, lit `accountable_bookings`. Leurs filtres ne se réécrivent
+ * jamais ici. Une ligne appartient à l'exercice où elle commence, en heure de
+ * l'organisation (`startsInExerciseSql`). Unité canonique : la minute entière ;
+ * `hours` en dérive, `ROUND(minutes / 60.0, 2)`. Jamais de somme inter-types
+ * (AD-5).
  */
 
 /** Total d'un type, en snake_case : le middleware produit le wire `HoursTypeTotal`. */
@@ -193,8 +205,19 @@ export async function getDetailHours(exercise: ExerciseRow): Promise<DetailHours
 export async function getHoursTable(exerciseId?: string): Promise<HoursTableResult> {
   const exercise = await resolveExercise(exerciseId)
   if (!exercise) return { exercise: null, hour_types: await hourTypesService.listTypes(), rows: [] }
-  const [hourTypes, rows] = await Promise.all([hourTypesService.listTypes(), getMemberHours(exercise)])
+  const [hourTypes, rows] = await Promise.all([
+    hourTypesService.listTypes(),
+    getMemberHours(exercise),
+  ])
   return { exercise, hour_types: hourTypes, rows }
+}
+
+/** Nombre de déclarations en attente, hors exercice comprises. */
+export async function countPendingHourEntries(): Promise<number> {
+  const { rows } = await query<{ count: number }>(
+    `SELECT COUNT(*)::int AS count FROM hour_entries WHERE status = 'pending'`,
+  )
+  return rows[0].count
 }
 
 /**
@@ -219,11 +242,12 @@ export interface HoursByType {
  * écriture de la règle « un élément par type » : l'impact de suppression et
  * `/api/me/hours` la partagent. `filterSql` restreint les lignes de la vue
  * (alias `ah`) ; il est écrit par l'appelant avec des paramètres liés, jamais
- * avec une valeur de la requête.
+ * avec une valeur de la requête. `view` : `hour_lines` pour un autre statut que
+ * « validée », filtré par l'appelant.
  *
  * Exportée pour que le test NFR-HP3 mesure le plan de cette requête-ci.
  */
-export const hoursByTypeSql = (filterSql: string): string => `
+export const hoursByTypeSql = (filterSql: string, view: 'accountable_hours' | 'hour_lines' = 'accountable_hours'): string => `
 SELECT
   t.id,
   t.name,
@@ -234,7 +258,7 @@ SELECT
   COUNT(*) FILTER (WHERE h.source = 'booking' AND NOT h.is_absent)::int AS bookings,
   COUNT(*) FILTER (WHERE h.source = 'entry')::int AS entries
 FROM hour_types t
-LEFT JOIN (SELECT ah.hour_type_id, ah.source, ah.duration_minutes, ah.is_absent FROM accountable_hours ah WHERE ${filterSql}) h
+LEFT JOIN (SELECT ah.hour_type_id, ah.source, ah.duration_minutes, ah.is_absent FROM ${view} ah WHERE ${filterSql}) h
   ON h.hour_type_id = t.id
 GROUP BY t.id
 ORDER BY t.position, t.created_at
@@ -244,8 +268,9 @@ ORDER BY t.position, t.created_at
 export async function getHoursByType(
   filterSql: string,
   params: unknown[],
+  view?: 'hour_lines',
 ): Promise<HoursByType & { bookings: number; entries: number }> {
-  const { rows } = await query<TypeTotalsDbRow>(hoursByTypeSql(filterSql), params)
+  const { rows } = await query<TypeTotalsDbRow>(hoursByTypeSql(filterSql, view), params)
   return {
     hour_types: rows.map(({ id, name, code, color, is_default }) => ({ id, name, code, color, is_default })),
     totals: rows.map(({ id, total }) => ({ hour_type_id: id, total })),
@@ -253,6 +278,10 @@ export async function getHoursByType(
     entries: rows.reduce((sum, row) => sum + row.entries, 0),
   }
 }
+
+/** Totaux par type des heures en attente de validation, mêmes lignes et même ordre que `getHoursByType`. */
+export const getPendingHoursByType = (filterSql: string, params: unknown[]) =>
+  getHoursByType(`ah.status = 'pending' AND ${filterSql}`, params, 'hour_lines')
 
 /**
  * Filtre de la vue par cible de l'impact. Littéraux fixes : rien n'y vient de
@@ -269,15 +298,16 @@ const IMPACT_FILTER: Record<HoursImpactTarget, string> = {
 /**
  * Heures que la suppression des cibles ferait disparaître (FR78 amendé,
  * AD-4), par type, sans borne d'exercice : lignes non absentes de
- * `accountable_hours`, et leur nombre par origine. Un identifiant inconnu ne
- * compte pour rien.
+ * `accountable_hours`, et leur nombre par origine. Les heures en attente d'un
+ * membre sont données à part ; les refusées ne sont pas annoncées. Un
+ * identifiant inconnu ne compte pour rien.
  */
 export async function getHoursImpact(target: HoursImpactTarget, ids: string[]) {
-  const { hour_types, totals, bookings, entries } = await getHoursByType(
-    `NOT ah.is_absent AND ${IMPACT_FILTER[target]}`,
-    [ids],
-  )
-  return { hour_types, realized: totals, bookings, entries }
+  const [{ hour_types, totals, bookings, entries }, pending] = await Promise.all([
+    getHoursByType(`NOT ah.is_absent AND ${IMPACT_FILTER[target]}`, [ids]),
+    getPendingHoursByType(IMPACT_FILTER[target], [ids]),
+  ])
+  return { hour_types, realized: totals, bookings, entries, pending: pending.totals, pending_entries: pending.entries }
 }
 
 /** Cible d'un reclassement : un événement ou un créneau. */
@@ -311,13 +341,14 @@ export async function getReclassification(target: ReclassificationTarget): Promi
 }
 
 /**
- * Lignes de `GET /api/admin/users/:id/hours` : mêmes lignes et même ordre que
- * `GET /api/me/hours` (vue `accountable_hours`), avec, pour une heure
- * déclarée, son dernier auteur NOMMÉ (AD-8, réponse admin). Requête distincte
- * de celle du membre : aucune colonne d'auteur ne doit pouvoir sortir de
- * `/api/me/*`. Auteur supprimé (`updated_by` NULL) : nom `NULL`.
+ * Lignes d'heures vues par un administrateur : pour un membre, mêmes lignes et
+ * même ordre que `GET /api/me/hours` (vue `hour_lines`, tous statuts), avec,
+ * pour une heure déclarée, son dernier auteur et l'administrateur de la
+ * dernière décision NOMMÉS (AD-8, réponse admin). Requête distincte de celle du
+ * membre : aucune colonne d'auteur ne doit pouvoir sortir de `/api/me/*`.
+ * Compte supprimé (`updated_by`, `reviewed_by` NULL) : nom `NULL`.
  */
-const adminMemberItemsSql = (exerciseFilter: string): string => `
+const adminItemsSql = (filterSql: string, orderSql = 'ah.start_time DESC, ah.source_id DESC'): string => `
 SELECT
   ah.source,
   ah.source_id,
@@ -329,18 +360,29 @@ SELECT
   ah.duration_minutes,
   ah.is_absent,
   he.comment,
+  ah.status,
+  he.revision,
+  he.rejection_reason,
+  he.reviewed_at,
+  reviewer.first_name AS reviewer_first_name,
+  reviewer.last_name AS reviewer_last_name,
   CASE WHEN he.updated_at > he.created_at THEN 'modified' ELSE 'created' END AS changed_kind,
   he.updated_at AS changed_at,
   author.first_name AS author_first_name,
-  author.last_name AS author_last_name
-FROM accountable_hours ah
+  author.last_name AS author_last_name,
+  m.id AS member_id,
+  m.first_name AS member_first_name,
+  m.last_name AS member_last_name
+FROM hour_lines ah
+JOIN users m ON m.id = ah.user_id
 LEFT JOIN hour_entries he ON ah.source = 'entry' AND he.id = ah.source_id
 LEFT JOIN users author ON author.id = he.updated_by
-WHERE ah.user_id = $1${exerciseFilter}
-ORDER BY ah.start_time DESC, ah.source_id DESC
+LEFT JOIN users reviewer ON reviewer.id = he.reviewed_by
+WHERE ${filterSql}
+ORDER BY ${orderSql}
 `
 
-interface AdminMemberItemRow {
+interface AdminItemRow {
   source: 'booking' | 'entry'
   source_id: string
   hour_type_id: string
@@ -351,29 +393,58 @@ interface AdminMemberItemRow {
   duration_minutes: number
   is_absent: boolean
   comment: string | null
+  status: HourEntryStatus
+  /** `null` pour une réservation, comme les colonnes suivantes. */
+  revision: number | null
+  rejection_reason: string | null
+  reviewed_at: Date | null
+  reviewer_first_name: string | null
+  reviewer_last_name: string | null
   changed_kind: 'created' | 'modified'
   changed_at: Date | null
   author_first_name: string | null
   author_last_name: string | null
+  member_id: string
+  member_first_name: string
+  member_last_name: string | null
 }
 
-function rowToAdminHoursItem(row: AdminMemberItemRow): AdminHoursItem {
-  const base = {
+function rowToAdminHoursItem(row: AdminItemRow): AdminHoursItem {
+  if (row.source === 'entry') return rowToAdminHoursEntry(row)
+  return {
+    source: 'booking',
     id: row.source_id,
     hourTypeId: row.hour_type_id,
     startTime: row.start_time.toISOString(),
     endTime: row.end_time.toISOString(),
     durationMinutes: row.duration_minutes,
+    eventId: row.event_id!,
+    eventName: row.event_name!,
+    isAbsent: row.is_absent,
   }
-  if (row.source === 'booking') {
-    return { ...base, source: 'booking', eventId: row.event_id!, eventName: row.event_name!, isAbsent: row.is_absent }
-  }
+}
+
+function rowToAdminHoursEntry(row: AdminItemRow): AdminHoursEntryItem {
   return {
-    ...base,
     source: 'entry',
+    id: row.source_id,
+    hourTypeId: row.hour_type_id,
+    startTime: row.start_time.toISOString(),
+    endTime: row.end_time.toISOString(),
+    durationMinutes: row.duration_minutes,
     eventId: row.event_id,
     eventName: row.event_name,
     comment: row.comment,
+    status: row.status,
+    revision: row.revision!,
+    rejectionReason: row.rejection_reason,
+    review: row.reviewed_at && {
+      at: row.reviewed_at.toISOString(),
+      by:
+        row.reviewer_first_name === null
+          ? null
+          : { firstName: row.reviewer_first_name, lastName: row.reviewer_last_name },
+    },
     lastChange: {
       kind: row.changed_kind,
       at: row.changed_at!.toISOString(),
@@ -396,24 +467,83 @@ export async function assertMemberExists(userId: string): Promise<void> {
  * Heures d'un membre (existant : vérifié par l'appelant, `assertMemberExists`) vues par un administrateur (FR99) : exercice résolu comme
  * `GET /api/me/hours` (référence par défaut, tout depuis le début sans
  * référence), totaux par type (même requête, NFR-HD1) et lignes nommant
- * l'auteur de la dernière modification.
+ * l'auteur de la dernière modification. `unvalidated_elsewhere` : ses déclarations
+ * en attente ou refusées datées hors de cet exercice ; sans elles, le panneau
+ * laisserait croire que tout est traité, et un refus par erreur ne
+ * pourrait plus être annulé quand l'heure n'appartient à aucun exercice.
  */
 export async function getMemberHoursDetail(userId: string, exerciseId?: string) {
   const exercise = await resolveExercise(exerciseId)
   const exerciseFilter = exercise ? ` AND ${startsInExerciseSql('ah.start_time', '$2::date', '$3::date')}` : ''
   const params = exercise ? [userId, exercise.starts_on, exercise.ends_on] : [userId]
-  const [byType, items] = await Promise.all([
+  const [byType, items, unvalidated] = await Promise.all([
     getHoursByType(`ah.user_id = $1${exerciseFilter}`, params),
-    query<AdminMemberItemRow>(adminMemberItemsSql(exerciseFilter), params),
+    query<AdminItemRow>(adminItemsSql(`ah.user_id = $1${exerciseFilter}`), params),
+    query<AdminItemRow>(adminItemsSql("ah.user_id = $1 AND ah.source = 'entry' AND ah.status <> 'validated'"), [userId]),
   ])
-  return { exercise, hour_types: byType.hour_types, totals: byType.totals, items: items.rows.map(rowToAdminHoursItem) }
+  const shown = new Set(items.rows.map((row) => row.source_id))
+  return {
+    exercise,
+    hour_types: byType.hour_types,
+    totals: byType.totals,
+    items: items.rows.map(rowToAdminHoursItem),
+    unvalidated_elsewhere: unvalidated.rows.filter((row) => !shown.has(row.source_id)).map(rowToAdminHoursEntry),
+  }
 }
 
 /** Une heure déclarée, lue comme une ligne de `GET /api/admin/users/:id/hours` : réponse des écritures admin. */
-export async function getAdminHoursEntry(client: PoolClient, userId: string, entryId: string): Promise<AdminHoursItem> {
-  const result = await client.query<AdminMemberItemRow>(
-    adminMemberItemsSql(" AND ah.source = 'entry' AND ah.source_id = $2"),
+export async function getAdminHoursEntry(client: PoolClient, userId: string, entryId: string): Promise<AdminHoursEntryItem> {
+  const result = await client.query<AdminItemRow>(
+    adminItemsSql("ah.user_id = $1 AND ah.source = 'entry' AND ah.source_id = $2"),
     [userId, entryId],
   )
-  return rowToAdminHoursItem(result.rows[0])
+  return rowToAdminHoursEntry(result.rows[0])
+}
+
+const rowToDeclaredHourEntry = (row: AdminItemRow): DeclaredHourEntry => ({
+  ...rowToAdminHoursEntry(row),
+  member: { id: row.member_id, firstName: row.member_first_name, lastName: row.member_last_name },
+})
+
+/** Une déclaration et son membre, dans son état actuel ; `null` si elle n'existe plus. */
+export async function findHourEntry(entryId: string): Promise<DeclaredHourEntry | null> {
+  const { rows } = await query<AdminItemRow>(adminItemsSql("ah.source = 'entry' AND ah.source_id = $1"), [entryId])
+  return rows[0] ? rowToDeclaredHourEntry(rows[0]) : null
+}
+
+/** Nom complet, tel qu'affiché : sert à la recherche et au tri. */
+const MEMBER_NAME_SQL = "concat_ws(' ', m.first_name, m.last_name)"
+const HOUR_ENTRIES_SORT_SQL: Record<HourEntriesSort, string> = {
+  startTime: 'ah.start_time',
+  member: `LOWER(${MEMBER_NAME_SQL})`,
+  durationMinutes: 'ah.duration_minutes',
+}
+
+/**
+ * Une page de déclarations : tous les exercices et hors exercice, quel que soit
+ * le réglage de validation, sinon des heures resteraient en attente sans que
+ * personne ne les voie. À tri égal, la date départage dans le même sens.
+ */
+export async function listHourEntries({ status, search, sort, order, page, limit }: HourEntriesQuery): Promise<{
+  hour_types: HourTypeRow[]
+  total: number
+  entries: DeclaredHourEntry[]
+}> {
+  const params: unknown[] = [status ?? null, `%${search.replace(/[\\%_]/g, '\\$&')}%`]
+  const filter = `ah.source = 'entry' AND ($1::text[] IS NULL OR ah.status = ANY($1)) AND ${MEMBER_NAME_SQL} ILIKE $2`
+  const direction = order === 'asc' ? 'ASC' : 'DESC'
+  const orderBy = [HOUR_ENTRIES_SORT_SQL[sort], 'ah.start_time', 'ah.source_id'].map((column) => `${column} ${direction}`).join(', ')
+  const [hourTypes, count, { rows }] = await Promise.all([
+    hourTypesService.listTypes(),
+    query<{ total: number }>(
+      `SELECT COUNT(*)::int AS total FROM hour_lines ah JOIN users m ON m.id = ah.user_id WHERE ${filter}`,
+      params,
+    ),
+    query<AdminItemRow>(`${adminItemsSql(filter, orderBy)} LIMIT $3 OFFSET $4`, [...params, limit, (page - 1) * limit]),
+  ])
+  return {
+    hour_types: hourTypes,
+    total: count.rows[0].total,
+    entries: rows.map(rowToDeclaredHourEntry),
+  }
 }

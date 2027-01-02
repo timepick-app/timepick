@@ -665,7 +665,7 @@ describe('SlotCalendar', () => {
         expect(july1).not.toHaveClass('fc-day-other')
         expect(july1).toHaveClass('fc-day-today')
         expect(container.querySelector('td[data-date="2026-06-30"]')).not.toHaveClass('fc-day-today')
-        await waitFor(() => expect(july1).toHaveAttribute('aria-label', '1 juillet 2026'))
+        await waitFor(() => expect(july1).toHaveAttribute('aria-label', '1er juillet 2026'))
       })
 
       it("23h30 → 00h30 : bandeau « Journée » à partir du jour de l'organisation, pas dans la grille horaire", async () => {

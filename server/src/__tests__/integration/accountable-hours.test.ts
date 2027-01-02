@@ -20,8 +20,8 @@ describe('hour_entries et accountable_hours (migration 050)', () => {
   /** Insère une heure déclarée d'alice ; `start`/`end` en expressions SQL. */
   const insertEntry = (start: string, end: string, comment: string | null = null) =>
     query(
-      `INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time, comment)
-       VALUES ($1, $2, ${start}, ${end}, $3)`,
+      `INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time, comment, status)
+       VALUES ($1, $2, ${start}, ${end}, $3, 'validated')`,
       [fx.users.alice, fx.hourTypes.default, comment],
     )
 
@@ -42,6 +42,11 @@ describe('hour_entries et accountable_hours (migration 050)', () => {
       created_at: 'NO',
       updated_by: 'YES',
       updated_at: 'NO',
+      status: 'NO',
+      reviewed_by: 'YES',
+      reviewed_at: 'YES',
+      rejection_reason: 'YES',
+      revision: 'NO',
     })
   })
 
@@ -54,6 +59,7 @@ describe('hour_entries et accountable_hours (migration 050)', () => {
       fk_hour_entries_created_by: 'n',
       fk_hour_entries_event: 'n',
       fk_hour_entries_hour_type: 'r',
+      fk_hour_entries_reviewed_by: 'n',
       fk_hour_entries_updated_by: 'n',
       fk_hour_entries_user: 'c',
     })
@@ -68,6 +74,8 @@ describe('hour_entries et accountable_hours (migration 050)', () => {
       'idx_hour_entries_created_by',
       'idx_hour_entries_event_id',
       'idx_hour_entries_hour_type_id',
+      'idx_hour_entries_pending',
+      'idx_hour_entries_reviewed_by',
       'idx_hour_entries_start_time',
       'idx_hour_entries_updated_by',
       'idx_hour_entries_user_start',
@@ -85,6 +93,43 @@ describe('hour_entries et accountable_hours (migration 050)', () => {
     ['commentaire de 501 caractères', `'2025-01-01T10:00:00Z'`, `'2025-01-01T11:00:00Z'`, 'x'.repeat(501), 'hour_entries_comment_length'],
   ])('refuse %s', async (_label, start, end, comment, constraint) => {
     await expect(insertEntry(start, end, comment)).rejects.toMatchObject({ code: '23514', constraint })
+  })
+
+  it('statut : toujours fixé par le serveur (aucun défaut)', async () => {
+    await expect(
+      query(
+        `INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time)
+         VALUES ($1, $2, '2025-01-01T10:00:00Z', '2025-01-01T11:00:00Z')`,
+        [fx.users.alice, fx.hourTypes.default],
+      ),
+    ).rejects.toMatchObject({ code: '23502', column: 'status' })
+  })
+
+  it.each([
+    ['statut inconnu', `status = 'draft'`, 'hour_entries_status'],
+    ['refus sans motif', `status = 'rejected', reviewed_at = NOW()`, 'hour_entries_rejection_complete'],
+    ['refus au motif vide', `status = 'rejected', reviewed_at = NOW(), rejection_reason = '  '`, 'hour_entries_rejection_complete'],
+    ['refus sans date', `status = 'rejected', rejection_reason = 'x'`, 'hour_entries_rejection_complete'],
+    ['motif de 501 caractères', `rejection_reason = repeat('x', 501)`, 'hour_entries_rejection_reason_length'],
+  ])('refuse %s', async (_label, assignment, constraint) => {
+    await expect(
+      query(`UPDATE hour_entries SET ${assignment} WHERE id = $1`, [fx.entries.nextDay]),
+    ).rejects.toMatchObject({ code: '23514', constraint })
+  })
+
+  it('vues : hour_lines porte tous les statuts, accountable_hours les seules heures validées', async () => {
+    const ids = [fx.entries.nextDay, fx.entries.pending, fx.entries.rejected]
+    const lines = await query<{ source_id: string; status: string }>(
+      'SELECT source_id, status FROM hour_lines WHERE source_id = ANY($1::uuid[])',
+      [ids],
+    )
+    expect(Object.fromEntries(lines.rows.map((row) => [row.source_id, row.status]))).toEqual({
+      [fx.entries.nextDay]: 'validated',
+      [fx.entries.pending]: 'pending',
+      [fx.entries.rejected]: 'rejected',
+    })
+    const counted = await query('SELECT source_id FROM accountable_hours WHERE source_id = ANY($1::uuid[])', [ids])
+    expect(counted.rows).toEqual([{ source_id: fx.entries.nextDay }])
   })
 
   it('vue accountable_hours : colonnes dans l’ordre d’AD-4, slot_id en dernier', async () => {

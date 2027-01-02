@@ -102,7 +102,7 @@ export function MagicLinkExpired({
               resendStatus === 'sent' ? (
                 <Banner variant="success" role="status" aria-live="polite">
                   <CheckCircle2 className="h-4 w-4" />
-                  <BannerTitle>Un nouveau lien vous a été envoyé par email</BannerTitle>
+                  <BannerTitle>Un nouveau lien vous a été envoyé par e-mail</BannerTitle>
                   <BannerDescription>Vérifiez votre boîte de réception (et vos spams).</BannerDescription>
                 </Banner>
               ) : resendStatus === 'rate_limited' ? (
@@ -143,7 +143,7 @@ export function MagicLinkExpired({
                     )}
                   </Button>
                   {resendStatus === 'idle' && (
-                    <Typography variant="body-xs" color="muted">Le lien sera envoyé à votre adresse email.</Typography>
+                    <Typography variant="body-xs" color="muted">Le lien sera envoyé à votre adresse e-mail.</Typography>
                   )}
                 </>
               )

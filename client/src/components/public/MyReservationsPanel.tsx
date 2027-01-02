@@ -141,7 +141,7 @@ export function MyReservationsPanel({
                     {slot ? (
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-600">
                         <span>
-                          {formatOrgInstant(slot.startTime, 'dd MMMM yyyy', {
+                          {formatOrgInstant(slot.startTime, 'd MMMM yyyy', {
                             locale: fr,
                           })}
                         </span>

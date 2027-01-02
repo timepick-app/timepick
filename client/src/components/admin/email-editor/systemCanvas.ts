@@ -33,7 +33,7 @@ const MEMBER_SPACE_LINK = `<mj-text align="center" padding-top="0" padding-botto
  * Bloc figé au milieu du canvas par clé — miroir de `SYSTEM_TEMPLATE_SKELETONS`.
  * Pour les templates à CTA seul : bouton MJML figé (jamais sérialisé vers le serveur).
  * Pour les templates de créneau (annulation, désinscription, absence, présence
- * rétablie, participation) : bloc détails (Événement/Date/Horaires, motif, lien) qui reste
+ * rétablie, participation) et d'heure refusée : bloc détails (Événement/Date/Horaires, motif, lien) qui reste
  * verrouillé en lecture, l'admin ne peut éditer que l'accroche et la signature.
  */
 const SYSTEM_FIXED_MIDDLE: Record<SystemTemplateKey, string> = {
@@ -70,6 +70,19 @@ const SYSTEM_FIXED_MIDDLE: Record<SystemTemplateKey, string> = {
     <mj-text padding-bottom="4px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
     <mj-text padding-bottom="8px"><strong>Heures comptées :</strong> {{slot_duration}}</mj-text>
     <mj-text padding-bottom="8px">{{slot_description}}</mj-text>
+    <mj-button href="{{member_space_url}}/heures" font-weight="bold" padding="20px 0">Mes heures</mj-button>
+    ${MEMBER_SPACE_LINK}`,
+  hour_entry_rejected: `<mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Durée :</strong> {{slot_duration}}</mj-text>
+    <mj-text padding-bottom="8px">{{hour_type_name}}</mj-text>
+    <mj-text padding-bottom="8px">{{rejection_reason}}</mj-text>
+    <mj-button href="{{member_space_url}}/heures" font-weight="bold" padding="20px 0">Mes heures</mj-button>
+    ${MEMBER_SPACE_LINK}`,
+  hour_entry_restored: `<mj-text padding-bottom="4px"><strong>Date :</strong> {{slot_date}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Horaires :</strong> {{slot_time}}</mj-text>
+    <mj-text padding-bottom="4px"><strong>Durée :</strong> {{slot_duration}}</mj-text>
+    <mj-text padding-bottom="8px">{{hour_type_name}}</mj-text>
     <mj-button href="{{member_space_url}}/heures" font-weight="bold" padding="20px 0">Mes heures</mj-button>
     ${MEMBER_SPACE_LINK}`,
   attendance_restored: `<mj-text padding-bottom="4px"><strong>Événement :</strong> {{event_name}}</mj-text>

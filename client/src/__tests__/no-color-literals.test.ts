@@ -93,8 +93,8 @@ describe('Garde anti-littéral couleur de fond email', () => {
 
     expect(
       offenders,
-      `Littéral « ${forbidden} » (couleur de fond email) trouvé dans :\n${offenders.join('\n')}\n\n` +
-        `• Si c'est le fond email → importe MJ_BODY_BACKGROUND_COLOR depuis '@timepick/shared' au lieu du littéral.\n` +
+      `Littéral « ${forbidden} » (couleur de fond e-mail) trouvé dans :\n${offenders.join('\n')}\n\n` +
+        `• Si c'est le fond e-mail → importe MJ_BODY_BACKGROUND_COLOR depuis '@timepick/shared' au lieu du littéral.\n` +
         `• Si c'est une AUTRE couleur (bouton, carte, marque…) → FAUX POSITIF : remplace par un placeholder arbitraire distinct (ne couple PAS un champ non-fond à la constante), ou inscris une exception DOCUMENTÉE dans DOCUMENTED_EXCEPTIONS.`,
     ).toEqual([])
   })

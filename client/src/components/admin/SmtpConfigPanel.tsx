@@ -113,14 +113,14 @@ const validateSmtpForm = (
     // settings.validator.ts) et sur le chemin HTTP juste en dessous
     // (validateProviderCredentials), qui exige déjà ce champ.
     if (values.smtpHost && !values.smtpFromEmail) {
-      errors.smtpFromEmail = "L'email de l'expéditeur est requis lorsqu'un serveur SMTP est configuré"
+      errors.smtpFromEmail = "L'e-mail de l'expéditeur est requis lorsqu'un serveur SMTP est configuré"
     }
   } else {
     Object.assign(errors, validateProviderCredentials(values, catalog, storedProvider, storedCredentials))
   }
 
   if (values.smtpFromEmail && !EMAIL_RE.test(values.smtpFromEmail)) {
-    errors.smtpFromEmail = "Format d'email invalide"
+    errors.smtpFromEmail = "Format d'e-mail invalide"
   }
 
   return errors
@@ -329,8 +329,8 @@ export const SmtpConfigPanel = ({ className }: SmtpConfigPanelProps) => {
             <AlertTriangle className="h-4 w-4" />
             <BannerDescription>
               {provider === SMTP_PROVIDER
-                ? 'Le serveur SMTP est configuré mais non joignable. Les emails ne seront pas envoyés.'
-                : "Le fournisseur d'email est configuré mais non joignable. Les emails ne seront pas envoyés."}
+                ? 'Le serveur SMTP est configuré mais non joignable. Les e-mails ne seront pas envoyés.'
+                : "Le fournisseur d'e-mail est configuré mais non joignable. Les e-mails ne seront pas envoyés."}
             </BannerDescription>
           </Banner>
         )}
@@ -374,16 +374,16 @@ export const SmtpConfigPanel = ({ className }: SmtpConfigPanelProps) => {
                   data-testid="smtp-disable-btn"
                   className="sm:mr-auto"
                 >
-                  {isClearing ? 'Désactivation...' : provider === SMTP_PROVIDER ? 'Désactiver SMTP' : "Désactiver l'envoi d'emails"}
+                  {isClearing ? 'Désactivation...' : provider === SMTP_PROVIDER ? 'Désactiver SMTP' : "Désactiver l'envoi d'e-mails"}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>{provider === SMTP_PROVIDER ? 'Désactiver la configuration SMTP ?' : "Désactiver l'envoi d'emails ?"}</AlertDialogTitle>
+                  <AlertDialogTitle>{provider === SMTP_PROVIDER ? 'Désactiver la configuration SMTP ?' : "Désactiver l'envoi d'e-mails ?"}</AlertDialogTitle>
                   <AlertDialogDescription>
                     {provider === SMTP_PROVIDER
-                      ? "La configuration SMTP sera supprimée. Les emails seront désactivés en production jusqu'à ce qu'une nouvelle configuration soit ajoutée. Cette action ne peut pas être annulée."
-                      : "La configuration du fournisseur d'email (identifiants compris) et les réglages SMTP seront supprimés. Les emails seront désactivés en production jusqu'à ce qu'une nouvelle configuration soit ajoutée. Cette action ne peut pas être annulée."}
+                      ? "La configuration SMTP sera supprimée. Les e-mails seront désactivés en production jusqu'à ce qu'une nouvelle configuration soit ajoutée. Cette action ne peut pas être annulée."
+                      : "La configuration du fournisseur d'e-mail (identifiants compris) et les réglages SMTP seront supprimés. Les e-mails seront désactivés en production jusqu'à ce qu'une nouvelle configuration soit ajoutée. Cette action ne peut pas être annulée."}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

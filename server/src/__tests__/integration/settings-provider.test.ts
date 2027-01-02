@@ -357,7 +357,7 @@ describe('SMTP Settings API — dispatch provider data-driven (chantier email-pr
 
       expect(res.status).toBe(200)
       expect(res.body.success).toBe(false)
-      expect(res.body.message).toContain('requis manquant')
+      expect(res.body.message).toContain('Il manque : ')
       expect(emailService.sendBrandedProviderTest).not.toHaveBeenCalled()
     })
 

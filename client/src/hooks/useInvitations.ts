@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../services/api'
 import { toast } from 'sonner'
+import { counted } from '@/lib/counted'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import type { Invitation, SendInvitationsResult } from '@/types/invitation'
 
@@ -57,7 +58,15 @@ export const useInvitations = (eventId: string) => {
       // cette invalidation, le guide « Invitez et suivez » resterait affiché après envoi.
       queryClient.invalidateQueries({ queryKey: ['analytics', 'engagement'] })
       queryClient.invalidateQueries({ queryKey: ['analytics', 'event-activity'] })
-      toast.success(result.message)
+      const { sent, failed } = result
+      const sentLabel = counted(sent, 'invitation envoyée', 'invitations envoyées')
+      if (failed === 0) {
+        toast.success(sentLabel)
+      } else if (sent > 0) {
+        toast.warning(`${sentLabel}, ${counted(failed, 'échec')}`)
+      } else {
+        toast.error("Échec de l'envoi : aucune invitation n'a pu être envoyée")
+      }
     },
     onError: (err) => {
       toast.error(userFacingErrorMessage(err, "L'envoi des invitations a échoué. Aucune invitation n'est partie, réessayez."))

@@ -1,3 +1,4 @@
+import { Ban, Clock, UserX } from "lucide-react"
 import type { VariantProps } from "class-variance-authority"
 import { Typography, typographyVariants } from "@/components/ui/typography"
 import { typographyMeta } from "@/components/ui/typography.meta"
@@ -230,7 +231,7 @@ Vérification:
         <CardHeader>
           <CardTitle>Série catégorielle — CategoryDot</CardTitle>
           <CardDescription>
-            Huit couleurs de catégorie (jetons <code className="bg-muted px-1 rounded text-xs">--category-*</code>, thèmes clair et sombre), calibrées pour tenir seules 3:1. Pastille à code, sans contour, pour les surfaces compactes et leur légende (ci-dessous, en légende) ; badge au nom complet, fond teinté, partout où le nom est écrit. Couleur personnalisée <code className="bg-muted px-1 rounded text-xs">#rrggbb</code> : encre du code calculée.
+            Huit couleurs de catégorie (jetons <code className="bg-muted px-1 rounded text-xs">--category-*</code>, thèmes clair et sombre), calibrées pour tenir 3:1. Même habillage partout, fond teinté et bordure de la couleur : pastille à code pour les surfaces compactes et leur légende (ci-dessous, en légende) ; badge au nom complet partout où le nom est écrit. Couleur personnalisée <code className="bg-muted px-1 rounded text-xs">#rrggbb</code> acceptée.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -267,26 +268,38 @@ Vérification:
         <CardHeader>
           <CardTitle>Bloc d'heure — HourBlock</CardTitle>
           <CardDescription>
-            Bloc du calendrier de Mes heures, à la couleur du type : créneau réalisé au filet plein, heure déclarée au filet en pointillés, absence neutre avec « Absent ».
+            Bloc du calendrier de Mes heures, à la couleur du type : contour plein quand l'heure compte, en pointillés avec « En attente », gris avec « Refusée » ou « Absent ».
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid max-w-md gap-2">
-            <HourBlock kind="booking" color="blue" className="h-7 items-center">
+            <HourBlock kind="counted" color="blue" className="h-7 items-center">
               <CategoryDot color="blue" code="H" label="Heures" />
               <span className="tabular-nums">09:00</span>
               <span className="min-w-0 flex-1 truncate font-semibold">Atelier photo</span>
             </HourBlock>
-            <HourBlock kind="entry" color="amber" className="h-7 items-center">
+            <HourBlock kind="counted" color="amber" className="h-7 items-center">
               <CategoryDot color="amber" code="A" label="Associatives" />
               <span className="tabular-nums">14:00</span>
               <span className="min-w-0 flex-1 truncate font-semibold">Heure déclarée</span>
             </HourBlock>
-            <HourBlock kind="absent" color="blue" className="h-7 items-center">
+            <HourBlock kind="pending" color="amber" className="h-7 items-center">
+              <CategoryDot color="amber" code="A" label="Associatives" />
+              <span className="tabular-nums">16:00</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">Heure déclarée</span>
+              <span className="min-w-0 shrink truncate font-medium text-foreground"><Clock className="inline size-3 align-[-2px]" aria-hidden /> En attente</span>
+            </HourBlock>
+            <HourBlock kind="neutral" color="amber" className="h-7 items-center">
+              <CategoryDot color="amber" code="A" label="Associatives" />
+              <span className="tabular-nums">18:00</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">Heure déclarée</span>
+              <span className="min-w-0 shrink truncate font-medium text-foreground"><Ban className="inline size-3 align-[-2px]" aria-hidden /> Refusée</span>
+            </HourBlock>
+            <HourBlock kind="neutral" color="blue" className="h-7 items-center">
               <CategoryDot color="blue" code="H" label="Heures" />
               <span className="tabular-nums">10:00</span>
               <span className="min-w-0 flex-1 truncate font-semibold">Permanence accueil</span>
-              <span className="min-w-0 shrink truncate font-medium">Absent</span>
+              <span className="min-w-0 shrink truncate font-medium text-foreground"><UserX className="inline size-3 align-[-2px]" aria-hidden /> Absent</span>
             </HourBlock>
           </div>
         </CardContent>
@@ -294,7 +307,7 @@ Vérification:
 
       <ComponentDoc
         meta={hourBlockMeta}
-        guidelinesDescription="Règles d'utilisation du bloc d'heure (couleur du type, origine au filet, rôle sur l'événement)"
+        guidelinesDescription="Règles d'utilisation du bloc d'heure (couleur du type, statut au contour et écrit, rôle sur l'événement)"
         antiPatternsDescription="Pièges à éviter (couleurs en CSS à part, absence par opacité)"
         examplesDescription="Patterns d'utilisation du composant HourBlock"
       />

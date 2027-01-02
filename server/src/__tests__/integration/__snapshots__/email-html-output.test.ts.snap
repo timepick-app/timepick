@@ -653,7 +653,7 @@ exports[`renderEmail() — HTML compilé (Story 26-0 / Epic 26.S0) AC2 — Snaps
                   
       <div
          style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:center;color:#999999;"
-      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par email.</div>
+      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par e-mail.</div>
     
                 </td>
               </tr>

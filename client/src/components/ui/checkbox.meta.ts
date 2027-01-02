@@ -49,7 +49,7 @@ export const checkboxMeta: ComponentMeta = {
     onCheckedChange={(v) => setSendInvitation(v === true)}
   />
   <label htmlFor="send-invitation" className="text-sm cursor-pointer">
-    Envoyer une invitation par email
+    Envoyer une invitation par e-mail
   </label>
 </div>`,
     },

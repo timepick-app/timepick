@@ -1,7 +1,7 @@
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
 import { sessionClaims } from '../helpers/auth'
-import type { AdminHoursEntryItem, AdminMemberHours, HourType, MyHours, MyHoursItem } from '@timepick/shared'
+import type { AdminHoursEntryItem, AdminMemberHours, HourType, MyHours, MyHoursEntryItem, MyHoursItem } from '@timepick/shared'
 import { testServer } from '../helpers/test-server'
 import { query } from '../../db'
 import { startTestTransaction, rollbackTestTransaction } from '../helpers/transaction'
@@ -151,6 +151,7 @@ describe('Heures déclarées — écriture membre', () => {
         endTime: first.body.data.endTime,
         eventName: expect.stringContaining('Kermesse'),
         source: 'entry',
+        status: 'pending',
       })
     })
 
@@ -245,13 +246,20 @@ describe('Heures déclarées — écriture membre', () => {
     })
 
     describe('PUT / DELETE /api/me/hour-entries/:id (story 29.7)', () => {
-      const put = (id: string, body: object, userId = member) =>
-        request(testServer())
+      /** À la révision actuelle ; 1 pour un identifiant sans ligne. */
+      const put = async (id: string, body: object, userId = member) => {
+        const { rows } = await query<{ revision: number }>('SELECT revision FROM hour_entries WHERE id::text = $1', [id])
+        return request(testServer())
           .put(`/api/me/hour-entries/${id}`)
           .set('Authorization', `Bearer ${tokenFor(userId)}`)
-          .send(body)
-      const del = (id: string, userId = member) =>
-        request(testServer()).delete(`/api/me/hour-entries/${id}`).set('Authorization', `Bearer ${tokenFor(userId)}`)
+          .send({ ...body, revision: rows[0]?.revision ?? 1 })
+      }
+      const del = async (id: string, userId = member) => {
+        const { rows } = await query<{ revision: number }>('SELECT revision FROM hour_entries WHERE id::text = $1', [id])
+        return request(testServer())
+          .delete(`/api/me/hour-entries/${id}?revision=${rows[0]?.revision ?? 1}`)
+          .set('Authorization', `Bearer ${tokenFor(userId)}`)
+      }
       const rowOf = async (id: string) => (await query('SELECT * FROM hour_entries WHERE id = $1', [id])).rows[0]
 
       it('la ligne d’un autre membre : 404 HOUR_ENTRY_NOT_FOUND en PUT et en DELETE, ligne inchangée', async () => {
@@ -329,9 +337,9 @@ describe('Heures déclarées — écriture membre', () => {
       })
 
       it('updated_by = l’acteur de la modification (service)', async () => {
-        const mine = (await post(entry(5, 3))).body.data as MyHoursItem
+        const mine = (await post(entry(5, 3))).body.data as MyHoursEntryItem
         const admin = await createUser('admin')
-        await updateHourEntry({ userId: admin, role: 'admin' }, member, mine.id, hourEntryInputSchema.parse(entry(5, 3, { comment: 'Corrigé' })), getMyHoursEntry)
+        await updateHourEntry({ userId: admin, role: 'admin' }, member, mine.id, hourEntryInputSchema.parse(entry(5, 3, { comment: 'Corrigé' })), getMyHoursEntry, mine.revision)
         expect((await rowOf(mine.id)).updated_by).toBe(admin)
       })
 
@@ -423,10 +431,20 @@ describe('Heures déclarées — administrateur', () => {
   const as = (userId: string, role = 'user') => `Bearer ${tokenFor(userId, role)}`
   const adminPost = (body: object, target = member) =>
     request(testServer()).post(`/api/admin/users/${target}/hour-entries`).set('Authorization', as(admin, 'admin')).send(body)
-  const adminPut = (id: string, body: object) =>
-    request(testServer()).put(`/api/admin/hour-entries/${id}`).set('Authorization', as(admin, 'admin')).send(body)
-  const adminDel = (id: string) =>
-    request(testServer()).delete(`/api/admin/hour-entries/${id}`).set('Authorization', as(admin, 'admin'))
+  /** Envoie la révision courante, comme un formulaire ouvert à l'instant. */
+  const adminPut = async (id: string, body: object) => {
+    const row = await query<{ revision: number }>('SELECT revision FROM hour_entries WHERE id::text = $1', [id])
+    return request(testServer())
+      .put(`/api/admin/hour-entries/${id}`)
+      .set('Authorization', as(admin, 'admin'))
+      .send({ ...body, revision: row.rows[0]?.revision ?? 1 })
+  }
+  const adminDel = async (id: string) => {
+    const row = await query<{ revision: number }>('SELECT revision FROM hour_entries WHERE id::text = $1', [id])
+    return request(testServer())
+      .delete(`/api/admin/hour-entries/${id}?revision=${row.rows[0]?.revision ?? 1}`)
+      .set('Authorization', as(admin, 'admin'))
+  }
   const adminGet = (path: string) => request(testServer()).get(`/api/admin${path}`).set('Authorization', as(admin, 'admin'))
   const meGet = (path: string) => request(testServer()).get(`/api/me${path}`).set('Authorization', as(member))
   const rowOf = async (id: string) => (await query('SELECT * FROM hour_entries WHERE id = $1', [id])).rows[0]
@@ -473,12 +491,13 @@ describe('Heures déclarées — administrateur', () => {
   it('aucune réponse /api/me/* ne contient l’identifiant ni le nom de l’admin auteur, POST et PUT compris', async () => {
     const added = (await adminPost(entry(5, 3))).body.data as AdminHoursEntryItem
     await backdate(added.id)
+    const { rows } = await query<{ revision: number }>('SELECT revision FROM hour_entries WHERE id = $1', [added.id])
     const responses = [
       await meGet('/hours'),
       await meGet('/hour-entries/last'),
       await meGet('/events'),
       await request(testServer()).post('/api/me/hour-entries').set('Authorization', as(member)).send(entry(9, 8)),
-      await request(testServer()).put(`/api/me/hour-entries/${added.id}`).set('Authorization', as(member)).send(entry(5, 3, { comment: 'Vu' })),
+      await request(testServer()).put(`/api/me/hour-entries/${added.id}`).set('Authorization', as(member)).send({ ...entry(5, 3, { comment: 'Vu' }), revision: rows[0].revision }),
     ]
     for (const res of responses) {
       expect(res.status).toBeLessThan(300)
@@ -658,8 +677,8 @@ describe('Heures déclarées — deux administrateurs modifiant l’un pour l’
     const ofB = await createHourEntry({ userId: b, role: 'admin' }, b, body('b'), getMyHoursEntry)
 
     const [forB, forA] = await Promise.all([
-      updateHourEntry({ userId: a, role: 'admin' }, b, ofB.id, body('par a'), getMyHoursEntry),
-      updateHourEntry({ userId: b, role: 'admin' }, a, ofA.id, body('par b'), getMyHoursEntry),
+      updateHourEntry({ userId: a, role: 'admin' }, b, ofB.id, body('par a'), getMyHoursEntry, 1),
+      updateHourEntry({ userId: b, role: 'admin' }, a, ofA.id, body('par b'), getMyHoursEntry, 1),
     ])
     expect([forB.source, forA.source]).toEqual(['entry', 'entry'])
     const rows = await query<{ id: string; updated_by: string }>('SELECT id, updated_by FROM hour_entries WHERE id = ANY($1::uuid[])', [[ofA.id, ofB.id]])

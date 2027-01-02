@@ -38,9 +38,9 @@ export const analyticsService = {
                FROM bookings b JOIN slots s ON s.id = b.slot_id GROUP BY s.event_id`),
       query(`SELECT event_id, MAX(sent_at) AS last_sent_at FROM invitations WHERE sent_at IS NOT NULL GROUP BY event_id`),
       // Prédicat partagé UNANSWERED_OVER_3_DAYS (== cible relance) : invitations envoyées
-      // non cliquées >3j, restreintes aux membres encore sélectionnés (event_users) et à
-      // un événement non terminé (events."end"). La table invitations reste NON aliasée
-      // pour que les colonnes du prédicat résolvent sans préfixe.
+      // >3j, sans clic ni réservation faite par le membre, restreintes aux membres encore
+      // sélectionnés (event_users) et à un événement non terminé (events."end"). La table
+      // invitations reste NON aliasée : le prédicat la nomme ou lit ses colonnes sans préfixe.
       query(`SELECT invitations.event_id, COUNT(*)::int AS n
                FROM invitations
                JOIN event_users eu ON eu.event_id = invitations.event_id AND eu.user_id = invitations.user_id
@@ -71,16 +71,19 @@ export const analyticsService = {
   /**
    * Agrégats d'engagement pour un événement (ou tous) :
    * invited = membres ayant accès ; sent = invitations dispatchées ;
-   * clicked = invitations cliquées ; booked = membres distincts ayant réservé ;
-   * unansweredOver3Days = invitations envoyées non cliquées depuis plus de 3 jours.
+   * clicked = invitations cliquées ; booked = membres inscrits à au moins un créneau
+   * non annulé, comptés une fois par événement comme les invitations ;
+   * unansweredOver3Days = invitations envoyées depuis plus de 3 jours, sans clic ni
+   * réservation faite par le membre (UNANSWERED_OVER_3_DAYS).
    */
   async getEngagement(eventId?: string): Promise<EngagementStats> {
-    const filter = eventId ? 'WHERE event_id = $1' : ''
-    const bookingFilter = eventId ? 'WHERE s.event_id = $1' : ''
+    const filter = eventId ? 'WHERE eu.event_id = $1' : ''
     const params = eventId ? [eventId] : []
 
+    // Parcours des invités ACTUELS : un membre retiré de la liste garde son invitation et
+    // ses réservations, mais ne compte dans aucune barre, sinon l'une dépasserait « Invités ».
     const [invited, inv, booked] = await Promise.all([
-      query(`SELECT COUNT(*)::int AS n FROM event_users ${filter}`, params),
+      query(`SELECT COUNT(*)::int AS n FROM event_users eu ${filter}`, params),
       // Source de vérité unique : `clicked_at IS NOT NULL` (monotone — jamais réinitialisé).
       // `status` reste 'sent'/'failed' après un clic. Pour préserver l'invariant `clicked ⊆ sent`
       // (le clic peut survenir sur une ligne 'failed', ex. faux-négatif SMTP), `sent` inclut toute
@@ -90,14 +93,16 @@ export const analyticsService = {
            COUNT(*) FILTER (WHERE clicked_at IS NOT NULL OR status IN ('sent','clicked'))::int AS sent,
            COUNT(*) FILTER (WHERE clicked_at IS NOT NULL)::int AS clicked,
            COUNT(*) FILTER (WHERE ${UNANSWERED_OVER_3_DAYS}
-                            AND EXISTS (SELECT 1 FROM event_users eu WHERE eu.event_id = invitations.event_id AND eu.user_id = invitations.user_id)
                             AND EXISTS (SELECT 1 FROM events e WHERE e.id = invitations.event_id AND (e."end" IS NULL OR e."end" >= NOW())))::int AS unanswered
-         FROM invitations ${filter}`,
+         FROM invitations
+         JOIN event_users eu ON eu.event_id = invitations.event_id AND eu.user_id = invitations.user_id ${filter}`,
         params,
       ),
       query(
-        `SELECT COUNT(DISTINCT b.user_id)::int AS n
-           FROM bookings b JOIN slots s ON s.id = b.slot_id ${bookingFilter}`,
+        `SELECT COUNT(DISTINCT (s.event_id, b.user_id))::int AS n
+           FROM bookings b
+           JOIN slots s ON s.id = b.slot_id AND s.cancelled_at IS NULL
+           JOIN event_users eu ON eu.event_id = s.event_id AND eu.user_id = b.user_id ${filter}`,
         params,
       ),
     ])

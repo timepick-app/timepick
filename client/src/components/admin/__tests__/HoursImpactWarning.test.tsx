@@ -6,7 +6,7 @@ import { HoursImpactWarning } from '../HoursImpactWarning'
 const HEURES: HourType = { id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }
 const FORMATION: HourType = { id: 'ht-2', name: 'Formation', code: 'F', color: 'amber' as const, isDefault: false }
 
-function impactOf(hourTypes: HourType[], minutes: number[], bookings: number, entries = 0): HoursImpact {
+function impactOf(hourTypes: HourType[], minutes: number[], bookings: number, entries = 0, pending: number[] = [], pendingEntries = 0): HoursImpact {
   return {
     hourTypes,
     realized: hourTypes.map((type, i) => ({
@@ -15,6 +15,8 @@ function impactOf(hourTypes: HourType[], minutes: number[], bookings: number, en
     })),
     bookings,
     entries,
+    pending: pending.map((value, i) => ({ hourTypeId: hourTypes[i].id, total: { minutes: value, hours: value / 60 } })),
+    pendingEntries,
   }
 }
 
@@ -40,15 +42,32 @@ describe('HoursImpactWarning', () => {
     expect(screen.getAllByRole('definition').map((node) => node.textContent)).toEqual(['10h', '0h'])
   })
 
-  it('membre avec heures déclarées : les annonce, au singulier comme au pluriel', () => {
+  it('membre avec heures déclarées : suppression annoncée, avec ses participations s’il en a', () => {
     const { rerender } = show(impactOf([HEURES, FORMATION], [60, 120], 1, 1))
 
     expect(screen.getByText('1 participation passée ne comptera plus dans le tableau des heures, les exports et Mon agenda.')).toBeInTheDocument()
-    expect(screen.getByText("1 déclaration d'heures sera supprimée avec le compte.")).toBeInTheDocument()
+    expect(screen.getByText('Heures réalisées')).toBeInTheDocument()
+    expect(screen.getByText('Ces heures seront supprimées avec le compte.')).toBeInTheDocument()
 
     rerender(<HoursImpactWarning impact={impactOf([HEURES], [300], 0, 4)} isChecking={false} isError={false} />)
-    expect(screen.getByText("4 déclarations d'heures seront supprimées avec le compte.")).toBeInTheDocument()
+    expect(screen.getByText('Ces heures seront supprimées avec le compte.')).toBeInTheDocument()
+    expect(screen.queryByText('Heures en attente de validation')).not.toBeInTheDocument()
     expect(screen.queryByText(/participation/)).not.toBeInTheDocument()
+  })
+
+  it('déclarations en attente : annoncées à part, par type, jamais additionnées aux heures validées', () => {
+    show(impactOf([HEURES, FORMATION], [60, 0], 0, 1, [120, 30], 3))
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^Heures réaliséesHeures1hFormation0hHeures en attente de validationHeures2hFormation0h30Ces heures seront supprimées avec le compte\.$/,
+    )
+  })
+
+  it('seulement des heures en attente : avertit quand même, sans chiffre d’heures réalisées', () => {
+    show(impactOf([HEURES], [0], 0, 0, [90], 1))
+
+    expect(screen.getByRole('status')).toHaveTextContent(/^Heures en attente de validation1h30Ces heures seront supprimées avec le compte\.$/)
+    expect(screen.queryByText('0h')).not.toBeInTheDocument()
   })
 
   it('aucune heure, quel que soit le nombre de types : rien', () => {

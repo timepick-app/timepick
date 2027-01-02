@@ -20,6 +20,7 @@ import {
   type OrganizationSettings,
 } from '@/services/organization.service'
 import { isRichTextEmpty, isSameRichText } from '@/lib/richText'
+import { noPasswordManager } from '@/lib/passwordManagers'
 
 const EMPTY_FORM_VALUES: FormValues = {
   name: '',
@@ -147,6 +148,7 @@ export const OrganizationConfigPanel = () => {
             <Label htmlFor="organization-name">Nom de l'organisation</Label>
             <Input
               id="organization-name"
+              {...noPasswordManager}
               value={formValues.name}
               onChange={(e) => handleNameChange(e.target.value)}
               placeholder="Nom de votre organisation"

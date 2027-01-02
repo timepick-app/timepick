@@ -36,7 +36,7 @@ export function EmailLoginForm({
           <CardHeader>
             <AuthBrand />
             <Typography variant="h3" as="h2" className="tracking-tight">Vérifiez votre boîte de réception</Typography>
-            <CardDescription>Si cet email est enregistré, vous recevrez un lien de connexion. Pensez à vérifier vos spams.</CardDescription>
+            <CardDescription>Si cet e-mail est enregistré, vous recevrez un lien de connexion. Pensez à vérifier vos spams.</CardDescription>
           </CardHeader>
           <CardContent className="pt-0">
             <Typography variant="body-xs" color="muted">
@@ -58,7 +58,7 @@ export function EmailLoginForm({
         <CardHeader>
           <AuthBrand />
           <Typography variant="h3" as="h2" className="tracking-tight">Connexion à votre espace</Typography>
-          <CardDescription>Entrez votre email pour recevoir un lien de connexion.</CardDescription>
+          <CardDescription>Entrez votre e-mail pour recevoir un lien de connexion.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Message contextuel selon la raison */}
@@ -82,7 +82,7 @@ export function EmailLoginForm({
             <Banner variant="warning" role="alert" data-testid="smtp-degraded-banner">
               <AlertTriangle className="h-4 w-4" />
               <BannerDescription className="flex flex-col gap-1">
-                <span>Service email dégradé. La réception des liens de connexion peut être perturbée.</span>
+                <span>Service e-mail dégradé. La réception des liens de connexion peut être perturbée.</span>
                 <span className="text-xs">
                   Vous êtes administrateur ?{' '}
                   <Link to="/emergency-login" className="underline hover:text-amber-900">
@@ -95,7 +95,7 @@ export function EmailLoginForm({
 
           <form className="space-y-4" onSubmit={onSubmit}>
             <div className="space-y-2">
-              <Label htmlFor="login-email">Adresse Email</Label>
+              <Label htmlFor="login-email">Adresse e-mail</Label>
               <Input
                 id="login-email"
                 type="email"
@@ -110,7 +110,7 @@ export function EmailLoginForm({
               <Banner variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <BannerDescription>
-                  {error || 'Une erreur est survenue. Vérifiez votre email et réessayez.'}
+                  {error || 'Une erreur est survenue. Vérifiez votre e-mail et réessayez.'}
                 </BannerDescription>
               </Banner>
             )}
@@ -121,14 +121,14 @@ export function EmailLoginForm({
           </form>
 
           <Typography variant="body-xs" color="muted">
-            Vous ne recevez pas l'email ? Vérifiez vos spams ou contactez votre administrateur.
+            Vous ne recevez pas l'e-mail ? Vérifiez vos spams ou contactez votre administrateur.
           </Typography>
         </CardContent>
 
         {isAdminContext && (
           <CardFooter>
             <Typography variant="body-xs" color="muted">
-              Administrateur en panne d'email ?{' '}
+              Administrateur en panne d'e-mail ?{' '}
               <Link to="/emergency-login" className="underline underline-offset-4 hover:text-foreground">
                 Utiliser un code de secours →
               </Link>

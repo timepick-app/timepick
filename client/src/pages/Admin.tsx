@@ -49,7 +49,11 @@ export default function Admin() {
   // Guide monté tant que le pipeline n'est pas bouclé. On ne requête le compte de membres
   // QUE dans ce cas (jamais en régime établi) : `sent >= 1` implique déjà des membres, donc
   // memberCount n'est pas nécessaire pour décider de masquer le guide.
-  const onboardingActive = eventCount === 0 || invitationsSent === 0
+  // `sent` ne compte que les invités actuels : les envois passés (`lastSentAt`) gardent le
+  // guide masqué quand tous les invités ont été retirés.
+  const { data: activity, isLoading: activityLoading, isError: activityError } = useEventActivity()
+  const everInvited = invitationsSent > 0 || (activity ?? []).some((a) => a.lastSentAt !== null)
+  const onboardingActive = eventCount === 0 || !everInvited
   const { pagination: usersPagination, loading: membersLoading, error: membersError } = useUsers({
     role: 'user',
     limit: 1,
@@ -66,7 +70,6 @@ export default function Admin() {
   // Courbe « Réservations dans le temps » : par événement, résolu via une sélection
   // intelligente (défaut) ou un choix explicite. now n'est pas une dépendance du useMemo :
   // la résolution suit le cycle de refetch d'events/activity, pas l'horloge (accepté).
-  const { data: activity, isLoading: activityLoading, isError: activityError } = useEventActivity()
   const [chartSelection, setChartSelection] = useState<BookingsEventSelection>({ kind: 'mode', mode: 'nearest' })
   const resolvedEventId = useMemo(() => {
     if (chartSelection.kind === 'event') {
@@ -122,7 +125,7 @@ export default function Admin() {
 
   // Anti-flash : tant qu'events (et le compte membres requis) chargent, on n'affiche aucune
   // phase — sinon le guide « vide » clignote avant l'arrivée des données.
-  const dashboardLoading = eventsLoading || (onboardingActive && membersLoading)
+  const dashboardLoading = eventsLoading || (onboardingActive && (membersLoading || activityLoading))
 
   return (
     <AdminLayout>
@@ -148,7 +151,7 @@ export default function Admin() {
               />
 
               <section className="space-y-3" aria-labelledby="dashboard-attention-heading">
-                <Typography id="dashboard-attention-heading" variant="h2">À traiter</Typography>
+                <Typography id="dashboard-attention-heading" variant="h2" tabIndex={-1} className="focus:outline-none">À traiter</Typography>
                 <AttentionZone items={attentionItems} activityError={activityError} />
               </section>
 
@@ -174,7 +177,7 @@ export default function Admin() {
 
               {/* Zone 1 — À traiter */}
               <section className="space-y-3" aria-labelledby="dashboard-attention-heading">
-                <Typography id="dashboard-attention-heading" variant="h2">À traiter</Typography>
+                <Typography id="dashboard-attention-heading" variant="h2" tabIndex={-1} className="focus:outline-none">À traiter</Typography>
                 <AttentionZone items={attentionItems} activityError={activityError} />
               </section>
 
@@ -204,7 +207,7 @@ export default function Admin() {
                                 </button>
                               </TooltipTrigger>
                               <TooltipContent className="max-w-xs">
-                                Parcours d'un invité de la réception de l'email à la réservation confirmée. Chaque barre est relative au nombre total d'invités (100 %).
+                                Parcours d'un invité, de la réception de l'e-mail à l'inscription à un créneau (créneaux annulés exclus). Chaque barre est relative au nombre total d'invités (100 %).
                               </TooltipContent>
                             </Tooltip>
                           </div>
@@ -233,7 +236,7 @@ export default function Admin() {
                                 </button>
                               </TooltipTrigger>
                               <TooltipContent className="max-w-xs">
-                                Créneaux ayant au moins une réservation (Remplis) vs créneaux encore disponibles (Vacants), tous événements confondus.
+                                Part des créneaux ayant au moins un inscrit, même s'il y reste des places, tous événements confondus. Créneaux annulés exclus.
                               </TooltipContent>
                             </Tooltip>
                           </div>

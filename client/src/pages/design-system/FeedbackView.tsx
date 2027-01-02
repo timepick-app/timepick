@@ -17,14 +17,14 @@ import { Button, type ButtonProps } from "@/components/ui/button"
 const BANNER_VARIANTS: { variant: BannerProps["variant"]; Icon: LucideIcon; title: string; desc: string }[] = [
   { variant: "default", Icon: Info, title: "Information", desc: "Message neutre par défaut." },
   { variant: "info", Icon: Info, title: "Template personnalisé", desc: "Cet événement utilise un template d'invitation personnalisé." },
-  { variant: "warning", Icon: AlertTriangle, title: "Service email dégradé", desc: "La réception des liens de connexion peut être perturbée." },
-  { variant: "success", Icon: CheckCircle2, title: "Lien renvoyé", desc: "Un nouveau lien vous a été envoyé par email." },
-  { variant: "destructive", Icon: AlertCircle, title: "Erreur de connexion", desc: "Vérifiez votre email et réessayez." },
+  { variant: "warning", Icon: AlertTriangle, title: "Service e-mail dégradé", desc: "La réception des liens de connexion peut être perturbée." },
+  { variant: "success", Icon: CheckCircle2, title: "Lien renvoyé", desc: "Un nouveau lien vous a été envoyé par e-mail." },
+  { variant: "destructive", Icon: AlertCircle, title: "Erreur de connexion", desc: "Vérifiez votre e-mail et réessayez." },
 ]
 
 const ACTION_BANNERS: { variant: BannerProps["variant"]; btn: ButtonProps["variant"]; Icon: LucideIcon; msg: string; cta: string }[] = [
   { variant: "info", btn: "outline-info", Icon: Info, msg: "Cet événement utilise un template personnalisé.", cta: "Voir" },
-  { variant: "warning", btn: "outline-warning", Icon: AlertTriangle, msg: "Service email dégradé.", cta: "Réessayer" },
+  { variant: "warning", btn: "outline-warning", Icon: AlertTriangle, msg: "Service e-mail dégradé.", cta: "Réessayer" },
   { variant: "success", btn: "outline-success", Icon: CheckCircle2, msg: "Un nouveau lien vous a été envoyé.", cta: "Renvoyer" },
   { variant: "destructive", btn: "outline-destructive", Icon: AlertCircle, msg: "Erreur de connexion.", cta: "Réessayer" },
 ]
@@ -70,7 +70,7 @@ export function FeedbackView() {
               <Typography variant="h6">Description seule (sans titre)</Typography>
               <Banner variant="warning">
                 <AlertTriangle />
-                <BannerDescription>Service email dégradé. Une seule ligne, sans titre.</BannerDescription>
+                <BannerDescription>Service e-mail dégradé. Une seule ligne, sans titre.</BannerDescription>
               </Banner>
             </div>
 

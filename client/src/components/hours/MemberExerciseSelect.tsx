@@ -4,6 +4,7 @@ import { useMyExercises } from '@/hooks/useExercises'
 import { EXERCISE_PARAM, useMemberHours } from '@/hooks/useMyHours'
 import { cn } from '@/lib/utils'
 import { Label } from '@/components/ui/label'
+import { ExerciseOptionLabel } from '@/components/hours/ExerciseOptionLabel'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 /** Valeur du sélecteur pour « Depuis le début » (aucune référence) ; jamais un UUID. */
@@ -61,11 +62,11 @@ export function MemberExerciseSelect({ id, showLabel = false, className }: Membe
         >
           <SelectValue placeholder="Choisir un exercice" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
           {!hasReference && <SelectItem value={ALL_TIME}>Depuis le début</SelectItem>}
           {exercises.map((item) => (
-            <SelectItem key={item.id} value={item.id}>
-              {item.isReference ? `${item.name} (référence)` : item.name}
+            <SelectItem key={item.id} value={item.id} textValue={item.name}>
+              <ExerciseOptionLabel name={item.name} isReference={item.isReference} />
             </SelectItem>
           ))}
         </SelectContent>

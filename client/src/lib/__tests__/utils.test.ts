@@ -128,7 +128,7 @@ describe('formatSlotRange', () => {
 
   it('multi-jours au bord de mois (31 mars → 1 avril)', () => {
     expect(formatSlotRange('2026-03-31T20:00:00Z', '2026-04-01T04:00:00Z')).toBe(
-      'du mar. 31 mars 22:00 au mer. 1 avr. 06:00'
+      'du mar. 31 mars 22:00 au mer. 1er avr. 06:00'
     )
   })
 
@@ -155,7 +155,7 @@ describe('formatSlotRangeCompact', () => {
 
   it('multi-jours au bord de mois (31 mars → 1 avril)', () => {
     expect(formatSlotRangeCompact('2026-03-31T20:00:00Z', '2026-04-01T04:00:00Z')).toBe(
-      '31 mars 22:00 → 1 avr. 06:00'
+      '31 mars 22:00 → 1er avr. 06:00'
     )
   })
 
@@ -228,7 +228,7 @@ describe('calculatePeriodRange', () => {
     ])
     expect(result).not.toBeNull()
     expect(orgDayOf(result!.endDate)).toBe('2026-04-01')
-    expect(result!.formatted).toBe('Du 31 mars au 1 avril 2026') // branche mois-différents, année présente
+    expect(result!.formatted).toBe('Du 31 mars au 1er avril 2026') // branche mois-différents, année présente
   })
 
   it('plusieurs créneaux : startDate=min(startTime), endDate=max(endTime)', () => {

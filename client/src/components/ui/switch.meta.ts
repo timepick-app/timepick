@@ -11,7 +11,7 @@ export const switchMeta: ComponentMeta = {
     {
       rule: 'Associer le `<Switch id="...">` à un `<label htmlFor="...">` décrivant le réglage activé/désactivé, et le piloter de façon contrôlée via `checked` + `onCheckedChange`',
       correct:
-        '<div className="flex items-center gap-2">\n  <Switch id="notify" checked={notify} onCheckedChange={setNotify} />\n  <label htmlFor="notify" className="text-sm cursor-pointer">Notifications par email</label>\n</div>',
+        '<div className="flex items-center gap-2">\n  <Switch id="notify" checked={notify} onCheckedChange={setNotify} />\n  <label htmlFor="notify" className="text-sm cursor-pointer">Notifications par e-mail</label>\n</div>',
       wrong:
         '<Switch checked={notify} /> // ni onCheckedChange (bascule figée) ni label associé',
     },
@@ -42,7 +42,7 @@ export const switchMeta: ComponentMeta = {
     onCheckedChange={setNotificationsEnabled}
   />
   <label htmlFor="email-notifications" className="text-sm cursor-pointer">
-    Recevoir les notifications par email
+    Recevoir les notifications par e-mail
   </label>
 </div>`,
     },

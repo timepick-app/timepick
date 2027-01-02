@@ -35,7 +35,17 @@ export type FixtureSlot =
   | 'ongoing'
   | 'upcoming'
 export type FixtureHourType = 'default' | 'training'
-export type FixtureEntry = 'nextDay' | 'lastDay2330' | 'draftAttached' | 'byAdmin' | 'modifiedByAdmin' | 'byAdminThenSelf'
+export type FixtureEntry =
+  | 'nextDay'
+  | 'lastDay2330'
+  | 'draftAttached'
+  | 'byAdmin'
+  | 'modifiedByAdmin'
+  | 'byAdminThenSelf'
+  | 'pending'
+  | 'pendingNoExercise'
+  | 'rejected'
+  | 'rejectedNoExercise'
 
 interface ExerciseSpec {
   name: string
@@ -183,7 +193,11 @@ interface EntrySpec {
   /** Modifiée après création : `updated_at` = `created_at` + 1 jour. */
   modified?: boolean
   comment?: string
+  /** Absent = validée. Refusée : par bruno, avec le motif `REJECTION_REASON`. */
+  status?: 'pending' | 'rejected'
 }
+
+export const REJECTION_REASON = 'Horaires à vérifier'
 
 /**
  * Heures déclarées du jeu, insérées directement (aucun contrôle de
@@ -222,6 +236,36 @@ const ENTRIES: Record<FixtureEntry, EntrySpec> = {
     start: '2026-04-11T08:00:00Z', end: '2026-04-11T09:00:00Z', createdBy: 'bruno', updatedBy: 'denis', modified: true,
     comment: 'Rangement de la salle ; « clés » rendues',
   },
+  // 18/04/2026 10:00 → 11:30 Paris (90) : en attente, dans y2526.
+  pending: {
+    user: 'alice', hourType: 'training', event: 'published', status: 'pending',
+    start: '2026-04-18T08:00:00Z', end: '2026-04-18T09:30:00Z', createdBy: 'alice', updatedBy: 'alice',
+  },
+  // 06/06/2020 (30) : en attente, hors de tout exercice.
+  pendingNoExercise: {
+    user: 'alice', hourType: 'default', event: null, status: 'pending',
+    start: '2020-06-06T08:00:00Z', end: '2020-06-06T08:30:00Z', createdBy: 'alice', updatedBy: 'alice',
+  },
+  // 25/04/2026 10:00 → 11:00 Paris (60) : refusée, dans y2526.
+  rejected: {
+    user: 'alice', hourType: 'default', event: null, status: 'rejected',
+    start: '2026-04-25T08:00:00Z', end: '2026-04-25T09:00:00Z', createdBy: 'alice', updatedBy: 'alice',
+  },
+  // 13/06/2020 (120) : refusée, hors de tout exercice.
+  rejectedNoExercise: {
+    user: 'denis', hourType: 'training', event: null, status: 'rejected',
+    start: '2020-06-13T08:00:00Z', end: '2020-06-13T10:00:00Z', createdBy: 'denis', updatedBy: 'denis',
+  },
+}
+
+/** Minutes en attente par type et par exercice ; un membre ou un exercice absent vaut 0. */
+export const EXPECTED_PENDING_BY_TYPE: Partial<Record<FixtureExercise, Partial<Record<FixtureUser, MinutesByType>>>> = {
+  y2526: { alice: { default: 0, training: 90 } },
+}
+
+/** Minutes en attente par type depuis le début. */
+export const EXPECTED_ALL_TIME_PENDING: Partial<Record<FixtureUser, { minutes: MinutesByType; entries: number }>> = {
+  alice: { minutes: { default: 30, training: 90 }, entries: 2 },
 }
 
 /** Minutes non absentes par type d'heures (réservations et heures déclarées). */
@@ -255,7 +299,7 @@ export const EXPECTED_ALL_TIME_BY_TYPE: Record<FixtureUser, MinutesByType> = {
   denis: { default: 60, training: 150 },
 }
 
-/** Nombre d'heures déclarées par membre. */
+/** Nombre d'heures déclarées validées par membre. */
 export const EXPECTED_ENTRIES: Record<FixtureUser, number> = { alice: 3, bruno: 0, chloe: 1, denis: 2 }
 
 export interface HoursFixture {
@@ -351,8 +395,10 @@ export async function seedHoursFixture(): Promise<HoursFixture> {
   for (const [key, spec] of Object.entries(ENTRIES) as Array<[FixtureEntry, EntrySpec]>) {
     entries[key] = await insertId(
       `INSERT INTO hour_entries
-         (user_id, hour_type_id, event_id, start_time, end_time, created_by, updated_by, created_at, updated_at, comment)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW() + ($8::int * INTERVAL '1 day'), $9) RETURNING id`,
+         (user_id, hour_type_id, event_id, start_time, end_time, created_by, updated_by, created_at, updated_at, comment,
+          status, reviewed_by, reviewed_at, rejection_reason)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW() + ($8::int * INTERVAL '1 day'), $9,
+               $10, $11, CASE WHEN $10 = 'rejected' THEN NOW() END, $12) RETURNING id`,
       [
         users[spec.user],
         hourTypes[spec.hourType],
@@ -363,6 +409,9 @@ export async function seedHoursFixture(): Promise<HoursFixture> {
         users[spec.updatedBy],
         spec.modified ? 1 : 0,
         spec.comment ?? null,
+        spec.status ?? 'validated',
+        spec.status === 'rejected' ? users.bruno : null,
+        spec.status === 'rejected' ? REJECTION_REASON : null,
       ],
     )
   }

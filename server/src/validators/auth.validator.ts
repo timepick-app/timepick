@@ -5,7 +5,7 @@ import { z } from 'zod';
  * Utilisé pour l'endpoint POST /api/auth/login
  */
 export const requestMagicLinkSchema = z.object({
-  email: z.string().email('Format d\'email invalide'),
+  email: z.string().email('Format d\'e-mail invalide'),
   next: z.string().optional(),
 });
 

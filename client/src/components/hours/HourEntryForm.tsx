@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Copy, MoreHorizontal } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { fr } from 'date-fns/locale'
 import { toast } from 'sonner'
@@ -13,27 +13,26 @@ import {
 } from '@timepick/shared'
 import { OrgHoursNote } from '@/components/OrgHoursNote'
 import { HourTypeField } from '@/components/hours/HourTypeField'
+import { Banner, BannerDescription, BannerTitle } from '@/components/ui/banner'
 import { Button } from '@/components/ui/button'
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import { DatePicker } from '@/components/ui/date-picker'
-import { DialogFooter } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { SheetFooter } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { TimePicker } from '@/components/ui/time-picker'
 import { Typography } from '@/components/ui/typography'
+import { OFFLINE_VALIDATION_TEXT, OTHER_VALIDATION_TEXT } from '@/hooks/useHourValidation'
 import { MY_HOUR_TYPES_KEY, invalidateAfterHourWrite, useMyHourTypes, type HourEntrySource } from '@/hooks/useMyHours'
 import { formatMinutes } from '@/lib/formatMinutes'
-import { hasSeveralHourTypes, hourEntryTrace } from '@/lib/hourTypes'
+import { hasSeveralHourTypes, hourEntryReviewText, hourEntryTrace, hourSpanText } from '@/lib/hourTypes'
 import {
   addOrgDays,
   addOrgYears,
   formatOrgDay,
-  formatOrgInstant,
-  formatOrgTime,
   orgHoursMention,
-  orgDayOf,
+  orgDayNumber,
   orgDayTimeOf,
   orgInstantOf,
   type OrgInstantResult,
@@ -43,6 +42,7 @@ import {
 } from '@/lib/orgTime'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { apiErrorCode, apiErrorDetails } from '@/lib/apiErrorCode'
+import { ofName } from '@/lib/ofName'
 import type { MemberEvent } from '@/types/member'
 
 /**
@@ -70,7 +70,7 @@ interface HourEntryFormProps<E extends EditableEntry> {
   container: 'dialog' | 'sheet'
   prefill: HourEntryPrefill
   /** Membre concerné : ses événements, sa dernière déclaration, l'écriture (membre ou admin). */
-  source: HourEntrySource
+  source: HourEntrySource<E>
   /**
    * Ajout depuis l'en-tête de `/admin/heures` (FR100) : premier champ
    * « Membre » ; les autres restent désactivés tant qu'aucun n'est choisi.
@@ -81,8 +81,30 @@ interface HourEntryFormProps<E extends EditableEntry> {
   onClose: () => void
   /** Modification : « Supprimer » (pied, D3), confirmation par l'hôte. */
   onDelete?: (item: E) => void
-  /** Modification : « Dupliquer pour une autre date » (menu du formulaire). */
+  /**
+   * Modification refusée parce que l'heure a changé depuis son affichage :
+   * message à montrer à la place du formulaire, qui ne peut
+   * plus être enregistré.
+   */
+  onStale?: (message: string) => void
+  /** Conséquence d'un enregistrement, à lire avant de modifier : bloc jaune, et description de la fenêtre. */
+  warning?: string
+  /** Modification : « Dupliquer » (pied), inactif dès qu'un champ a changé. */
   onDuplicate?: (item: E) => void
+  /**
+   * Administrateur, heure en attente ou refusée : le bouton principal devient
+   * « Valider ». Sans changement, il appelle cette fonction, qui rend l'heure
+   * en conflit s'il y en a une ; sinon il enregistre, ce qui valide.
+   */
+  onValidate?: (item: E) => Promise<HourEntryConflict | null>
+  /** Administrateur : « Refuser » (pied), inactif dès qu'un champ a changé. */
+  onReject?: (item: E) => void
+  /** Validation de CETTE heure en cours d'envoi chez l'hôte. */
+  validating?: boolean
+  /** Une autre heure est en cours de validation chez l'hôte, qui n'en envoie qu'une à la fois. */
+  otherValidating?: boolean
+  /** Décision suspendue hors ligne : dite au-dessus du pied, et « Annuler » y renonce. */
+  validationPaused?: boolean
 }
 
 /** Valeur de l'option « Aucun événement » ; jamais un UUID. */
@@ -108,7 +130,7 @@ function eventPeriod(event: MemberEvent): string | null {
   const { first, last } = orgSlotDays(event.startDate, event.endDate)
   const day = (d: OrgDay, pattern: string) => formatOrgDay(d, pattern, { locale: fr })
   if (first === last) return `du ${day(first, 'd MMMM yyyy')}`
-  if (first.slice(0, 7) === last.slice(0, 7)) return `du ${day(first, 'd')} au ${day(last, 'd MMMM yyyy')}`
+  if (first.slice(0, 7) === last.slice(0, 7)) return `du ${orgDayNumber(first)} au ${day(last, 'd MMMM yyyy')}`
   if (first.slice(0, 4) === last.slice(0, 4)) return `du ${day(first, 'd MMMM')} au ${day(last, 'd MMMM yyyy')}`
   return `du ${day(first, 'd MMMM yyyy')} au ${day(last, 'd MMMM yyyy')}`
 }
@@ -156,13 +178,9 @@ function boundInstant(day: OrgDay, time: string, origin: OriginBound | null): Or
  * `ownerName` : membre dont un administrateur saisit les heures.
  */
 function overlapMessage(conflict: HourEntryConflict, ownerName: string | null): string {
-  const day = (iso: string) => formatOrgInstant(iso, 'd MMMM', { locale: fr })
   const event = conflict.eventName ? ` (${conflict.eventName})` : ''
-  // Fin un autre jour (passage de minuit) : le jour de fin est écrit.
-  const end = orgSlotDays(conflict.startTime, conflict.endTime).last === orgDayOf(conflict.startTime)
-    ? formatOrgTime(conflict.endTime)
-    : `${day(conflict.endTime)} ${formatOrgTime(conflict.endTime)}`
-  return `Ces horaires chevauchent ${ownerName ? `les heures de ${ownerName}` : 'vos heures'} du ${day(conflict.startTime)}, ${formatOrgTime(conflict.startTime)}–${end}${event}. Modifiez le début ou la fin.`
+  const pending = conflict.status === 'pending' ? ', en attente de validation' : ''
+  return `Ces horaires chevauchent ${ownerName ? `les heures ${ofName(ownerName)}` : 'vos heures'} du ${hourSpanText(conflict)}${event}${pending}. Modifiez la date ou les horaires.`
 }
 
 /** Refus du serveur affichés sous un champ (R7). */
@@ -202,10 +220,17 @@ export function HourEntryForm<E extends EditableEntry>({
   editing,
   onClose,
   onDelete,
+  onStale,
   onDuplicate,
+  onValidate,
+  onReject,
+  validating = false,
+  otherValidating = false,
+  validationPaused = false,
+  warning,
 }: HourEntryFormProps<E>) {
   const queryClient = useQueryClient()
-  const { events, last, pending } = source
+  const { events, last } = source
   const { data: fetchedTypes = [] } = useMyHourTypes()
   const memberLocked = memberPicker !== undefined && memberPicker.value === null
 
@@ -218,6 +243,8 @@ export function HourEntryForm<E extends EditableEntry>({
   const [endChoice, setEndChoice] = useState<string | null>(origin?.end.time ?? prefill.end ?? null)
   const [comment, setComment] = useState(editing?.comment ?? prefill.comment ?? '')
   const [errors, setErrors] = useState<FieldErrors>({})
+  // Envoi de CE formulaire : un autre, fermé pendant le sien, ne le bloque pas.
+  const [sending, setSending] = useState(false)
   // Types refusés par le serveur (supprimés entre-temps) : ils ne se remplacent jamais en
   // silence. Tous sont gardés : si la liste relue échoue, un ancien refus ne doit pas revenir.
   const [rejectedTypes, setRejectedTypes] = useState<ReadonlySet<string>>(() => new Set())
@@ -264,6 +291,14 @@ export function HourEntryForm<E extends EditableEntry>({
   const duration =
     startInstant && endInstant ? Math.round((Date.parse(endInstant) - Date.parse(startInstant)) / 60_000) : null
 
+  // Rien n'a changé : le serveur n'écrirait rien, et une heure en attente ou refusée le resterait.
+  const unchanged =
+    editing !== undefined &&
+    untouched === true &&
+    eventId === editing.eventId &&
+    typeId === editing.hourTypeId &&
+    (comment.trim() || null) === editing.comment
+
   // Mêmes caractères refusés que le serveur : tout caractère de contrôle sauf le saut de ligne.
   const commentInvalid = /[^\P{Cc}\n]/u.test(comment)
   const reason = memberLocked
@@ -286,7 +321,38 @@ export function HourEntryForm<E extends EditableEntry>({
               ? 'La fin doit être déjà passée : on déclare des heures faites.'
               : commentInvalid
                 ? 'Le commentaire contient un caractère non autorisé (tabulation ou autre caractère invisible) : retirez-le.'
-                : null
+                : unchanged && !onValidate
+                  ? 'Modifiez au moins un champ pour enregistrer.'
+                  : unchanged && otherValidating
+                    ? OTHER_VALIDATION_TEXT
+                    : null
+
+  // Dupliquer et refuser portent sur l'heure enregistrée : maintenant, la saisie serait perdue.
+  const otherAction = onDuplicate ? 'dupliquer' : onReject ? 'refuser' : null
+  const otherActionBlocked =
+    editing && otherAction && !unchanged
+      ? `${onValidate ? 'Validez' : 'Enregistrez'} ou annulez vos modifications pour ${otherAction}.`
+      : null
+  const busy = sending || validating
+  // Ce qui part est la saisie du clic : la suite serait perdue à la fermeture.
+  const locked = memberLocked || busy
+  // Fermé pendant l'envoi, le formulaire ne ferme pas celui ouvert depuis.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => void (mounted.current = false)
+  }, [])
+  const close = () => {
+    if (mounted.current) onClose()
+  }
+  // Champ à corriger après un refus : il ne reçoit le focus qu'une fois réactivé.
+  const refocusType = useRef<string | null>(null)
+  useEffect(() => {
+    if (busy || !refocusType.current) return
+    // Première radio ou liste déroulante, selon le nombre de types affichés.
+    ;(document.getElementById(`${ID}-type-${refocusType.current}`) ?? document.getElementById(`${ID}-type`))?.focus()
+    refocusType.current = null
+  })
 
   const hoursNoteId = orgHoursMention() ? `${ID}-hours-note` : undefined
   const reasonId = `${ID}-reason`
@@ -302,7 +368,7 @@ export function HourEntryForm<E extends EditableEntry>({
   const lockedBy = memberLocked ? memberHelpId : undefined
   const describedBy = (...ids: (string | false | null | undefined)[]) => ids.filter(Boolean).join(' ') || undefined
   const timesDescribedBy = describedBy(lockedBy, errors.times ? timesErrorId : duration !== null && liveId)
-  const trace = editing ? hourEntryTrace(editing) : null
+  const traces = editing ? [hourEntryTrace(editing), hourEntryReviewText(editing)].filter((line) => line !== null) : []
 
   const clear = (...fields: (keyof FieldErrors)[]) =>
     setErrors((current) => {
@@ -337,7 +403,11 @@ export function HourEntryForm<E extends EditableEntry>({
         // Modification d'une heure supprimée entre-temps : rien à corriger ici,
         // la mutation de la source relit les heures.
         toast.error(message)
-        onClose()
+        close()
+        return
+      case ERROR_CODES.HOUR_ENTRY_CHANGED:
+        if (!onStale || !mounted.current) break
+        onStale(message)
         return
       case ERROR_CODES.HOUR_TYPE_NOT_FOUND: {
         void queryClient.invalidateQueries({ queryKey: MY_HOUR_TYPES_KEY })
@@ -352,9 +422,8 @@ export function HourEntryForm<E extends EditableEntry>({
         if (hasSeveralHourTypes(remaining)) {
           setLastRejected(typeId ?? null)
           setTypeChoice(null)
-          // « Enregistrer », qui avait le focus, se désactive : le focus va au champ à corriger,
-          // première radio ou liste déroulante selon le nombre de types affichés.
-          ;(document.getElementById(`${ID}-type-${remaining[0].id}`) ?? document.getElementById(`${ID}-type`))?.focus()
+          // « Enregistrer », qui avait le focus, se désactive : le focus va au champ à corriger.
+          refocusType.current = remaining[0].id
           return
         }
       }
@@ -364,65 +433,64 @@ export function HourEntryForm<E extends EditableEntry>({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
+    if (editing && unchanged && onValidate && reason === null) {
+      const conflict = await onValidate(editing)
+      if (conflict) setErrors({ times: overlapMessage(conflict, source.ownerName) })
+      return
+    }
     if (reason !== null || !typeId || !startInstant || !endInstant || duration === null) return
     const input = { hourTypeId: typeId, eventId, startTime: startInstant, endTime: endInstant, comment: comment.trim() || null }
     let item
+    // Reste vrai après un succès : rien ne repart pendant l'animation de fermeture.
+    setSending(true)
     try {
-      item = await source.save(input, editing?.id)
+      item = await source.save(input, editing)
     } catch (err) {
+      setSending(false)
       fail(err)
       return
     }
-    if (editing) {
-      toast.success('Déclaration modifiée.')
+    const subject = `Déclaration${source.ownerName ? ` ${ofName(source.ownerName)}` : ''}`
+    const awaiting = item.status === 'pending' ? " Elle attend la validation d'un administrateur." : ''
+    if (editing && onValidate) {
+      toast.success(`${subject} modifiée et validée.`)
+    } else if (editing) {
+      toast.success(`${subject} modifiée.${awaiting}`)
     } else {
       const typeName = multiType ? types.find((type) => type.id === item.hourTypeId)?.name : undefined
-      toast.success(`Déclaration enregistrée : ${formatMinutes(item.durationMinutes)}${typeName ? `, ${typeName}` : ''}.`)
+      toast.success(`${subject} enregistrée : ${formatMinutes(item.durationMinutes)}${typeName ? `, ${typeName}` : ''}.${awaiting}`)
     }
-    onClose()
+    close()
   }
-
-  // Action du menu jouée une fois le menu refermé : son contenu (porté hors du
-  // formulaire) a rendu la main au dialogue avant que l'hôte ne change de formulaire.
-  const menuAction = useRef<(() => void) | null>(null)
 
   const Footer = container === 'dialog' ? DialogFooter : SheetFooter
 
   return (
     <form onSubmit={submit} className={container === 'dialog' ? 'space-y-4' : 'space-y-6'} noValidate>
-      {editing && (trace || onDuplicate) && (
-        <div className="flex items-center justify-between gap-2">
-          {/* Trace de la dernière écriture (§ 7.3) à gauche du menu « ⋯ ». */}
-          {trace && (
-            <Typography variant="body-xs" color="muted">
-              {trace}
+      {/* Traces de la dernière écriture (§ 7.3) et de la dernière décision. */}
+      {traces.length > 0 && (
+        <div className="space-y-1">
+          {traces.map((line) => (
+            <Typography key={line} variant="body-xs" color="muted">
+              {line}
             </Typography>
-          )}
-          {onDuplicate && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" aria-label="Autres actions" disabled={pending}>
-                  <MoreHorizontal aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                onCloseAutoFocus={(e) => {
-                  const action = menuAction.current
-                  menuAction.current = null
-                  if (!action) return
-                  e.preventDefault()
-                  action()
-                }}
-              >
-                <DropdownMenuItem onSelect={() => (menuAction.current = () => onDuplicate(editing))}>
-                  <Copy aria-hidden="true" />
-                  Dupliquer pour une autre date
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          ))}
         </div>
+      )}
+
+      {warning && (
+        <Banner variant="warning" role="status">
+          <TriangleAlert aria-hidden="true" />
+          <DialogDescription className="text-current">{warning}</DialogDescription>
+        </Banner>
+      )}
+
+      {editing?.status === 'rejected' && (
+        <Banner variant="destructive" role="status">
+          <BannerTitle>Motif du refus</BannerTitle>
+          <BannerDescription className="whitespace-pre-line [overflow-wrap:anywhere]">{editing.rejectionReason}</BannerDescription>
+        </Banner>
       )}
 
       {memberPicker && (
@@ -443,6 +511,7 @@ export function HourEntryForm<E extends EditableEntry>({
             searchLabel="Rechercher un membre"
             emptyText="Aucun membre ne correspond à cette recherche."
             aria-describedby={lockedBy}
+            disabled={busy}
           />
           {memberLocked && (
             <p id={memberHelpId} className="text-xs text-muted-foreground">
@@ -468,7 +537,7 @@ export function HourEntryForm<E extends EditableEntry>({
             emptyText="Aucun événement ne correspond à cette recherche."
             aria-invalid={errors.event ? true : undefined}
             aria-describedby={describedBy(lockedBy, errors.event ? eventErrorId : period && eventHelpId)}
-            disabled={memberLocked}
+            disabled={locked}
           />
           {period && (
             <p id={eventHelpId} className="text-xs text-muted-foreground">
@@ -490,7 +559,7 @@ export function HourEntryForm<E extends EditableEntry>({
             types={types}
             value={typeId ?? null}
             onChange={setTypeChoice}
-            disabled={memberLocked}
+            disabled={locked}
             aria-describedby={describedBy(lockedBy, typeGone && typeErrorId)}
           />
           {typeGone && (
@@ -517,7 +586,7 @@ export function HourEntryForm<E extends EditableEntry>({
           maxDate={today}
           aria-invalid={errors.day ? true : undefined}
           aria-describedby={describedBy(lockedBy, errors.day && dayErrorId, hoursNoteId)}
-          disabled={memberLocked}
+          disabled={locked}
         />
         {errors.day && (
           <p id={dayErrorId} className="text-xs text-destructive" role="alert">
@@ -539,7 +608,7 @@ export function HourEntryForm<E extends EditableEntry>({
               }}
               aria-invalid={errors.times ? true : undefined}
               aria-describedby={timesDescribedBy}
-              disabled={memberLocked}
+              disabled={locked}
             />
           </div>
           <div className="space-y-2">
@@ -553,7 +622,7 @@ export function HourEntryForm<E extends EditableEntry>({
               }}
               aria-invalid={errors.times ? true : undefined}
               aria-describedby={timesDescribedBy}
-              disabled={memberLocked}
+              disabled={locked}
             />
           </div>
         </div>
@@ -584,7 +653,7 @@ export function HourEntryForm<E extends EditableEntry>({
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           aria-describedby={describedBy(lockedBy, `${ID}-comment-count`)}
-          disabled={memberLocked}
+          disabled={locked}
         />
         <p id={`${ID}-comment-count`} className="text-xs text-muted-foreground">
           {comment.length}/{HOUR_ENTRY_COMMENT_MAX} caractères
@@ -600,27 +669,70 @@ export function HourEntryForm<E extends EditableEntry>({
         </p>
       </div>
 
+      {validationPaused && (
+        <Banner variant="warning" role="status">
+          <BannerDescription>{OFFLINE_VALIDATION_TEXT}</BannerDescription>
+        </Banner>
+      )}
       {/* Motif du blocage : frère qui précède le pied, jamais un de ses enfants (R11). */}
-      {reason && (
+      {(reason ?? otherActionBlocked) && (
         <p id={reasonId} className="text-xs text-muted-foreground">
-          {reason}
+          {reason ?? otherActionBlocked}
         </p>
       )}
+      {/* À gauche, la déclaration entière ; à droite, la saisie en cours. */}
       <Footer className="max-sm:[&>button]:flex-1">
-        {editing && onDelete && (
-          <Button type="button" variant="outline-destructive" className="sm:mr-auto" onClick={() => onDelete(editing)} disabled={pending}>
+        {editing && onDelete && !onReject && (
+          <Button type="button" variant="outline-destructive" className={onDuplicate ? undefined : 'sm:mr-auto'} onClick={() => onDelete(editing)} disabled={busy}>
             Supprimer
           </Button>
         )}
-        <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+        {/* Sur téléphone, les deux actions destructives se partagent une ligne, sous « Annuler ». */}
+        {editing && onDelete && onReject && (
+          <div className="flex gap-2 max-sm:[&>button]:flex-1 sm:mr-auto">
+            <Button type="button" variant="outline-destructive" onClick={() => onDelete(editing)} disabled={busy}>
+              Supprimer
+            </Button>
+            <Button
+              type="button"
+              variant="outline-destructive"
+              onClick={() => onReject(editing)}
+              disabled={!unchanged || busy}
+              aria-describedby={otherActionBlocked && !reason ? reasonId : undefined}
+            >
+              Refuser
+            </Button>
+          </div>
+        )}
+        {editing && onDuplicate && (
+          <Button
+            type="button"
+            variant="outline"
+            className="sm:mr-auto"
+            onClick={() => onDuplicate(editing)}
+            disabled={!unchanged || busy}
+            aria-describedby={otherActionBlocked && !reason ? reasonId : undefined}
+          >
+            Dupliquer
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={onClose} disabled={busy && !validationPaused}>
           Annuler
         </Button>
         <Button
           type="submit"
-          disabled={reason !== null || !typeId || pending}
+          disabled={reason !== null || !typeId || busy}
           aria-describedby={reason ? reasonId : undefined}
         >
-          {pending ? 'Enregistrement…' : !typeId && !typeGone ? 'Chargement…' : 'Enregistrer'}
+          {busy && !validationPaused
+            ? onValidate
+              ? 'Validation…'
+              : 'Enregistrement…'
+            : !typeId && !typeGone
+              ? 'Chargement…'
+              : onValidate
+                ? 'Valider'
+                : 'Enregistrer'}
         </Button>
       </Footer>
     </form>

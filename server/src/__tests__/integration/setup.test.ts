@@ -117,7 +117,7 @@ describe('Setup API - Integration Tests', () => {
         .expect(400)
 
       expect(response.body).toMatchObject({
-        error: 'Email invalide'
+        error: 'E-mail invalide'
       })
     })
 

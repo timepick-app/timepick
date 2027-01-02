@@ -62,6 +62,10 @@ const ITEMS: MyHoursItem[] = [
     eventId: null,
     eventName: null,
     comment: 'Veille',
+    status: 'validated',
+    reviewedAt: null,
+    rejectionReason: null,
+    revision: 1,
     changedByAdmin: null,
   },
   {
@@ -74,6 +78,10 @@ const ITEMS: MyHoursItem[] = [
     eventId: 'evt-atelier',
     eventName: 'Atelier photo',
     comment: 'Préparation du matériel',
+    status: 'validated',
+    reviewedAt: null,
+    rejectionReason: null,
+    revision: 1,
     changedByAdmin: null,
   },
   {
@@ -107,7 +115,10 @@ function respond(types: HourType[], items: MyHoursItem[] = ITEMS, exercise: Exer
     exercise,
     hourTypes: types,
     totals: types.map((type) => ({ hourTypeId: type.id, total: { minutes: type.id === 't-a' ? 120 : 150, hours: 0 } })),
+    pendingTotals: [],
+    validationRequired: false,
     items,
+    unvalidatedEntries: [],
   }
 }
 
@@ -174,7 +185,7 @@ describe('MemberHoursPage', () => {
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'vendredi 13 mars 2026',
       'jeudi 12 mars 2026',
-      'dimanche 1 février 2026',
+      'dimanche 1er février 2026',
     ])
     expect(screen.getByRole('radio', { name: 'Vue liste' })).toHaveAttribute('aria-checked', 'true')
   })
@@ -298,6 +309,60 @@ describe('MemberHoursPage', () => {
     await user.click(screen.getByRole('combobox', { name: 'Événement' }))
     await user.click(screen.getByRole('option', { name: 'Permanence accueil' }))
     expect(screen.getByText('Aucune heure ne correspond à ces filtres.')).toBeInTheDocument()
+  })
+
+  describe('déclarations non validées', () => {
+    const base = ITEMS[1] as MyHoursEntryItem
+    const rejected: MyHoursEntryItem = { ...base, id: 'r1', startTime: '2019-05-04T08:00:00Z', endTime: '2019-05-04T10:00:00Z', comment: null, status: 'rejected', reviewedAt: '2026-03-14T09:00:00Z', rejectionReason: 'Mauvais jour' }
+    const pending = (n: number): MyHoursEntryItem => ({ ...base, id: `p${n}`, comment: `Attente ${n}`, status: 'pending' })
+    const block = (name: RegExp) => within(screen.getByRole('heading', { level: 2, name }).closest('.rounded-lg') as HTMLElement)
+
+    it('refusée hors exercice : visible avec motif et date, sans nom, corrigeable ; totaux en attente à part', async () => {
+      hoursResponse = () => ({
+        ...respond([ASSOCIATIVES, FORMATION], []),
+        pendingTotals: [{ hourTypeId: 't-f', total: { minutes: 180, hours: 3 } }],
+        validationRequired: true,
+        unvalidatedEntries: [pending(1), rejected],
+      })
+      const user = userEvent.setup()
+      renderPage()
+
+      expect(await screen.findByText('3h en attente')).toBeInTheDocument()
+      const row = block(/^À corriger$/).getByRole('listitem')
+      // Dits par le titre de la carte.
+      for (const said of ['Refusée', 'Déclaration']) expect(within(row).queryByText(said)).toBeNull()
+      expect(row).toHaveTextContent('Motif du refus : Mauvais jour')
+      expect(row).toHaveTextContent('Refusée par un administrateur le 14 mars 2026')
+      await user.click(within(row).getByRole('button', { name: /^Actions/ }))
+      await user.click(await screen.findByRole('menuitem', { name: 'Modifier' }))
+      await vi.waitFor(() => expect(openEdit).toHaveBeenCalledWith(rejected))
+      expect(block(/^En attente de validation$/).getByText('Attente 1')).toBeInTheDocument()
+    })
+
+    it('longue liste en attente : trois lignes, le reste à la demande', async () => {
+      hoursResponse = () => ({ ...respond([ASSOCIATIVES], []), unvalidatedEntries: [1, 2, 3, 4, 5].map(pending) })
+      renderPage()
+      await screen.findByText('Attente 1')
+      const card = block(/^En attente/)
+      expect(card.getAllByRole('listitem')).toHaveLength(3)
+      await userEvent.click(card.getByRole('button', { name: 'Afficher les 5 déclarations' }))
+      expect(card.getAllByRole('listitem')).toHaveLength(5)
+    })
+
+    it('refusée puis corrigée : le focus suit la déclaration dans « En attente »', async () => {
+      let entries = [rejected]
+      hoursResponse = () => ({ ...respond([ASSOCIATIVES], []), unvalidatedEntries: entries })
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter><MemberHoursPage /></MemoryRouter>
+        </QueryClientProvider>,
+      )
+      ;(await screen.findByRole('button', { name: /^Actions/ })).focus()
+      entries = [{ ...rejected, status: 'pending', rejectionReason: null, reviewedAt: null }]
+      await queryClient.invalidateQueries({ queryKey: ['me', 'hours'] })
+      await vi.waitFor(() => expect(block(/^En attente/).getByRole('button', { name: /^Actions/ })).toHaveFocus())
+    })
   })
 
   it('aucune heure : texte et « Déclarer des heures » centrés, sans bascule de vue ; le bouton ouvre la déclaration', async () => {

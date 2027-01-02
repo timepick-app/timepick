@@ -5,7 +5,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import type { AttentionItem } from '@/lib/dashboard'
 import type { RecoveryBannerPayload } from '@/lib/recoveryBanner'
 
-const { mockUseCancellation, mockUseResend, mockResendMutate, mockUseRecoveryBanner } = vi.hoisted(() => ({
+const { mockPendingHours, mockUseCancellation, mockUseResend, mockResendMutate, mockUseRecoveryBanner } = vi.hoisted(() => ({
+  mockPendingHours: vi.fn(() => 0),
   mockUseCancellation: vi.fn(),
   mockUseResend: vi.fn(),
   mockResendMutate: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock('@/hooks/useCancellationNotifications', () => ({
   useCancellationNotifications: () => mockUseCancellation(),
   useResendCancellationNotifications: () => mockUseResend(),
 }))
+vi.mock('@/hooks/useHourValidation', () => ({ usePendingHourEntriesCount: () => mockPendingHours() }))
 vi.mock('@/hooks/useRecoveryBanner', () => ({
   useRecoveryBanner: () => mockUseRecoveryBanner(),
 }))
@@ -38,6 +40,15 @@ describe('AttentionZone', () => {
     mockUseCancellation.mockReturnValue({ data: { pending: 0, events: [] } })
     renderZone([])
     expect(screen.getByText(/Tout est à jour/)).toBeInTheDocument()
+  })
+
+  it('heures déclarées à valider : ligne avec leur nombre et lien vers la page Heures, pas d\'état vide', () => {
+    mockUseCancellation.mockReturnValue({ data: { pending: 0, events: [] } })
+    mockPendingHours.mockReturnValueOnce(2)
+    renderZone([])
+    expect(screen.getByRole('status', { name: "2 déclarations d'heures à valider" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Traiter' })).toHaveAttribute('href', '/admin/heures?tab=declarations')
+    expect(screen.queryByText(/Tout est à jour/)).not.toBeInTheDocument()
   })
 
   it('affiche l\'annulation en tête même sans autre alerte', () => {

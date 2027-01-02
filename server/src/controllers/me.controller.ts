@@ -133,7 +133,7 @@ export const getMySlots = async (
  */
 export const getMyHours = async (req: Request, res: Response): Promise<void> => {
   try {
-    const result = await meService.getMyHours(req.user!.userId, parseExerciseId(req.query.exerciseId))
+    const result = await meService.getMyHours(req.user!, parseExerciseId(req.query.exerciseId))
     res.json({ data: result })
   } catch (err) {
     sendApiError(res, err, { log: 'MeHours', fallback: 'Erreur lors de la récupération des heures' })

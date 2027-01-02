@@ -22,7 +22,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/admin/dashboard': 'Tableau de bord',
   '/admin/events': 'Événements',
   '/admin/users': 'Membres',
-  '/admin/heures': 'Heures réalisées',
+  '/admin/heures': 'Heures',
   '/admin/feedback': 'Retours',
   '/admin/settings': 'Paramètres',
   '/admin/profile': 'Profil',

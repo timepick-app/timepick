@@ -149,7 +149,7 @@ describe('Setup SMTP API — dispatch provider data-driven (chantier email-provi
 
       expect(res.status).toBe(200)
       expect(res.body.success).toBe(false)
-      expect(res.body.message).toContain('requis manquant')
+      expect(res.body.message).toContain('Il manque : ')
       expect(emailService.sendBrandedProviderTest).not.toHaveBeenCalled()
     })
 

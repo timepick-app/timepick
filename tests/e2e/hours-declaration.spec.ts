@@ -11,6 +11,11 @@ import { test, expect, type APIRequestContext, type APIResponse, type Page } fro
  *   type de l'événement préremplis, même quand la déclaration précédente
  *   portait un autre type.
  *
+ * J1 se joue avec la validation par un administrateur (l'heure naît en
+ * attente), J4 sans (elle compte tout de suite). Le réglage de l'instance est
+ * rétabli en afterAll. Le désactiver valide toutes les heures en attente :
+ * J4 est sauté s'il en existe d'autres que celles du test.
+ *
  * Le navigateur tourne en America/New_York alors que l'organisation a son
  * propre fuseau : toute heure est choisie et vérifiée dans le fuseau de
  * l'organisation, lu par `GET /api/public/organization`.
@@ -48,10 +53,11 @@ interface Seed {
 
 let seed: Seed
 /** Créations à défaire en afterAll, notées dès qu'elles existent. */
-const created: { adminToken: string | null; tempTypeId: string | null; eventId: string | null } = {
+const created: { adminToken: string | null; tempTypeId: string | null; eventId: string | null; validation: boolean | null } = {
   adminToken: null,
   tempTypeId: null,
   eventId: null,
+  validation: null,
 }
 
 /** Échec explicite d'une requête dont le corps est sans intérêt (suppressions). */
@@ -174,7 +180,23 @@ async function freshMember(request: APIRequestContext) {
   seed.memberUser = member.user
 }
 
-type SavedItem = { source: string; startTime: string; hourTypeId: string; eventId: string | null }
+/** Réglage « Exiger l'accord d'un administrateur » et nombre de déclarations en attente. */
+async function validationSetting(request: APIRequestContext) {
+  const { data } = await ok<{ data: { enabled: boolean; pendingEntries: number } }>(
+    await request.get(`${SERVER}/admin/hours/validation`, { headers: auth(created.adminToken!) }),
+    'lecture du réglage de validation',
+  )
+  return data
+}
+
+async function setValidation(request: APIRequestContext, enabled: boolean) {
+  await done(
+    await request.put(`${SERVER}/admin/hours/validation`, { headers: auth(created.adminToken!), data: { enabled } }),
+    'réglage de validation',
+  )
+}
+
+type SavedItem = { status?: string; source: string; startTime: string; hourTypeId: string; eventId: string | null }
 
 /**
  * Heures du membre dans l'exercice qui contient `day`. `GET /me/hours` sans
@@ -201,6 +223,7 @@ test.describe('Déclarer des heures (Epic 29)', () => {
   test.beforeAll(async ({ request }) => {
     const admin = await testLogin(request, ADMIN_EMAIL, 'E2E Heures Admin', 'admin')
     created.adminToken = admin.token
+    created.validation = (await validationSetting(request)).enabled
     const org = await ok<{ data: { timezone: string } }>(await request.get(`${SERVER}/public/organization`), 'organisation')
 
     const { data: types } = await ok<{ data: HourType[] }>(
@@ -250,6 +273,10 @@ test.describe('Déclarer des heures (Epic 29)', () => {
   // l'événement qui l'utilise supprimé. Chaque échec est signalé.
   test.afterAll(async ({ request }) => {
     await done(await request.delete(`${SERVER}/test/users/${encodeURIComponent(MEMBER_EMAIL)}`), 'suppression du membre')
+    // Membre déjà supprimé, et ses heures en attente avec lui : rien d'autre n'est validé au passage.
+    if (created.validation !== null && (await validationSetting(request)).enabled !== created.validation) {
+      await setValidation(request, created.validation)
+    }
     if (created.eventId && created.adminToken) {
       await done(await request.delete(`${SERVER}/admin/events/${created.eventId}`, { headers: auth(created.adminToken) }), 'suppression de l’événement')
     }
@@ -263,6 +290,7 @@ test.describe('Déclarer des heures (Epic 29)', () => {
     const start = startHourToday(seed.orgTimezone)
     test.skip(start === null, "Entre 00:00 et 00:20 (heure de l'organisation), aucune heure d'aujourd'hui n'est déjà passée de 15 min")
     await page.setViewportSize({ width: 390, height: 844 })
+    await setValidation(request, true)
     await freshMember(request)
     await seedPreviousEntry(request, seed.eventType.id)
     await signIn(page)
@@ -293,12 +321,14 @@ test.describe('Déclarer des heures (Epic 29)', () => {
     await expect(sheet.getByText('Durée : 0h15')).toBeVisible()
 
     await sheet.getByRole('button', { name: 'Enregistrer' }).click()
-    await expect(page.getByText(`Déclaration enregistrée : 0h15, ${seed.eventType.name}.`)).toBeVisible()
+    await expect(
+      page.getByText(`Déclaration enregistrée : 0h15, ${seed.eventType.name}. Elle attend la validation d'un administrateur.`),
+    ).toBeVisible()
 
     const saved = (await memberItemsOn(request, start!.day)).find(
       (i) => i.source === 'entry' && Date.parse(i.startTime) === Date.parse(orgInstant(start!.day, start!.hour, 0, seed.orgTimezone)),
     )
-    expect(saved).toMatchObject({ hourTypeId: seed.eventType.id, eventId: null })
+    expect(saved).toMatchObject({ hourTypeId: seed.eventType.id, eventId: null, status: 'pending' })
   })
 
   test("J4 — sur ordinateur, depuis la page de l'événement, événement et type préremplis", async ({ page, request }) => {
@@ -306,6 +336,9 @@ test.describe('Déclarer des heures (Epic 29)', () => {
     test.skip(start === null, "Entre 00:00 et 00:20 (heure de l'organisation), aucune heure d'aujourd'hui n'est déjà passée de 15 min")
     await page.setViewportSize({ width: 1024, height: 800 })
     await freshMember(request)
+    const setting = await validationSetting(request)
+    test.skip(setting.enabled && setting.pendingEntries > 0, 'Heures en attente dans cette instance : désactiver la validation les validerait')
+    await setValidation(request, false)
     // La déclaration précédente porte le type par défaut : le type de l'événement doit l'emporter.
     await seedPreviousEntry(request, seed.defaultType.id)
     await signIn(page)
@@ -320,11 +353,11 @@ test.describe('Déclarer des heures (Epic 29)', () => {
     await pickStart(page, start!.hour)
     await expect(dialog.getByRole('button', { name: 'Fin' })).toHaveText(`${hh(start!.hour)}:15`)
     await dialog.getByRole('button', { name: 'Enregistrer' }).click()
-    await expect(page.getByText(`Déclaration enregistrée : 0h15, ${seed.eventType.name}.`)).toBeVisible()
+    await expect(page.getByText(`Déclaration enregistrée : 0h15, ${seed.eventType.name}.`, { exact: true })).toBeVisible()
 
     const saved = (await memberItemsOn(request, start!.day)).find(
       (i) => i.source === 'entry' && Date.parse(i.startTime) === Date.parse(orgInstant(start!.day, start!.hour, 0, seed.orgTimezone)),
     )
-    expect(saved).toMatchObject({ hourTypeId: seed.eventType.id, eventId: seed.eventId })
+    expect(saved).toMatchObject({ hourTypeId: seed.eventType.id, eventId: seed.eventId, status: 'validated' })
   })
 })

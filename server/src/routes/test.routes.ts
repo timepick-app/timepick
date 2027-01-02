@@ -53,7 +53,7 @@ router.post('/users', async (req, res) => {
     const { email, full_name, role = 'user' } = req.body;
 
     if (!email) {
-      return res.status(400).json({ error: 'Email requis' });
+      return res.status(400).json({ error: 'E-mail requis' });
     }
 
     // Idempotent : un email déjà présent (réexécution des suites E2E sur la base
@@ -128,7 +128,7 @@ router.post('/login', async (req, res) => {
     const { email } = req.body;
 
     if (!email) {
-      return res.status(400).json({ error: 'Email requis' });
+      return res.status(400).json({ error: 'E-mail requis' });
     }
 
     const result = await pool.query(

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { HourType, LastHourEntry, MyHoursEntryItem, MyHoursItem } from '@timepick/shared'
 import type { MemberEvent } from '@/types/member'
 import { setOrgTimezone, type OrgDay } from '@/lib/orgTime'
@@ -39,6 +39,9 @@ const FORUM: MemberEvent = { ...KERMESSE, uuid: 'e-forum', name: 'Forum', startD
 let types: HourType[]
 let last: LastHourEntry | null
 let events: MemberEvent[]
+let validationRequired: boolean
+let role: 'user' | 'admin'
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u-1', email: 'membre@example.com', role } }) }))
 
 function Opener({ prefill }: { prefill?: HourEntryPrefill }) {
   const { open } = useHourEntryForm()
@@ -56,7 +59,7 @@ async function openForm(prefill?: HourEntryPrefill) {
     </QueryClientProvider>,
   )
   // Types, dernière déclaration et événements chargés avant l'ouverture, comme dans l'app.
-  await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(3))
+  await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(4))
   await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
   const dialog = await screen.findByRole('dialog', { name: 'Déclarer des heures' })
   await within(dialog).findByRole('button', { name: /Enregistrer|Chargement/ })
@@ -81,8 +84,10 @@ beforeEach(() => {
   types = [ASSOCIATIVES, FORMATION]
   last = { hourTypeId: 't-f', durationMinutes: 150 }
   events = [KERMESSE, FORUM]
+  validationRequired = false
+  role = 'user'
   apiGet.mockReset().mockImplementation(async (url: string) => {
-    const data = url === '/me/hour-types' ? types : url === '/me/hour-entries/last' ? last : url === '/me/events' ? events : null
+    const data = url === '/me/hour-types' ? types : url === '/me/hour-entries/last' ? last : url === '/me/events' ? events : url === '/me/hours' ? { validationRequired, items: [], unvalidatedEntries: [] } : null
     return { data: { data } }
   })
   apiPost.mockReset()
@@ -133,7 +138,7 @@ describe('HourEntryForm — valeurs par défaut (P3)', () => {
     const field = within(dialog).getByRole('combobox', { name: 'Événement (facultatif)' })
     expect(field).toHaveTextContent('Forum')
     expect(within(dialog).getByRole('radio', { name: 'Associatives' })).toBeChecked()
-    expect(document.getElementById(field.getAttribute('aria-describedby')!)).toHaveTextContent('Événement du 1 juillet 2026')
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)).toHaveTextContent('Événement du 1er juillet 2026')
   })
 
   it('un type choisi n’est pas écrasé par le choix d’un événement ; groupes « En cours et à venir » puis « Passés »', async () => {
@@ -261,14 +266,14 @@ describe('HourEntryForm — refus du serveur', () => {
 
   it('chevauchement : message sous Début et Fin, bordure d’erreur sur les deux, aucun toast', async () => {
     reject(409, {
-      message: 'Ces horaires chevauchent une heure déjà comptée. Modifiez le début ou la fin.',
+      message: 'Ces horaires chevauchent une heure déjà comptée. Modifiez la date ou les horaires.',
       code: 'HOUR_ENTRY_OVERLAP',
       details: { startTime: '2026-06-12T12:00:00Z', endTime: '2026-06-12T14:00:00Z', eventName: 'Kermesse', source: 'entry' },
     })
     const { user, dialog } = await openForm({ day: '2026-06-12' as OrgDay, start: '13:00', end: '15:00' })
     await user.click(save(dialog))
 
-    const message = 'Ces horaires chevauchent vos heures du 12 juin, 14:00–16:00 (Kermesse). Modifiez le début ou la fin.'
+    const message = 'Ces horaires chevauchent vos heures du 12 juin, 14:00–16:00 (Kermesse). Modifiez la date ou les horaires.'
     const alert = await within(dialog).findByRole('alert')
     expect(alert).toHaveTextContent(message)
     for (const name of ['Début', 'Fin']) {
@@ -329,7 +334,7 @@ describe('HourEntryForm — refus du serveur', () => {
     await user.click(save(dialog))
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Ces horaires chevauchent vos heures du 12 juin, 22:00–13 juin 01:00. Modifiez le début ou la fin.',
+      'Ces horaires chevauchent vos heures du 12 juin, 22:00–13 juin 01:00. Modifiez la date ou les horaires.',
     )
   })
 
@@ -377,16 +382,21 @@ const ENTRY: MyHoursEntryItem = {
   eventId: 'e-kermesse',
   eventName: 'Kermesse',
   comment: 'Rangement',
+  status: 'validated',
+  reviewedAt: null,
+  rejectionReason: null,
+  revision: 4,
   changedByAdmin: null,
 }
 
 function Actions({ item }: { item: MyHoursEntryItem }) {
-  const { openEdit, openDuplicate, requestDelete } = useHourEntryForm()
+  const { openEdit, openDuplicate, requestDelete, validate } = useHourEntryForm()
   return (
     <>
       <button onClick={() => openEdit(item)}>Modifier</button>
       <button onClick={() => openDuplicate(item)}>Dupliquer</button>
       <button onClick={() => requestDelete(item)}>Supprimer la ligne</button>
+      {validate && <button onClick={() => validate(item)}>Valider la ligne</button>}
     </>
   )
 }
@@ -402,7 +412,7 @@ async function renderHost(item: MyHoursEntryItem) {
       </HourEntryFormProvider>
     </QueryClientProvider>,
   )
-  await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(3))
+  await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(4))
   return { user, invalidate }
 }
 
@@ -410,9 +420,13 @@ async function openEdit(item: MyHoursEntryItem = ENTRY) {
   const host = await renderHost(item)
   await host.user.click(screen.getByRole('button', { name: 'Modifier' }))
   const dialog = await screen.findByRole('dialog', { name: 'Modifier la déclaration' })
-  await vi.waitFor(() => expect(within(dialog).getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument())
+  await vi.waitFor(() => expect(within(dialog).getByRole('button', { name: /^(Enregistrer|Valider)$/ })).toBeInTheDocument())
   return { ...host, dialog }
 }
+
+/** Une modification au moins : sans elle, « Enregistrer » reste inactif. */
+const editComment = (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) =>
+  user.type(within(dialog).getByRole('textbox', { name: 'Commentaire (facultatif)' }), ' !')
 
 const putBody = () => apiPut.mock.calls[0][1] as Record<string, unknown>
 
@@ -427,16 +441,29 @@ describe('HourEntryForm — modification (story 29.7)', () => {
     expect(within(dialog).getByRole('button', { name: 'Fin' })).toHaveTextContent('16:00')
     expect(within(dialog).getByRole('textbox', { name: 'Commentaire (facultatif)' })).toHaveValue('Rangement')
     const footer = within(dialog).getByRole('button', { name: 'Enregistrer' }).parentElement as HTMLElement
-    expect(within(footer).getAllByRole('button').map((b) => b.textContent)).toEqual(['Supprimer', 'Annuler', 'Enregistrer'])
+    expect(within(footer).getAllByRole('button').map((b) => b.textContent)).toEqual(['Supprimer', 'Dupliquer', 'Annuler', 'Enregistrer'])
   })
 
-  it('heure modifiée par un administrateur : trace sans nom en tête du formulaire, à gauche du menu (FR98)', async () => {
+  it('heure modifiée par un administrateur : trace sans nom en tête du formulaire (FR98)', async () => {
     const { dialog } = await openEdit({ ...ENTRY, changedByAdmin: { kind: 'modified', at: '2026-06-13T08:00:00Z' } })
 
     const trace = within(dialog).getByText('Modifiée par un administrateur le 13 juin 2026')
-    const menu = within(dialog).getByRole('button', { name: 'Autres actions' })
-    expect(trace.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const event = within(dialog).getByRole('combobox', { name: 'Événement (facultatif)' })
+    expect(trace.compareDocumentPosition(event) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(dialog).not.toHaveTextContent(/Ajoutée par/)
+  })
+
+  it('« Dupliquer » inactif dès qu’un champ a changé, motif affiché ; actif de nouveau une fois la saisie rétablie', async () => {
+    const { user, dialog } = await openEdit()
+    const duplicate = within(dialog).getByRole('button', { name: 'Dupliquer' })
+    const comment = within(dialog).getByRole('textbox', { name: 'Commentaire (facultatif)' })
+    expect(duplicate).toBeEnabled()
+    await user.type(comment, '!')
+    expect(duplicate).toBeDisabled()
+    expect(duplicate).toHaveAccessibleDescription('Enregistrez ou annulez vos modifications pour dupliquer.')
+    expect(save(dialog)).toBeEnabled()
+    await user.type(comment, '{Backspace}')
+    expect(duplicate).toBeEnabled()
   })
 
   it('heure déclarée par le membre lui-même : aucune trace', async () => {
@@ -464,6 +491,7 @@ describe('HourEntryForm — modification (story 29.7)', () => {
       startTime: '2026-10-25T01:30:00.000Z',
       endTime: '2026-10-25T03:00:00.000Z',
       comment: 'Rangement du soir',
+      revision: 4,
     })
   })
 
@@ -476,6 +504,7 @@ describe('HourEntryForm — modification (story 29.7)', () => {
 
     expect(within(dialog).getByText('Durée : 0h30')).toBeInTheDocument()
     expect(within(dialog).queryByText(/lendemain/)).toBeNull()
+    await editComment(user, dialog)
     await user.click(save(dialog))
     await vi.waitFor(() => expect(apiPut).toHaveBeenCalled())
     expect(putBody()).toMatchObject({ startTime: fold.startTime, endTime: fold.endTime })
@@ -510,6 +539,7 @@ describe('HourEntryForm — modification (story 29.7)', () => {
     const { user, dialog } = await openEdit()
 
     expect(within(dialog).getByRole('combobox', { name: 'Événement (facultatif)' })).toHaveTextContent('Kermesse')
+    await editComment(user, dialog)
     await user.click(save(dialog))
     await vi.waitFor(() => expect(apiPut).toHaveBeenCalled())
     expect(putBody()).toMatchObject({ eventId: 'e-kermesse' })
@@ -518,6 +548,7 @@ describe('HourEntryForm — modification (story 29.7)', () => {
   it('succès : toast, fermeture, mêmes relectures que la création', async () => {
     apiPut.mockResolvedValue({ data: { data: ENTRY } })
     const { user, dialog, invalidate } = await openEdit()
+    await editComment(user, dialog)
     await user.click(save(dialog))
 
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Déclaration modifiée.'))
@@ -531,6 +562,7 @@ describe('HourEntryForm — modification (story 29.7)', () => {
     const message = "Cette déclaration n'existe plus : elle a été supprimée entre-temps, votre modification n'a pas été enregistrée."
     apiPut.mockRejectedValue({ response: { status: 404, data: { error: { code: 'HOUR_ENTRY_NOT_FOUND', message } } } })
     const { user, dialog, invalidate } = await openEdit()
+    await editComment(user, dialog)
     await user.click(save(dialog))
 
     await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith(message))
@@ -587,6 +619,180 @@ describe('HourEntryForm — type supprimé ailleurs, compteur du commentaire (sm
   })
 })
 
+describe('HourEntryForm — validation par un administrateur', () => {
+  const REJECTED: MyHoursEntryItem = { ...ENTRY, status: 'rejected', reviewedAt: '2026-06-14T08:00:00Z', rejectionReason: 'Mauvais jour.\nVoir la fiche.' }
+
+  it.each([
+    [true, 'validated', /sortira de vos totaux jusqu'à sa nouvelle validation/],
+    [true, 'pending', /attend la validation d'un administrateur/],
+    [true, 'rejected', /soumettre de nouveau à un administrateur/],
+    [false, 'validated', /comptent dès leur enregistrement/],
+    [false, 'pending', /enregistrer une modification la valide/],
+    [false, 'rejected', /enregistrer une modification la valide/],
+  ] as const)('validation requise %s, heure %s : l’effet de la modification est annoncé', async (required, status, text) => {
+    validationRequired = required
+    const { dialog } = await openEdit(status === 'rejected' ? REJECTED : { ...ENTRY, status })
+    await vi.waitFor(() => expect(dialog).toHaveAccessibleDescription(text))
+  })
+
+  it.each(['pending', 'rejected'] as const)('administrateur, sa propre heure %s : validée telle quelle, à la révision affichée', async (status) => {
+    role = 'admin'
+    apiPost.mockResolvedValue({ data: { data: { validated: 1, failures: [] } } })
+    const { user, dialog } = await openEdit({ ...REJECTED, status })
+    expect(dialog).toHaveAccessibleDescription(status === 'rejected' ? 'Cette déclaration est refusée.' : 'Cette déclaration attend votre décision.')
+    await user.click(within(dialog).getByRole('button', { name: 'Valider' }))
+
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Déclaration validée.'))
+    expect(apiPost).toHaveBeenCalledWith('/admin/hour-entries/validation', { entries: [{ id: ENTRY.id, revision: 4 }] })
+    expect(apiPut).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('administrateur, validation en conflit : le formulaire reste ouvert et nomme l’heure en conflit', async () => {
+    role = 'admin'
+    const conflict = { startTime: ENTRY.startTime, endTime: ENTRY.endTime, eventName: null, source: 'entry', status: 'validated' }
+    apiPost.mockResolvedValue({ data: { data: { validated: 0, failures: [{ id: ENTRY.id, code: 'HOUR_ENTRY_OVERLAP', message: '', conflict }] } } })
+    const { user, dialog } = await openEdit(REJECTED)
+    await user.click(within(dialog).getByRole('button', { name: 'Valider' }))
+    expect(await within(dialog).findByText(/^Ces horaires chevauchent vos heures du 12 juin/)).toBeInTheDocument()
+    expect(toastSuccess).not.toHaveBeenCalled()
+  })
+
+  it('menu de la ligne, administrateur : validée sans formulaire ; en conflit, l’heure en cause est nommée', async () => {
+    role = 'admin'
+    apiPost.mockResolvedValueOnce({ data: { data: { validated: 1, failures: [] } } })
+    const { user } = await renderHost(REJECTED)
+    await user.click(screen.getByRole('button', { name: 'Valider la ligne' }))
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Déclaration validée.'))
+
+    const conflict = { startTime: ENTRY.startTime, endTime: ENTRY.endTime, eventName: null, source: 'entry', status: 'validated' }
+    apiPost.mockResolvedValueOnce({ data: { data: { validated: 0, failures: [{ id: ENTRY.id, code: 'HOUR_ENTRY_OVERLAP', message: '', conflict }] } } })
+    await user.click(screen.getByRole('button', { name: 'Valider la ligne' }))
+    await vi.waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/^La déclaration n'a pas été validée\. Elle chevauche une heure déjà comptée, le 12 juin/)),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('menu de la ligne, hors ligne : la fenêtre de l’heure dit l’attente ; « Annuler » y renonce', async () => {
+    role = 'admin'
+    apiPost.mockResolvedValue({ data: { data: { validated: 1, failures: [] } } })
+    const { user } = await renderHost(REJECTED)
+    try {
+      onlineManager.setOnline(false)
+      await user.click(screen.getByRole('button', { name: 'Valider la ligne' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Modifier la déclaration' })
+      expect(await within(dialog).findByText('Vous êtes hors ligne : la validation partira au retour de la connexion.')).toBeInTheDocument()
+      await user.click(within(dialog).getByRole('button', { name: 'Annuler' }))
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    } finally {
+      onlineManager.setOnline(true)
+    }
+    await user.click(screen.getByRole('button', { name: 'Valider la ligne' }))
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Déclaration validée.'))
+    expect(apiPost).toHaveBeenCalledTimes(1)
+  })
+
+  /** Validation dont la réponse se fait attendre. */
+  const slowValidation = () => {
+    let done!: (value: unknown) => void
+    apiPost.mockImplementation(() => new Promise((resolve) => (done = resolve)))
+    return () => done({ data: { data: { validated: 1, failures: [] } } })
+  }
+
+  it('validée par le menu pendant qu’une autre déclaration se saisit : celle-ci reste ouverte, utilisable, avec sa saisie', async () => {
+    role = 'admin'
+    const answer = slowValidation()
+    const { user } = await renderHost(REJECTED)
+    await user.click(screen.getByRole('button', { name: 'Valider la ligne' }))
+    await user.click(screen.getByRole('button', { name: 'Dupliquer' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Déclarer des heures' })
+    const comment = within(dialog).getByRole('textbox', { name: 'Commentaire (facultatif)' })
+    await user.type(comment, ' suite')
+    answer()
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Déclaration validée.'))
+    await user.type(comment, ' et fin')
+    expect(screen.getByRole('dialog', { name: 'Déclarer des heures' })).toBeInTheDocument()
+    expect(comment).toHaveValue('Rangement suite et fin')
+  })
+
+  it('enregistrement en attente de réseau, formulaire fermé : la déclaration suivante se saisit et s’enregistre', async () => {
+    apiPut.mockImplementation(() => new Promise(() => {}))
+    apiPost.mockResolvedValue({ data: { data: ENTRY } })
+    const { user, dialog } = await openEdit()
+    await editComment(user, dialog)
+    await user.click(save(dialog))
+    await user.keyboard('{Escape}')
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    await user.click(screen.getByRole('button', { name: 'Dupliquer' }))
+    const next = await screen.findByRole('dialog', { name: 'Déclarer des heures' })
+    await user.click(within(next).getByRole('button', { name: 'Date' }))
+    await user.click(within(screen.getByRole('grid')).getByText('11'))
+    await user.click(save(next))
+    await vi.waitFor(() => expect(apiPost).toHaveBeenCalled())
+  })
+
+  it('pendant la validation, la saisie est bloquée', async () => {
+    role = 'admin'
+    const answer = slowValidation()
+    const { user, dialog } = await openEdit(REJECTED)
+    await user.click(within(dialog).getByRole('button', { name: 'Valider' }))
+    for (const field of ['Date', 'Début', 'Fin']) expect(within(dialog).getByRole('button', { name: field })).toBeDisabled()
+    expect(within(dialog).getByRole('textbox', { name: 'Commentaire (facultatif)' })).toBeDisabled()
+    answer()
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('heure changée par un administrateur depuis l’affichage : dit, fermeture, heures relues', async () => {
+    const message = 'Cette déclaration a été modifiée ou traitée entre-temps : elle est maintenant validée.'
+    apiPut.mockRejectedValue({ response: { status: 409, data: { error: { code: 'HOUR_ENTRY_CHANGED', message } } } })
+    const { user, dialog, invalidate } = await openEdit()
+    await editComment(user, dialog)
+    await user.click(save(dialog))
+    await vi.waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(`La modification n'a pas été enregistrée. ${message}`, expect.anything()),
+    )
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me', 'hours'] })
+  })
+
+  it('membre, sa propre heure refusée : pas de « Valider »', async () => {
+    const { dialog } = await openEdit(REJECTED)
+    expect(within(dialog).queryByRole('button', { name: 'Valider' })).toBeNull()
+    expect(screen.queryByText('Valider la ligne')).toBeNull()
+  })
+
+  it('création en attente : annoncée avant, confirmée par le statut que renvoie le serveur', async () => {
+    validationRequired = true
+    apiPost.mockResolvedValue({ data: { data: { ...ENTRY, status: 'pending' } } })
+    const { user, dialog } = await openForm({ start: '09:00', end: '10:00' })
+    await vi.waitFor(() => expect(dialog).toHaveAccessibleDescription('Ces heures compteront une fois validées par un administrateur.'))
+    await user.click(save(dialog))
+    await vi.waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Déclaration enregistrée : 2h, Associatives. Elle attend la validation d'un administrateur."),
+    )
+  })
+
+  it('règle de validation illisible : aucune promesse de comptage', async () => {
+    const reply = apiGet.getMockImplementation()!
+    apiGet.mockImplementation(async (url, config) => {
+      if (url === '/me/hours') throw { response: { status: 401, data: {} } }
+      return reply(url, config)
+    })
+    const { dialog } = await openForm()
+    expect(dialog).toHaveAccessibleDescription('Indiquez des heures déjà faites.')
+  })
+
+  it('heure refusée : motif entier en tête ; la copie ne le reprend pas', async () => {
+    const { user, dialog } = await openEdit(REJECTED)
+    expect(within(dialog).getByText(/Mauvais jour\./).textContent).toBe(REJECTED.rejectionReason)
+    expect(blockingReason(dialog)).toBe('Modifiez au moins un champ pour enregistrer.')
+    await user.click(within(dialog).getByRole('button', { name: 'Dupliquer' }))
+    expect(await screen.findByRole('dialog', { name: 'Déclarer des heures' })).not.toHaveTextContent('Mauvais jour')
+  })
+})
+
 describe('HourEntryForm — suppression (story 29.7)', () => {
   const relit = [['me', 'hours'], ['me', 'hour-entries', 'last'], ['admin', 'hours'], ['admin', 'users']]
 
@@ -613,20 +819,33 @@ describe('HourEntryForm — suppression (story 29.7)', () => {
 
     const confirm = await screen.findByRole('alertdialog', { name: 'Supprimer cette déclaration ?' })
     expect(stop()).toBe(1)
-    expect(confirm).toHaveAccessibleDescription("La déclaration du 12 juin (2h, Associatives) sera retirée de vos heures.")
+    expect(confirm).toHaveAccessibleDescription("La déclaration du 12 juin, 14:00–16:00 (2h, Associatives) sera retirée de vos heures.")
     await user.click(within(confirm).getByRole('button', { name: 'Supprimer' }))
 
-    await vi.waitFor(() => expect(apiDelete).toHaveBeenCalledWith('/me/hour-entries/h-1'))
+    await vi.waitFor(() => expect(apiDelete).toHaveBeenCalledWith('/me/hour-entries/h-1', { params: { revision: 4 } }))
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Déclaration supprimée.'))
     await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(expect.arrayContaining(relit))
+  })
+
+  it('heure changée depuis l’affichage (409) : dit, confirmation fermée, heures relues', async () => {
+    const message = 'Cette déclaration a été modifiée ou traitée entre-temps : elle est maintenant validée.'
+    apiDelete.mockRejectedValue({ response: { status: 409, data: { error: { code: 'HOUR_ENTRY_CHANGED', message } } } })
+    const { user, invalidate } = await renderHost(ENTRY)
+    await user.click(screen.getByRole('button', { name: 'Supprimer la ligne' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
+    await vi.waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(`La déclaration n'a pas été supprimée. ${message}`, expect.anything()),
+    )
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me', 'hours'] })
   })
 
   it('nom de type nommé entre parenthèses, sans élision', async () => {
     const { user } = await renderHost({ ...ENTRY, hourTypeId: 't-f' })
     await user.click(screen.getByRole('button', { name: 'Supprimer la ligne' }))
     expect(await screen.findByRole('alertdialog', { name: 'Supprimer cette déclaration ?' })).toHaveAccessibleDescription(
-      'La déclaration du 12 juin (2h, Formation) sera retirée de vos heures.',
+      'La déclaration du 12 juin, 14:00–16:00 (2h, Formation) sera retirée de vos heures.',
     )
   })
 
@@ -636,7 +855,7 @@ describe('HourEntryForm — suppression (story 29.7)', () => {
     await user.click(screen.getByRole('button', { name: 'Supprimer la ligne' }))
 
     expect(await screen.findByRole('alertdialog', { name: 'Supprimer cette déclaration ?' })).toHaveAccessibleDescription(
-      'La déclaration du 12 juin (2h) sera retirée de vos heures.',
+      'La déclaration du 12 juin, 14:00–16:00 (2h) sera retirée de vos heures.',
     )
   })
 
@@ -678,14 +897,13 @@ describe('HourEntryForm — duplication (story 29.7)', () => {
     expect([apiPost, apiPut, apiDelete].map((fn) => fn.mock.calls.length)).toEqual([0, 0, 0])
   }
 
-  it.each([false, true])('depuis le menu du formulaire : création préremplie, date vide et focalisée, rien d’écrit ; la date choisie, « Enregistrer » crée une nouvelle heure (mobile : %s)', async (mobile) => {
+  it.each([false, true])('depuis le formulaire : création préremplie, date vide et focalisée, rien d’écrit ; la date choisie, « Enregistrer » crée une nouvelle heure (mobile : %s)', async (mobile) => {
     media.mobile = mobile
     // 20 juin, 20:00 à Paris : 14:00–16:00 du jour est passé.
     vi.setSystemTime(new Date('2026-06-20T18:00:00Z'))
     apiPost.mockResolvedValue({ data: { data: { ...ENTRY, id: 'h-2' } } })
     const { user, dialog } = await openEdit()
-    await user.click(within(dialog).getByRole('button', { name: 'Autres actions' }))
-    await user.click(await screen.findByRole('menuitem', { name: 'Dupliquer pour une autre date' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Dupliquer' }))
 
     const created = await screen.findByRole('dialog', { name: 'Déclarer des heures' })
     await expectDuplicate(created)
@@ -728,7 +946,7 @@ describe('HourEntryForm — focus après suppression (P18)', () => {
     return (
       <>
         {items.map((item) => (
-          <button key={item.id} data-hour-entry-actions onClick={() => requestDelete(item)}>
+          <button key={item.id} data-hour-entry-actions={item.id} onClick={() => requestDelete(item)}>
             {`Actions ${item.id}`}
           </button>
         ))}
@@ -749,7 +967,7 @@ describe('HourEntryForm — focus après suppression (P18)', () => {
         </HourEntryFormProvider>
       </QueryClientProvider>,
     )
-    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(3))
+    await vi.waitFor(() => expect(apiGet).toHaveBeenCalledTimes(4))
     await user.click(screen.getByRole('button', { name: row }))
     const confirm = await screen.findByRole('alertdialog', { name: 'Supprimer cette déclaration ?' })
     await user.click(within(confirm).getByRole('button', { name: 'Supprimer' }))
@@ -768,10 +986,60 @@ describe('HourEntryForm — focus après suppression (P18)', () => {
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Actions h-2' })).toHaveFocus())
   })
 
+  it('déclaration affichée deux fois : le focus saute sa seconde ligne, qui va disparaître aussi', async () => {
+    outcomes['suppression réussie']()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <HourEntryFormProvider>
+          <Rows items={[ENTRY]} />
+          <Rows items={[ENTRY, SECOND]} />
+        </HourEntryFormProvider>
+      </QueryClientProvider>,
+    )
+    await user.click(screen.getAllByRole('button', { name: 'Actions h-1' })[0])
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Actions h-2' })).toHaveFocus())
+  })
+
   it.each(Object.entries(outcomes))('%s : plus aucune ligne après, le focus va à « Déclarer des heures »', async (_label, arrange) => {
     arrange()
     await deleteRow([ENTRY], 'Actions h-1')
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Déclarer des heures' })).toHaveFocus())
+  })
+})
+
+describe('HourEntryForm — focus à la fermeture, déclaration changée de carte', () => {
+  it.each([
+    ['affichée ailleurs : son nouveau « ⋯ »', true, 'Actions ailleurs'],
+    ['plus affichée : « Déclarer des heures »', false, 'Déclarer des heures'],
+  ])('%s', async (_label, shownElsewhere, target) => {
+    function Cards({ moved }: { moved: boolean }) {
+      const { openEdit } = useHourEntryForm()
+      return (
+        <>
+          {!moved && <button data-hour-entry-actions={ENTRY.id} onClick={() => openEdit(ENTRY)}>Actions</button>}
+          {moved && shownElsewhere && <button key="moved" data-hour-entry-actions={ENTRY.id}>Actions ailleurs</button>}
+          <button data-hour-entry-declare>Déclarer des heures</button>
+        </>
+      )
+    }
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tree = (moved: boolean) => (
+      <QueryClientProvider client={queryClient}>
+        <HourEntryFormProvider>
+          <Cards moved={moved} />
+        </HourEntryFormProvider>
+      </QueryClientProvider>
+    )
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { rerender } = render(tree(false))
+    await user.click(screen.getByRole('button', { name: 'Actions' }))
+    await screen.findByRole('dialog')
+    // Les heures relues arrivent avant la fin de la fermeture.
+    rerender(tree(true))
+    await user.keyboard('{Escape}')
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: target })).toHaveFocus())
   })
 })
 

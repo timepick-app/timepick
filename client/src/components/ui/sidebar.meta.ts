@@ -34,6 +34,17 @@ export const sidebarMeta: ComponentMeta = {
       wrong: 'className={({ isActive }) => isActive ? "bg-primary text-primary-foreground" : "…"} // contraste et style hors modèle',
     },
     {
+      rule: "Page à vues (onglets portés par l'URL, `?tab=`) : une entrée de sous-menu par vue (`children`), mêmes libellés et même ordre que les onglets. L'item ouvre et ferme son sous-menu, il ne navigue pas ; le sous-menu s'ouvre seul sur la page. Exception : la fiche d'un objet (un événement), absente du menu",
+      correct:
+        "{ id: 'nav-hours', label: 'Heures', href: '/admin/heures', icon: Clock, children: [{ label: 'Totaux par membre', href: '/admin/heures' }, { label: 'Déclarations', href: '/admin/heures?tab=declarations' }] }",
+      wrong: "{ id: 'nav-hours', label: 'Heures', href: '/admin/heures', icon: Clock } // les deux vues de la page absentes du menu",
+    },
+    {
+      rule: "Compteur d'un item (travail en attente) : `badge: { count, label }` sur le `NavItem`, rendu en `Badge variant=\"warning\"` à droite, absent à zéro, plafonné à « 99+ » ; `label` le dit en entier aux lecteurs d'écran. Le nombre est lu par le layout (`AdminLayout`), jamais par `SidebarContent`, partagé avec l'espace membre. Avec un sous-menu, le compteur est sur l'item replié et, ouvert, sur la seule vue concernée",
+      correct: "{ id: 'nav-hours', label: 'Heures', href: '/admin/heures', icon: Clock, badge: { count: 3, label: '3 à valider' } }",
+      wrong: "{ id: 'nav-hours', label: 'Heures (3)', … } // nombre sans objet, lu « Heures 3 »",
+    },
+    {
       rule: "Donner un nom accessible au `<Sheet>` mobile via un `SheetTitle` (sr-only s'il ne doit pas être visible) plutôt qu'un simple `aria-label`",
       correct:
         '<SheetContent side="left" className="w-64 p-0"><SheetTitle className="sr-only">Navigation</SheetTitle><SidebarContent onNavigate={close} /></SheetContent>',

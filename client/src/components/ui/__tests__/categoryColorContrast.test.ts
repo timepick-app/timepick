@@ -9,15 +9,14 @@ import { categoryTintClasses } from '../category-dot'
 // Contrastes de la série catégorielle CALCULÉS depuis les sources (règle 1
 // de vérification d'interface : toute grandeur à seuil se calcule ; AD-12) :
 // jetons `--category-*` relus dans index.css pour les deux thèmes, teinte
-// relue dans la classe `categoryTintClasses`, classes de l'absence relues
+// relue dans la classe `categoryTintClasses`, classes du bloc neutre relues
 // dans hour-block.tsx.
 //
-// - pastille (sans contour) : code ≥ 4,5:1 ; couleur pleine ≥ 3:1 (WCAG
-//   1.4.11) sur la page, la carte et sa propre teinte (bloc d'heure) ;
-// - badge de type et bloc d'heure (fond teinté) : texte à l'encre ≥ 4,5:1 ;
-//   bordure du badge et filet du bloc (couleur pleine) ≥ 3:1 sur la carte et
-//   sur la teinte ;
-// - absence (bloc neutre) : texte ≥ 4,5:1, filet ≥ 3:1 sur la carte.
+// - pastille, badge de type et bloc d'heure (fond teinté) : texte à l'encre
+//   ≥ 4,5:1 ; bordure (couleur pleine) ≥ 3:1 (WCAG 1.4.11) sur la
+//   page, la carte et la teinte ;
+// - absence et heure refusée (bloc neutre) : texte ≥ 4,5:1 ; son contour gris est décoratif,
+//   la mention écrite porte le sens.
 // ============================================================================
 
 const AA_TEXT = 4.5
@@ -25,9 +24,7 @@ const AA_NON_TEXT = 3
 
 const here = import.meta.dirname
 const indexCss = readFileSync(resolve(here, '..', '..', '..', 'index.css'), 'utf8')
-const dotSource = readFileSync(resolve(here, '..', 'category-dot.tsx'), 'utf8')
 const blockSource = readFileSync(resolve(here, '..', 'hour-block.tsx'), 'utf8')
-const tailwindConfig = readFileSync(resolve(here, '..', '..', '..', '..', 'tailwind.config.js'), 'utf8')
 
 function srgbToLinear(byte: number): number {
   const channel = byte / 255
@@ -80,31 +77,19 @@ function tintAlpha(): number {
   return Number.parseInt(match[1], 10) / 100
 }
 
-/** Classes de l'absence relues dans hour-block.tsx : fond `bg-<jeton>/NN`, texte, filet. */
-function absentClasses(): { bg: string; alpha: number; text: string; rule: string } {
-  const absent = blockSource.match(/absent:\s*"([^"]+)"/)?.[1]
-  if (!absent) throw new Error('variante absent introuvable dans hour-block.tsx')
-  const bg = absent.match(/\bbg-([a-z-]+)\/(\d+)/)
-  const text = absent.match(/\btext-([a-z-]+)/)?.[1]
-  const rule = absent.match(/\bborder-l-([a-z-]+)/)?.[1]
-  if (!bg || !text || !rule) throw new Error(`classes de l'absence incomplètes : ${absent}`)
-  return { bg: bg[1], alpha: Number.parseInt(bg[2], 10) / 100, text, rule }
+/** Classes du bloc neutre relues dans hour-block.tsx : fond `bg-<jeton>/NN` et texte. */
+function neutralClasses(): { bg: string; alpha: number; text: string } {
+  const classes = blockSource.match(/neutral:\s*"([^"]+)"/)?.[1]
+  const bg = classes?.match(/\bbg-([a-z-]+)\/(\d+)/)
+  const text = classes?.match(/\btext-([a-z-]+)/)?.[1]
+  if (!bg || !text) throw new Error(`classes de neutral introuvables dans hour-block.tsx : ${classes}`)
+  return { bg: bg[1], alpha: Number.parseInt(bg[2], 10) / 100, text }
 }
 
 const THEMES = [':root', '.dark'] as const
 
 describe('série catégorielle — contrastes CALCULÉS (AD-12, NFR-HD3)', () => {
-  it.each(THEMES)('%s : code sur pastille ≥ 4,5:1', (theme) => {
-    const block = themeBlock(theme)
-    const ink = token(block, '--category-foreground')
-    for (const key of HOUR_TYPE_COLORS) {
-      const fill = token(block, `--category-${key}`)
-      const ratio = contrast(ink, fill)
-      expect(ratio, `${theme} ${key} ${fill} / code ${ink} = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_TEXT)
-    }
-  })
-
-  it.each(THEMES)('%s : couleur pleine (pastille, bordure de badge, filet de bloc) ≥ 3:1 sur la page, la carte et sa teinte', (theme) => {
+  it.each(THEMES)('%s : couleur pleine (bordure de pastille, de badge et de bloc) ≥ 3:1 sur la page, la carte et sa teinte', (theme) => {
     const block = themeBlock(theme)
     const card = token(block, '--card')
     for (const key of HOUR_TYPE_COLORS) {
@@ -121,7 +106,7 @@ describe('série catégorielle — contrastes CALCULÉS (AD-12, NFR-HD3)', () =>
     }
   })
 
-  it.each(THEMES)('%s : texte à l’encre ≥ 4,5:1 sur la teinte (badge de type, bloc d’heure)', (theme) => {
+  it.each(THEMES)('%s : texte à l’encre ≥ 4,5:1 sur la teinte (pastille, badge de type, bloc d’heure)', (theme) => {
     const block = themeBlock(theme)
     const text = token(block, '--foreground')
     for (const key of HOUR_TYPE_COLORS) {
@@ -131,14 +116,14 @@ describe('série catégorielle — contrastes CALCULÉS (AD-12, NFR-HD3)', () =>
     }
   })
 
-  it.each(THEMES)('%s : absence — texte ≥ 4,5:1 sur son fond, filet ≥ 3:1 sur la carte, sans opacité', (theme) => {
+  it.each(THEMES)('%s : bloc neutre (refus, absence) : texte et mention ≥ 4,5:1 sur son fond, sans opacité', (theme) => {
     const block = themeBlock(theme)
-    const card = token(block, '--card')
-    const { bg, alpha, text, rule } = absentClasses()
-    const background = composite(token(block, `--${bg}`), alpha, card)
-    const textRatio = contrast(token(block, `--${text}`), background)
-    expect(textRatio, `${theme} absence : --${text} sur ${background} = ${textRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_TEXT)
-    expect(contrast(token(block, `--${rule}`), card)).toBeGreaterThanOrEqual(AA_NON_TEXT)
+    const { bg, alpha, text } = neutralClasses()
+    const background = composite(token(block, `--${bg}`), alpha, token(block, '--card'))
+    for (const name of [text, 'foreground']) {
+      const ratio = contrast(token(block, `--${name}`), background)
+      expect(ratio, `${theme} : --${name} sur ${background} = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_TEXT)
+    }
     expect(blockSource).not.toMatch(/opacity/)
   })
 
@@ -150,18 +135,7 @@ describe('série catégorielle — contrastes CALCULÉS (AD-12, NFR-HD3)', () =>
     }
   })
 
-  it('encre du code personnalisé = --foreground du thème clair, converti (R13)', () => {
-    const ink = dotSource.match(/const INK = '(#[0-9a-f]{6})'/)?.[1]
-    expect(ink).toBe(token(themeBlock(':root'), '--foreground'))
-  })
-
   it('aucune couleur de bloc d’heure n’est plus écrite dans index.css (portée par HourBlock)', () => {
     expect(indexCss).not.toMatch(/\.tp-hours-(booking|absent|entry)\s*\{/)
-  })
-
-  it('chaque couleur de la série a son utilitaire Tailwind sur son jeton (sinon pastille transparente)', () => {
-    for (const key of [...HOUR_TYPE_COLORS, 'foreground']) {
-      expect(tailwindConfig, `category.${key}`).toMatch(new RegExp(`\\b${key}: 'hsl\\(var\\(--category-${key}\\)\\)'`))
-    }
   })
 })

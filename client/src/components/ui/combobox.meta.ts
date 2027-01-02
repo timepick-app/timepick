@@ -39,6 +39,11 @@ export const comboboxMeta: ComponentMeta = {
       correct: '<Combobox id="event" … aria-invalid={!!eventError} aria-describedby={eventError ? "event-error" : undefined} />',
       wrong: '<Combobox … className="border-destructive" /> // style posé à la main, sans aria-invalid : invisible aux technologies d\'assistance',
     },
+    {
+      rule: "Gestionnaires de mots de passe : le champ de recherche (`CommandInput`, commun à `Combobox` et au filtre à facettes) porte `noPasswordManager` (`@/lib/passwordManagers`, règle générale : voir `Input`). Ne pas le retirer ni changer le `name` qu'il pose : un texte d'invite contenant « e-mail » suffit à faire passer le champ pour une connexion, et le menu de l'extension recouvre la liste",
+      correct: '<CommandInput placeholder="Rechercher par nom ou e-mail…" /> // indices posés par la primitive',
+      wrong: '<CommandInput name="member-email" placeholder="Rechercher par nom ou e-mail…" /> // pris pour un champ de connexion',
+    },
   ],
   antiPatterns: [
     {

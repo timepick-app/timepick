@@ -21,6 +21,29 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('TimePicker, champ vide', () => {
+  it('rien de surligné, minutes désactivées ; choisir l’heure inscrit 14:00 et libère les minutes', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const onChange = vi.fn()
+    function Host() {
+      const [time, setTime] = useState('')
+      return <TimePicker value={time} onChange={(next) => { onChange(next); setTime(next) }} aria-label="Début" />
+    }
+    render(<Host />)
+    await user.click(screen.getByRole('button', { name: 'Début' }))
+    const hours = within(screen.getByRole('listbox', { name: 'Heures' }))
+    const minutes = within(screen.getByRole('listbox', { name: 'Minutes' }))
+    expect(screen.queryByRole('option', { selected: true })).toBeNull()
+    expect(minutes.getByRole('option', { name: '30' })).toBeDisabled()
+
+    await user.click(hours.getByRole('option', { name: '14' }))
+    expect(onChange).toHaveBeenLastCalledWith('14:00')
+    expect(minutes.getByRole('option', { name: '00' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(minutes.getByRole('option', { name: '30' }))
+    expect(onChange).toHaveBeenLastCalledWith('14:30')
+  })
+})
+
 describe('DatePicker', () => {
   it('affiche le placeholder quand aucune date', () => {
     render(<DatePicker value={null} onChange={vi.fn()} placeholder="Choisir une date" />)

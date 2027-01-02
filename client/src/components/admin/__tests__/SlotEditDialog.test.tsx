@@ -39,7 +39,7 @@ vi.mock('@/hooks/useEvents', () => ({ useEventDetails: () => ({ data: { id: 'eve
 // Avertissement d'heures du dialogue de suppression : aucune heure en jeu ici
 // (cas chiffrés dans SlotDeleteDialog.test).
 vi.mock('@/services/api', () => ({
-  default: { get: vi.fn(async () => ({ data: { data: { hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }], realized: [{ hourTypeId: 'ht-1', total: { minutes: 0, hours: 0 } }], bookings: 0, entries: 0 } } })) },
+  default: { get: vi.fn(async () => ({ data: { data: { hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }], realized: [{ hourTypeId: 'ht-1', total: { minutes: 0, hours: 0 } }], bookings: 0, entries: 0, pending: [], pendingEntries: 0 } } })) },
 }))
 
 // Mock SheetShell : évite la chaîne d'import @/components/ui/sheet non résolue en test
@@ -465,7 +465,8 @@ describe('SlotEditDialog', () => {
       const pastIso = new Date(Date.now() - 2 * 86_400_000).toISOString()
       const pastDay = orgDayOf(pastIso)
       const base = { ...mockSlot, startTime: pastIso, endTime: new Date(Date.now() - 86_400_000).toISOString(), currentBookings: 0 }
-      const dayButton = () => screen.queryByRole('grid') && (within(screen.getByRole('grid')).getByText(String(Number(pastDay.slice(8)))).closest('button') as HTMLButtonElement)
+      // Par date complète : la grille montre aussi des jours des mois voisins (deux « 30 » en décembre).
+      const dayButton = () => document.querySelector<HTMLButtonElement>(`[role="grid"] [data-day="${pastDay}"] button`)
 
       const { unmount } = render(<SlotEditDialog slot={{ ...base, id: 'new' }} open onOpenChange={vi.fn()} />, { wrapper })
       await user.click(screen.getByLabelText(/Date et heure de début/))
@@ -698,12 +699,24 @@ describe('SlotEditDialog', () => {
       expect(screen.getByRole('button', { name: /Fermer/i })).toBeInTheDocument()
     })
 
+    it.each([
+      ['2026-03-01T12:00:00Z', 'Annulé le 1er mars 2026.'],
+      ['2026-03-10T12:00:00Z', 'Annulé le 10 mars 2026.'],
+    ])('écrit la date d’annulation %s en français', (cancelledAt, label) => {
+      render(
+        <SlotEditDialog slot={{ ...cancelledSlot, cancelledAt }} open={true} onOpenChange={vi.fn()} />,
+        { wrapper }
+      )
+      expect(screen.getByText(label)).toBeInTheDocument()
+    })
+
     it("n'affiche aucune consigne de modification, même avec des inscrits", () => {
       render(
         <SlotEditDialog slot={{ ...cancelledSlot, currentBookings: 1 }} open={true} onOpenChange={vi.fn()} />,
         { wrapper }
       )
 
+      expect(screen.queryByText(/\*$/)).not.toBeInTheDocument()
       expect(screen.getByLabelText(/Capacité/i)).toBeDisabled()
       expect(screen.queryByText(/Minimum :/)).not.toBeInTheDocument()
       expect(screen.queryByRole('switch', { name: /Notifier/ })).not.toBeInTheDocument()
@@ -1120,7 +1133,7 @@ describe('SlotEditDialog — type d’heures (FR90, FR91)', () => {
   const createSlotAsync = vi.fn().mockResolvedValue(undefined)
   // Créneau terminé, réservé, qui suit l'événement (« Heures »).
   const endedSlot: Slot = { ...mockSlot, hourTypeId: null }
-  const IMPACT = { data: { data: { hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }], realized: [{ hourTypeId: 'ht-1', total: { minutes: 0, hours: 0 } }], bookings: 0, entries: 0 } } }
+  const IMPACT = { data: { data: { hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }], realized: [{ hourTypeId: 'ht-1', total: { minutes: 0, hours: 0 } }], bookings: 0, entries: 0, pending: [], pendingEntries: 0 } } }
 
   /** Réponse de `GET /admin/hours/reclassification` ; les autres lectures restent l'impact nul. */
   function reclassificationReturns(minutes: number | Error) {

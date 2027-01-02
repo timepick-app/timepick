@@ -30,6 +30,8 @@ const KEYS: SystemTemplateKey[] = [
   'attendance_absent',
   'attendance_restored',
   'attendance_recorded',
+  'hour_entry_rejected',
+  'hour_entry_restored',
 ]
 
 const EXPECTED_CTA_HREF: Record<ButtonKey, string> = {

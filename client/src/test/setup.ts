@@ -75,8 +75,9 @@ Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', {
   configurable: true,
 })
 
-// Mock scrollIntoView pour Radix UI (non implémenté dans jsdom)
-Element.prototype.scrollIntoView = vi.fn(function () {})
+// Mock scrollIntoView pour Radix UI (non implémenté dans jsdom). Renvoie une promesse, comme
+// Chrome récent : un effet qui la rendrait ferait planter la page.
+Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as unknown as Element['scrollIntoView']
 
 // Mock scrollTo
 window.scrollTo = vi.fn(function () {})

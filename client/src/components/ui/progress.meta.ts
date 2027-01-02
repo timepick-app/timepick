@@ -51,7 +51,7 @@ export const progressMeta: ComponentMeta = {
       code: `<div className="flex items-center gap-3">
   <Progress value={fillRate} className="h-1.5 w-32" />
   <Typography variant="body-sm" color="muted">{\`\${fillRate} %\`}</Typography>
-  <Typography variant="body-sm" color="muted">{\`\${counted(filled, 'rempli')} · \${counted(vacant, 'vacant')}\`}</Typography>
+  <Typography variant="body-sm" color="muted">{\`\${filled} avec inscrits · \${vacant} sans inscrit\`}</Typography>
 </div>`,
     },
   ],

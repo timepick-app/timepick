@@ -56,7 +56,7 @@ export const EmailInvitationTemplatePanel = ({
         <CardTitle className="text-base">Modèle d&apos;invitation par défaut</CardTitle>
         <div className="text-sm text-muted-foreground space-y-2">
           <p>
-            Ce modèle définit le contenu des emails d&apos;invitation envoyés aux
+            Ce modèle définit le contenu des e-mails d&apos;invitation envoyés aux
             participants. Si un événement n&apos;a pas de modèle personnalisé,
             c&apos;est celui-ci qui s&apos;applique — vous pouvez en créer un dans
             chaque événement pour n&apos;en modifier que les invitations.

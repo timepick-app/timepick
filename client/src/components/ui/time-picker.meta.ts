@@ -23,6 +23,11 @@ export const timePickerMeta: ComponentMeta = {
       correct: '<TimePicker id="start" value={start} onChange={setStart} aria-invalid={!!conflict} aria-describedby={conflict ? "conflict" : undefined} />',
       wrong: '<TimePicker … className="border-destructive" /> // style posé à la main, sans aria-invalid : invisible aux technologies d\'assistance',
     },
+    {
+      rule: "Champ vide (`value=\"\"`) : rien n'est surligné, la liste s'ouvre sur 08, et les minutes restent désactivées jusqu'au choix d'une heure. Ne jamais passer `00:00` pour dire « pas encore choisi »",
+      correct: '<TimePicker value={start} onChange={setStart} /> // start = "" tant que rien n\'est choisi',
+      wrong: '<TimePicker value={start || "00:00"} onChange={setStart} /> // minuit paraît déjà choisi',
+    },
   ],
   antiPatterns: [
     {

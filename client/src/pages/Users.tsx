@@ -5,9 +5,11 @@ import { UserModal } from '@/components/UserModal'
 import { DeleteConfirmModal } from '@/components/DeleteConfirmModal'
 import { ExportButton, ImportUsersDialog } from '@/components/admin'
 import { UsersDataTable } from '@/components/admin/users/UsersDataTable'
+import { MemberHoursSheet, type HoursMember } from '@/components/admin/MemberHoursSheet'
 import { MemberGroupsDialog } from '@/components/admin/users/MemberGroupsDialog'
 import { useUsers, useDeleteUser } from '@/hooks/useUsers'
 import { useMemberGroups } from '@/hooks/useMemberGroups'
+import { formatFullName } from '@/lib/formatFullName'
 import { useDebounce } from '@/hooks/useDebounce'
 import { toast } from 'sonner'
 import { useAdminAuth } from '@/hooks/useAdminAuth'
@@ -29,6 +31,7 @@ export default function Users() {
 
   // User management state
   const [panel, setPanel] = useState<{ mode: 'create' } | { mode: 'view' | 'edit'; user: User } | null>(null)
+  const [hoursMember, setHoursMember] = useState<HoursMember | null>(null)
   const [deletingUser, setDeletingUser] = useState<User | null>(null)
 
   // Search and filter state
@@ -131,6 +134,10 @@ export default function Users() {
   }
 
   const openProfile = useCallback((user: User) => setPanel({ mode: 'view', user }), [])
+  const openHours = useCallback(
+    (user: User) => setHoursMember({ id: user.id, name: formatFullName(user.firstName, user.lastName) || user.email }),
+    [],
+  )
   const openEdit = useCallback((user: User) => setPanel({ mode: 'edit', user }), [])
 
   const handlePaginationChange = (next: { pageIndex: number; pageSize: number }) => {
@@ -203,6 +210,7 @@ export default function Users() {
           onPaginationChange={handlePaginationChange}
           onEdit={openEdit}
           onOpen={openProfile}
+          onOpenHours={openHours}
           onDelete={setDeletingUser}
           currentUserId={currentUser?.id}
         />
@@ -217,6 +225,8 @@ export default function Users() {
             onClose={() => setPanel(null)}
           />
         )}
+        {/* Seul accès aux heures d'un membre absent du tableau des heures (toutes refusées, par exemple). */}
+        <MemberHoursSheet member={hoursMember} exercise={null} onClose={() => setHoursMember(null)} />
         {deletingUser && (
           <DeleteConfirmModal
             user={deletingUser}

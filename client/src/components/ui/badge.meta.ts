@@ -73,6 +73,12 @@ export const badgeMeta: ComponentMeta = {
       wrong: '<Badge><Icon /> Avec icône</Badge>',
     },
     {
+      rule: "Nombre d'éléments d'une section : un badge à côté du titre, élément frère, jamais un nombre entre parenthèses dans le titre. `warning` si ces éléments attendent une action du lecteur, `default` sinon. Si le titre reçoit le focus, il référence le badge par `aria-describedby`",
+      correct:
+        '<div className="flex flex-wrap items-center gap-x-3 gap-y-1">\n  <CardTitle as="h2">À corriger</CardTitle>\n  <Badge variant="warning" className="tabular-nums">{entries.length}</Badge>\n</div>',
+      wrong: '<CardTitle as="h2">À corriger ({entries.length})</CardTitle>',
+    },
+    {
       rule: "Métadonnée de contexte d'une surface (ex. « Heures de Paris », FR86) : `info` + `soft` + icône, placée dans l'en-tête de la surface à côté de son titre, hors du titre lui-même (élément frère : le nom accessible du titre ou du dialog reste inchangé). Jamais sous un champ : un texte attaché à un champ relève de R5, et un badge sous le premier champ d'une grille semble ne décrire que lui. Un champ qui dépend de la métadonnée la référence par `aria-describedby`",
       correct:
         '<div className="flex flex-wrap items-center gap-x-3 gap-y-1">\n  <SheetTitle>Nouveau créneau</SheetTitle>\n  <Badge id="hours-note" variant="info" appearance="soft" icon={<Globe className="size-3" aria-hidden="true" />}>Heures de Paris</Badge>\n</div>\n<DateTimePicker aria-describedby="hours-note" … />',

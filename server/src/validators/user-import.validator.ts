@@ -57,8 +57,8 @@ export function columnOf(title: string): ImportableColumn | 'email' | 'groups' |
 export const importEmailSchema = z
   .string()
   .trim()
-  .min(1, "L'email est requis")
-  .email("Format d'email invalide")
+  .min(1, "L'e-mail est requis")
+  .email("Format d'e-mail invalide")
 
 /** Longueurs max par colonne texte (miroir des validators create/update). */
 export const MAX_LEN: Record<string, number> = {

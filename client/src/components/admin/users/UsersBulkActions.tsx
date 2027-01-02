@@ -62,7 +62,6 @@ export function UsersBulkActions({ table, currentUserId }: UsersBulkActionsProps
   return (
     <>
       <DataTableBulkActions table={table} entityName="membre">
-        <BulkGroupDialog userIds={selectedRows.map((row) => row.original.id)} />
         <Button
           variant="destructive"
           size="sm"
@@ -71,6 +70,7 @@ export function UsersBulkActions({ table, currentUserId }: UsersBulkActionsProps
           <Trash2 className="h-4 w-4" />
           Supprimer
         </Button>
+        <BulkGroupDialog userIds={selectedRows.map((row) => row.original.id)} />
       </DataTableBulkActions>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

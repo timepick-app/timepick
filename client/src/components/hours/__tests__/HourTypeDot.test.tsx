@@ -16,6 +16,6 @@ describe('HourTypeDot', () => {
     render(<HourTypeDot type={ASSO} types={[LUCRATIVES, ASSO]} />)
     const dot = screen.getByRole('img', { name: 'Associatives' })
     expect(dot).toHaveTextContent('A')
-    expect(dot).toHaveStyle({ backgroundColor: '#a1b2c3' })
+    expect(dot.getAttribute('style')).toContain('--category: #a1b2c3')
   })
 })

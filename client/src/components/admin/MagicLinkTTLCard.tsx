@@ -163,7 +163,7 @@ export const MagicLinkTTLCard = ({ className = '' }: MagicLinkTTLCardProps) => {
         )}
 
         <p className="text-sm text-muted-foreground">
-          Durée de validité des liens de connexion envoyés par email.
+          Durée de validité des liens de connexion envoyés par e-mail.
         </p>
 
         <div className="space-y-5">

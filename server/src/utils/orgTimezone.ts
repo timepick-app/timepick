@@ -137,9 +137,11 @@ export function formatOrgDateTime(date: Date): string {
   return `${formatOrgDate(date)} ${formatOrgTime(date)}`
 }
 
-/** `1 décembre 2026 à 10:05` en heure de l'organisation (expiration des liens dans les e-mails). */
+/** `1er décembre 2026 à 10:05` en heure de l'organisation (expiration des liens dans les e-mails). */
 export function formatOrgLongDateTime(date: Date): string {
-  return `${formattersFor(currentTimezone).longDate.format(date)} à ${formatOrgTime(date)}`
+  // `Intl` écrit « 1 décembre » : le premier du mois se corrige ici.
+  const day = formattersFor(currentTimezone).longDate.format(date).replace(/^1 /, '1er ')
+  return `${day} à ${formatOrgTime(date)}`
 }
 
 /** Le jour courant de l'organisation, `AAAA-MM-JJ` (date d'extraction dans un nom de fichier). */

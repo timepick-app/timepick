@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DatePicker } from '@/components/ui/date-picker'
 import type { OrgDay } from '@/lib/orgTime'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { useSaveExercise } from '@/hooks/useExercises'
 
 interface ExerciseFormDialogProps {
@@ -116,6 +117,7 @@ function ExerciseForm({ exercise, onClose }: { exercise: Exercise | null; onClos
         <Label htmlFor="exercise-name">Nom</Label>
         <Input
           id="exercise-name"
+          {...noPasswordManager}
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Ex. : Année 2025-2026"

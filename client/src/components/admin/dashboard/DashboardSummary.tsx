@@ -66,7 +66,7 @@ export function DashboardSummary({ kpis, engagement, isLoading, visibility }: Da
           label="Membres invités"
           value={engagement ? engagement.invited : '—'}
           hint={engagement ? `${responseRate} % ont cliqué` : undefined}
-          tooltip="Membres ayant reçu au moins une invitation, tous événements confondus. Le taux correspond aux clics sur le lien d'invitation ÷ envois réussis."
+          tooltip="Membres ajoutés aux invités d'un événement, même sans e-mail envoyé. Un membre invité à deux événements compte deux fois. Le taux correspond aux clics sur le lien d'invitation ÷ envois réussis."
         />
       )}
     </div>

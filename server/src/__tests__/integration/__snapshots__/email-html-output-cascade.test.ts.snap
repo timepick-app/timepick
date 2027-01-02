@@ -233,7 +233,7 @@ exports[`renderEmail() — HTML cascade (Story 26.1 / Epic 26.S1) 1. invitation 
                   
       <div
          style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:center;color:#999999;"
-      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par email.</div>
+      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par e-mail.</div>
     
                 </td>
               </tr>
@@ -549,7 +549,7 @@ exports[`renderEmail() — HTML cascade (Story 26.1 / Epic 26.S1) 2. invitation 
                   
       <div
          style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:center;color:#999999;"
-      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par email.</div>
+      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par e-mail.</div>
     
                 </td>
               </tr>
@@ -865,7 +865,7 @@ exports[`renderEmail() — HTML cascade (Story 26.1 / Epic 26.S1) 3. invitation 
                   
       <div
          style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:center;color:#999999;"
-      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par email.</div>
+      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par e-mail.</div>
     
                 </td>
               </tr>
@@ -1181,7 +1181,7 @@ exports[`renderEmail() — HTML cascade (Story 26.1 / Epic 26.S1) 4. invitation 
                   
       <div
          style="font-family:Inter, Arial, sans-serif;font-size:14px;line-height:22px;text-align:center;color:#999999;"
-      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par email.</div>
+      >Ce lien fonctionne une seule fois, jusqu'au 31 décembre 2026 à 18h00. Ensuite, il vous permet d'en recevoir un nouveau par e-mail.</div>
     
                 </td>
               </tr>

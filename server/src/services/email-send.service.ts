@@ -10,6 +10,7 @@ import {
 import { type SlotDiff } from '../utils/slot-diff'
 import { formatSlotEmailDate, formatSlotEmailDuration, formatSlotEmailTime } from '../utils/slotEmailFormat'
 import { formatOrgLongDateTime } from '../utils/orgTimezone'
+import { escapeUserText } from '../utils/escapeHtml'
 import { emailNameVariables } from '../utils/nameUtils'
 import { frontendBaseUrl, memberEventUrl } from '../utils/frontendUrl'
 import {
@@ -100,6 +101,10 @@ export function factorySubjectTemplate(templateKey: TemplateKey, isAdmin: boolea
       return 'Présence rétablie - {{event_name}}'
     case 'attendance_recorded':
       return 'Participation enregistrée - {{event_name}}'
+    case 'hour_entry_rejected':
+      return "Déclaration d'heures refusée - {{slot_date}}"
+    case 'hour_entry_restored':
+      return "Déclaration d'heures validée - {{slot_date}}"
     case 'slot_modification':
       return 'Créneau modifié - {{event_name}}'
     case 'magic_link_login':
@@ -581,23 +586,6 @@ export interface SlotCancellationEmailData {
   cancellationReason?: string
 }
 
-// Échappement HTML defense-in-depth avant insertion dans la variable
-// `cancellation_reason` qui contient du markup (`<strong>Motif :</strong>`).
-// DOMPurify sanitize l'output final, mais l'échappement explicite isole le
-// texte utilisateur du wrapper HTML que le service injecte autour.
-// Les retours à la ligne saisis par l'admin via le `<Textarea>` multiligne
-// sont convertis en `<br>` pour préserver la mise en forme côté destinataire
-// (sinon les `\n` bruts dans HTML deviennent des espaces — patch step-04).
-function escapeHtmlText(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-    .replace(/\r?\n/g, '<br>')
-}
-
 /**
  * Ligne facultative d'un bloc figé : `<strong>Motif :</strong> {texte échappé}`,
  * ou chaîne vide. Le moteur d'interpolation ne gère pas les blocs conditionnels :
@@ -605,7 +593,7 @@ function escapeHtmlText(s: string): string {
  */
 function labelledHtml(label: string, value: string | null | undefined): string {
   const trimmed = value?.trim()
-  return trimmed ? `<strong>${label} :</strong> ${escapeHtmlText(trimmed)}` : ''
+  return trimmed ? `<strong>${label} :</strong> ${escapeUserText(trimmed)}` : ''
 }
 
 export const sendSlotCancellationEmail = async (
@@ -896,6 +884,70 @@ export const sendAttendanceEmail = async (data: AttendanceEmailData): Promise<bo
 }
 
 // ---------------------------------------------------------------------------
+// sendHourEntryReviewEmail — heure déclarée refusée par un administrateur, ou
+// validée après un refus
+// ---------------------------------------------------------------------------
+
+export interface HourEntryReviewEmailData {
+  userEmail: string
+  userFirstName: string
+  userLastName: string | null
+  startTime: Date
+  endTime: Date
+  /** `null` quand l'organisation n'a qu'un type d'heures : il n'est nommé nulle part. */
+  hourTypeName: string | null
+  /** Motif du refus, texte brut à plusieurs lignes ; `null` : l'heure refusée est maintenant validée. */
+  reason: string | null
+}
+
+/**
+ * Informe le membre du refus d'une heure déclarée, avec le motif, ou de sa
+ * validation après un refus. Jamais le nom de l'administrateur (AD-8), ni
+ * l'événement : une déclaration peut n'en avoir aucun.
+ *
+ * @returns true si envoyé, false sinon (échec journalisé, jamais levé pour un
+ *   rendu ou un transport en échec).
+ */
+export const sendHourEntryReviewEmail = async (data: HourEntryReviewEmailData): Promise<boolean> => {
+  const { userEmail, userFirstName, userLastName, startTime, endTime, hourTypeName, reason } = data
+  const templateKey: TemplateKey = reason === null ? 'hour_entry_restored' : 'hour_entry_rejected'
+
+  const vars: VariablesPayload = {
+    ...emailNameVariables(userFirstName, userLastName),
+    slot_date: formatSlotEmailDate(startTime, endTime),
+    slot_time: formatSlotEmailTime(startTime, endTime),
+    slot_duration: formatSlotEmailDuration(startTime, endTime),
+    hour_type_name: labelledHtml('Type', hourTypeName),
+    ...(reason !== null && { rejection_reason: labelledHtml('Motif', reason) }),
+  }
+
+  let html: string
+  let text: string
+  try {
+    const rendered = await renderEmail({ templateKey, variables: vars })
+    html = rendered.html
+    text = rendered.text
+  } catch (err) {
+    logRenderEmailFailure({ templateKey, error: err, recipient: userEmail })
+    return false
+  }
+
+  const transporter = await getTransporter()
+  if (!transporter) {
+    console.error('[EmailService] No SMTP transport — hour entry review not sent to', redactEmail(userEmail))
+    return false
+  }
+
+  return sendMailWithFallback(transporter, {
+    from: await getFromAddress(),
+    to: userEmail,
+    subject: await resolveSubject({ templateKey, vars }),
+    text,
+    html,
+  })
+}
+
+// ---------------------------------------------------------------------------
 // sendFeedbackAcknowledgementEmail — accusé de réception d'un signalement
 // ---------------------------------------------------------------------------
 
@@ -985,6 +1037,8 @@ export function buildPreviewVariables(overrides?: {
     cancellation_reason: 'Indisponibilité de dernière minute',
     slot_description: labelledHtml('Description', 'Accueil des participants'),
     slot_duration: formatSlotEmailDuration(demoDate, demoEnd),
+    hour_type_name: labelledHtml('Type', 'Bénévolat'),
+    rejection_reason: labelledHtml('Motif', "L'horaire ne correspond pas à la feuille de présence."),
     // changes_blocks volontairement omis : seul slot_modification l'utilise, et
     // ce template est inatteignable via aperçu/test-send (rejeté en validation).
   }
@@ -1087,7 +1141,7 @@ export async function sendSlotModificationEmail(
     blocks.push(
       description
         ? `<p style="margin:0 0 8px 0;font-weight:bold;">Nouvelle description</p>` +
-          `<p style="margin:0 0 16px 0;">${escapeHtmlText(description)}</p>`
+          `<p style="margin:0 0 16px 0;">${escapeUserText(description)}</p>`
         : `<p style="margin:0 0 16px 0;font-weight:bold;">La description a été retirée.</p>`,
     )
   }
@@ -1179,7 +1233,7 @@ export async function sendBrandedSmtpTest(
     // { success: false, message } pour honorer le contrat « ne lève jamais ».
     return {
       success: false,
-      message: `Erreur de rendu de l'email de test: ${err instanceof Error ? err.message : 'erreur inconnue'}`,
+      message: `Erreur de rendu de l'e-mail de test: ${err instanceof Error ? err.message : 'erreur inconnue'}`,
     }
   }
   return sendSmtpTest(params, recipient, body)
@@ -1202,7 +1256,7 @@ export async function sendBrandedProviderTest(
   } catch (err) {
     return {
       success: false,
-      message: `Erreur de rendu de l'email de test: ${err instanceof Error ? err.message : 'erreur inconnue'}`,
+      message: `Erreur de rendu de l'e-mail de test: ${err instanceof Error ? err.message : 'erreur inconnue'}`,
     }
   }
   return sendProviderTest(params, recipient, body)

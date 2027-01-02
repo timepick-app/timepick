@@ -45,7 +45,7 @@ function BookingList({ bookings }: { bookings: MySlotBooking[] }) {
           {i > 0 && <Separator />}
           <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
             <span className="w-16 shrink-0 text-sm font-medium">
-              {formatOrgInstant(b.startTime, 'dd MMM', { locale: fr })}
+              {formatOrgInstant(b.startTime, 'd MMM', { locale: fr })}
             </span>
             <span className="text-sm tabular-nums text-foreground">{formatSlotRange(b.startTime, b.endTime)}</span>
             <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
@@ -156,7 +156,9 @@ export function MemberAgendaPage() {
         <Card>
           <CardHeader>
             <CardTitle as="h2">Mes heures</CardTitle>
-            <CardDescription>Créneaux terminés et heures déclarées, absences exclues</CardDescription>
+            <CardDescription>
+              Créneaux terminés et heures déclarées{hours.data?.validationRequired && ' validées'}, absences exclues
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <MemberExerciseSelect id="agenda-exercise" showLabel />
@@ -167,8 +169,8 @@ export function MemberAgendaPage() {
             ) : hours.isLoading || !hours.data ? (
               <Skeleton className="h-16 w-24" />
             ) : (
-              <div className="space-y-1">
-                <HoursTotals hourTypes={hours.data.hourTypes} totals={hours.data.totals} size="lg" />
+              <div className="space-y-4">
+                <HoursTotals hourTypes={hours.data.hourTypes} totals={hours.data.totals} pending={hours.data.pendingTotals} size="lg" />
                 {/* Période toujours sous les chiffres : c'est elle qui dit ce qu'ils couvrent. */}
                 <Typography variant="body-sm" color="muted" className="tabular-nums">
                   {exercisePeriod(hours.data.exercise)}
@@ -208,7 +210,7 @@ export function MemberAgendaPage() {
                     {i > 0 && <Separator />}
                     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                       <span className="text-sm font-medium w-16 shrink-0">
-                        {formatOrgInstant(s.startTime, 'dd MMM', { locale: fr })}
+                        {formatOrgInstant(s.startTime, 'd MMM', { locale: fr })}
                       </span>
                       <span className="text-sm tabular-nums text-foreground">
                         {formatSlotRange(s.startTime, s.endTime)}

@@ -81,7 +81,7 @@ export const usePatchEmailBrandSettings = (
     },
     onError: (err: unknown) => {
       if (silent) return
-      toast.error(userFacingErrorMessage(err, "L'enregistrement de l'identité visuelle des emails a échoué. Vos modifications sont toujours à l'écran, réessayez."))
+      toast.error(userFacingErrorMessage(err, "L'enregistrement de l'identité visuelle des e-mails a échoué. Vos modifications sont toujours à l'écran, réessayez."))
     },
   })
 }

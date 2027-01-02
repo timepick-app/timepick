@@ -25,6 +25,7 @@ import * as hourTypesController from '../controllers/hour-types.controller'
 import * as hoursController from '../controllers/hours.controller'
 import * as adminBookingsController from '../controllers/admin-bookings.controller'
 import * as hourEntriesController from '../controllers/hour-entries.controller'
+import * as hourValidationController from '../controllers/hour-validation.controller'
 import * as feedbackController from '../controllers/feedback.controller'
 import * as memberGroupsController from '../controllers/member-groups.controller'
 
@@ -56,6 +57,14 @@ router.get('/users/:id/hours', hoursController.getMemberHours)
 router.get('/users/:id/events', hoursController.getMemberEvents)
 router.get('/users/:id/hour-entries/last', hoursController.getMemberLastHourEntry)
 router.post('/users/:id/hour-entries', hourEntriesController.createMemberHourEntry)
+// Validation des heures déclarées
+router.get('/hour-entries', hourValidationController.getHourEntries)
+router.get('/hour-entries/pending/count', hourValidationController.getPendingHourEntriesCount)
+router.get('/hour-entries/:id', hourValidationController.getHourEntry)
+router.post('/hour-entries/validation', hourValidationController.validateHourEntries)
+router.post('/hour-entries/:id/rejection', hourValidationController.rejectHourEntry)
+router.get('/hours/validation', hourValidationController.getHourValidationSetting)
+router.put('/hours/validation', hourValidationController.updateHourValidationSetting)
 router.put('/hour-entries/:id', hourEntriesController.updateMemberHourEntry)
 router.delete('/hour-entries/:id', hourEntriesController.deleteMemberHourEntry)
 router.post('/users', createUser)

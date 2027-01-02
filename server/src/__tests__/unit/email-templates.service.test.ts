@@ -40,7 +40,7 @@ const ACCOUNT_CREATED_BODY = `<mj-section padding="20px">
     <!-- INTRO:END -->
     <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
     <!-- SIG:START -->
-    <mj-text color="#999999" font-size="13px" align="center" padding-top="0">Saisissez votre adresse email pour recevoir un lien de connexion sécurisé. À bientôt !</mj-text>
+    <mj-text color="#999999" font-size="13px" align="center" padding-top="0">Saisissez votre adresse e-mail pour recevoir un lien de connexion sécurisé. À bientôt !</mj-text>
     <!-- SIG:END -->
   </mj-column>
 </mj-section>`
@@ -52,7 +52,7 @@ const ROLE_PROMOTED_BODY = `<mj-section padding="20px">
     <!-- INTRO:END -->
     <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
     <!-- SIG:START -->
-    <mj-text color="#999999" font-size="13px" align="center" padding-top="0">Connectez-vous avec votre adresse email pour retrouver votre espace. À bientôt !</mj-text>
+    <mj-text color="#999999" font-size="13px" align="center" padding-top="0">Connectez-vous avec votre adresse e-mail pour retrouver votre espace. À bientôt !</mj-text>
     <!-- SIG:END -->
   </mj-column>
 </mj-section>`
@@ -64,7 +64,7 @@ const ROLE_DEMOTED_BODY = `<mj-section padding="20px">
     <!-- INTRO:END -->
     <mj-button href="{{login_url}}" font-weight="bold" padding="20px 0">Accéder à mon espace</mj-button>
     <!-- SIG:START -->
-    <mj-text color="#999999" font-size="13px" align="center" padding-top="0">Connectez-vous avec votre adresse email pour retrouver votre espace. À bientôt !</mj-text>
+    <mj-text color="#999999" font-size="13px" align="center" padding-top="0">Connectez-vous avec votre adresse e-mail pour retrouver votre espace. À bientôt !</mj-text>
     <!-- SIG:END -->
   </mj-column>
 </mj-section>`
@@ -121,7 +121,7 @@ describe('email-templates.service', () => {
       // Vérifie le parse du corps factory byte-exact (migration 031)
       const result = parseSystemTemplate(ACCOUNT_CREATED_BODY, 'account_created')
       expect(result.introText).toBe('Bonjour {{user_first_name}},\n\nvotre compte vient d\'être créé. Cliquez sur le bouton ci-dessous pour vous connecter à votre espace.')
-      expect(result.signatureText).toBe('Saisissez votre adresse email pour recevoir un lien de connexion sécurisé. À bientôt !')
+      expect(result.signatureText).toBe('Saisissez votre adresse e-mail pour recevoir un lien de connexion sécurisé. À bientôt !')
     })
 
     it('extracts introText and signatureText from cancellation_confirmation', () => {

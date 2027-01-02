@@ -24,7 +24,7 @@ const loginIpLimiter = rateLimit({
   message: {
     error: {
       code: ERROR_CODES.RATE_LIMITED,
-      message: 'Trop de demandes de connexion pour cet email. Veuillez patienter avant de réessayer.',
+      message: 'Trop de demandes de connexion pour cet e-mail. Veuillez patienter avant de réessayer.',
     },
   },
 });
@@ -50,7 +50,7 @@ const loginLimiter = rateLimit({
   message: {
     error: {
       code: ERROR_CODES.RATE_LIMITED,
-      message: 'Trop de demandes de connexion pour cet email. Veuillez patienter avant de réessayer.',
+      message: 'Trop de demandes de connexion pour cet e-mail. Veuillez patienter avant de réessayer.',
     },
   },
 });

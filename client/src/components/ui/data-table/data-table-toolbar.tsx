@@ -1,10 +1,8 @@
 import type { ReactNode } from "react"
 import type { Table } from "@tanstack/react-table"
-import { X } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { DataTableFacetedFilter } from "./data-table-faceted-filter"
+import { DataTableSearch } from "./data-table-search"
 import { DataTableViewOptions } from "./data-table-view-options"
 import type { DataTableFacetedFilterConfig } from "./types"
 
@@ -25,10 +23,6 @@ export function DataTableToolbar<TData>({
   facetedFilters = [],
   actions,
 }: DataTableToolbarProps<TData>) {
-  const isFiltered =
-    table.getState().columnFilters.length > 0 ||
-    Boolean(table.getState().globalFilter)
-
   const searchValue = searchColumnId
     ? ((table.getColumn(searchColumnId)?.getFilterValue() as string) ?? "")
     : ((table.getState().globalFilter as string) ?? "")
@@ -43,15 +37,11 @@ export function DataTableToolbar<TData>({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Input
-        type="search"
-        size="sm"
+      <DataTableSearch
         placeholder={searchPlaceholder}
-        aria-label={searchPlaceholder}
-        autoComplete="off"
         value={searchValue}
-        onChange={(event) => setSearchValue(event.target.value)}
-        className="w-full sm:w-[200px] lg:w-[260px]"
+        onValueChange={setSearchValue}
+        className="w-full sm:w-auto sm:max-w-[260px] sm:flex-[1_1_180px]"
       />
       {facetedFilters.map((filter) => {
         const column = table.getColumn(filter.columnId)
@@ -65,20 +55,6 @@ export function DataTableToolbar<TData>({
           />
         )
       })}
-      {isFiltered && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            table.resetColumnFilters()
-            table.setGlobalFilter("")
-          }}
-          className="h-8 px-2 lg:px-3"
-        >
-          Réinitialiser
-          <X className="ml-2 h-4 w-4" />
-        </Button>
-      )}
       <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
         {actions}
         <DataTableViewOptions table={table} />

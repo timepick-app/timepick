@@ -30,7 +30,7 @@ import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { popoverStatusLabel, splitVolunteers } from '@/lib/slotPopover'
 import type { Slot } from '@/types/slot'
 import { getInitialCalendarDate } from '@/lib/calendarInitialDate'
-import { renderWeekDayHeader } from '@/lib/calendarDayHeader'
+import { CALENDAR_VIEWS, renderWeekDayHeader } from '@/lib/calendarDayHeader'
 import { formatSlotRange, formatTimeRangeFrench, isMultiDaySlot } from '@/lib/utils'
 import {
   addOrgDays,
@@ -691,6 +691,7 @@ export function SlotCalendar({ eventId }: SlotCalendarProps) {
     locale: fullCalendarFr, // French locale (imported, not string)
     firstDay: 1, // Monday as first day of week
     allDayText: 'Journée', // Compact all-day label (instead of "Toute la journée")
+    views: CALENDAR_VIEWS,
     dayHeaderContent: renderWeekDayHeader, // En-têtes Semaine partagés (tâche Drawbridge #19)
     events: events.map((event) => ({
       id: event.id,

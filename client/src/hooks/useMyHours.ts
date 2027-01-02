@@ -1,15 +1,18 @@
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient, type QueryFilters } from '@tanstack/react-query'
 import type { AxiosError } from 'axios'
 import {
   ERROR_CODES,
+  type AdminHoursEntryItem,
   type Exercise,
   type HourEntryInput,
+  type HourEntryRef,
+  type HourEntryUpdate,
   type HourType,
   type LastHourEntry,
   type MyHours,
-  type MyHoursItem,
+  type MyHoursEntryItem,
 } from '@timepick/shared'
 import type { QueryKey } from '@tanstack/react-query'
 import api, { type ApiResponse } from '@/services/api'
@@ -105,6 +108,14 @@ export function useMemberHours({ redirectGone = false }: { redirectGone?: boolea
   }
 }
 
+/**
+ * Les déclarations du membre attendent-elles une validation ? `undefined` tant
+ * que le serveur n'a pas répondu : ne rien affirmer dans ce cas.
+ */
+export function useHourValidationRequired(): boolean | undefined {
+  return useMyHours().data?.validationRequired
+}
+
 /** Types d'heures du formulaire de déclaration, quel que soit l'exercice affiché (AD-5). */
 export const MY_HOUR_TYPES_KEY = ['me', 'hour-types'] as const
 
@@ -146,12 +157,33 @@ export function invalidateAfterHourWrite(queryClient: QueryClient): void {
   }
 }
 
+/**
+ * Range l'heure rendue par une modification dans les listes déjà lues, sans
+ * attendre leur relecture : rouverte aussitôt, elle partirait sinon avec son
+ * ancienne révision et serait refusée. `filters` : lectures visées ; `lists` : leurs champs à mettre à jour.
+ */
+export function storeHourEntry<T extends object>(
+  queryClient: QueryClient,
+  filters: QueryFilters,
+  lists: readonly (keyof T)[],
+  item: { id: string },
+): void {
+  queryClient.setQueriesData<T>(filters, (data) => {
+    if (!data) return data
+    const next = { ...data }
+    for (const key of lists) {
+      next[key] = (data[key] as { id: string }[]).map((row) => (row.id === item.id ? { ...row, ...item } : row)) as T[typeof key]
+    }
+    return next
+  })
+}
+
 /** Déclarer une heure. Les messages sont l'affaire du formulaire (champ en cause ou toast). */
 export function useCreateHourEntry() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: HourEntryInput): Promise<MyHoursItem> => {
-      const { data } = await api.post<ApiResponse<MyHoursItem>>('/me/hour-entries', input)
+    mutationFn: async (input: HourEntryInput): Promise<MyHoursEntryItem> => {
+      const { data } = await api.post<ApiResponse<MyHoursEntryItem>>('/me/hour-entries', input)
       return data.data
     },
     onSuccess: () => invalidateAfterHourWrite(queryClient),
@@ -160,19 +192,22 @@ export function useCreateHourEntry() {
 
 /**
  * Modifier une heure déclarée du membre ; mêmes relectures que la création,
- * aussi quand l'heure a été supprimée entre-temps (elle disparaît de l'écran).
+ * aussi quand l'heure a été supprimée, modifiée ou traitée entre-temps.
  */
 export function useUpdateHourEntry() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, input }: { id: string; input: HourEntryInput }): Promise<MyHoursItem> => {
-      const { data } = await api.put<ApiResponse<MyHoursItem>>(`/me/hour-entries/${id}`, input)
+    mutationFn: async ({ id, input }: { id: string; input: HourEntryUpdate }): Promise<MyHoursEntryItem> => {
+      const { data } = await api.put<ApiResponse<MyHoursEntryItem>>(`/me/hour-entries/${id}`, input)
       return data.data
     },
-    onSuccess: () => invalidateAfterHourWrite(queryClient),
-    // Heure supprimée entre-temps : elle doit disparaître de l'écran.
+    onSuccess: (item) => {
+      storeHourEntry<MyHours>(queryClient, { queryKey: ['me', 'hours'] }, ['items', 'unvalidatedEntries'], item)
+      invalidateAfterHourWrite(queryClient)
+    },
+    // L'écran doit montrer son état actuel.
     onError: (error) => {
-      if (hasErrorCode(error, ERROR_CODES.HOUR_ENTRY_NOT_FOUND)) {
+      if (hasErrorCode(error, ERROR_CODES.HOUR_ENTRY_NOT_FOUND) || hasErrorCode(error, ERROR_CODES.HOUR_ENTRY_CHANGED)) {
         invalidateAfterHourWrite(queryClient)
       }
     },
@@ -182,13 +217,14 @@ export function useUpdateHourEntry() {
 /**
  * Supprimer une heure déclarée du membre. Relit les heures quelle que soit
  * l'issue : après un succès ou un 404 la ligne disparaît de l'écran, après un
- * autre échec l'écran montre l'état réel du serveur.
+ * autre échec l'écran montre l'état réel du serveur. La révision affichée part
+ * avec la demande : on ne supprime pas une version jamais vue.
  */
 export function useDeleteHourEntry() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (id: string): Promise<void> => {
-      await api.delete(`/me/hour-entries/${id}`)
+    mutationFn: async ({ id, revision }: HourEntryRef): Promise<void> => {
+      await api.delete(`/me/hour-entries/${id}`, { params: { revision } })
     },
     onSettled: () => invalidateAfterHourWrite(queryClient),
   })
@@ -199,7 +235,7 @@ export function useDeleteHourEntry() {
  * connecté (`useMyHourEntrySource`) ou celui dont un administrateur gère les
  * heures (`useMemberHourEntrySource`, `useHours.ts`).
  */
-export interface HourEntrySource {
+export interface HourEntrySource<E extends MyHoursEntryItem | AdminHoursEntryItem = MyHoursEntryItem> {
   /** Événements proposés au champ Événement : ceux du membre concerné. */
   events: readonly MemberEvent[]
   /** Dernière déclaration du membre lui-même (valeurs par défaut, P3). */
@@ -208,9 +244,8 @@ export interface HourEntrySource {
   eventsKey: QueryKey
   /** `null` : le membre lui-même (« vos heures ») ; sinon son nom (phrases côté admin). */
   ownerName: string | null
-  /** Crée (`id` absent) ou modifie l'heure ; rejette avec l'erreur axios. */
-  save: (input: HourEntryInput, id?: string) => Promise<{ hourTypeId: string; durationMinutes: number }>
-  pending: boolean
+  /** Crée, ou modifie `editing` (l'heure telle qu'affichée) ; rejette avec l'erreur axios. */
+  save: (input: HourEntryInput, editing?: E) => Promise<Pick<E, 'hourTypeId' | 'durationMinutes' | 'status'>>
 }
 
 /** Source du formulaire dans l'espace membre : le membre connecté. */
@@ -224,7 +259,10 @@ export function useMyHourEntrySource(): HourEntrySource {
     last,
     eventsKey: ['me', 'events'],
     ownerName: null,
-    save: (input, id) => (id ? update.mutateAsync({ id, input }) : create.mutateAsync(input)),
-    pending: create.isPending || update.isPending,
+    // La révision affichée part avec la saisie : une page restée ouverte n'écrase pas la correction d'un administrateur.
+    save: (input, editing) =>
+      editing
+        ? update.mutateAsync({ id: editing.id, input: { ...input, revision: editing.revision } })
+        : create.mutateAsync(input),
   }
 }

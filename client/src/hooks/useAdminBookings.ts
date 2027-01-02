@@ -19,6 +19,8 @@ function invalidateBookings(queryClient: QueryClient, eventId: string): void {
     ['admin', 'users'],
     ['me', 'slots'],
     ['me', 'hours'],
+    // Une réservation du membre vaut réponse : l'alerte « sans réponse » en dépend.
+    ['analytics'],
   ]) {
     void queryClient.invalidateQueries({ queryKey })
   }

@@ -58,7 +58,8 @@ import {
 import { useHoursStore } from './store'
 import { HourTypeDot } from '@/components/hours/HourTypeDot'
 import { HOUR_TYPE_COLORS } from '@timepick/shared'
-import { CategoryDot, categoryColorLabels, customCodeInk, isHexColor } from '@/components/ui/category-dot'
+import { CategoryDot, categoryColorLabels, categoryStyle, categoryTintClasses, customFillContrast, isHexColor } from '@/components/ui/category-dot'
+import { cn } from '@/lib/utils'
 
 const LAST_TYPE_REASON = "Il faut au moins un type d'heures."
 
@@ -207,9 +208,9 @@ function TypeNameDialog({
                   className="peer sr-only"
                 />
                 <span className="relative flex size-8 items-center justify-center rounded-full ring-offset-background peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-checked:ring-2 peer-checked:ring-foreground peer-checked:ring-offset-2">
-                  <CategoryDot color={key} code="" label={categoryColorLabels[key]} decorative className="size-8" />
+                  <CategoryDot color={key} code="" label={categoryColorLabels[key]} decorative className="size-8 rounded-full" />
                   {color === key && (
-                    <Check className="absolute size-4 text-category-foreground" aria-hidden="true" />
+                    <Check className="absolute size-4 text-foreground" aria-hidden="true" />
                   )}
                 </span>
               </label>
@@ -231,12 +232,11 @@ function TypeNameDialog({
                 className="peer sr-only"
               />
               <span
-                style={
-                  isHexColor(customHex)
-                    ? { backgroundColor: customHex, color: customCodeInk(customHex).color }
-                    : undefined
-                }
-                className="flex size-8 items-center justify-center rounded-full border border-dashed border-foreground/40 ring-offset-background peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-checked:ring-2 peer-checked:ring-foreground peer-checked:ring-offset-2"
+                style={categoryStyle(customHex)}
+                className={cn(
+                  'flex size-8 items-center justify-center rounded-full border border-dashed border-[color:var(--category)] ring-offset-background peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-checked:ring-2 peer-checked:ring-foreground peer-checked:ring-offset-2',
+                  categoryTintClasses,
+                )}
               >
                 {customSelected ? (
                   <Check className="size-4" aria-hidden="true" />
@@ -274,8 +274,8 @@ function TypeNameDialog({
           <p className="text-xs text-muted-foreground">
             Couleur choisie :{' '}
             {isHexColor(color) ? `personnalisée (${color.toLowerCase()})` : categoryColorLabels[color]}.
-            {isHexColor(color) && customCodeInk(color).contrast < 4.5
-              ? ' Le code sera peu lisible sur cette couleur : préférez une teinte plus claire ou plus foncée.'
+            {isHexColor(color) && customFillContrast(color) < 3
+              ? ' La pastille se détachera peu du fond blanc : préférez une teinte plus foncée.'
               : ''}
           </p>
         </fieldset>

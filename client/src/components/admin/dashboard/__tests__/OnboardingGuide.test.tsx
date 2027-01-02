@@ -57,6 +57,12 @@ describe('OnboardingGuide', () => {
     expect(screen.getByRole('button', { name: 'Créer un événement' })).toBeInTheDocument()
   })
 
+  it('accorde les récapitulatifs au singulier', () => {
+    render(<OnboardingGuide memberCount={1} eventCount={1} invitationsSent={0} density="full" />)
+    expect(screen.getByText('1 membre ajouté')).toBeInTheDocument()
+    expect(screen.getByText('1 événement créé')).toBeInTheDocument()
+  })
+
   it("clic 'Créer un événement' → CreateEventSheet apparaît", async () => {
     const user = userEvent.setup()
     render(

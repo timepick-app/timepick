@@ -91,7 +91,7 @@ export function UserProfile({ user: known, justSaved, onEdit, onClose, editRef }
             </Field>
           </div>
           <Field label="Téléphone">{user.phone}</Field>
-          <Field label="Inscrit le">{formatOrgInstant(user.createdAt, 'dd MMMM yyyy', { locale: fr })}</Field>
+          <Field label="Inscrit le">{formatOrgInstant(user.createdAt, 'd MMMM yyyy', { locale: fr })}</Field>
           <div className="col-span-2">
             <Field label="Profession">{user.profession}</Field>
           </div>

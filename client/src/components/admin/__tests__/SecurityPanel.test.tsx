@@ -90,7 +90,7 @@ describe('SecurityPanel — first-time admin CTA', () => {
     // Wait for the normal panel to render (badge is a reliable marker).
     expect(await screen.findByText('Aucun code')).toBeInTheDocument()
     // 1er avril 00:00Z = 1er avril 02h00 à Paris (31 mars au soir à New York).
-    expect(screen.getByText('1 avril 2027')).toBeInTheDocument()
+    expect(screen.getByText('1er avril 2027')).toBeInTheDocument()
 
     // And the first-time onboarding block MUST be absent.
     expect(screen.queryByTestId('recovery-first-time-notice')).not.toBeInTheDocument()

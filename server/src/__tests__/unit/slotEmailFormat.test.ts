@@ -103,8 +103,8 @@ describe('formats des expirations, exports et noms de fichiers', () => {
     expect(formatOrgLongDateTime(new Date('2026-12-31T18:00:00Z'))).toBe('31 décembre 2026 à 19:00')
   })
 
-  it('premier du mois sans zéro initial : « 1 juin 2026 à 09:05 »', () => {
-    expect(formatOrgLongDateTime(new Date('2026-06-01T07:05:00Z'))).toBe('1 juin 2026 à 09:05')
+  it('premier du mois : « 1er juin 2026 à 09:05 »', () => {
+    expect(formatOrgLongDateTime(new Date('2026-06-01T07:05:00Z'))).toBe('1er juin 2026 à 09:05')
   })
 
   it('export CSV : `JJ/MM/AAAA HH:MM` et `HH:MM`, minuit noté 00:00', () => {

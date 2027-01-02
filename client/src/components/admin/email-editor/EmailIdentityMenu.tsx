@@ -40,6 +40,7 @@ import {
   FONT_FAMILY_ALLOWLIST,
   HEX_COLOR_REGEX,
 } from '@/lib/email-brand-constants'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_HINT, IMAGE_UPLOAD_MAX_BYTES } from '@/lib/imageUpload'
 import api from '@/services/api'
 import type { MjmlEditorOwnerKind } from './MjmlEditorOverlay'
@@ -581,6 +582,7 @@ function EmailIdentityMenuTemplate({
                 />
                 <Input
                   id="email-identity-menu-primary-color"
+                  {...noPasswordManager}
                   type="text"
                   value={form.primaryColor}
                   onChange={(event) => handlePrimaryColorChange(event.target.value)}
@@ -623,6 +625,7 @@ function EmailIdentityMenuTemplate({
                 />
                 <Input
                   id="email-identity-menu-button-text-color"
+                  {...noPasswordManager}
                   type="text"
                   value={form.buttonTextColor}
                   onChange={(event) => handleButtonTextColorChange(event.target.value)}
@@ -676,7 +679,7 @@ function EmailIdentityMenuTemplate({
               <div className="flex items-center gap-2">
                 <Input
                   id="email-identity-menu-radius"
-                  name="brand-border-radius-px"
+                  {...noPasswordManager}
                   type="number"
                   min={0}
                   max={MAX_BUTTON_RADIUS}
@@ -692,14 +695,6 @@ function EmailIdentityMenuTemplate({
                   className="w-20"
                   data-testid="email-identity-menu-radius-input"
                   title={RADIUS_CLAMPED_TOOLTIP}
-                  // Opt-out universel des gestionnaires de mots de passe
-                  // (Bitwarden détecte « id » dans le name/id comme un champ
-                  // d'identifiant et superpose son icône).
-                  autoComplete="off"
-                  data-bwignore="true"
-                  data-1p-ignore="true"
-                  data-lpignore="true"
-                  data-form-type="other"
                 />
                 <span className="text-xs text-muted-foreground">px (max 32)</span>
               </div>

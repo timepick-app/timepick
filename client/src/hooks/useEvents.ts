@@ -319,14 +319,14 @@ const DELETE_EVENTS_TIMEOUT_MS = 180_000
 function warnUnnotifiedMembers({ failedRecipients }: EventDeletionNotice): void {
   if (failedRecipients.length === 0) return
   toast.warning(
-    `Email d'annulation non envoyé, à prévenir vous-même : ${failedRecipients.join(', ')}`,
+    `E-mail d'annulation non envoyé, à prévenir vous-même : ${failedRecipients.join(', ')}`,
     { duration: Infinity },
   )
 }
 
 function notifiedSuffix(notified: number): string {
   if (notified === 0) return ''
-  return `, ${notified} email${notified > 1 ? 's' : ''} d'annulation envoyé${notified > 1 ? 's' : ''}`
+  return `, ${notified} e-mail${notified > 1 ? 's' : ''} d'annulation envoyé${notified > 1 ? 's' : ''}`
 }
 
 /**

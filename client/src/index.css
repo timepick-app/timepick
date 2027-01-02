@@ -64,11 +64,10 @@
     --slot-full-foreground: 0 0% 100%;
 
     /* Série catégorielle (story 29.4b, AD-12) : couleurs par défaut des types
-     * d'heures, documentées par ui/category-dot.meta.ts. Code en
-     * --category-foreground (encre). Luminance calibrée à ≈ 0,215 (teinte et
-     * saturation d'origine, luminosité ajustée) : la couleur pleine tient seule
-     * 3:1 sur la carte (≈ 3,96:1) et sur sa propre teinte à 15 % (≈ 3,3:1), le
-     * code à l'encre 4,5:1 (≈ 5,0:1) — la pastille se passe de contour.
+     * d'heures, documentées par ui/category-dot.meta.ts. Luminance calibrée à
+     * ≈ 0,215 (teinte et saturation d'origine, luminosité ajustée) : la couleur
+     * pleine (bordure de pastille, de badge et de bloc) tient 3:1 sur la
+     * carte (≈ 3,96:1) et sur sa propre teinte à 15 % (≈ 3,3:1).
      * Contrastes CALCULÉS par components/ui/__tests__/categoryColorContrast.test.ts. */
     --category-blue: 214.6 60% 54.6%;
     --category-amber: 39.1 66.7% 39%;
@@ -78,7 +77,6 @@
     --category-teal: 180 45.2% 37.9%;
     --category-orange: 22.4 70.8% 46.6%;
     --category-slate: 212.5 10.1% 51%;
-    --category-foreground: 240 10% 3.9%;
 
     /* ==========================================================================
      * TYPOGRAPHY SCALE - Fluid using clamp()
@@ -198,7 +196,6 @@
     --category-teal: 180 38.4% 39.5%;
     --category-orange: 22.4 60.2% 47.7%;
     --category-slate: 212.5 8.6% 50.9%;
-    --category-foreground: 240 10% 3.9%;
   }
 }
 

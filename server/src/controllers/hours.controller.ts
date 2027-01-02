@@ -100,9 +100,10 @@ function parseImpactTarget(params: Request['query']): { target: HoursImpactTarge
 
 /**
  * GET /api/admin/hours/impact?userIds=…|eventIds=…|slotIds=… — heures
- * réalisées que la suppression des cibles ferait disparaître (FR78), pour
- * l'avertissement des dialogues de suppression. Identifiants inconnus : 200,
- * ils ne comptent pour rien (cible déjà supprimée par ailleurs).
+ * réalisées que la suppression des cibles ferait disparaître (FR78), et à part
+ * celles qui attendent une validation, pour l'avertissement des dialogues de
+ * suppression. Identifiants inconnus : 200, ils ne comptent pour rien (cible
+ * déjà supprimée par ailleurs).
  */
 export const getHoursImpact = async (req: Request, res: Response): Promise<void> => {
   try {

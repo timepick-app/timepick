@@ -114,7 +114,10 @@ function resolveHours(exerciseId: string | undefined): HoursResult {
       hourTypeId: type.id,
       total: hoursTotal(index === 0 ? MINUTES[resolved?.id ?? 'all-time'] : 60),
     })),
+    pendingTotals: [],
+    validationRequired: false,
     items: [],
+    unvalidatedEntries: [],
   }
 }
 
@@ -201,7 +204,7 @@ describe('MemberAgendaPage', () => {
       const hours = card('Mes heures')
       expect(await within(hours).findByText('37h30')).toBeInTheDocument()
       expect(within(hours).getByText('Du 01/09/2025 au 31/08/2026')).toBeInTheDocument()
-      expect(within(hours).getByRole('combobox', { name: 'Exercice' })).toHaveTextContent('2025-2026 (référence)')
+      expect(within(hours).getByRole('combobox', { name: 'Exercice' })).toHaveTextContent('2025-2026 Référence')
       // Le serveur résout la référence : aucun identifiant n'est envoyé.
       expect(hoursRequests()).toEqual([undefined])
     })
@@ -294,6 +297,18 @@ describe('MemberAgendaPage', () => {
       renderPage()
 
       expect(await within(card('Mes heures')).findByText('0h')).toBeInTheDocument()
+    })
+
+    it('validation requise : heures en attente à côté du total, et la carte dit ce qui est compté', async () => {
+      hoursResponse = (id) => ({
+        ...(resolveHours(id) as MyHours),
+        validationRequired: true,
+        pendingTotals: [{ hourTypeId: hourTypesResponse[0].id, total: hoursTotal(180) }],
+      })
+      renderPage()
+
+      expect(await screen.findByText('3h en attente')).toBeInTheDocument()
+      expect(card('Mes heures')).toHaveTextContent('Créneaux terminés et heures déclarées validées, absences exclues')
     })
 
     it('un seul type : le grand chiffre, sans nom de type (P2)', async () => {

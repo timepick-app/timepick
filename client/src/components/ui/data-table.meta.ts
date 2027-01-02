@@ -21,7 +21,12 @@ export const dataTableMeta: ComponentMeta = {
         {
           name: 'DataTableToolbar',
           description:
-            'Recherche (globale ou par colonne) + filtres à facettes + bouton Réinitialiser + menu Affichage + actions personnalisées.',
+            'Recherche (`DataTableSearch`) + filtres à facettes + menu Affichage + actions personnalisées.',
+        },
+        {
+          name: 'DataTableSearch',
+          description:
+            "Champ de recherche avec son unique commande d'effacement, une croix dans le champ (croix native masquée). Jamais de second bouton pour effacer la même recherche.",
         },
         {
           name: 'DataTableColumnHeader',
@@ -29,7 +34,7 @@ export const dataTableMeta: ComponentMeta = {
         },
         {
           name: 'DataTableFacetedFilter',
-          description: 'Filtre multi-sélection par facettes (popover + command + compteurs).',
+          description: 'Filtre multi-sélection par facettes (popover + command + compteurs). Les choix se lisent par leur nom (« Statut : En attente, Envoyée », « Tous » si tout est coché), jamais par un nombre seul, avec une croix dans le filtre pour l\'effacer ; jamais de bouton « Réinitialiser » séparé : la barre d\'outils tient sur une ligne dès que la page en offre la largeur.',
         },
         {
           name: 'DataTableViewOptions',
@@ -49,16 +54,40 @@ export const dataTableMeta: ComponentMeta = {
   ],
   guidelines: [
     {
+      rule: "Effacer se fait là où l'on a saisi : une croix dans le champ de recherche et une dans chaque filtre actif. Jamais de bouton « Réinitialiser » séparé, ni de deuxième commande pour la même action",
+      correct:
+        '<DataTableToolbar table={table} facetedFilters={filters} />  // chaque champ porte sa croix',
+      wrong:
+        '<DataTableToolbar table={table} actions={<Button variant="ghost" onClick={reset}>Réinitialiser</Button>} />',
+    },
+    {
+      rule: "Un filtre dit ce qu'il filtre : ses choix par leur nom, « Tous » si tout est coché. Jamais un nombre seul, qui oblige à ouvrir la liste pour comprendre",
+      correct: 'Statut : En attente, Envoyée',
+      wrong: 'Statut | 2   // ou « 2 sélectionnés »',
+    },
+    {
+      rule: "La barre d'outils tient sur une ligne sur ordinateur et tablette : le filtre est servi en premier, la recherche rétrécit ensuite (180 px au moins), puis la fin des noms se coupe. Sur téléphone, recherche, filtres et actions s'empilent. Mesurer à 1280, 1024, 768 et 390 px, filtres remplis",
+      correct:
+        '<DataTableToolbar table={table} facetedFilters={filters} actions={actions} />  // largeurs gérées par la barre',
+      wrong:
+        '<DataTableSearch className="w-[260px]" … />  // largeur fixe : les actions passent à la ligne dès qu\'un filtre est rempli',
+    },
+    {
       rule: 'Ligne activable (ouvrir un détail) : `onRowClick` pour le clic simple ET un bouton focalisable dans une cellule pour le clavier (la ligne n\'est pas focalisable) ; garder la colonne en `columnHelper.accessor()` pour qu\'elle reste triable',
       correct:
         'columnHelper.accessor("firstName", { cell: ({ row, getValue }) => <Button variant="link" onClick={() => open(row.original)}>{getValue()}</Button> })\n<DataTable … onRowClick={open} />',
       wrong: '<DataTable … onRowClick={open} />  // aucun équivalent clavier',
     },
     {
+      rule: 'Colonne de sélection : rendre la `Checkbox` seule, enfant direct de la cellule (en-tête compris). Toute la cellule coche alors la ligne, sans l\'ouvrir : la case de 16 px est trop petite pour un doigt',
+      correct: 'cell: ({ row }) => <Checkbox checked={row.getIsSelected()} onCheckedChange={(value) => row.toggleSelected(!!value)} aria-label="…" />',
+      wrong: 'cell: ({ row }) => <div><Checkbox … /></div>  // un toucher à côté de la case ouvre la ligne',
+    },
+    {
       rule: 'Définir les en-têtes triables via DataTableColumnHeader',
       correct:
-        'header: ({ column }) => <DataTableColumnHeader column={column} title="Email" />',
-      wrong: 'header: () => <span onClick={sortHack}>Email</span>',
+        'header: ({ column }) => <DataTableColumnHeader column={column} title="E-mail" />',
+      wrong: 'header: () => <span onClick={sortHack}>E-mail</span>',
     },
     {
       rule: 'Donner une identité de ligne stable pour fiabiliser la sélection',

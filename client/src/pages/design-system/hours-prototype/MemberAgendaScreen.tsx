@@ -40,7 +40,7 @@ function SlotRow({
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
       <span className="w-16 shrink-0 text-sm font-medium">
-        {fmtDay(slot.day, 'dd MMM')}
+        {fmtDay(slot.day, 'd MMM')}
       </span>
       <span className="text-sm tabular-nums">
         {slot.start} → {slot.end}

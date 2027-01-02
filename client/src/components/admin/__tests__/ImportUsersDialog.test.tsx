@@ -155,7 +155,7 @@ describe('ImportUsersDialog', () => {
       data: { summary: { total: 1, created: 1, updated: 0, unchanged: 0, invited: 0, errors: 0, ignoredColumns: ['Commission'], newGroups: [] }, rows: [] },
     })
     openDialog()
-    const file = new File(['email\na@x.fr'], 'membres.CSV', { type: 'application/vnd.ms-excel' })
+    const file = new File(['e-mail\na@x.fr'], 'membres.CSV', { type: 'application/vnd.ms-excel' })
     fireEvent.change(screen.getByTestId('import-file-input'), { target: { files: [file] } })
     expect(await screen.findByText('Colonne non reconnue, elle ne sera pas importée : Commission.')).toBeInTheDocument()
   })
@@ -165,15 +165,15 @@ describe('ImportUsersDialog', () => {
       data: {
         summary: { total: 3, created: 1, updated: 0, unchanged: 0, invited: 0, errors: 2, ignoredColumns: [], newGroups: [] },
         rows: [
-          { line: 2, email: '', name: 'Anne Dupont', action: 'error', error: "L'email est requis" },
-          { line: 3, email: 'b@x', action: 'error', error: "Format d'email invalide" },
+          { line: 2, email: '', name: 'Anne Dupont', action: 'error', error: "L'e-mail est requis" },
+          { line: 3, email: 'b@x', action: 'error', error: "Format d'e-mail invalide" },
         ],
       },
     })
     openDialog()
     fireEvent.change(screen.getByTestId('import-file-input'), { target: { files: [csvFile()] } })
-    expect(await screen.findByText("Ligne 2, Anne Dupont : L'email est requis")).toBeInTheDocument()
-    expect(screen.getByText("Ligne 3 (b@x) : Format d'email invalide")).toBeInTheDocument()
+    expect(await screen.findByText("Ligne 2, Anne Dupont : L'e-mail est requis")).toBeInTheDocument()
+    expect(screen.getByText("Ligne 3 (b@x) : Format d'e-mail invalide")).toBeInTheDocument()
     expect(screen.getByText('u.csv : 2 lignes à corriger sur 3.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: "Aperçu de l'import" })).toHaveFocus()
   })
@@ -234,7 +234,7 @@ describe('ImportUsersDialog', () => {
 
   it('« Choisir un autre fichier » revient au choix du fichier', async () => {
     ;(api.post as unknown as Mock).mockResolvedValue({
-      data: { summary: { total: 1, created: 0, updated: 0, unchanged: 0, invited: 0, errors: 1, ignoredColumns: [], newGroups: [] }, rows: [{ line: 2, email: 'x', action: 'error', error: 'Email invalide' }] },
+      data: { summary: { total: 1, created: 0, updated: 0, unchanged: 0, invited: 0, errors: 1, ignoredColumns: [], newGroups: [] }, rows: [{ line: 2, email: 'x', action: 'error', error: 'E-mail invalide' }] },
     })
     openDialog()
     fireEvent.change(screen.getByTestId('import-file-input'), { target: { files: [csvFile()] } })

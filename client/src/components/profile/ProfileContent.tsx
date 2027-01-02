@@ -311,7 +311,7 @@ export function ProfileContent() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="profile-email">Email</Label>
+              <Label htmlFor="profile-email">E-mail</Label>
               <Input id="profile-email" value={email} readOnly disabled />
               <p className="text-xs text-muted-foreground">
                 L'adresse avec laquelle vous vous connectez. Elle ne peut pas être modifiée.

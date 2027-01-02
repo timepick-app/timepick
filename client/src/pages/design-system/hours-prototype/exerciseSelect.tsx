@@ -5,6 +5,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { ExerciseOptionLabel } from '@/components/hours/ExerciseOptionLabel'
 import { useSelectedExercise } from './exercise'
 import { useHoursStore } from './store'
 
@@ -25,8 +26,8 @@ export function ExerciseSelect({ id, className }: ExerciseSelectProps) {
         </SelectTrigger>
         <SelectContent>
           {state.exercises.map((item) => (
-            <SelectItem key={item.id} value={item.id}>
-              {item.isReference ? `${item.name} (référence)` : item.name}
+            <SelectItem key={item.id} value={item.id} textValue={item.name}>
+              <ExerciseOptionLabel name={item.name} isReference={item.isReference} />
             </SelectItem>
           ))}
         </SelectContent>

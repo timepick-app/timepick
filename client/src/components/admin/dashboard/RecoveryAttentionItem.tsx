@@ -65,7 +65,7 @@ export function RecoveryAttentionItem({ banner, onDismiss, isDismissing }: Recov
             </button>
           </TooltipTrigger>
           <TooltipContent className="max-w-xs">
-            Codes à usage unique permettant de se connecter sans email, si votre messagerie est indisponible.
+            Codes à usage unique permettant de se connecter sans e-mail, si votre messagerie est indisponible.
           </TooltipContent>
         </Tooltip>
       </div>

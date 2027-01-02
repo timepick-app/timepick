@@ -36,12 +36,12 @@ describe('SetupStepper — flux à 2 étapes (source env)', () => {
 
   it("description contextuelle : SMTP vs Administrateur selon l'étape active", () => {
     const { rerender } = render(<SetupStepper current="smtp" steps={[...twoSteps]} />)
-    expect(screen.getByText(/achemine tous les emails/i)).toBeInTheDocument()
+    expect(screen.getByText(/achemine tous les e-mails/i)).toBeInTheDocument()
     expect(screen.queryByText(/premier compte administrateur/i)).toBeNull()
 
     rerender(<SetupStepper current="admin" steps={[...twoSteps]} />)
     expect(screen.getByText(/premier compte administrateur/i)).toBeInTheDocument()
-    expect(screen.queryByText(/achemine tous les emails/i)).toBeNull()
+    expect(screen.queryByText(/achemine tous les e-mails/i)).toBeNull()
   })
 })
 

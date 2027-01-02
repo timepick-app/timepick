@@ -16,7 +16,6 @@ import { Button } from '@/components/ui/button'
 import {
   CategoryDot,
   categoryColorLabels,
-  customCodeInk,
   customFillContrast,
   isHexColor,
   isSeriesColor,
@@ -50,6 +49,7 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import {
   isHourTypeCodeTaken,
   isHourTypeNameTaken,
@@ -150,7 +150,7 @@ export function HourTypesPanel() {
                   <TableHead>Type</TableHead>
                   <TableHead>Événements</TableHead>
                   <TableHead>Créneaux</TableHead>
-                  <TableHead>Heures déclarées</TableHead>
+                  <TableHead>Déclarations</TableHead>
                   <TableHead>
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -249,9 +249,7 @@ export function HourTypesPanel() {
 
 /** Couleur proposée à la première sélection de « Personnalisée ». */
 const DEFAULT_CUSTOM_COLOR = '#3366cc'
-/** Seuil AA du code sur la pastille : en dessous, avertissement sans blocage. */
-const CODE_CONTRAST_MIN = 4.5
-/** Pastille sans contour : sa couleur pleine doit se détacher de la carte (WCAG 1.4.11). */
+/** La bordure de la pastille et du badge doit se détacher de la carte (WCAG 1.4.11) : en dessous, avertissement sans blocage. */
 const FILL_CONTRAST_MIN = 3
 
 type ColorChoice = HourTypeColorKey | 'custom'
@@ -288,16 +286,10 @@ function HourTypeForm({
   const finalCode = shownCode.trim()
   const customValid = isHexColor(customHex)
   const color = choice === 'custom' ? customHex.toLowerCase() : choice
-  const customInk = choice === 'custom' && customValid ? customCodeInk(customHex) : null
-  // Non bloquants, exclusifs en pratique : une couleur trop claire pour se détacher garde un code lisible à l'encre.
   const colorWarning =
-    customInk === null
-      ? null
-      : customInk.contrast < CODE_CONTRAST_MIN
-        ? 'Le code sera peu lisible sur cette couleur : préférez une teinte plus claire ou plus foncée.'
-        : customFillContrast(customHex as `#${string}`) < FILL_CONTRAST_MIN
-          ? 'La pastille se détachera peu du fond blanc : préférez une teinte plus foncée.'
-          : null
+    choice === 'custom' && customValid && customFillContrast(customHex) < FILL_CONTRAST_MIN
+      ? 'La pastille se détachera peu du fond blanc : préférez une teinte plus foncée.'
+      : null
   const reason = !trimmed
     ? "Renseignez le nom du type d'heures."
     : trimmed.length > HOUR_TYPE_NAME_MAX
@@ -345,6 +337,7 @@ function HourTypeForm({
         <Label htmlFor="hour-type-name">Nom</Label>
         <Input
           id="hour-type-name"
+          {...noPasswordManager}
           value={name}
           onChange={(e) => {
             setName(e.target.value)
@@ -364,6 +357,7 @@ function HourTypeForm({
         <Label htmlFor="hour-type-code">Code court</Label>
         <Input
           id="hour-type-code"
+          {...noPasswordManager}
           value={shownCode}
           onChange={(e) => {
             setCode(e.target.value)
@@ -419,6 +413,7 @@ function HourTypeForm({
               />
               <Input
                 aria-label="Couleur personnalisée, code #RRGGBB"
+                {...noPasswordManager}
                 value={customHex}
                 onChange={(e) => setCustomHex(e.target.value.trim())}
                 className="w-28 font-mono"

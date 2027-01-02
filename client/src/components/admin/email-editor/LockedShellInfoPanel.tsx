@@ -19,7 +19,7 @@ interface LockedShellInfoPanelProps extends HTMLAttributes<HTMLDivElement> {
 
 const ORIGIN_DESCRIPTION: Record<BlockOrigin, string> = {
   template: "Ce contenu est défini au niveau du modèle d'invitation.",
-  brand: 'Ce contenu est défini au niveau de la marque (Paramètres > Email).',
+  brand: 'Ce contenu est défini au niveau de la marque (Paramètres > E-mail).',
   hardcoded: "Ce contenu est le contenu d'origine fourni avec l'application.",
   event: "Ce contenu est défini au niveau de cet événement.",
 }

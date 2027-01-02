@@ -19,7 +19,7 @@ export const IDENTITY_MENU_BUTTON_LABEL = "Identité visuelle"
  */
 export const IDENTITY_MENU_BUTTON_LABEL_SHORT = "Identité"
 
-export const IDENTITY_MENU_TITLE = "Identité visuelle des emails"
+export const IDENTITY_MENU_TITLE = "Identité visuelle des e-mails"
 
 export const FIELD_LABEL_LOGO = "Logo"
 export const FIELD_LABEL_PRIMARY_COLOR = "Couleur primaire (boutons)"
@@ -55,7 +55,7 @@ export const EMAIL_BRAND_FACTORY_DEFAULTS = {
 export const RESET_IDENTITY_BUTTON_LABEL = "Réinitialiser l'identité visuelle"
 export const RESET_IDENTITY_DIALOG_TITLE = "Réinitialiser l'identité visuelle ?"
 export const RESET_IDENTITY_DIALOG_DESCRIPTION =
-  "Le logo, les couleurs, la police et l'arrondi des boutons reviendront aux valeurs d'usine. Cette action est immédiate et s'applique à tous les emails."
+  "Le logo, les couleurs, la police et l'arrondi des boutons reviendront aux valeurs d'usine. Cette action est immédiate et s'applique à tous les e-mails."
 export const RESET_IDENTITY_CONFIRM_LABEL = "Réinitialiser"
 export const RESET_IDENTITY_DISABLED_TOOLTIP =
   "L'identité visuelle est déjà à sa valeur d'usine."

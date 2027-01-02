@@ -3,6 +3,7 @@ import api from '../services/api'
 import { usePollingConfig } from './usePollingConfig'
 import { toast } from 'sonner'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import { ofName } from '@/lib/ofName'
 import { invalidateReclassifiedHours } from '@/hooks/useHours'
 import type { AttendanceResult, AttendanceUpdate } from '@timepick/shared'
 import type { Slot } from '@/types/slot'
@@ -159,6 +160,8 @@ export const useAdminSlots = (eventId: string) => {
     onSuccess: (result, variables) => {
       queryClient.invalidateQueries({ queryKey: ['slots', eventId] })
       queryClient.invalidateQueries({ queryKey: ['invitation-eligibility', eventId] })
+      // Les inscriptions de ce créneau ne comptent plus dans l'onglet Invités.
+      queryClient.invalidateQueries({ queryKey: ['invitationStatus', eventId] })
       // Rafraîchir les surfaces de notifications en attente (carte Tableau de bord
       // + section onglet Emails) : une notification qui vient d'échouer doit y
       // apparaître immédiatement.
@@ -208,7 +211,7 @@ export const useAdminSlots = (eventId: string) => {
       if (!result.changed) {
         toast.info(
           result.isAbsent
-            ? `Aucun changement : l'absence de ${name} était déjà enregistrée.`
+            ? `Aucun changement : l'absence ${ofName(name)} était déjà enregistrée.`
             : `Aucun changement : ${name} était déjà noté présent.`
         )
         return
@@ -223,7 +226,7 @@ export const useAdminSlots = (eventId: string) => {
           err,
           absent
             ? `Le marquage de l'absence a échoué. ${name} reste noté présent, réessayez.`
-            : `Le rétablissement de la présence a échoué. L'absence de ${name} est toujours enregistrée, réessayez.`
+            : `Le rétablissement de la présence a échoué. L'absence ${ofName(name)} est toujours enregistrée, réessayez.`
         )
       )
     },

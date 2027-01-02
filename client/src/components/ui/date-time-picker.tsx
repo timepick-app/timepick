@@ -121,7 +121,13 @@ export function DateTimePicker({
             disabled={disabledMatcher}
             autoFocus
           />
-          <TimeColumns value={timeValue} onChange={handleTimeChange} disabled={disabled} />
+          {/* Colonnes serrées : à côté du calendrier, l'ensemble doit tenir dans 390 px. */}
+          <TimeColumns
+            value={value?.time ?? ""}
+            onChange={handleTimeChange}
+            disabled={disabled}
+            className="gap-1 [&_[role=listbox]]:[scrollbar-gutter:auto]"
+          />
         </div>
       </PopoverContent>
     </Popover>

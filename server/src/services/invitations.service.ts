@@ -7,8 +7,15 @@ import { EmailDeliveryError } from '../errors/EmailDeliveryError'
 import { configService } from './config.service'
 import { ERROR_CODES } from '@timepick/shared'
 
-export const UNANSWERED_OVER_3_DAYS =
-  "status = 'sent' AND clicked_at IS NULL AND sent_at < NOW() - INTERVAL '3 days'"
+/**
+ * Sans réponse = ni clic, ni créneau réservé par le membre lui-même, même annulé depuis.
+ * Une inscription faite par un administrateur ne compte pas : le membre n'a rien dit.
+ */
+export const UNANSWERED_OVER_3_DAYS = `status = 'sent' AND clicked_at IS NULL AND sent_at < NOW() - INTERVAL '3 days'
+  AND NOT EXISTS (
+    SELECT 1 FROM bookings own_b JOIN slots own_s ON own_s.id = own_b.slot_id
+     WHERE own_s.event_id = invitations.event_id AND own_b.user_id = invitations.user_id
+       AND own_b.admin_booked_at IS NULL)`
 
 /**
  * Type pour le résultat d'envoi d'invitation
@@ -58,6 +65,8 @@ export interface InvitationStatusUser {
   clickedAt: Date | null
   firstSentAt: Date | null
   sendCount: number
+  /** Créneaux de l'événement réservés par le membre, passés compris, annulés exclus. */
+  bookingCount: number
 }
 
 /**
@@ -359,7 +368,9 @@ export const invitationsService = {
         i.sent_at,
         i.clicked_at,
         i.created_at,
-        i.send_count
+        i.send_count,
+        (SELECT COUNT(*)::int FROM bookings b JOIN slots s ON s.id = b.slot_id
+          WHERE b.user_id = u.id AND s.event_id = eu.event_id AND s.cancelled_at IS NULL) as booking_count
        FROM event_users eu
        JOIN users u ON eu.user_id = u.id
        LEFT JOIN invitations i ON i.event_id = eu.event_id AND i.user_id = u.id
@@ -387,7 +398,8 @@ export const invitationsService = {
       sentAt: row.sent_at,
       clickedAt: row.clicked_at,
       firstSentAt: row.created_at,
-      sendCount: row.send_count ?? 0
+      sendCount: row.send_count ?? 0,
+      bookingCount: row.booking_count
     }))
   },
 
@@ -480,7 +492,7 @@ export const invitationsService = {
    * Relance les invitations « sans réponse depuis > 3 jours » d'un événement.
    *
    * SCOPE UNIQUE (contrat dashboard) : prédicat partagé UNANSWERED_OVER_3_DAYS
-   * (status='sent', clicked_at IS NULL, sent_at < NOW()-3j) + destinataire encore
+   * (envoyée, non cliquée, >3j, aucun créneau réservé par le membre) + destinataire encore
    * sélectionné (event_users) + événement non terminé (events."end"). IDENTIQUE au
    * compte unansweredOver3Days de getEventActivity/getEngagement → l'alerte ne signale
    * qu'une invitation réellement relançable (compte == cible). Un événement terminé ou

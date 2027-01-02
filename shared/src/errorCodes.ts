@@ -72,6 +72,18 @@ export const ERROR_CODES = {
    * le client l'affiche sous les champs Début et Fin.
    */
   HOUR_ENTRY_OVERLAP: 'HOUR_ENTRY_OVERLAP',
+  /**
+   * Heure déclarée modifiée ou traitée depuis son affichage par un
+   * administrateur : sa décision, ou sa modification, n'est pas enregistrée. Le
+   * message dit l'état actuel de l'heure.
+   */
+  HOUR_ENTRY_CHANGED: 'HOUR_ENTRY_CHANGED',
+  /**
+   * Décision d'un administrateur sur une heure déjà dans l'état demandé (validée
+   * ou refusée par un autre, ou par lui-même quand la réponse s'est perdue) :
+   * rien n'est enregistré, mais ce n'est pas un échec.
+   */
+  HOUR_ENTRY_ALREADY_REVIEWED: 'HOUR_ENTRY_ALREADY_REVIEWED',
 
   // --- Ressources absentes --------------------------------------------------
   /**

@@ -24,6 +24,7 @@ function makeUser(over: Partial<InvitationStatusUser>): InvitationStatusUser {
     clickedAt: null,
     firstSentAt: null,
     sendCount: 0,
+    bookingCount: 0,
     ...over,
   }
 }
@@ -58,8 +59,23 @@ describe('invitesColumns', () => {
   })
 
   it('affiche « — » dans Dernier envoi pour un invité jamais envoyé (sendCount 0)', () => {
-    renderTable([makeUser({ invitationStatus: 'pending', sendCount: 0, sentAt: null })])
+    renderTable([makeUser({ invitationStatus: 'pending', sendCount: 0, sentAt: null, bookingCount: 2 })])
     expect(screen.getByText('—')).toBeInTheDocument()
+  })
+
+  it('Inscriptions : nombre de créneaux, « — » sans inscription, colonne triable', async () => {
+    const actor = userEvent.setup()
+    renderTable([
+      makeUser({ id: 'a', firstName: 'Un', bookingCount: 1, sendCount: 1, sentAt: '2026-06-12T09:00:00Z' }),
+      makeUser({ id: 'b', firstName: 'Aucun', bookingCount: 0, sendCount: 1, sentAt: '2026-06-12T09:00:00Z' }),
+      makeUser({ id: 'c', firstName: 'Douze', bookingCount: 12, sendCount: 1, sentAt: '2026-06-12T09:00:00Z' }),
+    ])
+    expect(screen.getByText('—')).toBeInTheDocument()
+
+    await actor.click(screen.getByRole('button', { name: 'Inscriptions' }))
+    await actor.click(await screen.findByRole('menuitem', { name: 'Décroissant' }))
+    const names = screen.getAllByText(/Dupont/).map((el) => el.textContent)
+    expect(names).toEqual(['Douze Dupont', 'Un Dupont', 'Aucun Dupont'])
   })
 
   it('affiche l’indicateur de renvoi ↻N uniquement si sendCount > 1', () => {

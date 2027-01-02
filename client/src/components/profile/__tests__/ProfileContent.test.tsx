@@ -102,7 +102,7 @@ describe('ProfileContent', () => {
 
   it('email est en lecture seule', () => {
     renderContent()
-    const emailInput = screen.getByLabelText('Email')
+    const emailInput = screen.getByLabelText('E-mail')
     expect(emailInput).toHaveAttribute('readonly')
     expect(emailInput).toBeDisabled()
   })

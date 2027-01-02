@@ -5,12 +5,13 @@ import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { MEMBER_GROUPS_KEY } from '@/hooks/useMemberGroups'
 import type { User, UserWithBookings, ApiCreateUserInput, ApiUpdateUserInput, PaginatedUsersResponse, UsersQueryParams, BulkDeleteUsersResult, BulkDeleteSkipReason } from '../types/user'
 import { counted } from '@/lib/counted'
+import { ofName } from '@/lib/ofName'
 
 /** Libellés FR des raisons d'ignorement renvoyées par bulk-delete. */
-const SKIP_REASON_LABELS: Record<BulkDeleteSkipReason, string> = {
-  self: 'votre compte',
-  last_admin: 'dernier administrateur',
-  not_found: 'introuvable(s)',
+const SKIP_REASON_LABELS: Record<BulkDeleteSkipReason, (count: number) => string> = {
+  self: () => 'votre compte',
+  last_admin: () => 'dernier administrateur',
+  not_found: (count) => counted(count, 'introuvable'),
 }
 
 /**
@@ -32,6 +33,8 @@ export const useDeleteUser = () => {
       // Invalider aussi le cache des détails utilisateurs
       queryClient.invalidateQueries({ queryKey: ['user'] })
       queryClient.invalidateQueries({ queryKey: MEMBER_GROUPS_KEY })
+      // Ses heures partent avec lui : totaux et nombre à valider.
+      queryClient.invalidateQueries({ queryKey: ['admin', 'hours'] })
 
       // Toast de confirmation avec le nombre de réservations supprimées
       const bookingMsg = data.deletedBookings > 0
@@ -56,10 +59,10 @@ export const useRevokeUserSessions = () =>
       await api.post(`/admin/users/${id}/revoke-sessions`)
     },
     onSuccess: (_data, { name }) => {
-      toast.success(`Sessions de ${name} fermées sur tous ses appareils.`)
+      toast.success(`Sessions ${ofName(name)} fermées sur tous ses appareils.`)
     },
     onError: (err, { name }) => {
-      toast.error(userFacingErrorMessage(err, `La déconnexion n'a pas abouti : les sessions de ${name} restent ouvertes. Réessayez.`))
+      toast.error(userFacingErrorMessage(err, `La déconnexion n'a pas abouti : les sessions ${ofName(name)} restent ouvertes. Réessayez.`))
     },
   })
 
@@ -81,6 +84,8 @@ export const useBulkDeleteUsers = () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
       queryClient.invalidateQueries({ queryKey: ['user'] })
       queryClient.invalidateQueries({ queryKey: MEMBER_GROUPS_KEY })
+      // Ses heures partent avec lui : totaux et nombre à valider.
+      queryClient.invalidateQueries({ queryKey: ['admin', 'hours'] })
 
       const bookingMsg = data.deletedBookings > 0
         ? ` (${counted(data.deletedBookings, 'réservation supprimée', 'réservations supprimées')})`
@@ -93,18 +98,19 @@ export const useBulkDeleteUsers = () => {
           count: data.skipped.filter((s) => s.reason === reason).length,
         }))
         .filter(({ count }) => count > 0)
-        .map(({ reason, count }) => `${count} ${SKIP_REASON_LABELS[reason]}`)
+        .map(({ reason, count }) => SKIP_REASON_LABELS[reason](count))
         .join(', ')
+      const skipped = `${counted(data.skipped.length, 'ignoré')} : ${skipDetail}`
 
       if (data.deleted > 0) {
         toast.success(
           `${counted(data.deleted, 'membre supprimé', 'membres supprimés')}${bookingMsg}` +
-            (skipDetail ? ` — ignoré(s) : ${skipDetail}` : '')
+            (skipDetail ? ` — ${skipped}` : '')
         )
       } else {
         toast.error(
           skipDetail
-            ? `Aucune suppression — ignoré(s) : ${skipDetail}`
+            ? `Aucune suppression — ${skipped}`
             : 'Aucune suppression effectuée'
         )
       }

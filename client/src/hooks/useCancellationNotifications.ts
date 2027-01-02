@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../services/api'
 import { toast } from 'sonner'
+import { counted } from '@/lib/counted'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 
 /**
@@ -88,11 +89,11 @@ export const useResendCancellationNotifications = () => {
       queryClient.invalidateQueries({ queryKey: [CANCELLATION_NOTIFICATIONS_KEY] })
 
       if (failed > 0 && sent > 0) {
-        toast.warning(`${sent} notification(s) renvoyée(s), ${failed} échec(s).`)
+        toast.warning(`${counted(sent, 'notification renvoyée', 'notifications renvoyées')}, ${counted(failed, 'échec')}.`)
       } else if (failed > 0) {
-        toast.error(`Échec du renvoi : ${failed} notification(s) n'ont pas pu être envoyées.`)
+        toast.error(`Échec du renvoi : ${counted(failed, "notification n'a pas pu être envoyée", "notifications n'ont pas pu être envoyées")}.`)
       } else if (sent > 0) {
-        toast.success(`${sent} notification(s) renvoyée(s).`)
+        toast.success(`${counted(sent, 'notification renvoyée', 'notifications renvoyées')}.`)
       } else {
         toast.info('Aucune notification en attente à renvoyer.')
       }

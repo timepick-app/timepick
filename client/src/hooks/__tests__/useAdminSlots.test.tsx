@@ -183,6 +183,20 @@ describe('useAdminSlots Hook', () => {
       // Les surfaces de notifications en attente sont rafraîchies.
     })
 
+    it('relit la liste des invités : les inscriptions du créneau ne comptent plus', async () => {
+      mockApiDelete.mockResolvedValueOnce({
+        data: { data: { cancelled: true, hadReservations: true, notified: 1, failed: 0 } },
+      })
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useAdminSlots(testEventId), { wrapper: createWrapper() })
+
+      await act(async () => {
+        await result.current.deleteSlotAsync('slot-123')
+      })
+
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['invitationStatus', testEventId] })
+    })
+
     it('[P1] toast de succès (pas de warning) quand tous les envois réussissent', async () => {
       mockApiDelete.mockResolvedValueOnce({
         data: { data: { cancelled: true, hadReservations: true, notified: 1, failed: 0 } },

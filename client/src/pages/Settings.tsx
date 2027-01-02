@@ -6,6 +6,7 @@ import {
   TimezoneConfigPanel,
   ExercisesPanel,
   HourTypesPanel,
+  HourValidationPanel,
   OrganizationConfigPanel,
   SharingConfigPanel,
   MagicLinkTTLCard,
@@ -31,8 +32,8 @@ const VALID_TABS: TabId[] = ['organization', 'calendar', 'hours', 'auth', 'email
 
 const TAB_ITEMS = [
   { value: 'organization' as const, label: 'Organisation', icon: Building2 },
-  { value: 'email' as const, label: "Serveur d'email", icon: Mail },
-  { value: 'email-template' as const, label: "Modèle d'email", icon: LayoutTemplate },
+  { value: 'email' as const, label: "Serveur d'e-mail", icon: Mail },
+  { value: 'email-template' as const, label: "Modèle d'e-mail", icon: LayoutTemplate },
   { value: 'calendar' as const, label: 'Calendrier', icon: Calendar },
   { value: 'hours' as const, label: 'Heures', icon: Clock },
   { value: 'auth' as const, label: 'Authentification', icon: Lock },
@@ -137,7 +138,11 @@ export default function Settings() {
             type="single"
             value={activeTab}
             onValueChange={(v) => { if (v) handleTabChange(v as TabId) }}
-            className="inline-flex rounded-md border border-gray-200 p-1 flex-nowrap"
+            className={cn(
+              'inline-flex flex-nowrap rounded-md border border-gray-200 p-1',
+              // Six onglets ne tiennent pas sur une ligne de téléphone : deux rangées, aucun hors de l'écran.
+              compactTabs && 'max-sm:grid max-sm:grid-cols-3',
+            )}
             aria-label="Sections des paramètres"
             data-measure
           >
@@ -151,7 +156,7 @@ export default function Settings() {
                 )}
               >
                 <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className={compactTabs ? 'text-[10px] leading-tight' : 'text-sm'}>
+                <span className={compactTabs ? 'whitespace-nowrap text-[10px] leading-tight' : 'text-sm'}>
                   {item.label}
                 </span>
               </ToggleGroupItem>
@@ -176,6 +181,7 @@ export default function Settings() {
             <div className="space-y-6">
               <ExercisesPanel />
               <HourTypesPanel />
+              <HourValidationPanel />
             </div>
           </TabsContent>
           <TabsContent value="auth" forceMount className={cn('mt-6', activeTab !== 'auth' && 'hidden')}>

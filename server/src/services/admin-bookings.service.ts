@@ -96,7 +96,12 @@ export async function bookMember(slotId: string, input: AdminBookingInput, autho
     if (slot.started) {
       const conflict = await findHourConflict(client, input.userId, slot.start_time, slot.end_time)
       if (conflict) {
-        const what = conflict.source === 'entry' ? 'des heures déclarées' : 'un autre créneau'
+        const what =
+          conflict.source === 'booking'
+            ? 'un autre créneau'
+            : conflict.status === 'pending'
+              ? 'des heures déclarées, en attente de validation,'
+              : 'des heures déclarées'
         const where = conflict.eventName ? ` (${conflict.eventName})` : ''
         throw new ConflictError(
           `Ce membre a déjà ${what} au même moment${where} : ${rangeLabel(new Date(conflict.startTime), new Date(conflict.endTime))}. Il n'a pas été inscrit, pour ne pas compter ses heures deux fois.`,

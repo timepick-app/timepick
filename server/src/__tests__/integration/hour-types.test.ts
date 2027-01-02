@@ -82,8 +82,8 @@ describe('Hour types API', () => {
   /** Heure déclarée d'hier du membre de test, insérée directement (aucun service d'écriture en 29.3a). */
   async function insertEntry(hourTypeId: string): Promise<string> {
     const result = await query<{ id: string }>(
-      `INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time)
-       SELECT id, $1, NOW() - INTERVAL '1 day', NOW() - INTERVAL '23 hours'
+      `INSERT INTO hour_entries (user_id, hour_type_id, start_time, end_time, status)
+       SELECT id, $1, NOW() - INTERVAL '1 day', NOW() - INTERVAL '23 hours', 'validated'
        FROM users WHERE email LIKE 'test-hour-types-user-%' LIMIT 1 RETURNING id`,
       [hourTypeId],
     )

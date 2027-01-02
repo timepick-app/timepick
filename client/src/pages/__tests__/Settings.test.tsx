@@ -35,6 +35,9 @@ vi.mock('@/components/admin/ExercisesPanel', () => ({
 vi.mock('@/components/admin/HourTypesPanel', () => ({
   HourTypesPanel: () => <div data-testid="hour-types-panel" />,
 }))
+vi.mock('@/components/admin/HourValidationPanel', () => ({
+  HourValidationPanel: () => <div data-testid="hour-validation-panel" />,
+}))
 vi.mock('@/components/admin/MagicLinkTTLCard', () => ({
   MagicLinkTTLCard: () => <div data-testid="magic-link-ttl-card" />,
 }))
@@ -203,11 +206,11 @@ describe('Settings page — email-template tab extraction', () => {
 
   it('renders the Template email top-level entry alongside Email and Calendrier', () => {
     renderAt('/admin/settings?tab=calendar')
-    const templateEmailTrigger = screen.getByRole('radio', { name: /modèle d'email/i })
+    const templateEmailTrigger = screen.getByRole('radio', { name: /modèle d'e-mail/i })
     expect(templateEmailTrigger).toBeInTheDocument()
     // Sanity: the SMTP-only entry still exists alongside Template email.
     // (Top-level "Email" tab was renamed to "Serveur d'email".)
-    expect(screen.getByRole('radio', { name: /serveur d'email/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /serveur d'e-mail/i })).toBeInTheDocument()
   })
 
   it('opens the Heures panel (exercices and hour types) from the ?tab=hours deep-link', () => {
@@ -241,7 +244,7 @@ describe('Settings page — email-template tab extraction', () => {
   it('clears ?subtab when switching from email-template to another top-level tab', async () => {
     const user = userEvent.setup()
     renderAt('/admin/settings?tab=email-template&subtab=emails-systeme-magic-link-login')
-    await user.click(screen.getByRole('radio', { name: /serveur d'email/i }))
+    await user.click(screen.getByRole('radio', { name: /serveur d'e-mail/i }))
     const spy = await screen.findByTestId('url-spy')
     expect(spy).toHaveAttribute('data-tab', 'email')
     expect(spy).toHaveAttribute('data-subtab', '')

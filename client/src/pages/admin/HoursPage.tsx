@@ -2,9 +2,11 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { createColumnHelper, type ColumnDef } from '@tanstack/react-table'
 import type { HourType, MemberHoursRow } from '@timepick/shared'
-import { CalendarRange } from 'lucide-react'
+import { CalendarRange, ClipboardCheck, Clock, Table2 } from 'lucide-react'
 import { ExportButton } from '@/components/admin/ExportButton'
 import { AddHoursSheet, MemberHoursSheet, type HoursMember } from '@/components/admin/MemberHoursSheet'
+import { HourDeclarations } from '@/components/admin/HourDeclarations'
+import { ExerciseOptionLabel } from '@/components/hours/ExerciseOptionLabel'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Badge } from '@/components/ui/badge'
 import { Banner, BannerDescription } from '@/components/ui/banner'
@@ -13,18 +15,23 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { DataTable, DataTableColumnHeader } from '@/components/ui/data-table'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Typography } from '@/components/ui/typography'
 import { useAdminAuth } from '@/hooks/useAdminAuth'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useExercises } from '@/hooks/useExercises'
 import { useHours } from '@/hooks/useHours'
+import { usePendingHourEntriesCount } from '@/hooks/useHourValidation'
 import { formatIsoDay } from '@/lib/datetime'
 import { hasSeveralHourTypes } from '@/lib/hourTypes'
 import { formatMinutes } from '@/lib/formatMinutes'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import { ofName } from '@/lib/ofName'
 
 const HOURS_SETTINGS_HREF = '/admin/settings?tab=hours'
 const EXERCISE_PARAM = 'exerciseId'
+const TAB_PARAM = 'tab'
+const DECLARATIONS_TAB = 'declarations'
 
 const columnHelper = createColumnHelper<MemberHoursRow>()
 
@@ -72,7 +79,7 @@ function buildColumns(
           variant="link"
           size="sm"
           className="h-auto min-h-6 p-0 font-medium"
-          aria-label={`Heures de ${memberOf(row.original).name}`}
+          aria-label={`Heures ${ofName(memberOf(row.original).name)}`}
           onClick={() => openMember(row.original)}
         >
           {getValue()}
@@ -111,7 +118,8 @@ function buildColumns(
 }
 
 /**
- * Tableau des heures par membre (`/admin/heures`, FR69–FR71, FR101).
+ * Heures (`/admin/heures`) : « Totaux par membre » (FR69–FR71, FR101), vue
+ * d'arrivée, et « Déclarations » (`?tab=declarations`).
  *
  * Le serveur résout l'exercice affiché (AD-9) : sans choix explicite, c'est la
  * référence ; le choix de l'admin vit dans l'URL (`?exerciseId=`) pour
@@ -125,13 +133,27 @@ export default function HoursPage() {
 
   const exercisesQuery = useExercises()
   const hoursQuery = useHours(requestedId)
+  const pendingCount = usePendingHourEntriesCount()
   const exercises = useMemo(() => exercisesQuery.data ?? [], [exercisesQuery.data])
   const hourTypes = hoursQuery.data?.hourTypes
   const [openMember, setOpenMember] = useState<HoursMember | null>(null)
   const [adding, setAdding] = useState(false)
   // Repère du focus quand le panneau d'un membre sorti du tableau se ferme.
   const addRef = useRef<HTMLButtonElement>(null)
+  const declarationsTabRef = useRef<HTMLButtonElement>(null)
+  const showDeclarations = searchParams.get(TAB_PARAM) === DECLARATIONS_TAB
   const columns = useMemo(() => buildColumns(hourTypes ?? [], (row) => setOpenMember(memberOf(row))), [hourTypes])
+
+  const showTab = (tab: string) => {
+    setSearchParams(
+      (params) => {
+        if (tab === DECLARATIONS_TAB) params.set(TAB_PARAM, tab)
+        else params.delete(TAB_PARAM)
+        return params
+      },
+      { replace: true },
+    )
+  }
 
   const selectExercise = (id: string) => {
     setSearchParams(
@@ -161,8 +183,10 @@ export default function HoursPage() {
   const isPending = exercisesQuery.isPending || hoursQuery.isPending
   const loadFailed = exercisesQuery.isError || hoursQuery.isError
 
+  const noExercise = exercisesQuery.isSuccess && exercises.length === 0
+
   let content: React.ReactNode
-  if (exercisesQuery.isSuccess && exercises.length === 0) {
+  if (noExercise) {
     // FR70 : aucun exercice, aucune donnée — invitation à en créer un. Avant
     // l'erreur du tableau : un `?exerciseId=` périmé répond 404, mais la seule
     // action utile reste de créer un exercice.
@@ -221,12 +245,14 @@ export default function HoursPage() {
         searchPlaceholder="Rechercher un membre…"
         // L'exercice exporté est celui que le serveur a résolu pour ce
         // tableau, jamais le paramètre d'URL (absent quand la référence s'applique).
-        toolbarActions={<ExportButton exportType="hours" exerciseId={exercise.id} size="sm" />}
+        toolbarActions={
+          <ExportButton exportType="hours" exerciseId={exercise.id} size="sm" />
+        }
         // Le même emplacement sert l'exercice vide et la recherche sans
         // résultat : deux causes, deux phrases.
         emptyMessage={
           rows.length === 0
-            ? 'Aucune heure réalisée ni absence dans cet exercice.'
+            ? 'Aucune heure comptée ni absence dans cet exercice.'
             : 'Aucun membre ne correspond à la recherche.'
         }
       />
@@ -242,40 +268,97 @@ export default function HoursPage() {
       }
     >
       <div className="space-y-6">
-        <Typography variant="body-sm" color="muted">
-          Créneaux terminés des événements publiés et heures déclarées, par membre. Une heure compte dans l'exercice où
-          elle commence ; une absence n'entre pas dans les heures.
-        </Typography>
+        <ToggleGroup
+          type="single"
+          value={showDeclarations ? DECLARATIONS_TAB : 'totals'}
+          onValueChange={(tab) => { if (tab) showTab(tab) }}
+          className="inline-flex flex-nowrap rounded-md border p-1"
+          aria-label="Vues des heures"
+        >
+          <ToggleGroupItem value="totals" aria-label="Totaux par membre" className="shrink-0 gap-1.5 px-2 sm:px-3">
+            <Table2 className="hidden h-4 w-4 shrink-0 min-[360px]:block" aria-hidden="true" />
+            Totaux par membre
+          </ToggleGroupItem>
+          <ToggleGroupItem
+            ref={declarationsTabRef}
+            value={DECLARATIONS_TAB}
+            aria-label={pendingCount > 0 ? `Déclarations, ${pendingCount} à valider` : 'Déclarations'}
+            className="shrink-0 gap-1.5 px-2 sm:px-3"
+          >
+            <ClipboardCheck className="hidden h-4 w-4 shrink-0 min-[360px]:block" aria-hidden="true" />
+            Déclarations
+            {pendingCount > 0 && <Badge variant="warning" className="tabular-nums">{pendingCount}</Badge>}
+          </ToggleGroupItem>
+        </ToggleGroup>
 
-        {exercises.length > 0 && !exercisesQuery.isError && (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="hours-exercise">Exercice</Label>
-              <Select value={selectedId} onValueChange={selectExercise}>
-                <SelectTrigger id="hours-exercise" className="w-full sm:w-[320px]">
-                  <SelectValue placeholder="Choisir un exercice" />
-                </SelectTrigger>
-                <SelectContent>
-                  {exercises.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.isReference ? `${item.name} (référence)` : item.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {exercise && (
-              <div className="flex flex-wrap items-center gap-2 sm:pb-2">
-                <Typography variant="body-sm" color="muted" className="tabular-nums">
-                  Du {formatIsoDay(exercise.startsOn)} au {formatIsoDay(exercise.endsOn)}
-                </Typography>
-                {exercise.isReference && <Badge variant="info">Référence</Badge>}
-              </div>
-            )}
-          </div>
+        {!showDeclarations && pendingCount > 0 && (
+          <Banner variant="warning" role="status">
+            <Clock aria-hidden="true" />
+            <BannerDescription className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <span>
+                Des heures déclarées par des membres sont à valider. Elles ne comptent pas encore dans les totaux.
+              </span>
+              <Button
+                variant="outline-warning"
+                size="sm"
+                onClick={() => {
+                  showTab(DECLARATIONS_TAB)
+                  // Le bloc disparaît avec son bouton : le focus va à la vue ouverte.
+                  declarationsTabRef.current?.focus()
+                }}
+              >
+                Traiter
+              </Button>
+            </BannerDescription>
+          </Banner>
         )}
 
-        {content}
+        {showDeclarations ? (
+          <HourDeclarations onOpenMember={setOpenMember} />
+        ) : noExercise ? (
+          content
+        ) : (
+          <Card role="region" aria-labelledby="member-totals-title">
+            <CardHeader className="space-y-0">
+              {/* Dit par l'onglet juste au-dessus : titre pour les seuls lecteurs d'écran. */}
+              <CardTitle as="h2" id="member-totals-title" className="sr-only">
+                Totaux par membre
+              </CardTitle>
+              <CardDescription>
+                Heures comptées dans l'exercice choisi : créneaux terminés des événements publiés et heures déclarées validées.
+                Une heure compte dans l'exercice où elle commence ; une absence n'entre pas dans les heures.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {exercises.length > 0 && !exercisesQuery.isError && (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="hours-exercise">Exercice</Label>
+                    <Select value={selectedId} onValueChange={selectExercise}>
+                      <SelectTrigger id="hours-exercise" className="w-full text-left sm:w-[320px] [&>span]:block [&>span]:min-w-0 [&>span]:flex-1">
+                        <SelectValue placeholder="Choisir un exercice" />
+                      </SelectTrigger>
+                      <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
+                        {exercises.map((item) => (
+                          <SelectItem key={item.id} value={item.id} textValue={item.name}>
+                            <ExerciseOptionLabel name={item.name} isReference={item.isReference} />
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {exercise && (
+                    <Typography variant="body-sm" color="muted" className="tabular-nums sm:pb-2">
+                      Du {formatIsoDay(exercise.startsOn)} au {formatIsoDay(exercise.endsOn)}
+                    </Typography>
+                  )}
+                </div>
+              )}
+
+              {content}
+            </CardContent>
+          </Card>
+        )}
       </div>
       <MemberHoursSheet
         member={openMember}

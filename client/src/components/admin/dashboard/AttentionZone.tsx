@@ -1,11 +1,13 @@
 import { CheckCircle2, AlertTriangle } from 'lucide-react'
 import type { AttentionItem } from '@/lib/dashboard'
 import { useCancellationNotifications } from '@/hooks/useCancellationNotifications'
+import { usePendingHourEntriesCount } from '@/hooks/useHourValidation'
 import { useRecoveryBanner } from '@/hooks/useRecoveryBanner'
 import { Typography } from '@/components/ui/typography'
 import { Banner, BannerDescription } from '@/components/ui/banner'
 import { RecoveryAttentionItem } from './RecoveryAttentionItem'
 import { CancellationAttentionItem } from './CancellationAttentionItem'
+import { HoursAttentionItem } from './HoursAttentionItem'
 import { AttentionList } from './AttentionList'
 
 export interface AttentionZoneProps {
@@ -15,17 +17,18 @@ export interface AttentionZoneProps {
 
 /**
  * Conteneur de la zone « À traiter ». Possède l'état vide positif. Ordre : alerte codes
- * de secours (en tête, si pertinente) → alerte d'annulation (si en attente) → alertes
- * génériques. Les deux premières sont des alertes à source de données distincte, rendues
+ * de secours (en tête, si pertinente) → alerte d'annulation (si en attente) → heures
+ * déclarées à valider → alertes génériques. Les trois premières sont des alertes à source de données distincte, rendues
  * hors de computeAttentionItems. useRecoveryBanner est appelé ICI une seule fois (source
  * de vérité unique) et passé en props à RecoveryAttentionItem.
  */
 export function AttentionZone({ items, activityError }: AttentionZoneProps) {
   const { data } = useCancellationNotifications()
   const pending = data?.pending ?? 0
+  const pendingHourEntries = usePendingHourEntriesCount()
   const { banner, dismiss, isDismissing } = useRecoveryBanner()
 
-  if (pending === 0 && items.length === 0 && !banner && !activityError) {
+  if (pending === 0 && pendingHourEntries === 0 && items.length === 0 && !banner && !activityError) {
     return (
       <div
         className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-4"
@@ -47,6 +50,7 @@ export function AttentionZone({ items, activityError }: AttentionZoneProps) {
       )}
       <RecoveryAttentionItem banner={banner} onDismiss={dismiss} isDismissing={isDismissing} />
       <CancellationAttentionItem />
+      <HoursAttentionItem count={pendingHourEntries} />
       <AttentionList items={items} />
     </div>
   )

@@ -1,5 +1,6 @@
 import mjml2html from 'mjml'
 import DOMPurify from 'isomorphic-dompurify'
+import { escapeUserText } from '../utils/escapeHtml'
 
 export interface MjmlError {
   line: number
@@ -120,8 +121,13 @@ const SUBSTITUTABLE_KEYS = [
   'cancellation_reason',
   // Description du créneau, même pré-format (`<strong>Description :</strong> …` ou '').
   'slot_description',
-  // Durée comptée dans les heures (« 3h »), pour attendance_recorded.
+  // Durée (« 3h »), pour attendance_recorded, hour_entry_rejected et hour_entry_restored.
   'slot_duration',
+  // Type d'une heure déclarée, même pré-format (`<strong>Type :</strong> …`), ou ''
+  // quand l'organisation n'a qu'un type : il n'est alors nommé nulle part.
+  'hour_type_name',
+  // Motif du refus d'une heure déclarée, même pré-format, toujours présent.
+  'rejection_reason',
   'login_url',
   // Bloc(s) HTML email-safe pré-assemblés côté service (slot_modification) :
   // horaire ancien→nouveau et/ou nouvelle description, selon le diff réel.
@@ -144,18 +150,34 @@ export type VariablesPayload = Partial<Record<SubstitutableKey, string>> & {
   is_admin?: string
 }
 
+/**
+ * Valeurs saisies en texte simple : échappées à l'insertion dans le corps. Les
+ * autres sont du HTML (`event_description` nettoyée à l'écriture, lignes
+ * pré-assemblées et échappées par le service) ou produites par le serveur
+ * (dates, URL). L'objet, qui n'est pas du HTML, n'échappe rien.
+ */
+const PLAIN_TEXT_KEYS: ReadonlySet<SubstitutableKey> = new Set([
+  'event_name',
+  'user_first_name',
+  'user_last_name',
+  'user_full_name',
+])
+
 export function substituteVariables(html: string, vars: VariablesPayload): string {
   // F16 fix : replacer fonction pour que des valeurs contenant `$1`/`$&`/`$'`
   // soient insérées littéralement (sinon un event_name « Pay $50 » corromprait
   // la sortie).
-  return html.replace(VAR_RE, (_match, key: SubstitutableKey) => vars[key] ?? '')
+  return html.replace(VAR_RE, (_match, key: SubstitutableKey) => {
+    const value = vars[key] ?? ''
+    return PLAIN_TEXT_KEYS.has(key) ? escapeUserText(value) : value
+  })
 }
 
 // Sous-ensemble de SUBSTITUTABLE_KEYS admissible dans un OBJET d'e-mail. Les
 // clés écartées le sont par nature, pas par prudence :
 //   * `event_description` : longueur non maîtrisée (décision produit) ;
-//   * `cancellation_reason`, `slot_description` et `changes_blocks` : HTML pré-assemblé, illisible
-//     dans une ligne d'objet ;
+//   * `cancellation_reason`, `slot_description`, `hour_type_name`, `rejection_reason` et
+//     `changes_blocks` : HTML pré-assemblé, illisible dans une ligne d'objet ;
 //   * `magic_link`, `login_url`, `calendar_url`, `member_space_url` : des URL ;
 //   * `expiration_date` : appartient au CORPS, pas à l'objet (décision produit
 //     2026-08-02) — la retirer d'ici fait échouer la compilation partout où

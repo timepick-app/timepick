@@ -4,21 +4,11 @@ import { cn } from '@/lib/utils'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
 /**
- * Fond de chaque couleur de la série (clés : `HOUR_TYPE_COLORS` de
- * `@timepick/shared`, recopiée dans le CHECK de `hour_types.color` ; le
- * `satisfies` et le test de la méta bloquent toute dérive) : jetons `--category-*` (index.css, clair et sombre). */
-const seriesStyles = {
-  blue: 'bg-category-blue',
-  amber: 'bg-category-amber',
-  green: 'bg-category-green',
-  rose: 'bg-category-rose',
-  violet: 'bg-category-violet',
-  teal: 'bg-category-teal',
-  orange: 'bg-category-orange',
-  slate: 'bg-category-slate',
-} as const satisfies Record<HourTypeColorKey, string>
-
-/** Nom français de chaque couleur de la série, annoncé dans les choix de couleur. */
+ * Couleurs de la série (clés : `HOUR_TYPE_COLORS` de `@timepick/shared`, recopiée
+ * dans le CHECK de `hour_types.color` ; le `satisfies` et le test de la méta
+ * bloquent toute dérive), avec leur nom français annoncé dans les choix de couleur.
+ * Valeurs : jetons `--category-*` (index.css, clair et sombre).
+ */
 export const categoryColorLabels = {
   blue: 'Bleu',
   amber: 'Ambre',
@@ -39,7 +29,7 @@ export function isHexColor(value: string): value is `#${string}` {
 
 /** Clé de la série catégorielle (et non couleur personnalisée). */
 export function isSeriesColor(value: string): value is HourTypeColorKey {
-  return Object.hasOwn(seriesStyles, value)
+  return Object.hasOwn(categoryColorLabels, value)
 }
 
 /**
@@ -59,7 +49,7 @@ export function categoryStyle(color: string): CSSProperties {
 
 /**
  * Fond teinté de la couleur `--category` (posée par `categoryStyle`) : 15 % de la
- * couleur sur la carte (badge de type, bloc d'heure). Texte à l'encre ≥ 4,5:1 et
+ * couleur sur la carte (pastille, badge de type, bloc d'heure). Texte à l'encre ≥ 4,5:1 et
  * couleur pleine ≥ 3:1 sur cette teinte, calculés depuis cette classe par
  * `__tests__/categoryColorContrast.test.ts`. Classe écrite en entier : Tailwind
  * ne lit que les littéraux.
@@ -69,12 +59,6 @@ export const categoryTintClasses = 'bg-[color:color-mix(in_srgb,var(--category)_
 /** Formes de la primitive : pastille à code (surfaces compactes) ou badge au nom complet (listes). */
 export const __categoryDotShapeKeys = ['dot', 'badge'] as const
 type CategoryDotShape = (typeof __categoryDotShapeKeys)[number]
-
-// Encres du code d'une couleur personnalisée, identiques dans les deux thèmes :
-// blanc, ou l'encre = --foreground du thème clair (240 10% 3.9%) converti,
-// provenance vérifiée par __tests__/categoryColorContrast.test.ts.
-const WHITE = '#ffffff'
-const INK = '#09090b'
 
 function relativeLuminance(hex: string): number {
   const rgb = Number.parseInt(hex.slice(1), 16)
@@ -91,22 +75,12 @@ function contrastRatio(a: string, b: string): number {
 }
 
 /**
- * Contraste d'une couleur personnalisée pleine sur la carte du thème clair
- * (blanc) : sans contour, une pastille sous 3:1 se détache mal ; le dialogue
+ * Contraste d'une couleur personnalisée sur la carte du thème clair (blanc) :
+ * sous 3:1, le contour de la pastille et du badge se détache mal ; le dialogue
  * avertit sans bloquer.
  */
 export function customFillContrast(hex: `#${string}`): number {
-  return contrastRatio(WHITE, hex)
-}
-
-/**
- * Encre du code sur une couleur personnalisée (blanc ou encre, le meilleur
- * contraste) et ce contraste : sous 4,5:1, le dialogue avertit sans bloquer.
- */
-export function customCodeInk(hex: `#${string}`): { color: string; contrast: number } {
-  const white = contrastRatio(WHITE, hex)
-  const ink = contrastRatio(INK, hex)
-  return white >= ink ? { color: WHITE, contrast: white } : { color: INK, contrast: ink }
+  return contrastRatio('#ffffff', hex)
 }
 
 interface CategoryDotProps {
@@ -128,40 +102,28 @@ interface CategoryDotProps {
 }
 
 /**
- * Pastille catégorielle : rond plein de 18 px, code centré, sans contour : la
- * couleur pleine tient seule 3:1 contre la carte et contre sa propre teinte
- * (série calibrée, test de contraste). En badge : nom complet, fond teinté
- * de la couleur, bordure pleine de la couleur, texte à l'encre. La valeur brute
- * d'une couleur n'est utilisée que si elle respecte le motif hexadécimal.
+ * Marque d'une catégorie. Les deux formes ont le même habillage : fond teinté de
+ * la couleur, bordure pleine de la couleur, texte à l'encre. Pastille : carré
+ * arrondi de 20 px (plus large pour un code de deux lettres), code centré.
+ * Badge : nom complet. La valeur brute d'une couleur n'est utilisée que si elle
+ * respecte le motif hexadécimal.
  */
 export function CategoryDot({ color, code, label, shape = 'dot', decorative = false, className }: CategoryDotProps) {
+  const base = cn('inline-flex items-center border border-[color:var(--category)] text-xs text-foreground', categoryTintClasses)
   if (shape === 'badge') {
     return (
-      <span
-        style={categoryStyle(color)}
-        className={cn(
-          'inline-flex max-w-full items-center rounded-md border border-[color:var(--category)] px-2 py-0.5 text-xs font-medium text-foreground',
-          categoryTintClasses,
-          className,
-        )}
-      >
+      <span style={categoryStyle(color)} className={cn(base, 'max-w-full rounded-md px-2 py-0.5 font-medium', className)}>
         <span className="truncate">{label}</span>
       </span>
     )
   }
-  const seriesClass = isSeriesColor(color) ? seriesStyles[color] : null
-  const custom = seriesClass === null && isHexColor(color)
   const dot = (
     <span
       role={decorative ? undefined : 'img'}
       aria-hidden={decorative ? true : undefined}
       aria-label={decorative ? undefined : label}
-      style={custom ? { backgroundColor: color, color: customCodeInk(color).color } : undefined}
-      className={cn(
-        'inline-flex size-[18px] shrink-0 select-none items-center justify-center rounded-full text-[10px] font-semibold leading-none',
-        seriesClass ? cn(seriesClass, 'text-category-foreground') : !custom && 'bg-muted text-foreground',
-        className,
-      )}
+      style={categoryStyle(color)}
+      className={cn(base, 'h-5 min-w-5 shrink-0 select-none justify-center rounded px-[3px] font-semibold leading-none', className)}
     >
       {code}
     </span>

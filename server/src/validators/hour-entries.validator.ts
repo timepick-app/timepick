@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { HOUR_ENTRY_COMMENT_MAX, HOUR_ENTRY_MAX_MINUTES } from '@timepick/shared'
-import { offsetInstant } from './zod-utils'
+import { revisionSchema } from './hour-validation.validator'
+import { multilineText, offsetInstant } from './zod-utils'
 
 const MAX_DURATION_MS = HOUR_ENTRY_MAX_MINUTES * 60 * 1000
 
@@ -19,18 +20,8 @@ export const hourEntryInputSchema = z
     eventId: z.uuid('Événement invalide').nullable(),
     startTime: offsetInstant('Début invalide'),
     endTime: offsetInstant('Fin invalide'),
-    // Élagué ; vide ⇒ NULL ; caractères de contrôle refusés, sauf le saut de ligne.
-    comment: z
-      .string()
-      // Saut de ligne Windows ramené à `\n` avant le contrôle des caractères.
-      .transform((value) => value.replace(/\r\n?/g, '\n'))
-      .pipe(
-        z
-          .string()
-          .trim()
-          .max(HOUR_ENTRY_COMMENT_MAX, `Le commentaire ne peut pas dépasser ${HOUR_ENTRY_COMMENT_MAX} caractères`)
-          .regex(/^(?:[^\p{Cc}]|\n)*$/u, 'Le commentaire contient un caractère non autorisé'),
-      )
+    // Vide ⇒ NULL.
+    comment: multilineText('Le commentaire', HOUR_ENTRY_COMMENT_MAX)
       .nullish()
       .transform((value) => (value ? value : null)),
   })
@@ -44,5 +35,15 @@ export const hourEntryInputSchema = z
     message: `Une déclaration dure au plus ${HOUR_ENTRY_MAX_MINUTES / 60}h.`,
     path: ['endTime'],
   })
+
+/**
+ * Corps de `PUT /api/me/hour-entries/:id` et `PUT /api/admin/hour-entries/:id`
+ * (wire `HourEntryUpdate`) : la révision affichée en plus, pour qu'un formulaire
+ * périmé n'écrase ni une correction du membre ni celle d'un administrateur.
+ */
+export const hourEntryUpdateSchema = hourEntryInputSchema.safeExtend({ revision: revisionSchema })
+
+/** `?revision=` des suppressions d'une heure : la révision affichée. */
+export const hourEntryDeletionQuerySchema = z.object({ revision: z.coerce.number('Révision invalide').pipe(revisionSchema) })
 
 export type ParsedHourEntryInput = z.infer<typeof hourEntryInputSchema>

@@ -586,7 +586,7 @@ describe('wired functions — renderEmail contracts', () => {
       expect(mockRenderEmail).toHaveBeenNthCalledWith(
         call,
         expect.objectContaining({
-          variables: expect.objectContaining({ expiration_date: '1 janvier 2027 à 00:59' }),
+          variables: expect.objectContaining({ expiration_date: '1er janvier 2027 à 00:59' }),
         }),
       )
     }
@@ -671,7 +671,7 @@ describe('wired functions — renderEmail contracts', () => {
           event_name: 'Fête',
           event_description: 'Une belle fête',
           magic_link: 'http://magic',
-          expiration_date: '1 janvier 2027 à 00:59',
+          expiration_date: '1er janvier 2027 à 00:59',
         }),
       })
     )

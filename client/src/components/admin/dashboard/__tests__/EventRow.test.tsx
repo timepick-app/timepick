@@ -44,26 +44,17 @@ describe('EventRow', () => {
 
   it('affiche la période en jours de l’organisation (1er juillet 01h00 à Paris = 30 juin au soir à New York)', () => {
     wrap(<EventRow event={ev({ id: 'b', name: 'Nuit', periodStart: '2026-06-30T23:00:00Z', periodEnd: '2026-07-02T16:00:00Z' })} now={NOW} />)
-    expect(screen.getByText(/1 juil\. – 2 juil\./)).toBeInTheDocument()
+    expect(screen.getByText(/1er juil\. – 2 juil\./)).toBeInTheDocument()
   })
 
   it('période qui finit à minuit pile : le dernier jour affiché est la veille (AD-7)', () => {
     // 2 juillet 22:00Z = 3 juillet 00h00 à Paris.
     wrap(<EventRow event={ev({ id: 'c', name: 'Soirée', periodStart: '2026-07-01T08:00:00Z', periodEnd: '2026-07-02T22:00:00Z' })} now={NOW} />)
-    expect(screen.getByText(/1 juil\. – 2 juil\./)).toBeInTheDocument()
+    expect(screen.getByText(/1er juil\. – 2 juil\./)).toBeInTheDocument()
   })
 
-  it('affiche « X remplis · Y vacants »', () => {
-    wrap(<EventRow event={ev({})} stats={st({ filledSlots: 6, vacantSlots: 4, fillRate: 60 })} now={NOW} />)
-    expect(screen.getByText('6 remplis · 4 vacants')).toBeInTheDocument()
-  })
-
-  it.each([
-    [1, 0, '1 rempli · 0 vacant'],
-    [0, 1, '0 rempli · 1 vacant'],
-    [1, 2, '1 rempli · 2 vacants'],
-  ])('accorde le compte : %i rempli(s), %i vacant(s)', (filledSlots, vacantSlots, expected) => {
-    wrap(<EventRow event={ev({})} stats={st({ filledSlots, vacantSlots })} now={NOW} />)
-    expect(screen.getByText(expected)).toBeInTheDocument()
+  it('compte les créneaux avec et sans inscrit, sans les dire « remplis »', () => {
+    wrap(<EventRow event={ev({})} stats={st({ filledSlots: 1, vacantSlots: 0, fillRate: 10 })} now={NOW} />)
+    expect(screen.getByText('1 avec inscrits · 0 sans inscrit')).toBeInTheDocument()
   })
 })

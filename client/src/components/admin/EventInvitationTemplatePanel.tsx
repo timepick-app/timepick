@@ -95,7 +95,7 @@ export const EventInvitationTemplatePanel = ({ eventId }: Props) => {
     if (missing.length > 0) {
       const tokens = missing.map((n) => `{{${n}}}`).join(', ')
       toast.warning(
-        `Le template enregistré ne contient plus : ${tokens}. Les emails risquent d'être inutilisables.`,
+        `Le template enregistré ne contient plus : ${tokens}. Les e-mails risquent d'être inutilisables.`,
       )
     }
     toast.success("Template d'invitation sauvegardé pour cet événement")
@@ -126,7 +126,7 @@ export const EventInvitationTemplatePanel = ({ eventId }: Props) => {
           )}
         </div>
         <p className="text-sm text-muted-foreground">
-          Aperçu et personnalisation de l&apos;email envoyé aux participants.
+          Aperçu et personnalisation de l&apos;e-mail envoyé aux participants.
         </p>
       </div>
 
@@ -211,7 +211,7 @@ export const EventInvitationTemplatePanel = ({ eventId }: Props) => {
               <iframe
                 srcDoc={preview.html}
                 sandbox=""
-                title="Aperçu email invitation pour cet événement"
+                title="Aperçu e-mail invitation pour cet événement"
                 data-testid="event-invitation-preview-iframe"
                 className="block w-full h-[min(70vh,640px)] rounded-md border focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-0"
               />

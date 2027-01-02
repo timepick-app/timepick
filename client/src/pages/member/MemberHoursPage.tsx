@@ -3,6 +3,7 @@ import { AlertCircle } from 'lucide-react'
 import type { MyHoursItem } from '@timepick/shared'
 import { HoursCalendar } from '@/components/hours/HoursCalendar'
 import { HoursList } from '@/components/hours/HoursList'
+import { MyUnvalidatedHours } from '@/components/hours/MyUnvalidatedHours'
 import { HoursTotals } from '@/components/hours/HoursTotals'
 import { useHourEntryForm } from '@/components/hours/HourEntryFormProvider'
 import { Button } from '@/components/ui/button'
@@ -47,7 +48,8 @@ function eventOptions(items: readonly MyHoursItem[]): ComboboxOption[] {
  *
  * L'en-tête (titre, mention « Heures de … », sélecteur d'exercice,
  * « Déclarer des heures ») est rendu par `AppShell` via `MemberLayout` : NE PAS
- * l'ajouter ici. Totaux par type de l'exercice (même `HoursTotals` que Mon agenda), puis le
+ * l'ajouter ici. Totaux par type de l'exercice (même `HoursTotals` que Mon agenda), déclarations
+ * à corriger et en attente de tous les exercices (`MyUnvalidatedHours`), puis le
  * détail en calendrier (mois, semaine) ou en liste (par défaut sous `md`),
  * filtrable par événement et par type (à partir de deux types). Un clic sur
  * un jour passé ou un glissement en vue semaine ouvre la déclaration
@@ -62,7 +64,7 @@ export function MemberHoursPage() {
   const { data, isLoading, isError } = useMemberHours({ redirectGone: true })
   // Sans identifiant, `useViewMode` ne persiste rien : liste sous md, mois au-dessus.
   const { viewMode, setViewMode } = useViewMode(null)
-  const { open: openHourEntryForm, openEdit, openDuplicate, requestDelete } = useHourEntryForm()
+  const { open: openHourEntryForm, openEdit, openDuplicate, requestDelete, validate } = useHourEntryForm()
   const [eventFilter, setEventFilter] = useState(ALL)
   const [typeFilter, setTypeFilter] = useState(ALL)
 
@@ -106,9 +108,20 @@ export function MemberHoursPage() {
           {data && <CardDescription className="tabular-nums">{exercisePeriod(data.exercise)}</CardDescription>}
         </CardHeader>
         <CardContent>
-          {isLoading || !data ? <Skeleton className="h-10 w-28" /> : <HoursTotals hourTypes={hourTypes} totals={data.totals} size="lg" />}
+          {isLoading || !data ? <Skeleton className="h-10 w-28" /> : <HoursTotals hourTypes={hourTypes} totals={data.totals} pending={data.pendingTotals} size="lg" />}
         </CardContent>
       </Card>
+
+      {data && (
+        <MyUnvalidatedHours
+          hourTypes={hourTypes}
+          entries={data.unvalidatedEntries}
+          onValidate={validate}
+          onEdit={openEdit}
+          onDuplicate={openDuplicate}
+          onDelete={requestDelete}
+        />
+      )}
 
       <Card>
         <CardHeader>
@@ -178,6 +191,7 @@ export function MemberHoursPage() {
                 <HoursList
                   hourTypes={hourTypes}
                   items={filtered}
+                  onValidate={validate}
                   onEdit={openEdit}
                   onDuplicate={openDuplicate}
                   onDelete={requestDelete}

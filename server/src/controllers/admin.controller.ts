@@ -227,7 +227,7 @@ export const createUser = async (req: Request, res: Response) => {
     )
 
     if (existingUser.rows.length > 0) {
-      res.status(409).json({ error: 'Un utilisateur avec cet email existe déjà', code: ERROR_CODES.EMAIL_ALREADY_EXISTS })
+      res.status(409).json({ error: 'Un utilisateur avec cet e-mail existe déjà', code: ERROR_CODES.EMAIL_ALREADY_EXISTS })
       return
     }
 

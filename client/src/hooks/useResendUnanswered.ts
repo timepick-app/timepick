@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../services/api'
 import { toast } from 'sonner'
+import { counted } from '@/lib/counted'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 
 /**
@@ -31,11 +32,11 @@ export const useResendUnanswered = (eventId: string) => {
       if (targeted === 0) {
         toast.info('Aucune invitation à relancer')
       } else if (failed === 0) {
-        toast.success(`${resent} invitation(s) relancée(s)`)
+        toast.success(counted(resent, 'invitation relancée', 'invitations relancées'))
       } else if (resent > 0) {
-        toast.warning(`${resent} relancée(s), ${failed} échec(s) d'envoi`)
+        toast.warning(`${counted(resent, 'invitation relancée', 'invitations relancées')}, ${counted(failed, "échec d'envoi", "échecs d'envoi")}`)
       } else {
-        toast.error("Échec de la relance : aucun email n'a pu être envoyé")
+        toast.error("Échec de la relance : aucun e-mail n'a pu être envoyé")
       }
     },
     onError: (err) => {

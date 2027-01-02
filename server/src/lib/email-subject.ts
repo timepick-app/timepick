@@ -52,8 +52,8 @@ export function normalizeSubject(raw: string): string {
  */
 export const SUBJECT_VARIABLE_LABELS: Record<SubjectSubstitutableKey, string> = {
   event_name: "Nom de l'événement",
-  slot_date: 'Date du créneau',
-  slot_time: 'Heure du créneau',
+  slot_date: 'Date du créneau ou de la déclaration',
+  slot_time: 'Horaires du créneau ou de la déclaration',
   user_first_name: 'Prénom du destinataire',
   user_last_name: 'Nom du destinataire',
   user_full_name: 'Prénom et nom du destinataire',
@@ -96,6 +96,9 @@ export const SUBJECT_VARIABLES_BY_TEMPLATE: Record<
   attendance_absent: SLOT_VARIABLES,
   attendance_restored: SLOT_VARIABLES,
   attendance_recorded: SLOT_VARIABLES,
+  // Sans `event_name` : une heure déclarée n'a pas toujours d'événement.
+  hour_entry_rejected: ['slot_date', 'slot_time', ...NAME_VARIABLES],
+  hour_entry_restored: ['slot_date', 'slot_time', ...NAME_VARIABLES],
   account_created: NAME_VARIABLES,
   role_promoted: NAME_VARIABLES,
   role_demoted: NAME_VARIABLES,

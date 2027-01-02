@@ -10,6 +10,8 @@ export type EmailSubtabId =
   | 'emails-systeme-absence'
   | 'emails-systeme-presence-retablie'
   | 'emails-systeme-participation'
+  | 'emails-systeme-heure-refusee'
+  | 'emails-systeme-heure-retablie'
 
 export const VALID_EMAIL_SUBTABS: EmailSubtabId[] = [
   'template-invitation',
@@ -23,6 +25,8 @@ export const VALID_EMAIL_SUBTABS: EmailSubtabId[] = [
   'emails-systeme-absence',
   'emails-systeme-presence-retablie',
   'emails-systeme-participation',
+  'emails-systeme-heure-refusee',
+  'emails-systeme-heure-retablie',
 ]
 
 export const DEFAULT_EMAIL_SUBTAB: EmailSubtabId = 'template-invitation'

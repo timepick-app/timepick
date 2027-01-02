@@ -207,7 +207,7 @@ export function MjmlEditorOverlay(props: MjmlEditorOverlayProps) {
           onPointerDownOutside={guardDismiss}
           onFocusOutside={guardDismiss}
         >
-          <DialogTitle className="sr-only">{props.title ?? "Éditeur d'email"}</DialogTitle>
+          <DialogTitle className="sr-only">{props.title ?? "Éditeur d'e-mail"}</DialogTitle>
           <Suspense fallback={<EditorSkeleton />}>
             {open && (
               <MjmlEditorOverlayInner

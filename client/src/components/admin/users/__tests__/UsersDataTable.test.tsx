@@ -17,7 +17,7 @@ vi.mock('@/hooks/useUsers', () => ({
 // Avertissement d'heures de la suppression groupée : aucune heure en jeu ici
 // (cas chiffrés dans UsersBulkActions.test).
 vi.mock('@/services/api', () => ({
-  default: { get: vi.fn(async () => ({ data: { data: { hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }], realized: [{ hourTypeId: 'ht-1', total: { minutes: 0, hours: 0 } }], bookings: 0, entries: 0 } } })) },
+  default: { get: vi.fn(async () => ({ data: { data: { hourTypes: [{ id: 'ht-1', name: 'Heures', code: 'H', color: 'blue' as const, isDefault: true }], realized: [{ hourTypeId: 'ht-1', total: { minutes: 0, hours: 0 } }], bookings: 0, entries: 0, pending: [], pendingEntries: 0 } } })) },
 }))
 
 import api from '@/services/api'
@@ -64,6 +64,7 @@ function baseProps(): UsersDataTableProps {
     onPaginationChange: vi.fn(),
     onEdit: vi.fn(),
     onOpen: vi.fn(),
+    onOpenHours: vi.fn(),
     onDelete: vi.fn(),
   }
 }
@@ -102,7 +103,7 @@ describe('UsersDataTable', () => {
   it('remonte la saisie de recherche via onSearchChange', () => {
     const { props } = renderTable()
     fireEvent.change(
-      screen.getByPlaceholderText('Rechercher par email ou nom...'),
+      screen.getByPlaceholderText('Rechercher par e-mail ou nom...'),
       { target: { value: 'ali' } }
     )
     expect(props.onSearchChange).toHaveBeenCalledWith('ali')
@@ -197,7 +198,7 @@ describe('UsersDataTable', () => {
     expect(props.onSearchChange).toHaveBeenCalledWith('')
     expect(props.onRoleChange).toHaveBeenCalledWith('')
     expect(props.onGroupChange).toHaveBeenCalledWith('')
-    expect(screen.getByRole('searchbox', { name: 'Rechercher un membre par email ou nom' })).toHaveFocus()
+    expect(screen.getByRole('searchbox', { name: 'Rechercher un membre par e-mail ou nom' })).toHaveFocus()
   })
 
   it('état erreur : affiche le message, le bouton Réessayer, et masque le message vide', () => {
@@ -235,7 +236,7 @@ describe('UsersDataTable', () => {
     expect(props.onOpen).toHaveBeenLastCalledWith(USERS[1])
     // Le focus reviendra au nom à la fermeture de la fiche.
     expect(screen.getByRole('button', { name: 'Ouvrir la fiche de Bob Durand' })).toHaveFocus()
-    await user.click(screen.getByRole('button', { name: 'Ouvrir la fiche de Alice Martin' }))
+    await user.click(screen.getByRole('button', { name: "Ouvrir la fiche d'Alice Martin" }))
     expect(props.onOpen).toHaveBeenLastCalledWith(USERS[0])
     expect(props.onOpen).toHaveBeenCalledTimes(2)
   })

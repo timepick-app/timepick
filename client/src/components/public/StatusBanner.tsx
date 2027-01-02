@@ -70,11 +70,7 @@ const FADE_OUT_DELAY = 2500
  * @returns Message formaté en français
  */
 function formatOpeningDateTime(slotStartTime: string): string {
-  // Formatage de la date en français avec gestion du "1er" du mois
-  const formattedDate = formatOrgInstant(slotStartTime, 'd MMMM yyyy', { locale: fr })
-  const datePart = formatOrgInstant(slotStartTime, 'd') === '1'
-    ? formattedDate.replace(/^1\s/, '1er ')
-    : formattedDate
+  const datePart = formatOrgInstant(slotStartTime, 'd MMMM yyyy', { locale: fr })
 
   // Formatage de l'heure uniquement si pas à minuit (heure de l'organisation)
   const time = formatOrgTime(slotStartTime)

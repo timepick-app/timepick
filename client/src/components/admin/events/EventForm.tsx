@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { ToggleSwitch } from '@/components/admin/ToggleSwitch'
 import { FIELD_MAX_LENGTHS } from '@/components/admin/events/EventDetailsTab'
 import { isRichTextEmpty } from '@/lib/richText'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { HourTypeField } from '@/components/hours/HourTypeField'
 import { useHourTypes } from '@/hooks/useHourTypes'
 import { hasSeveralHourTypes } from '@/lib/hourTypes'
@@ -210,6 +211,7 @@ export const EventForm = forwardRef<EventFormRef, EventFormProps>(
           </Label>
           <Input
             id="event-name"
+            {...noPasswordManager}
             value={formData.name}
             onChange={(e) => handleFieldChange('name', e.target.value)}
             placeholder="Ex: Tournoi de Tennis 2026"

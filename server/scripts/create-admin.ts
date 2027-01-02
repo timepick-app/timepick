@@ -29,7 +29,7 @@ async function ask(prompt: string): Promise<string> {
   if (!process.stdin.isTTY) {
     throw new Error(
       `saisie interactive requise (${prompt.trim()}) mais l'entrée standard n'est pas un terminal. ` +
-      "Relancez le script depuis un terminal, ou passez l'email en argument."
+      "Relancez le script depuis un terminal, ou passez l'e-mail en argument."
     );
   }
   rl ??= createInterface({ input: process.stdin, output: process.stdout });
@@ -49,9 +49,9 @@ function isValidEmail(email: string): boolean {
 /** Demande l'email jusqu'à en obtenir un valide. */
 async function askEmail(): Promise<string> {
   for (;;) {
-    const email = await ask("Email de l'administrateur : ");
+    const email = await ask("E-mail de l'administrateur : ");
     if (isValidEmail(email)) return email;
-    console.error(`❌ "${email}" n'est pas une adresse email valide`);
+    console.error(`❌ "${email}" n'est pas une adresse e-mail valide`);
   }
 }
 
@@ -158,7 +158,7 @@ async function main(): Promise<void> {
   const emailArg = process.argv[2];
 
   if (emailArg && !isValidEmail(emailArg)) {
-    console.error(`❌ Erreur: "${emailArg}" n'est pas une adresse email valide`);
+    console.error(`❌ Erreur: "${emailArg}" n'est pas une adresse e-mail valide`);
     process.exitCode = 1;
     return;
   }

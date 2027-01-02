@@ -104,7 +104,9 @@ describe('AttentionList — unanswered (action directe de relance)', () => {
     render(<MemoryRouter><AttentionList items={[unanswered]} /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Relancer' }))
     expect(screen.getByText('Relancer les invitations ?')).toBeInTheDocument()
-    expect(screen.getByText(/renvoyé aux destinataires sans réponse/)).toBeInTheDocument()
+    expect(
+      screen.getByText('Vous êtes sur le point de relancer 3 invitations pour « Gala », sans réponse depuis plus de 3 jours.'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
   })
 

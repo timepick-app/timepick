@@ -60,9 +60,10 @@ const fmtDateTime = (iso: string | null): string =>
 
 /**
  * Colonnes du tableau « Invités » fusionné (Drawbridge #42/#43/#44).
- * Source : InvitationStatusUser (statut + dates + compteur d'envois).
+ * Source : InvitationStatusUser (statut + dates + compteurs d'envois et d'inscriptions).
  * La colonne « Dernier envoi » porte toute la trace d'envoi : date au repos,
  * indicateur ↻N si renvoyé, et tooltip détaillé (1er/dernier envoi, clic).
+ * La recherche ne porte que sur le nom et l'e-mail, comme l'annonce son champ.
  */
 export function getInvitesColumns(cb: InvitesColumnsCallbacks): ColumnDef<InvitationStatusUser>[] {
   return [
@@ -99,12 +100,13 @@ export function getInvitesColumns(cb: InvitesColumnsCallbacks): ColumnDef<Invita
     },
     {
       accessorKey: 'email',
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Email" />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title="E-mail" />,
       cell: ({ row }) => <span className="text-muted-foreground">{row.original.email}</span>,
-      meta: { label: 'Email', className: 'hidden md:table-cell' },
+      meta: { label: 'E-mail', className: 'hidden md:table-cell' },
     },
     {
       id: 'role',
+      enableGlobalFilter: false,
       accessorFn: (u) => u.role,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Rôle" />,
       cell: ({ row }) => (
@@ -116,6 +118,7 @@ export function getInvitesColumns(cb: InvitesColumnsCallbacks): ColumnDef<Invita
     },
     {
       accessorKey: 'selectedAt',
+      enableGlobalFilter: false,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Ajouté le" />,
       cell: ({ row }) => (
         <span className="text-muted-foreground">{fmtDate(row.original.selectedAt)}</span>
@@ -124,6 +127,7 @@ export function getInvitesColumns(cb: InvitesColumnsCallbacks): ColumnDef<Invita
     },
     {
       id: 'lastSent',
+      enableGlobalFilter: false,
       accessorFn: (u) => u.sentAt,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Dernier envoi" />,
       cell: ({ row }) => {
@@ -156,12 +160,13 @@ export function getInvitesColumns(cb: InvitesColumnsCallbacks): ColumnDef<Invita
     },
     {
       accessorKey: 'invitationStatus',
+      enableGlobalFilter: false,
       header: ({ column }) => <DataTableColumnHeader column={column} title="Statut" />,
       cell: ({ row }) => {
         const meta = STATUS_META[row.original.invitationStatus]
         const Icon = meta.Icon
         return (
-          <Badge size="sm" variant={meta.variant}>
+          <Badge size="sm" variant={meta.variant} className="whitespace-nowrap">
             <Icon className="mr-1 h-3 w-3" aria-hidden="true" />
             {meta.label}
           </Badge>
@@ -169,6 +174,15 @@ export function getInvitesColumns(cb: InvitesColumnsCallbacks): ColumnDef<Invita
       },
       meta: { label: 'Statut' },
       filterFn: (row, id, value) => (value as string[]).includes(row.getValue(id)),
+    },
+    {
+      accessorKey: 'bookingCount',
+      enableGlobalFilter: false,
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Inscriptions" />,
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">{row.original.bookingCount || '—'}</span>
+      ),
+      meta: { label: 'Inscriptions', className: 'hidden sm:table-cell' },
     },
     {
       id: 'actions',

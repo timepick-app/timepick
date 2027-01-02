@@ -4,7 +4,7 @@ export const categoryDotMeta: ComponentMeta = {
   name: 'CategoryDot',
   importPath: '@/components/ui/category-dot',
   summary:
-    "Marque d'une catégorie (type d'heures), en deux formes. **Pastille** (`shape=\"dot\"`, défaut) : rond plein de 18 px (`size-[18px]`) portant un code court centré (1 ou 2 caractères, `text-[10px] font-semibold`), **sans contour** : réservée aux surfaces compactes où le nom n'est pas écrit (bloc de calendrier, cellule de mois) et à la légende qui l'explique, ainsi qu'à l'aperçu d'une couleur dans le choix de couleur. **Badge** (`shape=\"badge\"`) : nom complet en `text-xs font-medium`, texte à l'encre (`--foreground`), fond teinté de la couleur (15 % sur la carte, `categoryTintClasses`, la même teinte que `HourBlock`), bordure pleine de la couleur : partout où le nom du type est écrit (listes, tableaux, options d'un choix de type) — jamais une pastille suivie du nom. Tout affichage d'un type passe par le composant métier `HourTypeDot` ; seul l'aperçu d'une couleur pas encore attribuée emploie `CategoryDot` directement. Couleur : une clé de la **série catégorielle** (8 couleurs, variantes ci-dessous, jetons `--category-<clé>` déclarés pour les thèmes clair et sombre dans `index.css`, utilitaires `bg-category-<clé>` ; code en `--category-foreground`) ou une couleur personnalisée `#rrggbb`, même valeur dans les deux thèmes, dont l'encre du code (blanc ou `#09090b`) est calculée par `customCodeInk`. Toute autre valeur rend une marque neutre : la valeur brute n'est jamais injectée sans respecter le motif hexadécimal (`categoryColorValue`). La série est calibrée (luminance ≈ 0,215) pour que la couleur pleine tienne **seule** 3:1 contre la carte et contre sa propre teinte, et que le code à l'encre tienne 4,5:1 : c'est ce qui permet de retirer le contour sombre. Accessibilité de la pastille : `role=\"img\"`, étiquette accessible et infobulle (`Tooltip`) = nom complet ; dans une légende, où le nom est écrit à côté, `decorative` la masque (`aria-hidden`). Contrastes calculés par `__tests__/categoryColorContrast.test.ts`, dans les deux thèmes. La liste des clés est `HOUR_TYPE_COLORS` (`@timepick/shared`), recopiée dans le CHECK de `hour_types.color`.",
+    "Marque d'une catégorie (type d'heures), en deux formes. Même habillage pour les deux : fond teinté de la couleur (15 % sur la carte, `categoryTintClasses`, la même teinte que `HourBlock`), bordure pleine de la couleur, texte à l'encre (`--foreground`). **Pastille** (`shape=\"dot\"`, défaut) : carré arrondi de 20 px (`h-5 min-w-5 rounded`) portant un code court centré (1 ou 2 caractères, `text-xs font-semibold`) : réservée aux surfaces compactes où le nom n'est pas écrit (bloc de calendrier, cellule de mois) et à la légende qui l'explique, ainsi qu'à l'aperçu d'une couleur dans le choix de couleur. **Badge** (`shape=\"badge\"`) : nom complet en `text-xs font-medium` : partout où le nom du type est écrit (listes, tableaux, options d'un choix de type) — jamais une pastille suivie du nom. Tout affichage d'un type passe par le composant métier `HourTypeDot` ; seul l'aperçu d'une couleur pas encore attribuée emploie `CategoryDot` directement. Couleur : une clé de la **série catégorielle** (8 couleurs, variantes ci-dessous, jetons `--category-<clé>` déclarés pour les thèmes clair et sombre dans `index.css`, utilitaires `bg-category-<clé>` ; code en `--category-foreground`) ou une couleur personnalisée `#rrggbb`, même valeur dans les deux thèmes. Toute autre valeur rend une marque neutre : la valeur brute n'est jamais injectée sans respecter le motif hexadécimal (`categoryColorValue`). La série est calibrée (luminance ≈ 0,215) pour que la couleur pleine (la bordure) tienne 3:1 contre la carte et contre sa propre teinte. Accessibilité de la pastille : `role=\"img\"`, étiquette accessible et infobulle (`Tooltip`) = nom complet ; dans une légende, où le nom est écrit à côté, `decorative` la masque (`aria-hidden`). Contrastes calculés par `__tests__/categoryColorContrast.test.ts`, dans les deux thèmes. La liste des clés est `HOUR_TYPE_COLORS` (`@timepick/shared`), recopiée dans le CHECK de `hour_types.color`.",
   variants: [
     { name: 'blue', description: 'Bleu — `--category-blue`', cssHint: 'clair 214.6 60% 54.6% · sombre 214.6 51% 54.3%' },
     { name: 'amber', description: 'Ambre — `--category-amber`', cssHint: 'clair 39.1 66.7% 39% · sombre 39.1 56.7% 40.5%' },
@@ -23,10 +23,10 @@ export const categoryDotMeta: ComponentMeta = {
       items: [
         {
           name: 'dot',
-          description: 'Pastille à code, sans contour (défaut)',
+          description: 'Pastille à code, même habillage que le badge (défaut)',
           whenToUse:
             "Surface compacte où le nom n'est pas écrit (bloc de calendrier, cellule de mois), légende qui associe chaque pastille à son nom, aperçu dans le choix de couleur.",
-          cssHint: 'size-[18px] rounded-full text-[10px]',
+          cssHint: 'h-5 min-w-5 rounded border text-xs font-semibold',
         },
         {
           name: 'badge',
@@ -46,7 +46,7 @@ export const categoryDotMeta: ComponentMeta = {
     {
       rule: 'Pastille seule (surface compacte) : jamais la couleur seule, le code et l’étiquette accessible la doublent ; `decorative` seulement dans une légende, où le nom est écrit à côté',
       correct: '<ul aria-label="Légende des types d\'heures">\n  <li><CategoryDot color="amber" code="A" label="Associatives" decorative />Associatives</li>\n</ul>',
-      wrong: '<span className="size-3 rounded-full bg-category-blue" /> // couleur seule, sans code ni nom',
+      wrong: '<span className="size-3 rounded-full" style={categoryStyle("blue")} /> // couleur seule, sans code ni nom',
     },
     {
       rule: 'Passer la valeur stockée telle quelle à `color` : la primitive résout clé de série, `#rrggbb` ou neutre ; jamais de `style` de couleur posé à la main',
@@ -56,14 +56,14 @@ export const categoryDotMeta: ComponentMeta = {
   ],
   antiPatterns: [
     {
-      title: 'Remettre un contour sombre',
+      title: 'Pastille pleine, ou contour sombre',
       description:
-        "Le contour `ring-foreground/70` a été retiré (smoke run de l'Epic 29) : il donnait aux pastilles un aspect lourd, en rupture avec les badges doux du reste de l'interface. Le contraste de 3:1 est porté par la couleur elle-même, la série étant calibrée pour cela. Une couleur de série qui ne tient plus 3:1 se corrige dans son jeton, pas par un contour.",
+        "Une pastille remplie de la couleur, code en 10 px dessus, était illisible et ne se rapprochait pas du badge du même type (recette de la validation des heures, 2027-01-01) ; le contour `ring-foreground/70` donnait un aspect lourd (smoke run de l'Epic 29). La bordure est la couleur elle-même, calibrée à 3:1 : une couleur de série qui ne tient plus 3:1 se corrige dans son jeton.",
     },
     {
       title: 'Nouvelle couleur de catégorie en dur',
       description:
-        "Une couleur de série se déclare dans `HOUR_TYPE_COLORS` (`@timepick/shared`), le CHECK d'une migration, les jetons clair et sombre d'`index.css`, `tailwind.config.js` et cette méta ; le test de contraste la vérifie. Jamais de couleur Tailwind brute ni d'hexadécimal dans un composant.",
+        "Une couleur de série se déclare dans `HOUR_TYPE_COLORS` (`@timepick/shared`), le CHECK d'une migration, les jetons clair et sombre d'`index.css` et cette méta ; le test de contraste la vérifie. Jamais de couleur Tailwind brute ni d'hexadécimal dans un composant.",
     },
   ],
   examples: [
@@ -71,8 +71,8 @@ export const categoryDotMeta: ComponentMeta = {
     { label: 'Pastille (bloc de calendrier)', code: '<CategoryDot color="teal" code="F" label="Formation" />' },
     { label: 'Badge (liste, tableau, option)', code: '<CategoryDot shape="badge" color="teal" code="F" label="Formation" />' },
     {
-      label: 'Couleur personnalisée et avertissements de lisibilité',
-      code: 'const { contrast } = customCodeInk("#777777") // 4,48 < 4,5 : avertir sans bloquer\n<CategoryDot color="#777777" code="G" label="Gris" />',
+      label: 'Couleur personnalisée et avertissement de lisibilité',
+      code: 'customFillContrast("#a1b2c3") // < 3 : le contour se détache peu, avertir sans bloquer\n<CategoryDot color="#a1b2c3" code="G" label="Gris" />',
     },
   ],
 }

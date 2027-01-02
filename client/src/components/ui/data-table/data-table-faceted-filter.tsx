@@ -1,8 +1,8 @@
+import { useRef } from "react"
 import type { Column } from "@tanstack/react-table"
-import { Check, PlusCircle } from "lucide-react"
+import { Check, PlusCircle, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Command,
@@ -11,19 +11,17 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "@/components/ui/command"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Separator } from "@/components/ui/separator"
 import type { DataTableFacetOption } from "./types"
 
 interface DataTableFacetedFilterProps<TData, TValue> {
   column?: Column<TData, TValue>
-  title?: string
+  title: string
   options: DataTableFacetOption[]
 }
 
@@ -32,44 +30,51 @@ export function DataTableFacetedFilter<TData, TValue>({
   title,
   options,
 }: DataTableFacetedFilterProps<TData, TValue>) {
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const facets = column?.getFacetedUniqueValues()
   const selectedValues = new Set(column?.getFilterValue() as string[])
+  const selected = options.filter((option) => selectedValues.has(option.value))
+  // Tout cocher revient à ne rien filtrer.
+  const selectedLabel =
+    selected.length === options.length ? "Tous" : selected.map((option) => option.label).join(", ")
 
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 border-dashed">
-          <PlusCircle className="mr-2 h-4 w-4" />
-          {title}
-          {selectedValues.size > 0 && (
-            <>
-              <Separator orientation="vertical" className="mx-2 h-4" />
-              <Badge variant="default" className="rounded-sm px-1 font-normal lg:hidden">
-                {selectedValues.size}
-              </Badge>
-              <div className="hidden gap-1 lg:flex">
-                {selectedValues.size > 2 ? (
-                  <Badge variant="default" className="rounded-sm px-1 font-normal">
-                    {selectedValues.size} sélectionnés
-                  </Badge>
-                ) : (
-                  options
-                    .filter((option) => selectedValues.has(option.value))
-                    .map((option) => (
-                      <Badge
-                        variant="default"
-                        key={option.value}
-                        className="rounded-sm px-1 font-normal"
-                      >
-                        {option.label}
-                      </Badge>
-                    ))
-                )}
-              </div>
-            </>
-          )}
-        </Button>
-      </PopoverTrigger>
+      {/* Large comme son texte, servi avant la recherche quand la place manque ; au-delà, la fin des noms se coupe. */}
+      <div className="relative flex min-w-0 max-w-full sm:max-w-max sm:flex-[1000_1_140px]">
+        <PopoverTrigger asChild>
+          <Button
+            ref={triggerRef}
+            variant="outline"
+            size="sm"
+            className={cn("w-full min-w-0 justify-start border-dashed", selectedLabel && "pr-9")}
+          >
+            <PlusCircle className="h-4 w-4" />
+            {selectedLabel ? (
+              <span className="truncate">
+                {title} : <span className="font-normal">{selectedLabel}</span>
+              </span>
+            ) : (
+              title
+            )}
+          </Button>
+        </PopoverTrigger>
+        {selectedLabel && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              column?.setFilterValue(undefined)
+              triggerRef.current?.focus()
+            }}
+            className="absolute right-1.5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground"
+            aria-label={`Effacer le filtre ${title}`}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
       <PopoverContent className="w-[200px] p-0" align="start">
         <Command>
           <CommandInput placeholder={title} />
@@ -116,19 +121,6 @@ export function DataTableFacetedFilter<TData, TValue>({
                 )
               })}
             </CommandGroup>
-            {selectedValues.size > 0 && (
-              <>
-                <CommandSeparator />
-                <CommandGroup>
-                  <CommandItem
-                    onSelect={() => column?.setFilterValue(undefined)}
-                    className="justify-center text-center"
-                  >
-                    Effacer les filtres
-                  </CommandItem>
-                </CommandGroup>
-              </>
-            )}
           </CommandList>
         </Command>
       </PopoverContent>

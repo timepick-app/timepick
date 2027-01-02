@@ -56,6 +56,38 @@ describe('GET /api/admin/analytics/engagement', () => {
     })
   })
 
+  it('booked : un membre par événement, créneaux annulés exclus', async () => {
+    const other = (await query(`INSERT INTO events (name, description) VALUES ($1,'d') RETURNING id`, [`Analytics Test autre ${Date.now()}`])).rows[0].id
+    const [twice, cancelledOnly] = (await query(`INSERT INTO users (email, first_name, role) VALUES ('b1@test.com','B1','user'),('b2@test.com','B2','user') RETURNING id`)).rows.map((r: { id: string }) => r.id)
+    const slot = async (event: string, cancelled: boolean) =>
+      (await query(`INSERT INTO slots (event_id, start_time, end_time, capacity, cancelled_at) VALUES ($1, NOW()+INTERVAL '1 day', NOW()+INTERVAL '1 day 1 hour', 5, $2) RETURNING id`, [event, cancelled ? new Date() : null])).rows[0].id
+    const booked = async (params = '') =>
+      (await request(testServer()).get(`/api/admin/analytics/engagement${params}`).set('Authorization', `Bearer ${adminToken}`)).body.data.booked
+    const before = await booked()
+
+    for (const [s, user] of [
+      [await slot(eventId, false), twice],
+      [await slot(eventId, false), twice],
+      [await slot(other, false), twice],
+      [await slot(eventId, true), cancelledOnly],
+    ]) await query('INSERT INTO bookings (slot_id, user_id) VALUES ($1,$2)', [s, user])
+
+    await query('INSERT INTO event_users (event_id, user_id) VALUES ($1,$2),($1,$3),($4,$2)', [eventId, twice, cancelledOnly, other])
+
+    expect(await booked(`?event_id=${eventId}`)).toBe(1)
+    expect(await booked()).toBe(before + 2)
+  })
+
+  it('invité retiré après avoir cliqué et réservé : dans aucune barre', async () => {
+    const gone = (await query(`INSERT INTO users (email, first_name, role) VALUES ('gone@test.com','Gone','user') RETURNING id`)).rows[0].id
+    await query(`INSERT INTO invitations (event_id, user_id, status, sent_at, clicked_at) VALUES ($1,$2,'clicked', NOW(), NOW())`, [eventId, gone])
+    const slot = (await query(`INSERT INTO slots (event_id, start_time, end_time, capacity) VALUES ($1, NOW()+INTERVAL '1 day', NOW()+INTERVAL '1 day 1 hour', 5) RETURNING id`, [eventId])).rows[0].id
+    await query('INSERT INTO bookings (slot_id, user_id) VALUES ($1,$2)', [slot, gone])
+
+    const res = await request(testServer()).get(`/api/admin/analytics/engagement?event_id=${eventId}`).set('Authorization', `Bearer ${adminToken}`)
+    expect(res.body.data).toMatchObject({ invited: 0, sent: 0, clicked: 0, booked: 0 })
+  })
+
   it('clicked reste comptabilisé après un re-envoi (clic monotone)', async () => {
     // Invitation déjà cliquée (clicked_at IS NOT NULL) avec status='sent'
     const u = (await query(`INSERT INTO users (email, first_name, role) VALUES ('mono@test.com','Mono','user') RETURNING id`)).rows[0].id
@@ -206,6 +238,22 @@ describe('GET /api/admin/analytics/event-activity', () => {
     expect(res.status).toBe(200)
     const entry = res.body.data.find((a: { eventId: string }) => a.eventId === eventId)
     expect(entry).toBeDefined()
+    expect(entry.unansweredOver3Days).toBe(1)
+  })
+
+  it('unansweredOver3Days : le membre qui a réservé lui-même est exclu, celui inscrit par un administrateur compte', async () => {
+    const own = (await query(`INSERT INTO users (email, first_name, role) VALUES ('own@test.com','Own','user') RETURNING id`)).rows[0].id
+    const placed = (await query(`INSERT INTO users (email, first_name, role) VALUES ('placed@test.com','Placed','user') RETURNING id`)).rows[0].id
+    await query('INSERT INTO event_users (event_id, user_id) VALUES ($1,$2),($1,$3)', [eventId, own, placed])
+    await query(`INSERT INTO invitations (event_id, user_id, status, sent_at) VALUES ($1,$2,'sent', NOW() - INTERVAL '5 days'),($1,$3,'sent', NOW() - INTERVAL '5 days')`, [eventId, own, placed])
+    const slot = (await query(`INSERT INTO slots (event_id, start_time, end_time, capacity) VALUES ($1, NOW()+INTERVAL '1 day', NOW()+INTERVAL '1 day 1 hour', 5) RETURNING id`, [eventId])).rows[0].id
+    await query(`INSERT INTO bookings (slot_id, user_id, admin_booked_at) VALUES ($1,$2,NULL),($1,$3,NOW())`, [slot, own, placed])
+
+    const res = await request(testServer())
+      .get('/api/admin/analytics/event-activity')
+      .set('Authorization', `Bearer ${adminToken}`)
+
+    const entry = res.body.data.find((a: { eventId: string }) => a.eventId === eventId)
     expect(entry.unansweredOver3Days).toBe(1)
   })
 

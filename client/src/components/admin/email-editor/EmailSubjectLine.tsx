@@ -3,6 +3,7 @@ import { AlertCircle, Pencil, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -402,6 +403,7 @@ export function EmailSubjectLine({
                 </div>
                 <Input
                   id="email-subject-input"
+                  {...noPasswordManager}
                   ref={inputRef}
                   value={editedDraft}
                   onChange={(event) => setEditedDraft(event.target.value)}
@@ -410,13 +412,6 @@ export function EmailSubjectLine({
                     fieldReason ? 'email-subject-error' : 'email-subject-help'
                   }
                   data-testid="email-subject-input"
-                  // Opt-out des gestionnaires de mots de passe — motif et
-                  // motivation : champ d'arrondi d'`EmailIdentityMenu`.
-                  autoComplete="off"
-                  data-bwignore="true"
-                  data-1p-ignore="true"
-                  data-lpignore="true"
-                  data-form-type="other"
                 />
                 {fieldReason && (
                   <p

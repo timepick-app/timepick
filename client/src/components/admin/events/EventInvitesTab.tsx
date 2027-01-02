@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Mail, UserPlus, AlertTriangle, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Typography } from '@/components/ui/typography'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
@@ -31,8 +32,12 @@ import { useInvitationStatus } from '@/hooks/useInvitationStatus'
 import { useInvitations } from '@/hooks/useInvitations'
 import { useInvitationEligibility } from '@/hooks/useInvitationEligibility'
 import { useRemoveEventUser } from '@/hooks/useEvents'
+import { useFocusReturn } from '@/hooks/useFocusReturn'
+import { counted } from '@/lib/counted'
 
 const SEND_DISABLED_REASON_ID = 'send-invitations-disabled-reason'
+const NOBODY_LEFT_REASON_ID = 'send-invitations-nobody-left'
+const HIDDEN_BY_DEFAULT = { columnVisibility: { role: false, selectedAt: false } }
 
 interface EventInvitesTabProps {
   eventId: string
@@ -53,6 +58,9 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
 
   const [addOpen, setAddOpen] = useState(false)
   const [confirmSendOpen, setConfirmSendOpen] = useState(false)
+  const [skipBooked, setSkipBooked] = useState(false)
+  const addRef = useRef<HTMLButtonElement>(null)
+  const { onCloseAutoFocus, remember } = useFocusReturn(confirmSendOpen, () => addRef.current)
   const [removeTarget, setRemoveTarget] = useState<string[] | null>(null)
 
   const counts = useMemo(() => {
@@ -61,10 +69,11 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
     return c
   }, [users])
 
-  const pendingIds = useMemo(
-    () => users.filter((u) => u.invitationStatus === 'pending').map((u) => u.id),
-    [users]
-  )
+  const pending = useMemo(() => users.filter((u) => u.invitationStatus === 'pending'), [users])
+  const unbooked = pending.filter((u) => u.bookingCount === 0)
+  const bookedCount = pending.length - unbooked.length
+  const recipients = skipBooked ? unbooked : pending
+  const nobodyLeft = recipients.length === 0
   const currentIds = useMemo(() => users.map((u) => u.id), [users])
 
   const isMutating = isSending || isResending || isRemoving
@@ -89,18 +98,22 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
     <>
       <Button
         size="sm"
-        onClick={() => setConfirmSendOpen(true)}
+        onClick={(e) => {
+          setSkipBooked(false)
+          remember(e.currentTarget)
+          setConfirmSendOpen(true)
+        }}
         disabled={
-          pendingIds.length === 0 || isSending || isCheckingEligibility || !!sendDisabledReason
+          pending.length === 0 || isSending || isCheckingEligibility || !!sendDisabledReason
         }
         aria-describedby={sendDisabledReason ? SEND_DISABLED_REASON_ID : undefined}
-        aria-label={`Envoyer une invitation aux ${pendingIds.length} invités en attente`}
+        aria-label={`Envoyer une invitation aux ${pending.length} invités en attente`}
       >
-        <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
-        Envoyer ({pendingIds.length})
+        <Mail className="h-4 w-4" aria-hidden="true" />
+        Envoyer ({pending.length})
       </Button>
-      <Button variant="outline" size="sm" onClick={() => setAddOpen(true)} aria-label="Ajouter des invités">
-        <UserPlus className="mr-2 h-4 w-4" aria-hidden="true" />
+      <Button ref={addRef} variant="outline" size="sm" onClick={() => setAddOpen(true)} aria-label="Ajouter des invités">
+        <UserPlus className="h-4 w-4" aria-hidden="true" />
         Ajouter
       </Button>
     </>
@@ -168,7 +181,7 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
             Aucun invité pour le moment. Ajoutez des invités pour commencer.
           </p>
           <Button className="mt-4" onClick={() => setAddOpen(true)}>
-            <UserPlus className="mr-2 h-4 w-4" aria-hidden="true" />
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
             Ajouter des invités
           </Button>
         </div>
@@ -177,7 +190,9 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
           columns={columns}
           data={users}
           getRowId={(u) => u.id}
-          searchPlaceholder="Rechercher par nom ou email…"
+          // La page est plafonnée à 896 px : au-delà, statut et actions sortiraient du tableau.
+          initialState={HIDDEN_BY_DEFAULT}
+          searchPlaceholder="Rechercher par nom ou e-mail…"
           facetedFilters={[
             { columnId: 'invitationStatus', title: 'Statut', options: INVITE_STATUS_OPTIONS },
           ]}
@@ -189,6 +204,14 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
             return (
               <DataTableBulkActions table={table} entityName="invité">
                 <Button
+                  variant="outline-destructive"
+                  size="sm"
+                  disabled={isMutating}
+                  onClick={() => setRemoveTarget(ids)}
+                >
+                  Retirer ({ids.length})
+                </Button>
+                <Button
                   size="sm"
                   disabled={isMutating || !!sendDisabledReason}
                   aria-describedby={sendDisabledReason ? SEND_DISABLED_REASON_ID : undefined}
@@ -197,16 +220,8 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
                     table.resetRowSelection()
                   }}
                 >
-                  <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
+                  <Mail className="h-4 w-4" aria-hidden="true" />
                   Envoyer ({ids.length})
-                </Button>
-                <Button
-                  variant="outline-destructive"
-                  size="sm"
-                  disabled={isMutating}
-                  onClick={() => setRemoveTarget(ids)}
-                >
-                  Retirer ({ids.length})
                 </Button>
               </DataTableBulkActions>
             )
@@ -222,17 +237,48 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
       />
 
       <Dialog open={confirmSendOpen} onOpenChange={setConfirmSendOpen}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent position="bottom-on-phone" onCloseAutoFocus={onCloseAutoFocus}>
+          <DialogHeader className="text-left">
             <DialogTitle>Envoyer les invitations</DialogTitle>
-            <DialogDescription>
-              Vous êtes sur le point d'envoyer {pendingIds.length} invitation
-              {pendingIds.length > 1 ? 's' : ''} par email.
+            <DialogDescription aria-live="polite" aria-atomic="true">
+              {nobodyLeft ? (
+                <span id={NOBODY_LEFT_REASON_ID}>
+                  Aucune invitation à envoyer :{' '}
+                  {bookedCount > 0
+                    ? 'tous les membres en attente sont déjà inscrits.'
+                    : "plus aucun membre n'est en attente."}
+                </span>
+              ) : (
+                <>
+                  Vous êtes sur le point d'envoyer {recipients.length} invitation
+                  {recipients.length > 1 ? 's' : ''} par <span className="whitespace-nowrap">e-mail</span>.
+                </>
+              )}
+              {bookedCount > 0 && !nobodyLeft && (
+                <span className="mt-2 block">
+                  {counted(pending.length, 'membre')} en attente,{' '}
+                  {bookedCount < pending.length && `dont ${bookedCount} `}
+                  {bookedCount === pending.length && bookedCount > 1 && 'tous '}
+                  déjà inscrit{bookedCount > 1 ? 's' : ''} à un créneau.
+                </span>
+              )}
               {showNotPublished && (
                 <span className="mt-2 block text-amber-600">Attention : l&apos;événement n&apos;est pas encore publié.</span>
               )}
             </DialogDescription>
           </DialogHeader>
+          {bookedCount > 0 && (
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="send-skip-booked"
+                checked={skipBooked}
+                onCheckedChange={(value) => setSkipBooked(value === true)}
+              />
+              <label htmlFor="send-skip-booked" className="cursor-pointer py-1 text-sm">
+                Ne pas envoyer aux membres déjà inscrits
+              </label>
+            </div>
+          )}
           {sendDisabledReason && (
             <p id={`${SEND_DISABLED_REASON_ID}-dialog`} className="text-xs text-muted-foreground">
               {sendDisabledReason}. Aucune invitation ne peut partir tant que ce n'est pas corrigé.
@@ -244,11 +290,19 @@ export function EventInvitesTab({ eventId, isPublished }: EventInvitesTabProps) 
             </Button>
             <Button
               onClick={() => {
-                sendInvitations({ userIds: pendingIds })
+                sendInvitations({ userIds: recipients.map((u) => u.id) })
+                // « Envoyer » se désactive pendant l'envoi et ne peut pas reprendre le focus.
+                remember(addRef.current)
                 setConfirmSendOpen(false)
               }}
-              disabled={isSending || pendingIds.length === 0 || !!sendDisabledReason}
-              aria-describedby={sendDisabledReason ? `${SEND_DISABLED_REASON_ID}-dialog` : undefined}
+              disabled={isSending || nobodyLeft || !!sendDisabledReason}
+              aria-describedby={
+                sendDisabledReason
+                  ? `${SEND_DISABLED_REASON_ID}-dialog`
+                  : nobodyLeft
+                    ? NOBODY_LEFT_REASON_ID
+                    : undefined
+              }
             >
               {isSending ? 'Envoi en cours...' : "Confirmer l'envoi"}
             </Button>

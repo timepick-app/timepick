@@ -10,7 +10,7 @@ export interface FillDonutProps extends HTMLAttributes<HTMLDivElement> {
 const RADIUS = 42
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
-/** Anneau de répartition rempli / vacant (SVG maison, sans dépendance). */
+/** Anneau des créneaux avec ou sans inscrit (SVG maison, sans dépendance). */
 export function FillDonut({ filled, vacant, className, ...rest }: FillDonutProps) {
   const total = filled + vacant
   const pct = total > 0 ? Math.round((filled / total) * 100) : 0
@@ -39,11 +39,11 @@ export function FillDonut({ filled, vacant, className, ...rest }: FillDonutProps
       <div className="flex gap-4 text-sm text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-primary" aria-hidden="true" />
-          {`Remplis (${filled})`}
+          {`Avec inscrits (${filled})`}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-muted" aria-hidden="true" />
-          {`Vacants (${vacant})`}
+          {`Sans inscrit (${vacant})`}
         </span>
       </div>
     </div>

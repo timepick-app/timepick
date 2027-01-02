@@ -100,7 +100,7 @@ export function EventDeleteDialog({
             </BannerDescription>
           </Banner>
           <p className="text-sm text-muted-foreground">
-            Les membres inscrits à un créneau à venir seront prévenus par email.
+            Les membres inscrits à un créneau à venir seront prévenus par e-mail.
           </p>
           <HoursImpactWarning {...hoursImpact} />
         </div>

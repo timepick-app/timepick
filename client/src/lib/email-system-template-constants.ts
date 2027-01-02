@@ -47,6 +47,8 @@ export const SYSTEM_TEMPLATE_VARIABLES: Record<
   attendance_absent: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'member_space_url'],
   attendance_restored: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'member_space_url'],
   attendance_recorded: ['user_first_name', 'user_last_name', 'user_full_name', 'event_name', 'slot_date', 'slot_time', 'slot_duration', 'slot_description', 'member_space_url'],
+  hour_entry_rejected: ['user_first_name', 'user_last_name', 'user_full_name', 'slot_date', 'slot_time', 'slot_duration', 'hour_type_name', 'rejection_reason', 'member_space_url'],
+  hour_entry_restored: ['user_first_name', 'user_last_name', 'user_full_name', 'slot_date', 'slot_time', 'slot_duration', 'hour_type_name', 'member_space_url'],
 } as const
 
 export const SYSTEM_TEMPLATE_CRITICAL_VARIABLES: Record<
@@ -66,6 +68,8 @@ export const SYSTEM_TEMPLATE_CRITICAL_VARIABLES: Record<
   attendance_absent: [],
   attendance_restored: [],
   attendance_recorded: [],
+  hour_entry_rejected: [],
+  hour_entry_restored: [],
 } as const
 
 export function findMissingSystemCriticalVariables(
@@ -102,4 +106,6 @@ export const SYSTEM_TEMPLATE_VARIABLE_HELP: Record<
   attendance_absent: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.attendance_absent),
   attendance_restored: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.attendance_restored),
   attendance_recorded: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.attendance_recorded),
+  hour_entry_rejected: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.hour_entry_rejected),
+  hour_entry_restored: describeEmailVariables(SYSTEM_TEMPLATE_VARIABLES.hour_entry_restored),
 }

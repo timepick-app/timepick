@@ -9,8 +9,10 @@ import { Separator } from "@/components/ui/separator"
 
 interface DataTableBulkActionsProps<TData> {
   table: Table<TData>
-  /** Entité au singulier, nom masculin (« membre ») : la barre accorde « 2 membres sélectionnés ». */
+  /** Entité au singulier (« membre ») : la barre accorde « 2 membres sélectionnés ». */
   entityName?: string
+  /** Nom féminin : « 2 déclarations sélectionnées ». */
+  feminine?: boolean
   /** Boutons d'actions groupées injectés par le consommateur. */
   children?: ReactNode
   className?: string
@@ -26,6 +28,7 @@ interface DataTableBulkActionsProps<TData> {
 export function DataTableBulkActions<TData>({
   table,
   entityName = "élément",
+  feminine = false,
   children,
   className,
 }: DataTableBulkActionsProps<TData>) {
@@ -58,6 +61,7 @@ export function DataTableBulkActions<TData>({
   }, [selectedCount, table])
 
   if (selectedCount === 0) return null
+  const selected = feminine ? "sélectionnée" : "sélectionné"
 
   return (
     <>
@@ -73,7 +77,7 @@ export function DataTableBulkActions<TData>({
         )}
       >
         <span aria-live="polite" className="whitespace-nowrap text-sm font-medium max-sm:flex-1">
-          {counted(selectedCount, `${entityName} sélectionné`, `${entityName}s sélectionnés`)}
+          {counted(selectedCount, `${entityName} ${selected}`, `${entityName}s ${selected}s`)}
         </span>
         {/* Avant les actions à toutes les largeurs : l'ordre du clavier est celui de l'écran. */}
         <Button

@@ -47,6 +47,7 @@ import {
 } from './shell-resolver.service'
 import { hardcodedHeader, HARDCODED_FOOTER, hasPersonalLink, NO_LINK_FOOTER_MJML } from './shell-hardcoded-fallback'
 import { getOrganizationName } from './organization.service'
+import { escapeUserText } from '../utils/escapeHtml'
 import { EMAIL_BRAND_FACTORY_DEFAULTS } from '../config/emailBrandDefaults'
 import { TEMPLATE_KEYS as TEMPLATE_KEY_LIST, type TemplateKey } from '../db/email-templates.db'
 
@@ -870,19 +871,8 @@ async function renderHardcodedBody(
 /** Email de test SMTP — corps sans lien, donc rendu sans footer. */
 export function renderSmtpTestEmail(): Promise<{ html: string; text: string }> {
   return renderHardcodedBody(`<mj-section padding="20px"><mj-column>
-        <mj-text>Connexion SMTP réussie ! Si vous recevez cet email, votre configuration SMTP est correcte.</mj-text>
+        <mj-text>Connexion SMTP réussie ! Si vous recevez cet e-mail, votre configuration SMTP est correcte.</mj-text>
       </mj-column></mj-section>`)
-}
-
-/** Texte saisi par un utilisateur, échappé pour un `<mj-text>` ; sauts de ligne en `<br/>`. */
-function escapeUserText(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-    .replace(/\n/g, '<br/>')
 }
 
 /**
@@ -1002,6 +992,8 @@ export const HEALTHCHECK_STUB_VARIABLES: VariablesPayload = {
   cancellation_reason: '',
   slot_description: '',
   slot_duration: '3h',
+  hour_type_name: '',
+  rejection_reason: '<strong>Motif :</strong> Healthcheck',
   login_url: 'https://example.invalid/login',
   changes_blocks: '',
   calendar_url: 'https://example.invalid/calendrier',

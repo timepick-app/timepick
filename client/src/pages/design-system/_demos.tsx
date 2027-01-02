@@ -56,7 +56,7 @@ export function NativeSelectDemo() {
 // en-têtes text-xs). Illustre le contraste des deux tiers de la charte sizing.
 export function MembersMockDemo() {
   const [role, setRole] = useState("all")
-  const headers = ["Email", "Nom", "Rôle", "Réservations", "Inscrit le", "Actions"]
+  const headers = ["E-mail", "Nom", "Rôle", "Réservations", "Inscrit le", "Actions"]
   return (
     <div className="space-y-4">
       {/* En-tête de page : actions primaires hors de la data-table (h-9). */}
@@ -80,7 +80,7 @@ export function MembersMockDemo() {
           <div className="flex gap-3">
             <div className="relative max-w-sm flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input size="sm" className="pl-9" placeholder="Rechercher par email ou nom..." />
+              <Input size="sm" className="pl-9" placeholder="Rechercher par e-mail ou nom..." />
             </div>
             <Select value={role} onValueChange={setRole}>
               <SelectTrigger size="sm" className="w-44" aria-label="Filtrer par rôle">
@@ -328,7 +328,7 @@ const responsiveTabs = [
   { value: 'details', label: 'Détails', Icon: Settings },
   { value: 'slots', label: 'Créneaux', Icon: Calendar },
   { value: 'users', label: 'Membres', Icon: User },
-  { value: 'emails', label: 'Emails', Icon: Mail },
+  { value: 'emails', label: 'E-mails', Icon: Mail },
   { value: 'stats', label: 'Statistiques', Icon: BarChart3 },
 ] as const
 
@@ -491,12 +491,12 @@ const DEMO_PRIORITIES = [
 
 const TASKS_MOCK: DemoTask[] = [
   { id: "1", code: "TASK-8782", title: "Corriger la file d'attente SMTP intermittente", label: "Bug", status: "in_progress", priority: "high" },
-  { id: "2", code: "TASK-7878", title: "Documenter le flux d'invitation par email", label: "Documentation", status: "backlog", priority: "medium" },
+  { id: "2", code: "TASK-7878", title: "Documenter le flux d'invitation par e-mail", label: "Documentation", status: "backlog", priority: "medium" },
   { id: "3", code: "TASK-7839", title: "Compresser les captures du design system", label: "Feature", status: "todo", priority: "low" },
   { id: "4", code: "TASK-5562", title: "Migrer le tableau Membres vers DataTable", label: "Feature", status: "in_progress", priority: "high" },
   { id: "5", code: "TASK-8686", title: "Auditer les contrastes des badges", label: "Bug", status: "done", priority: "medium" },
   { id: "6", code: "TASK-1280", title: "Ajouter la sélection multiple aux listes admin", label: "Feature", status: "todo", priority: "high" },
-  { id: "7", code: "TASK-7262", title: "Nettoyer les modèles d'emails système", label: "Documentation", status: "canceled", priority: "low" },
+  { id: "7", code: "TASK-7262", title: "Nettoyer les modèles d'e-mails système", label: "Documentation", status: "canceled", priority: "low" },
   { id: "8", code: "TASK-1138", title: "Stabiliser le calendrier multi-jours", label: "Bug", status: "in_progress", priority: "medium" },
   { id: "9", code: "TASK-7184", title: "Densifier les barres d'outils de tableaux", label: "Feature", status: "done", priority: "low" },
   { id: "10", code: "TASK-5160", title: "Revoir la pagination côté serveur", label: "Documentation", status: "backlog", priority: "medium" },

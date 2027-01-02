@@ -126,7 +126,7 @@ export function SlotDeleteDialog({
               rows={3}
             />
             <p className="text-xs text-muted-foreground">
-              Visible par les participants dans l&apos;email de notification.
+              Visible par les participants dans l&apos;e-mail de notification.
               {cancellationReason.length > 0 && (
                 <> {cancellationReason.length} / {CANCELLATION_REASON_MAX} caractères</>
               )}

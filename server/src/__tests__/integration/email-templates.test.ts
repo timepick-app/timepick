@@ -41,7 +41,7 @@ describe('Email Templates API', () => {
   afterEach(async () => {
     await query(
       `UPDATE email_templates SET body_mjml = default_body_mjml WHERE template_key = ANY($1)`,
-      [['invitation', 'magic_link_login', 'reservation_confirmation', 'account_created', 'cancellation_confirmation', 'role_promoted', 'role_demoted', 'unregistration_confirmation', 'attendance_absent', 'attendance_restored', 'attendance_recorded']],
+      [['invitation', 'magic_link_login', 'reservation_confirmation', 'account_created', 'cancellation_confirmation', 'role_promoted', 'role_demoted', 'unregistration_confirmation', 'attendance_absent', 'attendance_restored', 'attendance_recorded', 'hour_entry_rejected', 'hour_entry_restored']],
     )
   })
 
@@ -104,7 +104,7 @@ describe('Email Templates API', () => {
       ],
       [
         'account_created',
-        'Bonjour {{user_first_name}},\n\nvotre compte vient d\'être créé. Il vous permet de consulter vos événements et de réserver vos créneaux de participation.\n\nPour vous connecter, ouvrez la page de connexion et saisissez votre adresse email : vous recevrez un second email avec votre lien de connexion.',
+        'Bonjour {{user_first_name}},\n\nvotre compte vient d\'être créé. Il vous permet de consulter vos événements et de réserver vos créneaux de participation.\n\nPour vous connecter, ouvrez la page de connexion et saisissez votre adresse e-mail : vous recevrez un second e-mail avec votre lien de connexion.',
         'À bientôt !',
       ],
       [
@@ -115,12 +115,12 @@ describe('Email Templates API', () => {
       [
         'role_promoted',
         'Bonjour {{user_first_name}},\n\nvotre accès a été mis à jour.\n\nVous êtes désormais Administrateur : vous pouvez gérer les membres, les événements et les paramètres.',
-        'Connectez-vous avec votre adresse email pour retrouver votre espace. À bientôt !',
+        'Connectez-vous avec votre adresse e-mail pour retrouver votre espace. À bientôt !',
       ],
       [
         'role_demoted',
         "Bonjour {{user_first_name}},\n\nvotre accès a été ajusté.\n\nVous êtes désormais Membre : vous continuez à accéder à vos événements et à votre profil ; les fonctions d'administration ne sont plus disponibles.",
-        'Connectez-vous avec votre adresse email pour retrouver votre espace. À bientôt !',
+        'Connectez-vous avec votre adresse e-mail pour retrouver votre espace. À bientôt !',
       ],
     ])('%s returns introText and signatureText (and no bodyMjml/defaultBodyMjml)', async (templateKey, introText, signatureText) => {
       const res = await request(testServer())
@@ -270,6 +270,8 @@ describe('Email Templates API', () => {
       'attendance_absent',
       'attendance_restored',
       'attendance_recorded',
+      'hour_entry_rejected',
+      'hour_entry_restored',
     ]
     // shell_parts.owner_id is TEXT with no FK (migration 009), so a synthetic
     // UUID stands in for an event override without needing a real event row.
@@ -311,17 +313,17 @@ describe('Email Templates API', () => {
       await query("UPDATE email_brand_settings SET primary_color = '#18181b' WHERE id = 1")
     })
 
-    it('resets the 11 UI bodies to factory (data.templatesReset === 11)', async () => {
+    it('resets the 13 UI bodies to factory (data.templatesReset === 13)', async () => {
       const res = await request(testServer()).post(ENDPOINT).set('Authorization', `Bearer ${adminToken}`)
 
       expect(res.status).toBe(200)
-      expect(res.body.data.templatesReset).toBe(11)
+      expect(res.body.data.templatesReset).toBe(13)
 
       const { rows } = await query<{ body_mjml: string; default_body_mjml: string }>(
         `SELECT body_mjml, default_body_mjml FROM email_templates WHERE template_key = ANY($1)`,
         [UI_KEYS],
       )
-      expect(rows).toHaveLength(11)
+      expect(rows).toHaveLength(13)
       for (const row of rows) {
         expect(row.body_mjml).toBe(row.default_body_mjml)
       }
@@ -395,7 +397,7 @@ describe('Email Templates API', () => {
 
       const r2 = await request(testServer()).post(ENDPOINT).set('Authorization', `Bearer ${adminToken}`)
       expect(r2.status).toBe(200)
-      expect(r2.body.data.templatesReset).toBe(11)
+      expect(r2.body.data.templatesReset).toBe(13)
       expect(r2.body.data.shellPartsDeleted).toBe(0)
 
       const { rows } = await query<{ body_mjml: string; default_body_mjml: string }>(
@@ -501,7 +503,7 @@ describe("Squelettes système ⇄ corps d'usine en base", () => {
         ORDER BY template_key`,
     )
 
-    expect(rows.map((r) => r.template_key)).toEqual(expect.arrayContaining(['attendance_absent', 'attendance_restored', 'attendance_recorded']))
+    expect(rows.map((r) => r.template_key)).toEqual(expect.arrayContaining(['attendance_absent', 'attendance_restored', 'attendance_recorded', 'hour_entry_rejected', 'hour_entry_restored']))
     for (const row of rows) {
       const composed = composeSystemTemplate({ templateKey: row.template_key, introText: '§INTRO§', signatureText: '§SIG§' })
       expect({ key: row.template_key, body: withZones(row.default_body_mjml, '§INTRO§', '§SIG§') }).toEqual({

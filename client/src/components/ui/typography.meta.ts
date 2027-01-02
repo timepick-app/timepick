@@ -27,7 +27,7 @@ export const typographyMeta: ComponentMeta = {
     {
       name: 'h4',
       description: 'Titre tertiaire',
-      whenToUse: "Titre d'un bloc imbriqué à l'intérieur d'une carte ou d'un panneau (en-tête d'un placeholder de sous-onglet email, titre d'un sous-formulaire). Utiliser h4 plutôt que h3 quand le contenu vit déjà à l'intérieur d'une section coiffée d'un h3.",
+      whenToUse: "Titre d'un bloc imbriqué à l'intérieur d'une carte ou d'un panneau (en-tête d'un placeholder de sous-onglet e-mail, titre d'un sous-formulaire). Utiliser h4 plutôt que h3 quand le contenu vit déjà à l'intérieur d'une section coiffée d'un h3.",
       cssHint: '18px → 20px (--font-size-h4)',
     },
     {
@@ -57,7 +57,7 @@ export const typographyMeta: ComponentMeta = {
     {
       name: 'body-sm',
       description: 'Corps de texte petit',
-      whenToUse: "Texte secondaire à proximité d'un élément principal (description sous un titre de variante dans le Design System, légende d'un sous-onglet email, helper text sous un champ). Préférer body-sm à body quand le texte accompagne un élément sans devoir rivaliser avec lui visuellement.",
+      whenToUse: "Texte secondaire à proximité d'un élément principal (description sous un titre de variante dans le Design System, légende d'un sous-onglet e-mail, helper text sous un champ). Préférer body-sm à body quand le texte accompagne un élément sans devoir rivaliser avec lui visuellement.",
       cssHint: '14px fixe (--font-size-body-sm)',
     },
     {

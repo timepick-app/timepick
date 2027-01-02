@@ -25,7 +25,7 @@ export const validateUserEmail = async (req: Request, res: Response): Promise<vo
 
     if (!result.valid) {
       res.status(400).json({
-        error: { code: result.code, message: "Format d'email invalide" },
+        error: { code: result.code, message: "Format d'e-mail invalide" },
       })
       return
     }

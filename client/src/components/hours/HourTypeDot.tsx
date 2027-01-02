@@ -14,6 +14,7 @@ interface HourTypeDotProps {
   shape?: 'dot' | 'badge'
   /** Légende : le nom est écrit à côté, la pastille est masquée aux technologies d'assistance. */
   decorative?: boolean
+  className?: string
 }
 
 /**
@@ -21,7 +22,7 @@ interface HourTypeDotProps {
  * et sa légende, badge au nom complet dans les listes, tableaux et choix de
  * type. Étiquette accessible et infobulle de la pastille = nom du type.
  */
-export function HourTypeDot({ type, types, shape, decorative }: HourTypeDotProps) {
+export function HourTypeDot({ type, types, shape, decorative, className }: HourTypeDotProps) {
   if (!hasSeveralHourTypes(types)) return null
-  return <CategoryDot color={type.color} code={type.code} label={type.name} shape={shape} decorative={decorative} />
+  return <CategoryDot color={type.color} code={type.code} label={type.name} shape={shape} decorative={decorative} className={className} />
 }

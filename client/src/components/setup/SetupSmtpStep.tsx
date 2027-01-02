@@ -11,6 +11,7 @@ import { useEmailProvidersCatalog } from '@/hooks/useSmtpSettings'
 import { SmtpFields, validateProviderCredentials } from '@/components/smtp/SmtpFields'
 import type { SmtpFieldsValues } from '@/components/smtp/SmtpFields'
 import { EMAIL_RE } from '@/lib/email'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { visibleFieldErrors } from '@/lib/formErrors'
 import { FALLBACK_BRAND_NAME } from '@/hooks/useBrandName'
@@ -155,13 +156,13 @@ export function SetupSmtpStep({ onDone, onBack, skippable = false, onConfigChang
       // (checkSmtpFromEmailRequired, settings.validator.ts) et que le chemin
       // HTTP juste en dessous (validateProviderCredentials).
       if (formValues.smtpHost.trim() && !formValues.smtpFromEmail) {
-        next.smtpFromEmail = "L'email de l'expéditeur est requis lorsqu'un serveur SMTP est configuré"
+        next.smtpFromEmail = "L'e-mail de l'expéditeur est requis lorsqu'un serveur SMTP est configuré"
       }
     } else {
       Object.assign(next, validateProviderCredentials(formValues, catalog, storedProvider, storedCredentials))
     }
     if (formValues.smtpFromEmail && !EMAIL_RE.test(formValues.smtpFromEmail)) {
-      next.smtpFromEmail = "Format d'email invalide"
+      next.smtpFromEmail = "Format d'e-mail invalide"
     }
     return next
   }, [wantsToSkip, formValues, catalog, storedProvider, storedCredentials])
@@ -178,7 +179,7 @@ export function SetupSmtpStep({ onDone, onBack, skippable = false, onConfigChang
 
   /** Motif de blocage du test. `isBusy` exclu : indisponibilité opérationnelle (R10 bis). */
   const testGateReason: string | null =
-    firstError ?? (isRecipientValid ? null : "Indiquez l'adresse qui doit recevoir l'email de test.")
+    firstError ?? (isRecipientValid ? null : "Indiquez l'adresse qui doit recevoir l'e-mail de test.")
 
   /** Motif de blocage de « Continuer », null quand l'étape peut être franchie (R11). */
   const gateReason: string | null = (() => {
@@ -214,7 +215,7 @@ export function SetupSmtpStep({ onDone, onBack, skippable = false, onConfigChang
         outcome: status === 429 ? 'throttled' : 'failed',
         message: userFacingErrorMessage(
           err,
-          "Le test de connexion SMTP a échoué. Aucun email de test n'a été envoyé, corrigez les paramètres puis réessayez.",
+          "Le test de connexion SMTP a échoué. Aucun e-mail de test n'a été envoyé, corrigez les paramètres puis réessayez.",
         ),
         signature: testedSignature,
       })
@@ -303,7 +304,7 @@ export function SetupSmtpStep({ onDone, onBack, skippable = false, onConfigChang
 
       {/* Test recipient */}
       <div className="space-y-2 pt-2 border-t">
-        <Label htmlFor="smtp-recipient">Email de test</Label>
+        <Label htmlFor="smtp-recipient">E-mail de test</Label>
         {/* R11 : le motif précède le contrôle qu'il justifie, et lui est rattaché.
             Ce bouton est secondaire, la règle ne fait pas d'exception pour autant. */}
         {testGateReason && (
@@ -314,6 +315,7 @@ export function SetupSmtpStep({ onDone, onBack, skippable = false, onConfigChang
         <div className="flex gap-2">
           <Input
             id="smtp-recipient"
+            {...noPasswordManager}
             type="email"
             placeholder="votre@email.com"
             value={recipient}

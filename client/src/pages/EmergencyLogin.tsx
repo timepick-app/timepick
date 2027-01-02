@@ -126,7 +126,7 @@ export default function EmergencyLogin() {
         <CardContent>
           <form className="space-y-5" onSubmit={handleSubmit} noValidate>
             <div className="space-y-2">
-              <Label htmlFor="emergency-email">Adresse email</Label>
+              <Label htmlFor="emergency-email">Adresse e-mail</Label>
               <Input
                 id="emergency-email"
                 type="email"
@@ -172,7 +172,7 @@ export default function EmergencyLogin() {
         <CardFooter>
           <Button type="button" variant="outline" className="w-full" onClick={() => navigate('/login')}>
             <ArrowLeft />
-            Retour à la connexion par email
+            Retour à la connexion par e-mail
           </Button>
         </CardFooter>
       </Card>

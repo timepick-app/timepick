@@ -17,6 +17,7 @@ import {
 } from '@/services/organization.service'
 import { adoptOrgTimezoneInPlace } from '@/hooks/usePublicOrganization'
 import { browserTimezone, deviceTimezoneInList, PREFILL_FALLBACK_TIMEZONE } from '@/lib/orgTime'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
 import { isRichTextEmpty, isSameRichText } from '@/lib/richText'
 
@@ -255,6 +256,7 @@ export function SetupOrganizationStep({
         <Label htmlFor="org-name">Nom de l'organisation</Label>
         <Input
           id="org-name"
+          {...noPasswordManager}
           value={draft.name}
           onChange={(e) => onDraftChange({ name: e.target.value })}
           placeholder="Nom de votre organisation"

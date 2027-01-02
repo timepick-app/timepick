@@ -13,7 +13,7 @@ describe('InvitationFunnel', () => {
     expect(screen.getByText('Invités')).toBeInTheDocument()
     expect(screen.getByText('Envoyées')).toBeInTheDocument()
     expect(screen.getByText('Cliquées')).toBeInTheDocument()
-    expect(screen.getByText('Réservations')).toBeInTheDocument()
+    expect(screen.getByText('Inscrits')).toBeInTheDocument()
     expect(screen.getByText('10')).toBeInTheDocument()
     expect(screen.getByText('8')).toBeInTheDocument()
     expect(screen.getByText('4')).toBeInTheDocument()

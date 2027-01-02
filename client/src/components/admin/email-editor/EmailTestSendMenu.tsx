@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAuth } from '@/hooks/useAuth'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { testSendEmailTemplate } from '@/services/email-templates.service'
 import { testSendEventEmailTemplate } from '@/services/event-email-templates.service'
 import type { MjmlEditorOwnerKind } from './MjmlEditorOverlay'
@@ -57,7 +58,7 @@ export function EmailTestSendMenu({
         ? testSendEventEmailTemplate(ownerId, to)
         : testSendEmailTemplate(templateKey, to),
     onSuccess: () => {
-      toast.success(`Email de test envoyé à ${email.trim()}.`)
+      toast.success(`E-mail de test envoyé à ${email.trim()}.`)
       setOpen(false)
     },
     onError: (err) => {
@@ -148,7 +149,7 @@ export function EmailTestSendMenu({
           }}
         >
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold">Envoyer un email de test</h3>
+            <h3 className="text-sm font-semibold">Envoyer un e-mail de test</h3>
             <p className="text-xs text-muted-foreground">
               Le modèle actuel est envoyé avec des données de démonstration (les
               liens ne sont pas fonctionnels).
@@ -160,6 +161,7 @@ export function EmailTestSendMenu({
             </Label>
             <Input
               id="email-test-send-input"
+              {...noPasswordManager}
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -169,7 +171,7 @@ export function EmailTestSendMenu({
             />
             {trimmed.length > 0 && !emailValid && (
               <p className="text-xs text-destructive" data-testid="email-test-send-error">
-                Adresse email invalide
+                Adresse e-mail invalide
               </p>
             )}
           </div>

@@ -149,7 +149,7 @@ export function MemberEventScreen() {
               <ul className="text-sm">
                 {slots.map((slot) => (
                   <li key={slot.id} className="flex gap-3 py-1 tabular-nums">
-                    <span className="w-16">{fmtDay(slot.day, 'dd MMM')}</span>
+                    <span className="w-16">{fmtDay(slot.day, 'd MMM')}</span>
                     <span>
                       {slot.start} → {slot.end}
                     </span>

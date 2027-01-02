@@ -207,7 +207,7 @@ describe('EventInvitationTemplatePanel', () => {
     expect(iframe).toHaveAttribute('sandbox', '')
     expect(iframe).toHaveAttribute(
       'title',
-      'Aperçu email invitation pour cet événement',
+      'Aperçu e-mail invitation pour cet événement',
     )
   })
 

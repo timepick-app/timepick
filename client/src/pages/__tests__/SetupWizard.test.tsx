@@ -409,7 +409,7 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
 
     // L'étape admin est maintenant visible
     await waitFor(() => {
-      expect(screen.getByLabelText('Email')).toBeInTheDocument();
+      expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
     });
     // L'étape SMTP n'est plus visible
     expect(screen.queryByTestId('smtp-host')).not.toBeInTheDocument();
@@ -424,12 +424,12 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
 
     // Passer à l'étape admin (le test de connexion conditionne « Continuer »)
     await passSmtpStep(user);
-    await waitFor(() => expect(screen.getByLabelText('Email')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('E-mail')).toBeInTheDocument());
 
     // Remplir et soumettre le formulaire admin
     await user.type(screen.getByLabelText('Prénom'), 'Camille');
     await user.type(screen.getByLabelText('Nom (optionnel)'), 'Martin');
-    await user.type(screen.getByLabelText('Email'), 'admin@exemple.com');
+    await user.type(screen.getByLabelText('E-mail'), 'admin@exemple.com');
     await user.click(screen.getByRole('button', { name: 'Devenir administrateur' }));
 
     await waitFor(() => {
@@ -456,11 +456,11 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
 
     // Passer à l'étape admin
     await passSmtpStep(user);
-    await waitFor(() => expect(screen.getByLabelText('Email')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('E-mail')).toBeInTheDocument());
 
     // Soumettre
     await user.type(screen.getByLabelText('Prénom'), 'Camille');
-    await user.type(screen.getByLabelText('Email'), 'admin@exemple.com');
+    await user.type(screen.getByLabelText('E-mail'), 'admin@exemple.com');
     await user.click(screen.getByRole('button', { name: 'Devenir administrateur' }));
     await waitFor(() => expect(screen.getByText(/lien d'activation a été envoyé/i)).toBeInTheDocument());
 
@@ -468,7 +468,7 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
     await user.click(screen.getByRole('button', { name: /renvoyer/i }));
 
     // Retour à l'étape admin
-    expect(screen.getByLabelText('Email')).toBeInTheDocument();
+    expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
   });
 
   it('sans nom de famille, createFirstAdmin est appelé avec lastName undefined', async () => {
@@ -477,10 +477,10 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
     await skipOrganizationStep(user);
 
     await passSmtpStep(user);
-    await waitFor(() => expect(screen.getByLabelText('Email')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('E-mail')).toBeInTheDocument());
 
     await user.type(screen.getByLabelText('Prénom'), 'Camille');
-    await user.type(screen.getByLabelText('Email'), 'admin@exemple.com');
+    await user.type(screen.getByLabelText('E-mail'), 'admin@exemple.com');
     await user.click(screen.getByRole('button', { name: 'Devenir administrateur' }));
 
     await waitFor(() => {
@@ -497,13 +497,13 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
     renderWizard();
     await skipOrganizationStep(user);
     await passSmtpStep(user);
-    await waitFor(() => expect(screen.getByLabelText('Email')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('E-mail')).toBeInTheDocument());
 
     // Trois espaces : `trim()` les réduit à vide. La garde ne doit pas se
     // laisser satisfaire par l'attribut `required` du navigateur (piège de
     // discrimination relevé dans le plan).
     await user.type(screen.getByLabelText('Prénom'), '   ');
-    await user.type(screen.getByLabelText('Email'), 'admin@exemple.com');
+    await user.type(screen.getByLabelText('E-mail'), 'admin@exemple.com');
 
     // Champ touché ⇒ le motif est rendu ET rattaché au champ.
     await waitFor(() =>
@@ -518,9 +518,9 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
     renderWizard();
     await skipOrganizationStep(user);
     await passSmtpStep(user);
-    await waitFor(() => expect(screen.getByLabelText('Email')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('E-mail')).toBeInTheDocument());
 
-    await user.type(screen.getByLabelText('Email'), 'admin@exemple.com');
+    await user.type(screen.getByLabelText('E-mail'), 'admin@exemple.com');
 
     // On ne gronde pas un champ vierge : pas de rouge sous le prénom. Mais le
     // motif du blocage reste affiché ET rattaché au bouton — c'est ce qui rend
@@ -540,13 +540,13 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
     renderWizard();
     await skipOrganizationStep(user);
     await passSmtpStep(user);
-    await waitFor(() => expect(screen.getByLabelText('Email')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('E-mail')).toBeInTheDocument());
 
     // Prénom rempli pour que la garde e-mail soit bien celle qui bloque.
     await user.type(screen.getByLabelText('Prénom'), 'Camille');
 
     await waitFor(() =>
-      expect(screen.getByTestId('admin-gate-reason')).toHaveTextContent("L'email est requis"),
+      expect(screen.getByTestId('admin-gate-reason')).toHaveTextContent("L'e-mail est requis"),
     );
     expect(screen.getByRole('button', { name: 'Devenir administrateur' })).toBeDisabled();
     expect(mockedCreateFirstAdmin).not.toHaveBeenCalled();
@@ -556,7 +556,7 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
 
   it('"Tester" appelle testSetupSmtp avec le recipient', async () => {
     const user = userEvent.setup();
-    mockedTestSetupSmtp.mockResolvedValue({ success: true, message: 'Email envoyé avec succès' });
+    mockedTestSetupSmtp.mockResolvedValue({ success: true, message: 'E-mail envoyé avec succès' });
     renderWizard();
     await skipOrganizationStep(user);
 
@@ -609,7 +609,7 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
       // VALIDATION_ERROR / INTERNAL_ERROR / UNAUTHORIZED / USER_NOT_FOUND. Les deux
       // premiers sont hors liste blanche, donc c'est la phrase de l'appelant qui
       // s'affiche — pas le message serveur.
-      response: { data: { error: { code: 'VALIDATION_ERROR', message: 'Fournisseur email non supporté' } } },
+      response: { data: { error: { code: 'VALIDATION_ERROR', message: 'Fournisseur e-mail non supporté' } } },
     };
     mockedSaveSetupSmtp.mockRejectedValue(axiosError);
     renderWizard();
@@ -622,7 +622,7 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
         expect.stringContaining("L'enregistrement de la configuration SMTP a échoué"),
       );
     });
-    expect(mockToastError).not.toHaveBeenCalledWith('Fournisseur email non supporté');
+    expect(mockToastError).not.toHaveBeenCalledWith('Fournisseur e-mail non supporté');
   });
 
   it('hôte renseigné sans email expéditeur : "Continuer" désactivé, motif visible, aucun appel réseau', async () => {
@@ -638,12 +638,12 @@ describe('SetupWizard — source env (flux à 3 étapes : organisation, smtp, ad
     // exact reste lisible sur la ligne du bouton et rattaché à celui-ci (R12b).
     await waitFor(() =>
       expect(screen.getByTestId('smtp-continue-reason')).toHaveTextContent(
-        /email de l'expéditeur est requis/i,
+        /e-mail de l'expéditeur est requis/i,
       ),
     );
     const continueBtn = screen.getByTestId('smtp-continue-btn');
     expect(continueBtn).toBeDisabled();
-    expect(continueBtn).toHaveAccessibleDescription(/email de l'expéditeur est requis/i);
+    expect(continueBtn).toHaveAccessibleDescription(/e-mail de l'expéditeur est requis/i);
     // C'est cette assertion qui défend le filtrage par `touched` : sans lui, le
     // motif apparaîtrait aussi sous un champ que l'utilisateur n'a jamais ouvert.
     expect(screen.getByTestId('smtp-from-email')).not.toHaveAccessibleDescription();
@@ -926,7 +926,7 @@ describe('SetupWizard — SMTP sautable (emailDeliverable=true)', () => {
     await user.click(screen.getByTestId('smtp-continue-btn'));
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Email')).toBeInTheDocument();
+      expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
     });
     expect(mockedSaveSetupSmtp).not.toHaveBeenCalled();
   });
@@ -953,7 +953,7 @@ describe('SetupWizard — SMTP sautable (emailDeliverable=true)', () => {
         expect.objectContaining({ smtpHost: 'smtp.exemple.com' }),
       );
     });
-    await waitFor(() => expect(screen.getByLabelText('Email')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('E-mail')).toBeInTheDocument());
   });
 });
 

@@ -34,6 +34,7 @@ const user = (over: Partial<InvitationStatusUser>): InvitationStatusUser => ({
   clickedAt: null,
   firstSentAt: null,
   sendCount: 0,
+  bookingCount: 0,
   ...over,
 })
 
@@ -46,13 +47,12 @@ function setStatus(users: InvitationStatusUser[], isLoading = false) {
   })
 }
 
-function renderTab() {
-  return render(
-    <TooltipProvider>
-      <EventInvitesTab eventId="evt-1" isPublished />
-    </TooltipProvider>
-  )
-}
+const tab = () => (
+  <TooltipProvider>
+    <EventInvitesTab eventId="evt-1" isPublished />
+  </TooltipProvider>
+)
+const renderTab = () => render(tab())
 
 describe('EventInvitesTab', () => {
   beforeEach(() => {
@@ -148,6 +148,122 @@ describe('EventInvitesTab', () => {
     const send = within(bulk).getByRole('button', { name: /^Envoyer \(1\)/ })
     expect(send).toBeDisabled()
     expect(within(bulk).getByRole('button', { name: /^Retirer \(1\)/ })).toBeEnabled()
+  })
+
+  describe('confirmation de l’envoi aux « En attente »', () => {
+    const SKIP = 'Ne pas envoyer aux membres déjà inscrits'
+    const waiting = (...bookingCounts: number[]) =>
+      bookingCounts.map((bookingCount, i) => user({ id: `u${i}`, bookingCount }))
+
+    async function openConfirm(users: InvitationStatusUser[]) {
+      const sendInvitations = vi.fn()
+      vi.mocked(useInvitations).mockReturnValue({
+        ...vi.mocked(useInvitations)(''),
+        sendInvitations,
+      })
+      setStatus(users)
+      const { rerender } = renderTab()
+      const actor = userEvent.setup()
+      const opener = screen.getByRole('button', { name: /^Envoyer une invitation aux/ })
+      await actor.click(opener)
+      return { actor, opener, rerender, sendInvitations, dialog: await screen.findByRole('dialog') }
+    }
+
+    it('aucun inscrit : ni précision ni case ; seuls les « En attente » comptent', async () => {
+      const { actor, dialog, sendInvitations } = await openConfirm([
+        ...waiting(0, 0),
+        user({ id: 'sent', invitationStatus: 'sent', bookingCount: 3 }),
+      ])
+      expect(dialog).toHaveTextContent("Vous êtes sur le point d'envoyer 2 invitations par e-mail.")
+      expect(dialog).not.toHaveTextContent(/inscrit/)
+      expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
+
+      await actor.click(within(dialog).getByRole('button', { name: "Confirmer l'envoi" }))
+      expect(sendInvitations).toHaveBeenCalledWith({ userIds: ['u0', 'u1'] })
+    })
+
+    it('case laissée décochée : tout le monde reçoit, inscrits compris', async () => {
+      const { actor, dialog, sendInvitations } = await openConfirm(waiting(0, 1))
+      expect(dialog).toHaveTextContent('2 membres en attente, dont 1 déjà inscrit à un créneau.')
+      expect(within(dialog).getByRole('checkbox', { name: SKIP })).not.toBeChecked()
+
+      await actor.click(within(dialog).getByRole('button', { name: "Confirmer l'envoi" }))
+      expect(sendInvitations).toHaveBeenCalledWith({ userIds: ['u0', 'u1'] })
+    })
+
+    it('case cochée : nombre annoncé et liste envoyée sans les inscrits', async () => {
+      const { actor, dialog, sendInvitations } = await openConfirm(waiting(0, 1, 2))
+      expect(dialog).toHaveTextContent("Vous êtes sur le point d'envoyer 3 invitations par e-mail.")
+      expect(dialog).toHaveTextContent('3 membres en attente, dont 2 déjà inscrits à un créneau.')
+
+      await actor.click(within(dialog).getByRole('checkbox', { name: SKIP }))
+      expect(dialog).toHaveTextContent("Vous êtes sur le point d'envoyer 1 invitation par e-mail.")
+      await actor.click(within(dialog).getByRole('button', { name: "Confirmer l'envoi" }))
+      expect(sendInvitations).toHaveBeenCalledWith({ userIds: ['u0'] })
+    })
+
+    it.each([
+      [[2], '1 membre en attente, déjà inscrit à un créneau.'],
+      [[1, 1], '2 membres en attente, tous déjà inscrits à un créneau.'],
+    ])('tous inscrits (%j) : « %s »', async (bookingCounts, sentence) => {
+      const { dialog } = await openConfirm(waiting(...bookingCounts))
+      expect(dialog).toHaveTextContent(sentence)
+    })
+
+    it('tous inscrits et case cochée : envoi désactivé, raison affichée et reliée', async () => {
+      const { actor, dialog } = await openConfirm(waiting(1))
+      const confirm = within(dialog).getByRole('button', { name: "Confirmer l'envoi" })
+      expect(confirm).toBeEnabled()
+
+      await actor.click(within(dialog).getByRole('checkbox', { name: SKIP }))
+      expect(confirm).toBeDisabled()
+      expect(confirm).toHaveAccessibleDescription(
+        'Aucune invitation à envoyer : tous les membres en attente sont déjà inscrits.'
+      )
+      expect(dialog).not.toHaveTextContent(/sur le point/)
+    })
+
+    it('fermer rend le focus à « Envoyer » ; la case revient décochée à la réouverture', async () => {
+      const { actor, dialog, opener } = await openConfirm(waiting(0, 1))
+      await actor.click(within(dialog).getByRole('checkbox', { name: SKIP }))
+      await actor.keyboard('{Escape}')
+      expect(opener).toHaveFocus()
+
+      await actor.click(opener)
+      expect(await screen.findByRole('checkbox', { name: SKIP })).not.toBeChecked()
+    })
+
+    it('liste vidée par une relecture, fenêtre ouverte : raison affichée, focus rendu à « Ajouter »', async () => {
+      const { actor, dialog, rerender } = await openConfirm(waiting(0))
+      setStatus([user({ id: 'u0', invitationStatus: 'sent' })])
+      rerender(tab())
+      expect(within(dialog).getByRole('button', { name: "Confirmer l'envoi" })).toBeDisabled()
+      expect(dialog).toHaveTextContent("Aucune invitation à envoyer : plus aucun membre n'est en attente.")
+
+      await actor.keyboard('{Escape}')
+      expect(screen.getByRole('button', { name: 'Ajouter des invités' })).toHaveFocus()
+    })
+
+    it('après l’envoi, le focus reste dans la barre d’outils', async () => {
+      const { actor, dialog } = await openConfirm(waiting(0))
+      await actor.click(within(dialog).getByRole('button', { name: "Confirmer l'envoi" }))
+      expect(screen.getByRole('button', { name: 'Ajouter des invités' })).toHaveFocus()
+    })
+  })
+
+  it('la recherche ignore rôle, statut et nombre d’inscriptions', async () => {
+    setStatus([user({ id: 'a', bookingCount: 12, sentAt: '2026-06-12T09:00:00Z', sendCount: 1 })])
+    renderTab()
+    const actor = userEvent.setup()
+    const search = screen.getByPlaceholderText(/Rechercher par nom/)
+    for (const term of ['12', 'user', 'pending']) {
+      await actor.clear(search)
+      await actor.type(search, term)
+      expect(screen.queryByText('Jean Dupont')).not.toBeInTheDocument()
+    }
+    await actor.clear(search)
+    await actor.type(search, 'dupont')
+    expect(screen.getByText('Jean Dupont')).toBeInTheDocument()
   })
 
   it('affiche un état vide avec CTA quand aucun invité', () => {

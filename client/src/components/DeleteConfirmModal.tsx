@@ -13,6 +13,7 @@ import { HoursImpactWarning } from '@/components/admin/HoursImpactWarning'
 import { useHoursImpact } from '@/hooks/useHours'
 import type { User } from '../types/user'
 import { counted } from '@/lib/counted'
+import { formatFullName } from '@/lib/formatFullName'
 
 export interface DeleteConfirmModalProps {
   user: User
@@ -41,6 +42,7 @@ export const DeleteConfirmModal = ({ user, onConfirm, onCancel, isLoading = fals
 
   // Sync loading state with parent prop
   const isCurrentlyLoading = loading || isLoading
+  const name = formatFullName(user.firstName, user.lastName)
 
   return (
     <AlertDialog open onOpenChange={(o) => { if (!o) onCancel() }}>
@@ -54,7 +56,12 @@ export const DeleteConfirmModal = ({ user, onConfirm, onCancel, isLoading = fals
             <div className="space-y-2">
               <p>
                 Êtes-vous sûr de vouloir supprimer le membre{' '}
-                <span className="font-semibold text-foreground">{user.email}</span> ?
+                {name && (
+                  <>
+                    <span className="font-semibold text-foreground">{name}</span>,{' '}
+                  </>
+                )}
+                <span className="font-semibold text-foreground [overflow-wrap:anywhere]">{user.email}</span> ?
               </p>
               {user.bookingCount ? (
                 <p>

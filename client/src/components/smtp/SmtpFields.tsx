@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -93,7 +94,7 @@ export function validateProviderCredentials(
   }
 
   if (!values.smtpFromEmail) {
-    errors.smtpFromEmail = "L'email de l'expéditeur est requis pour un envoi par API"
+    errors.smtpFromEmail = "L'e-mail de l'expéditeur est requis pour un envoi par API"
   }
 
   return errors
@@ -200,6 +201,7 @@ export function SmtpFields({
             <Label htmlFor="smtp-host">Hôte SMTP</Label>
             <Input
               id="smtp-host"
+              {...noPasswordManager}
               type="text"
               placeholder="ex: smtp.votredomaine.com"
               value={values.smtpHost}
@@ -220,6 +222,7 @@ export function SmtpFields({
               <Label htmlFor="smtp-port">Port</Label>
               <Input
                 id="smtp-port"
+                {...noPasswordManager}
                 type="number"
                 min={1}
                 max={65535}
@@ -418,6 +421,7 @@ export function SmtpFields({
           <Label htmlFor="smtp-from-name">Nom de l&apos;expéditeur</Label>
           <Input
             id="smtp-from-name"
+            {...noPasswordManager}
             type="text"
             placeholder={fallbackFromName}
             value={values.smtpFromName}
@@ -427,14 +431,15 @@ export function SmtpFields({
             data-testid="smtp-from-name"
           />
           <p id="smtp-from-name-help" className="text-xs text-muted-foreground">
-            Facultatif. Laissé vide, les emails sont signés «&nbsp;{fallbackFromName}&nbsp;».
+            Facultatif. Laissé vide, les e-mails sont signés «&nbsp;{fallbackFromName}&nbsp;».
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="smtp-from-email">Email de l&apos;expéditeur</Label>
+          <Label htmlFor="smtp-from-email">E-mail de l&apos;expéditeur</Label>
           <Input
             id="smtp-from-email"
+            {...noPasswordManager}
             type="email"
             placeholder="noreply@exemple.com"
             value={values.smtpFromEmail}

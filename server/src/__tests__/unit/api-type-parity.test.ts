@@ -110,22 +110,10 @@ type _InvitationStatusUserRoleServerString = Expect<
 // ===========================================================================
 // SendInvitationsResult (client unifié shared) vs InvitationSendResult (serveur interne)
 // ===========================================================================
-// Décision wire appliquée (G7) : le contrat wire est l'UNION
-// `{ sent, failed, results, message }` (controller sendInvitations,
-// invitations.controller.ts:21-26, construit TOUJOURS les deux). Le client
-// consomme cette forme unifiée via @timepick/shared. Le serveur garde
-// `InvitationSendResult { sent, failed, results }` (retour service pré-message
-// — le controller ajoute `message` pour produire le wire). Divergence
-// persistante verrouillée : le type serveur interne n'a pas `message`.
-type _InvitationSendResultDiverge = Expect<
-  NotEqual<ClientSendInvitationsResult, ServerInvitationSendResult>
+// Même forme des deux côtés : `{ sent, failed, results }`.
+type _InvitationSendResultEqual = Expect<
+  Equal<ClientSendInvitationsResult, ServerInvitationSendResult>
 >
-// Client (shared unifié) : a `message` ET `results`.
-type _SendResultClientHasMessage = Expect<HasField<ClientSendInvitationsResult, 'message'>>
-type _SendResultClientHasResults = Expect<HasField<ClientSendInvitationsResult, 'results'>>
-// Serveur (interne, pré-controller) : a `results`, PAS `message`.
-type _SendResultServerHasResults = Expect<HasField<ServerInvitationSendResult, 'results'>>
-type _SendResultServerNoMessage = Expect<Not<HasField<ServerInvitationSendResult, 'message'>>>
 
 // ===========================================================================
 // Event — periodStart / periodEnd présents client, absents serveur

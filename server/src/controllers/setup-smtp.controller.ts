@@ -96,7 +96,7 @@ export const testSetupSmtpHandler = async (req: Request, res: Response): Promise
 
       const meta = getProviderMeta(validated.provider)
       if (!meta) {
-        res.status(400).json({ error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Fournisseur email non supporté' } })
+        res.status(400).json({ error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Fournisseur e-mail non supporté' } })
         return
       }
 
@@ -106,7 +106,7 @@ export const testSetupSmtpHandler = async (req: Request, res: Response): Promise
 
       const { resolved, missingLabels } = resolveProviderCredentials(meta, validated.credentials, stored.provider, stored.credentials)
       if (missingLabels.length > 0) {
-        res.json({ success: false, message: `Champ(s) requis manquant(s) pour ce fournisseur : ${missingLabels.join(', ')}.` })
+        res.json({ success: false, message: `Il manque : ${missingLabels.join(', ')}.` })
         return
       }
 

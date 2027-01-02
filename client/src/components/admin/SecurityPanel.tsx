@@ -252,7 +252,7 @@ export function SecurityPanel() {
             <CardTitle as="h2" className="text-xl">Codes de secours</CardTitle>
             <CardDescription>
               Ces codes à usage unique vous permettent de vous reconnecter à TimePick si vous ne
-              recevez plus les emails de connexion.
+              recevez plus les e-mails de connexion.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -260,7 +260,7 @@ export function SecurityPanel() {
               <Shield className="h-4 w-4" aria-hidden="true" />
               <AlertDescription>
                 Aucun code de secours n'a encore été généré pour votre compte. Générez-en maintenant
-                pour sécuriser l'accès en cas d'indisponibilité du service email.
+                pour sécuriser l'accès en cas d'indisponibilité du service e-mail.
               </AlertDescription>
             </Alert>
 
@@ -294,7 +294,7 @@ export function SecurityPanel() {
           <CardTitle as="h2" className="text-xl">Codes de secours</CardTitle>
           <CardDescription>
             Ces codes à usage unique vous permettent de vous reconnecter à TimePick si vous ne
-            recevez plus les emails de connexion.
+            recevez plus les e-mails de connexion.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

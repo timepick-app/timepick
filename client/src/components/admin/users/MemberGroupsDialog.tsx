@@ -27,6 +27,7 @@ import {
   useSetMemberGroupsVisibility,
 } from '@/hooks/useMemberGroups'
 import { userFacingErrorMessage } from '@/lib/userFacingErrorMessage'
+import { noPasswordManager } from '@/lib/passwordManagers'
 import { cn } from '@/lib/utils'
 
 const NEW_GROUP_FIELD_ID = 'group-name-new'
@@ -121,6 +122,7 @@ function GroupNameForm({ group, groups, onSaved, onCancel }: GroupNameFormProps)
         <Input
           ref={inputRef}
           id={id}
+          {...noPasswordManager}
           value={name}
           onChange={(event) => {
             setName(event.target.value)

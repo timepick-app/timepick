@@ -15,6 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { NavUser } from './NavUser'
 
@@ -25,6 +26,13 @@ interface NavSubItem {
   label: string
   /** href COMPLET, ex: '/admin/settings?tab=email'. */
   href: string
+  badge?: NavBadge
+}
+
+/** Compteur à droite du libellé ; `label` le dit en entier (« 3 à valider »). */
+interface NavBadge {
+  count: number
+  label: string
 }
 
 export interface NavItem {
@@ -32,10 +40,13 @@ export interface NavItem {
   label: string
   href: string
   icon: LucideIcon
-  /** Sous-menu repliable (rendu générique). */
+  /** Sous-menu repliable : une entrée par vue de la page (rendu générique). */
   children?: NavSubItem[]
+  /** Vue affichée par la page quand l'URL n'a pas de `?tab=`. */
+  defaultTab?: string
   /** true = match exact pathname (ex. racines /me, /admin). */
   exact?: boolean
+  badge?: NavBadge
 }
 
 /** Lien feuille d'une section membre (pas d'icône, match exact pathname). */
@@ -51,9 +62,8 @@ export interface NavLinkItem {
  *   visibles (ex. « À venir »).
  * - `collapsible: true`  → en-tête-bouton repliable (ex. « Passés »).
  *
- * Contournement propre de la trouvaille DEFERRED de la story 1-1 (généraliser
- * `isOnSettings`) : member et admin n'empruntent pas la même branche de rendu,
- * donc la logique admin `children`/`isOnSettings` reste intacte.
+ * Member et admin n'empruntent pas la même branche de rendu : la logique des
+ * sous-menus admin (`children`) est indépendante de ces sections.
  */
 export interface NavSection {
   id: string
@@ -70,18 +80,23 @@ export type NavEntry = NavItem | NavSection
 
 const adminSettingsSubItems: NavSubItem[] = [
   { id: 'nav-settings-organization', label: 'Organisation', href: '/admin/settings?tab=organization' },
-  { id: 'nav-settings-email', label: "Serveur d'email", href: '/admin/settings?tab=email' },
-  { id: 'nav-settings-template', label: "Modèle d'email", href: '/admin/settings?tab=email-template' },
+  { id: 'nav-settings-email', label: "Serveur d'e-mail", href: '/admin/settings?tab=email' },
+  { id: 'nav-settings-template', label: "Modèle d'e-mail", href: '/admin/settings?tab=email-template' },
   { id: 'nav-settings-calendar', label: 'Calendrier', href: '/admin/settings?tab=calendar' },
   { id: 'nav-settings-hours', label: 'Heures', href: '/admin/settings?tab=hours' },
   { id: 'nav-settings-auth', label: 'Authentification', href: '/admin/settings?tab=auth' },
 ]
 
-const adminItems: NavItem[] = [
+const adminHoursSubItems: NavSubItem[] = [
+  { id: 'nav-hours-totals', label: 'Totaux par membre', href: '/admin/heures' },
+  { id: 'nav-hours-declarations', label: 'Déclarations', href: '/admin/heures?tab=declarations' },
+]
+
+const ADMIN_ITEMS: NavItem[] = [
   { id: 'nav-dashboard', icon: LayoutDashboard, label: 'Tableau de bord', href: '/admin', exact: true },
   { id: 'nav-events', icon: CalendarDays, label: 'Événements', href: '/admin/events' },
   { id: 'nav-users', icon: Users, label: 'Membres', href: '/admin/users' },
-  { id: 'nav-hours', icon: Clock, label: 'Heures', href: '/admin/heures' },
+  { id: 'nav-hours', icon: Clock, label: 'Heures', href: '/admin/heures', children: adminHoursSubItems },
   // Icône distincte de « Envoyer un retour » (menu du profil) : lire les retours n'est pas en envoyer un.
   { id: 'nav-feedback', icon: MessagesSquare, label: 'Retours', href: '/admin/feedback' },
   {
@@ -90,8 +105,35 @@ const adminItems: NavItem[] = [
     label: 'Paramètres',
     href: '/admin/settings',
     children: adminSettingsSubItems,
+    defaultTab: 'email',
   },
 ]
+
+/** Nav admin, avec le nombre de déclarations d'heures à valider sur la vue qui les montre. */
+// eslint-disable-next-line react-refresh/only-export-components -- la nav admin vit ici (D2) ; confort HMR uniquement.
+export const adminNavItems = (pendingHourEntries: number): NavItem[] => {
+  if (pendingHourEntries === 0) return ADMIN_ITEMS
+  const badge: NavBadge = { count: pendingHourEntries, label: `${pendingHourEntries} à valider` }
+  return ADMIN_ITEMS.map((item) => {
+    if (item.id !== 'nav-hours') return item
+    return {
+      ...item,
+      badge,
+      children: adminHoursSubItems.map((sub) => (sub.id === 'nav-hours-declarations' ? { ...sub, badge } : sub)),
+    }
+  })
+}
+
+function NavCount({ badge }: { badge: NavBadge }) {
+  return (
+    <>
+      <span className="sr-only">, {badge.label}</span>
+      <Badge variant="warning" className="ml-auto tabular-nums" aria-hidden="true">
+        {badge.count > 99 ? '99+' : badge.count}
+      </Badge>
+    </>
+  )
+}
 
 interface SidebarContentProps {
   /** Appelé après une navigation (ferme le tiroir mobile). */
@@ -110,7 +152,7 @@ interface SidebarContentProps {
   shell?: 'admin' | 'member'
 }
 
-export function SidebarContent({ onNavigate, items = adminItems, header, footer, profilePath, shell }: SidebarContentProps) {
+export function SidebarContent({ onNavigate, items = ADMIN_ITEMS, header, footer, profilePath, shell }: SidebarContentProps) {
   const location = useLocation()
   const navigate = useNavigate()
   const brandName = useBrandName()
@@ -123,27 +165,27 @@ export function SidebarContent({ onNavigate, items = adminItems, header, footer,
     requestNavigation,
   } = useNavigationBlocker()
 
-  const isOnSettings = location.pathname.startsWith('/admin/settings')
-  const [openItems, setOpenItems] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {}
-    if (isOnSettings) initial['nav-settings'] = true
-    return initial
-  })
-  const [prevIsOnSettings, setPrevIsOnSettings] = useState(isOnSettings)
+  // Item à sous-menu dont une vue est affichée.
+  const currentParentId = items.find(
+    (entry) => 'children' in entry && entry.children && location.pathname.startsWith(entry.href),
+  )?.id
+  const [openItems, setOpenItems] = useState<Record<string, boolean>>(() =>
+    currentParentId ? { [currentParentId]: true } : {},
+  )
+  const [prevParentId, setPrevParentId] = useState(currentParentId)
 
-  // Ouvrir le sous-menu Paramètres à l'entrée dans la section, calculé pendant le
-  // rendu pour poser la valeur du premier coup (évite le double-rendu d'un effet).
-  // Le repli manuel persiste tant qu'on ne ré-entre pas dans la section.
-  if (isOnSettings !== prevIsOnSettings) {
-    setPrevIsOnSettings(isOnSettings)
-    if (isOnSettings) setOpenItems((o) => ({ ...o, 'nav-settings': true }))
+  // Ouvrir le sous-menu à l'entrée dans sa page, calculé pendant le rendu pour
+  // poser la valeur du premier coup (évite le double-rendu d'un effet).
+  // Le repli manuel persiste tant qu'on ne ré-entre pas dans la page.
+  if (currentParentId !== prevParentId) {
+    setPrevParentId(currentParentId)
+    if (currentParentId) setOpenItems((o) => ({ ...o, [currentParentId]: true }))
   }
 
-  const isSubActive = (childHref: string) => {
-    if (!isOnSettings) return false
+  const isSubActive = (item: NavItem, childHref: string) => {
+    if (item.id !== currentParentId) return false
     const childTab = new URLSearchParams(childHref.split('?')[1] ?? '').get('tab')
-    if (!childTab) return true
-    const currentTab = new URLSearchParams(location.search).get('tab') ?? 'email'
+    const currentTab = new URLSearchParams(location.search).get('tab') ?? item.defaultTab ?? null
     return currentTab === childTab
   }
 
@@ -264,15 +306,21 @@ export function SidebarContent({ onNavigate, items = adminItems, header, footer,
                   aria-expanded={open}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span className="flex-1 text-left">{item.label}</span>
+                  <span className="text-left">{item.label}</span>
+                  {/* Ouvert, le sous-menu porte le compteur sur la vue concernée : pas deux fois. */}
+                  {item.badge && !open && <NavCount badge={item.badge} />}
                   <ChevronDown
-                    className={cn('h-4 w-4 transition-transform', open && 'rotate-180')}
+                    className={cn(
+                      'h-4 w-4 transition-transform',
+                      open && 'rotate-180',
+                      (open || !item.badge) && 'ml-auto',
+                    )}
                   />
                 </button>
                 {open && (
                   <div className="mt-1 ml-2 pl-4 border-l border-border space-y-1">
                     {item.children.map((sub) => {
-                      const subActive = isSubActive(sub.href)
+                      const subActive = isSubActive(item, sub.href)
                       return (
                         <NavLink
                           key={sub.id}
@@ -286,7 +334,8 @@ export function SidebarContent({ onNavigate, items = adminItems, header, footer,
                           )}
                           aria-current={subActive ? 'page' : undefined}
                         >
-                          {sub.label}
+                          <span>{sub.label}</span>
+                          {sub.badge && <NavCount badge={sub.badge} />}
                         </NavLink>
                       )
                     })}
@@ -310,6 +359,7 @@ export function SidebarContent({ onNavigate, items = adminItems, header, footer,
             >
               <Icon className="h-4 w-4" />
               <span>{item.label}</span>
+              {item.badge && <NavCount badge={item.badge} />}
             </NavLink>
           )
         })}

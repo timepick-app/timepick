@@ -235,7 +235,7 @@ export const exportService = {
    * @returns Contenu CSV avec BOM UTF-8
    */
   generateUsersCSV(users: UserExportData[]): string {
-    const headers = ['email', 'prénom', 'nom', 'téléphone', 'rôle', 'profession', 'informations', 'groupes']
+    const headers = ['e-mail', 'prénom', 'nom', 'téléphone', 'rôle', 'profession', 'informations', 'groupes']
 
     // Construire les lignes CSV
     const rows = users.map((user) => {
@@ -267,7 +267,7 @@ export const exportService = {
     const headers = [
       'Prénom',
       'Nom',
-      'Email',
+      'E-mail',
       'Téléphone',
       'Date de réservation',
       'Créneau',

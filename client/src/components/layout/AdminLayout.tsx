@@ -5,6 +5,8 @@ import { useSessionTimeout } from '@/hooks/useSessionTimeout'
 import { SessionWarningToast } from './SessionWarningToast'
 import { SessionExpiredModal } from './SessionExpiredModal'
 import { AppShell } from './AppShell'
+import { adminNavItems } from './SidebarContent'
+import { usePendingHourEntriesCount } from '@/hooks/useHourValidation'
 import { getStaticTitle, isAdminEventEditRoute } from '@/config/pageTitle'
 
 interface AdminLayoutProps {
@@ -36,6 +38,7 @@ export function AdminLayout({ children, pageActions }: AdminLayoutProps) {
     ? null
     : (getStaticTitle(location.pathname) ?? 'Administration')
 
+  const pendingHourEntries = usePendingHourEntriesCount()
   const { refreshSession } = useAuth()
   const { timeRemaining, isExpiringSoon, isCritical, isExpired } = useSessionTimeout()
 
@@ -63,6 +66,7 @@ export function AdminLayout({ children, pageActions }: AdminLayoutProps) {
   return (
     <>
       <AppShell
+        items={adminNavItems(pendingHourEntries)}
         pageTitle={pageTitle}
         pageActions={pageActions}
       >

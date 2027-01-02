@@ -36,4 +36,10 @@ describe('HoursTotals (compact)', () => {
 
     expect(screen.getAllByRole('definition').map((node) => node.textContent)).toEqual(['0h45', '0h'])
   })
+
+  it('heures en attente : à part du total de leur type, rien à zéro', () => {
+    render(<HoursTotals hourTypes={[HEURES, FORMATION]} totals={[total('ht-1', 720)]} pending={[total('ht-1', 180), total('ht-2', 0)]} />)
+
+    expect(screen.getAllByRole('definition').map((node) => node.textContent?.trim())).toEqual(['12h 3h en attente', '0h'])
+  })
 })

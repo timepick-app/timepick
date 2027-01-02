@@ -4,6 +4,7 @@ import * as React from "react"
 import { Command as CommandPrimitive } from "cmdk"
 import { Search } from "lucide-react"
 
+import { noPasswordManager } from "@/lib/passwordManagers"
 import { cn } from "@/lib/utils"
 import {
   Dialog,
@@ -57,6 +58,9 @@ const CommandInput = React.forwardRef<
         "flex h-10 w-full rounded-md bg-transparent py-3 text-field outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
+      // « Rechercher par nom ou e-mail » passerait pour un champ de connexion ; cmdk impose
+      // `type="text"`, donc pas de `type="search"` comme pour `Input`.
+      {...noPasswordManager}
       {...props}
     />
   </div>

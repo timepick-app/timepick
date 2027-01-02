@@ -8,9 +8,9 @@ const groupIdsSchema = z
 
 export const createUserSchema = z.object({
   email: z
-    .string({ error: (issue) => issue.input === undefined ? "L'email est requis" : undefined })
-    .min(1, "L'email est requis")
-    .email("Format d'email invalide"),
+    .string({ error: (issue) => issue.input === undefined ? "L'e-mail est requis" : undefined })
+    .min(1, "L'e-mail est requis")
+    .email("Format d'e-mail invalide"),
   first_name: z
     .string({ error: (issue) => issue.input === undefined ? 'Le prénom est requis' : undefined })
     .min(1, 'Le prénom est requis')

@@ -6,7 +6,7 @@ import type { BlockOrigin } from '@/services/editor-context.service'
 
 const cases: ReadonlyArray<[BlockOrigin, string]> = [
   ['template', "Ce contenu est défini au niveau du modèle d'invitation."],
-  ['brand', 'Ce contenu est défini au niveau de la marque (Paramètres > Email).'],
+  ['brand', 'Ce contenu est défini au niveau de la marque (Paramètres > E-mail).'],
   ['hardcoded', "Ce contenu est le contenu d'origine fourni avec l'application."],
   ['event', 'Ce contenu est défini au niveau de cet événement.'],
 ]

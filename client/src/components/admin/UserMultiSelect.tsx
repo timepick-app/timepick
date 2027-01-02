@@ -107,8 +107,8 @@ export function UserMultiSelect({ selectedUserIds, onSelectionChange, disabled }
       <div className="flex flex-wrap gap-2">
         <Input
           type="search"
-          placeholder="Rechercher par nom ou email..."
-          aria-label="Rechercher un membre par nom ou email"
+          placeholder="Rechercher par nom ou e-mail..."
+          aria-label="Rechercher un membre par nom ou e-mail"
           autoComplete="off"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}

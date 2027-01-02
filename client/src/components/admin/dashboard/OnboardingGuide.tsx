@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Typography } from '@/components/ui/typography'
 import { OnboardingStepCard } from './OnboardingStepCard'
 import { CreateEventSheet } from '@/components/admin/events/CreateEventSheet'
+import { counted } from '@/lib/counted'
 import { computeOnboardingState } from '@/lib/onboarding'
 
 interface OnboardingGuideProps {
@@ -59,7 +60,11 @@ export function OnboardingGuide({ memberCount, eventCount, invitationsSent, dens
       <div className={compact ? 'grid gap-3 sm:grid-cols-3' : 'grid gap-4 sm:grid-cols-3'}>
         {steps.map((step, index) => {
           const config = STEP_CONFIG[step.key]
-          const recap = { members: `${memberCount} membres ajoutés`, event: `${eventCount} événements créés`, invites: `${invitationsSent} invitations envoyées` }[step.key]
+          const recap = {
+            members: counted(memberCount, 'membre ajouté', 'membres ajoutés'),
+            event: counted(eventCount, 'événement créé', 'événements créés'),
+            invites: counted(invitationsSent, 'invitation envoyée', 'invitations envoyées'),
+          }[step.key]
           let action: ReactNode | undefined
 
           if (step.key === 'members' && step.state !== 'done') {

@@ -64,15 +64,15 @@ describe('hourEntryRemovalText', () => {
     { id: 't-h', name: 'Heures', code: 'H', color: 'blue', isDefault: true },
     { id: 't-a', name: 'Associatives', code: 'A', color: 'amber', isDefault: false },
   ]
-  const item = (durationMinutes: number) => ({ durationMinutes, hourTypeId: 't-a', startTime: '2026-06-18T08:00:00Z' })
+  const item = (durationMinutes: number) => ({ durationMinutes, hourTypeId: 't-a', startTime: '2025-06-18T08:00:00Z', endTime: '2025-06-18T10:00:00Z' })
 
   beforeEach(() => setOrgTimezone('Europe/Paris'))
 
   it('accorde au singulier sous 2h, pour le membre comme pour un administrateur', () => {
-    expect(hourEntryRemovalText(item(90), types, null)).toBe("La déclaration du 18 juin (1h30, Associatives) sera retirée de vos heures.")
+    expect(hourEntryRemovalText(item(90), types, null)).toBe("La déclaration du 18 juin 2025, 10:00–12:00 (1h30, Associatives) sera retirée de vos heures.")
     expect(hourEntryRemovalText(item(119), types, 'Camille Martin')).toBe(
-      "La déclaration du 18 juin (1h59, Associatives) sera retirée des heures de Camille Martin.",
+      "La déclaration du 18 juin 2025, 10:00–12:00 (1h59, Associatives) sera retirée des heures de Camille Martin.",
     )
-    expect(hourEntryRemovalText(item(120), types, null)).toBe("La déclaration du 18 juin (2h, Associatives) sera retirée de vos heures.")
+    expect(hourEntryRemovalText(item(120), types, null)).toBe("La déclaration du 18 juin 2025, 10:00–12:00 (2h, Associatives) sera retirée de vos heures.")
   })
 })

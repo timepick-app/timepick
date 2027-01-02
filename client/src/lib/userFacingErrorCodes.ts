@@ -43,6 +43,8 @@ export const USER_FACING_ERROR_CODES = {
   [ERROR_CODES.HOUR_ENTRY_NOT_ENDED]: 'Fin pas encore passée — dit quoi modifier (la fin)',
   [ERROR_CODES.HOUR_ENTRY_TOO_OLD]: "Date à plus de 10 ans — dit de vérifier l'année",
   [ERROR_CODES.HOUR_ENTRY_OVERLAP]: 'Chevauchement — dit de modifier le début ou la fin',
+  [ERROR_CODES.HOUR_ENTRY_CHANGED]: "Heure modifiée ou traitée entre-temps — dit son état actuel ; l'écran dit ce qui n'est pas enregistré",
+  [ERROR_CODES.HOUR_ENTRY_ALREADY_REVIEWED]: "Heure déjà validée ou refusée — dit son état ; rien n'est perdu",
   [ERROR_CODES.EVENT_NOT_ATTACHABLE]: "Événement non rattachable — dit pourquoi et quoi choisir à la place",
   [ERROR_CODES.BOOKING_NOT_ACCOUNTABLE]: "Présence d'une réservation non comptable — dit pourquoi le refus et de recharger pour voir l'état actuel",
 
